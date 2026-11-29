@@ -1,10 +1,10 @@
 **Operator:** BASH.AI LLC, a Florida limited liability company (“BASH.AI,” “we,” “us,” or “our”)
 
-**Effective date:** November 28, 2026
+**Effective date:** November 29, 2026
 
 **Contact:** [bashllc25@gmail.com](mailto:bashllc25@gmail.com)
 
-These Terms apply from November 28, 2026 to anyone who first accepts them on or after that date. If you accepted an earlier version of our Terms (including the November 26, 2026 version, or a version under the name o7), this version applies to you from the earlier of the day you accept it in the App and December 28, 2026; until then, the earlier version continues to apply to you, as described in Section 16.
+These Terms apply from November 29, 2026 to anyone who first accepts them on or after that date. If you accepted an earlier version of our Terms (including the November 26, 2026 version, or a version under the name o7), this version applies to you from the earlier of the day you accept it in the App and December 29, 2026; until then, the earlier version continues to apply to you, as described in Section 16.
 
 These Terms of Service (the “Terms”) govern your access to and use of:
 

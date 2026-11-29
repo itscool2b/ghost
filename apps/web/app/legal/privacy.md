@@ -1,10 +1,10 @@
 **Operator:** BASH.AI LLC, a Florida limited liability company (“BASH.AI,” “we,” “us,” or “our”)
 
-**Effective date:** November 28, 2026
+**Effective date:** November 29, 2026
 
 **Contact:** [bashllc25@gmail.com](mailto:bashllc25@gmail.com)
 
-This policy applies from November 28, 2026 to anyone who first accepts it on or after that date. If you accepted an earlier version (including the November 26, 2026 version, or a version under the name o7), this version applies to you from the earlier of the day you accept it in the App and December 28, 2026; until then, the earlier version continues to apply to you, as described in Section 12.
+This policy applies from November 29, 2026 to anyone who first accepts it on or after that date. If you accepted an earlier version (including the November 26, 2026 version, or a version under the name o7), this version applies to you from the earlier of the day you accept it in the App and December 29, 2026; until then, the earlier version continues to apply to you, as described in Section 12.
 
 This Privacy Policy describes how personal information is handled in connection with the Ghost ADE desktop application and the Ghost for iPhone app (each, and together, the “App”), the website at [https://onghost.dev](https://onghost.dev), including the former addresses o7.codes and auracode.si, which redirect to it (the “Site”), and the optional remote-access relay and related hosted endpoints (together with the App and the Site, the “Services”).
 
@@ -104,7 +104,7 @@ Game is on in Settings until you turn it off. When it is on, the App can run a g
 
 **What stays on your computer, and what an agent may receive.** Games run on your computer. Pictures of the running game, a short recording of your recent play (currently a filmstrip of the last 15 seconds, kept for the most recent eight runs of a chat), your notes, and the objects, scenes, and scripts you point at stay on your computer unless you send them or an agent requests them while it runs or plays the game. When they are sent, they go to that agent’s provider under its terms and privacy policy, like other agent context. Replay recordings and pointed-at details can include enough of the game to reconstruct a run. You can turn Game off in Settings, which stops games the App started and withdraws the agent tools.
 
-**Web games.** A web game runs in the in-app browser. Sites that game visits can see your IP address as described in Section 4.7. Password-field text on the page is not exposed to agents. Tools that read a page’s insides work only on a page marked as a game.
+**Web games.** A web game runs in the in-app browser. Sites that game visits can see your IP address as described in Section 4.6. Password-field text on the page is not exposed to agents. Tools that read a page’s insides work only on a page marked as a game.
 
 **Other engines and asset tools.** For a Unity, Unreal Engine, or Roblox project, the App may show you how to connect the agent to that editor’s own tools; Ghost does not run those editors. If you connect an asset generator such as Meshy, PixelLab, or ElevenLabs with your own account or key, your prompts and any files you allow go to that service under its own terms and privacy policy. The App names those makers and links their guides; it does not add their servers or keys for you.
 
