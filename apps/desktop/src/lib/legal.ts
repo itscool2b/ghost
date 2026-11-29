@@ -12,9 +12,9 @@
  * Change it, with the date in `apps/web/app/legal/*.md`, when either document changes materially:
  * every copy then shows the notice once more, and its OK is the acceptance the documents speak of.
  */
-export const LEGAL_VERSION = "2026-11-26.2";
+export const LEGAL_VERSION = "2026-11-28";
 /** The same date as people read it. */
-export const LEGAL_DATE = "November 26, 2026";
+export const LEGAL_DATE = "November 28, 2026";
 
 export const TERMS_URL = "https://onghost.dev/terms";
 export const PRIVACY_URL = "https://onghost.dev/privacy";
