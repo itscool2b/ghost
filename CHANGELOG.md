@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-11-29
+
+- The Terms of Service and Privacy Policy have a new version, so Ghost shows its notice with both links once more. They now cover Game: what your agent can do in a game you are building, getting Godot and exporting for the web, and what stays on your computer. The new version starts to apply to you when you press OK, or on December 28, 2026. ([#239](https://github.com/itscool2b/ghost/pull/239))
+
 ## 2026-11-28
 
 - Put your game on the web. Export for the web, beside Play, packs a Godot game into a zip that is ready for itch.io, and shows you where the zip is and the steps to upload it. Web games get the same button. Ghost uploads nothing by itself: that part stays yours. ([#237](https://github.com/itscool2b/ghost/pull/237))
