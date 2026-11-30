@@ -92,7 +92,8 @@ export function collect({ evidence, os, channel, outcomes }) {
   const result = { os, channel, version, drift: unique.length > 0, signals: unique, outcomes };
   const text = [
     `${os}, ${channel} channel, ${version || "version unknown"}: ${unique.length === 0 ? "no drift" : `${unique.length} drifted`}`,
-    ...lines,
+    // A step that fails twice the same way says so once.
+    ...new Set(lines),
     "",
   ].join("\n");
   return { result, text };
@@ -178,9 +179,13 @@ function main(argv) {
   }
   if (command === "issue" && args.results && args.out) {
     const results = [];
-    for (const entry of readdirSync(args.results, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const folder = join(args.results, entry.name);
+    // One folder per job; a lone job's files arrive in the folder itself.
+    const folders = readdirSync(args.results, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => ({ name: entry.name, folder: join(args.results, entry.name) }));
+    if (existsSync(join(args.results, "result.json"))) folders.push({ name: "watch", folder: args.results });
+    for (const entry of folders) {
+      const folder = entry.folder;
       let result = null;
       try {
         result = JSON.parse(read(join(folder, "result.json")));
@@ -197,7 +202,9 @@ function main(argv) {
       console.error(`no results under ${args.results}`);
       return 2;
     }
-    results.sort((a, b) => `${a.result.os}${a.result.channel}`.localeCompare(`${b.result.os}${b.result.channel}`));
+    // The released Hermes first: it names the issue when both channels drifted.
+    const order = (entry) => `${entry.result.channel === "stable" ? 0 : 1}${entry.result.os}${entry.result.channel}`;
+    results.sort((a, b) => order(a).localeCompare(order(b)));
     const made = issue(results, args.run);
     mkdirSync(args.out, { recursive: true });
     writeFileSync(join(args.out, "title.txt"), made.title);
