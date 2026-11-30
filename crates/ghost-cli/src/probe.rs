@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 
 use ghost_agents::{AgentSpec, Recipe};
 use ghost_drivers::acp::dialect::dialect_for;
+use ghost_drivers::acp::options::mode_choice;
 use ghost_process::ptable::ProcInfo;
 use ghost_process::{HelperEnv, HelperSpec, find_program, run_helper};
 use ghost_protocol::session::{
@@ -1276,7 +1277,16 @@ impl Probe<'_> {
                     continue;
                 }
             };
-            let expected = expected_modes(&self.spec, level);
+            // The dialect names its modes by id; the session may offer them under other values
+            // (the driver follows a renamed id by the mode's name), so each expected id is read
+            // as the value this session's Mode option offers it as.
+            let mode_option = chat.lists().await.ok().and_then(|lists| {
+                lists
+                    .options
+                    .into_iter()
+                    .find(|option| option.category == ConfigCategory::Mode)
+            });
+            let expected = offered_modes(expected_modes(&self.spec, level), mode_option.as_ref());
             let text = autonomy_text(level, &state);
             if state.requested != level {
                 self.report
@@ -2630,6 +2640,26 @@ pub fn expected_modes(spec: &AgentSpec, level: Autonomy) -> Vec<Option<String>> 
         .collect()
 }
 
+/// `expected` with each mode read as the value `option` (the session's Mode option) offers it as:
+/// the same id where it is offered, the renamed value where the agent kept only the mode's name.
+/// An id the option does not offer at all stays as it is.
+pub fn offered_modes(
+    expected: Vec<Option<String>>,
+    option: Option<&ConfigOption>,
+) -> Vec<Option<String>> {
+    expected
+        .into_iter()
+        .map(|mode| {
+            let mode = mode?;
+            Some(
+                option
+                    .and_then(|option| mode_choice(option, &mode, None))
+                    .unwrap_or(mode),
+            )
+        })
+        .collect()
+}
+
 fn level_name(level: Autonomy) -> &'static str {
     match level {
         Autonomy::FullAuto => "Full auto",
@@ -2825,6 +2855,35 @@ mod tests {
             choices[2].description = Some("Fastest for quick answers".into());
         }
         assert_eq!(cheapest(&claude).as_deref(), Some("haiku"));
+    }
+
+    #[test]
+    fn expected_modes_are_read_as_the_session_offers_them() {
+        // Hermes 0.23: the three modes under new values and their old names.
+        let option = ghost_drivers::acp::options::parse_config_option(&json!({
+            "id": "edit_approval_policy", "name": "Edits", "category": "mode", "type": "select", "currentValue": "ask",
+            "options": [{"value": "ask", "name": "Default"}, {"value": "workspace_session", "name": "Accept Edits"},
+                        {"value": "session", "name": "Don't Ask"}]
+        }))
+        .expect("an option");
+        let hermes = ghost_agents::get("hermes").expect("hermes").clone();
+        assert_eq!(
+            offered_modes(expected_modes(&hermes, Autonomy::FullAuto), Some(&option)),
+            [Some("session".to_owned())]
+        );
+        assert_eq!(
+            offered_modes(expected_modes(&hermes, Autonomy::Ask), Some(&option)),
+            [Some("ask".to_owned())]
+        );
+        // An id the option does not offer, a level that changes no mode, and no Mode option.
+        assert_eq!(
+            offered_modes(vec![Some("plan".into()), None], Some(&option)),
+            [Some("plan".to_owned()), None]
+        );
+        assert_eq!(
+            offered_modes(expected_modes(&hermes, Autonomy::FullAuto), None),
+            [Some("dont_ask".to_owned())]
+        );
     }
 
     #[test]

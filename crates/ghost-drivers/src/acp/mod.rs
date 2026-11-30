@@ -1799,10 +1799,15 @@ impl Session {
             tracing::debug!("a mode update before the session's options exist");
             return;
         };
-        if options.set_current_mode(mode) {
+        // An agent that moved its modes into an option may still report the old id (Hermes 0.23
+        // sends both lists): the option's own value for that mode is what is current.
+        let mode = options
+            .resolve_mode(mode)
+            .unwrap_or_else(|| mode.to_owned());
+        if options.set_current_mode(&mode) {
             self.push_options();
         }
-        self.check_hand_picked(mode);
+        self.check_hand_picked(&mode);
     }
 
     fn on_config_options(&mut self, raw: &[Value]) {
@@ -2498,8 +2503,8 @@ impl Session {
     /// Candidates whose mode is not offered are skipped without asking the agent; after the last
     /// comes the last resort, which changes no mode and asks before every action.
     fn next_candidate(&self, op: &mut AutonomyOp) -> AutonomyCandidate {
-        while let Some(candidate) = op.candidates.pop_front() {
-            let Some(mode) = &candidate.mode else {
+        while let Some(mut candidate) = op.candidates.pop_front() {
+            let Some(mode) = candidate.mode.clone() else {
                 return candidate;
             };
             match self
@@ -2507,8 +2512,15 @@ impl Session {
                 .as_ref()
                 .filter(|options| options.mode().is_some())
             {
-                Some(options) if options.offers_mode(mode) => return candidate,
-                Some(_) => op.reason = Some(format!("it offers no {mode} mode")),
+                // The candidate goes on under the value the agent offers the mode as, which is
+                // its own id unless the agent renamed it and kept its name.
+                Some(options) => match options.resolve_mode(&mode) {
+                    Some(offered) => {
+                        candidate.mode = Some(offered);
+                        return candidate;
+                    }
+                    None => op.reason = Some(format!("it offers no {mode} mode")),
+                },
                 None => op.reason = Some("it has no modes".into()),
             }
         }
