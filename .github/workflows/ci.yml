@@ -133,6 +133,9 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo install worker-build --version 0.8.7 --locked
           pnpm --filter @ghost/web-worker worker:build
+          # The Worker's platform glue (src/web.rs, the edge module) builds only for wasm32, so the
+          # workspace's Clippy never sees it; it needs the website build above.
+          cargo clippy -p ghost-web-worker --target wasm32-unknown-unknown --locked -- -D warnings
           pnpm --filter @ghost/web-worker worker:test
 
       - name: Test the remote relay in the Workers runtime

@@ -142,7 +142,9 @@ impl fmt::Display for Day {
 fn days_in(year: u16, month: u8) -> u8 {
     match month {
         4 | 6 | 9 | 11 => 30,
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
+            29
+        }
         2 => 28,
         _ => 31,
     }
@@ -172,12 +174,20 @@ impl Version {
         Some(Version { day, nth })
     }
 
-    /// The version the site was built with.
+    /// The version the site was built with. A test holds `version.json` to one this reads, so the
+    /// stand-in, the documents' version on the day the admin page came, is never what is served.
     pub fn built() -> Version {
         BUILT_VERSION
             .split('"')
             .find_map(Version::parse)
-            .expect("apps/web/app/legal/version.json names the documents' version")
+            .unwrap_or(Version {
+                day: Day {
+                    year: 2026,
+                    month: 11,
+                    day: 29,
+                },
+                nth: 1,
+            })
     }
 
     /// The version a material change effective on `day` takes, after `current`: `day` itself, or
@@ -345,10 +355,10 @@ pub fn safe_href(href: &str) -> bool {
 /// The token starting at `at`, written to `out` after the plain text since `plain`; where it ends.
 fn token(text: &str, at: usize, out: &mut String, plain: usize) -> Option<usize> {
     let rest = &text[at..];
-    if rest.starts_with("**") {
+    if let Some(after) = rest.strip_prefix("**") {
         // `**(.+?)**`: at least one character, none of them a line end, then the first `**`
         // after it. JavaScript counts that first character as one place, whatever its length.
-        let first = rest[2..].chars().next().map_or(0, char::len_utf8);
+        let first = after.chars().next().map_or(0, char::len_utf8);
         let from = at + 2 + first;
         if first > 0
             && let Some(close) = text[from..].find("**")
@@ -364,21 +374,20 @@ fn token(text: &str, at: usize, out: &mut String, plain: usize) -> Option<usize>
             }
         }
     }
-    if rest.starts_with('`') {
-        // `` `([^`]+)` ``: at least one character up to the next backtick.
-        if let Some(close) = rest[1..].find('`')
-            && close > 0
-        {
-            escape(&text[plain..at], out);
-            out.push_str("<code>");
-            escape(&rest[1..1 + close], out);
-            out.push_str("</code>");
-            return Some(at + close + 2);
-        }
+    // `` `([^`]+)` ``: at least one character up to the next backtick.
+    if let Some(after) = rest.strip_prefix('`')
+        && let Some(close) = after.find('`')
+        && close > 0
+    {
+        escape(&text[plain..at], out);
+        out.push_str("<code>");
+        escape(&after[..close], out);
+        out.push_str("</code>");
+        return Some(at + close + 2);
     }
-    if rest.starts_with('[') {
+    if let Some(after) = rest.strip_prefix('[') {
         // `\[([^\]]+)\]\(([^)\s]+)\)`.
-        let label_end = rest[1..].find(']')? + 1;
+        let label_end = after.find(']')? + 1;
         if label_end == 1 || !rest[label_end + 1..].starts_with('(') {
             return None;
         }

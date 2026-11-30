@@ -169,7 +169,7 @@ pub fn site(
         })
         .filter(|share| share.n > 0)
         .collect();
-    copies_by_version.sort_by(|a, b| version_key(&b.name).cmp(&version_key(&a.name)));
+    copies_by_version.sort_by_key(|share| std::cmp::Reverse(version_key(&share.name)));
     Site {
         download: series("download"),
         ran: series("ran"),
