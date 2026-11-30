@@ -49,6 +49,7 @@ pub mod instructions_commands;
 pub mod integrity;
 pub mod launch;
 pub mod launch_cache;
+pub mod legal_check;
 pub mod login_start;
 pub mod memory_commands;
 pub mod mobile;
@@ -173,6 +174,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Updates::default())
+        .manage(legal_check::Published::default())
         .on_page_load(on_page_load)
         .invoke_handler(commands.invoke_handler())
         .setup(move |app| {

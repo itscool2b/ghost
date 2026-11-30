@@ -12,6 +12,11 @@ crate-type = ["cdylib", "rlib"]
 [build-dependencies]
 sha2.workspace = true
 
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 worker = { version = "=0.8.7", features = ["d1"] }
 

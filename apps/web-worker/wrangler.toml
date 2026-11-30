@@ -1,6 +1,10 @@
 # Normal code deployment, with the public prerender output embedded by Rust at build time.
-# The one binding is COUNTS, the D1 database of the site's counters (src/count.rs, schema.sql):
-# no Assets, R2, email, secrets or other API bindings.
+# Two bindings: COUNTS, the D1 database of the site's counters (src/count.rs, schema.sql), and SITE,
+# the site's own database of the published Terms of Service and Privacy Policy and the owner's
+# admin sign-in (src/web.rs, site.sql). One rate limit, ADMIN_LIMIT: sixty admin requests a minute
+# from each address, counted by Cloudflare (src/web.rs). One secret, ADMIN_SETUP, opens the admin
+# page's first passkey (src/admin.rs, docs/admin.md); it is set per Worker with `wrangler secret
+# put`, never here. No Assets, R2, email or other API bindings.
 name = "ghost-web-local"
 main = "build/index.js"
 compatibility_date = "2026-10-26"
@@ -13,11 +17,21 @@ command = "corepack pnpm --filter @ghost/web build && worker-build --release"
 [observability]
 enabled = false
 
-# A local run (wrangler dev) counts into a database on this machine.
+# A local run (wrangler dev) counts and keeps its documents in databases on this machine.
 [[d1_databases]]
 binding = "COUNTS"
 database_name = "o7-counts-local"
 database_id = "00000000-0000-0000-0000-000000000000"
+
+[[d1_databases]]
+binding = "SITE"
+database_name = "ghost-site-local"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[[ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "4100"
+simple = { limit = 60, period = 60 }
 
 [env.production]
 name = "ghost-web"
@@ -38,6 +52,16 @@ binding = "COUNTS"
 database_name = "o7-counts"
 database_id = "beaf6cff-cda8-4e44-aaa8-5d46b0188fbb"
 
+[[env.production.d1_databases]]
+binding = "SITE"
+database_name = "ghost-site"
+database_id = "7ec14fff-6561-41a6-b735-aa6285d628a3"
+
+[[env.production.ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "4101"
+simple = { limit = 60, period = 60 }
+
 [env.preview]
 name = "ghost-web-preview"
 account_id = "5feb14f2fe605875bcf1472f348cb7ed"
@@ -48,3 +72,13 @@ routes = [{ pattern = "preview.onghost.dev", custom_domain = true }]
 binding = "COUNTS"
 database_name = "o7-counts-preview"
 database_id = "a285ac49-31b4-413a-b5a9-9663d878ea63"
+
+[[env.preview.d1_databases]]
+binding = "SITE"
+database_name = "ghost-site-preview"
+database_id = "0eece870-cd23-454d-b6f7-a087fae5d7d5"
+
+[[env.preview.ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "4102"
+simple = { limit = 60, period = 60 }

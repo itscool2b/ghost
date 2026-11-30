@@ -1,5 +1,5 @@
 import type { Config } from "@react-router/dev/config";
 export default {
   ssr: false,
-  prerender: ["/", "/download", "/privacy", "/terms", "/changelog", "/remote"],
+  prerender: ["/", "/download", "/privacy", "/terms", "/changelog", "/remote", "/admin"],
 } satisfies Config;

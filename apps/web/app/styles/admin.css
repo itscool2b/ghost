@@ -1,0 +1,647 @@
+/*
+ * The owner's admin page (pages/admin.tsx, admin/*): the site's own frame and palette, X Money's
+ * dark version. Panels a step off the black page, ink for what is said and grey for what explains
+ * it, hairlines between parts, the site's pills. Charts are the one ink at set strengths, never a
+ * colour: thin columns rounded at the top and square on the baseline, ranked bars rounded at their
+ * end, hairline grids. Red says something failed and amber asks for a look; nothing else is
+ * coloured, and nothing glows.
+ */
+
+.admin-root {
+  display: grid;
+  gap: 24px;
+  margin-top: 32px;
+}
+
+.admin-root .admin-card {
+  display: grid;
+  gap: 16px;
+  max-width: 520px;
+  padding: 32px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .admin-note {
+  color: var(--s-soft);
+}
+
+.admin-root .admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-root .admin {
+  display: grid;
+  gap: 24px;
+}
+
+.admin-root .admin-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-root .admin-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* -------------------------------------------------------------------------- tabs and choices */
+
+/* A row of quiet pills in one hairline; the open one is the ink. */
+.admin-root :is(.tabs, .segmented) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--s-line-strong);
+}
+
+.admin-root :is(.tab, .segmented-option) {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--s-soft);
+  font-family: var(--g-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms var(--s-swift),
+    background-color 150ms var(--s-swift);
+}
+
+.admin-root .segmented-option {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.admin-root :is(.tab, .segmented-option):hover {
+  color: var(--s-ink);
+}
+
+.admin-root :is(.tab[aria-selected="true"], .segmented-option[aria-checked="true"]) {
+  background-color: var(--s-ink);
+  color: var(--s-on-primary);
+}
+
+.admin-root :is(.tab, .segmented-option, .btn, .text-link, summary):focus-visible {
+  outline: 2px solid var(--s-ink);
+  outline-offset: 2px;
+}
+
+/* Where the page puts the focus after something changes; the next Tab goes on from there. */
+.admin-root [tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A button busy with what it started keeps the focus: it says so with aria-disabled. */
+.admin-root .btn[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.admin-root .btn[aria-disabled="true"]:active {
+  scale: none;
+}
+
+.admin-root .btn-primary[aria-disabled="true"]:hover {
+  background-color: var(--s-primary);
+}
+
+.admin-root .btn-quiet[aria-disabled="true"]:hover {
+  background-color: var(--s-quiet);
+}
+
+/* -------------------------------------------------------------------------------- fields */
+
+.admin-root .field {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-root .field-label {
+  color: var(--s-soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.admin-root .field-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--s-bg);
+  box-shadow: inset 0 0 0 1px var(--s-line-strong);
+  color: var(--s-ink);
+  font-family: var(--g-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color-scheme: dark;
+}
+
+.admin-root .field-input.mono {
+  font-family: var(--g-mono);
+}
+
+.admin-root .field-input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--s-ink);
+}
+
+.admin-root .form-error {
+  color: var(--g-red);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* ------------------------------------------------------------------------------- numbers */
+
+.admin-root .numbers {
+  display: grid;
+  gap: 32px;
+}
+
+.admin-root .numbers-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-root .numbers-span {
+  margin-right: auto;
+}
+
+.admin-root .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.admin-root .stats[aria-busy="true"],
+.admin-root .numbers-section[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.admin-root .stat {
+  padding: 20px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .stat-label {
+  color: var(--s-soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.admin-root .stat-value {
+  margin-top: 6px;
+  color: var(--s-ink);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.admin-root .stat-note {
+  margin-top: 6px;
+  color: var(--s-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.admin-root .numbers-section {
+  display: grid;
+  gap: 16px;
+  padding-top: 32px;
+  border-top: 1px solid var(--s-line);
+}
+
+.admin-root .numbers-heading {
+  color: var(--s-ink);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.admin-root .numbers-lead {
+  max-width: 720px;
+}
+
+.admin-root .numbers-error {
+  color: var(--g-warning);
+}
+
+.admin-root .charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 12px;
+}
+
+.admin-root .chart {
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.admin-root .chart-title {
+  color: var(--s-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.admin-root .chart-readout {
+  color: var(--s-soft);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-root .chart-readout strong {
+  color: var(--s-ink);
+  font-weight: 500;
+}
+
+/* The plot leaves room at its left for the three values of its hairlines. */
+.admin-root .chart-plot {
+  position: relative;
+  height: 140px;
+  margin: 16px 0 0 44px;
+}
+
+.admin-root .chart-grid {
+  position: absolute;
+  inset: 0;
+}
+
+.admin-root .chart-tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--s-line);
+}
+
+.admin-root .chart-tick span {
+  position: absolute;
+  top: -8px;
+  right: calc(100% + 8px);
+  color: var(--s-soft);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-root .chart-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-radius: 4px;
+}
+
+.admin-root .chart-columns:focus-visible {
+  outline: 2px solid var(--s-ink);
+  outline-offset: 4px;
+}
+
+/* A column a day: the whole height is its target, the bar at most 24px wide. */
+.admin-root .chart-column {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.admin-root .chart-bar {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background-color: rgb(var(--s-k) / 0.7);
+  transition: background-color 120ms var(--s-swift);
+}
+
+.admin-root .chart-column[data-active] .chart-bar {
+  background-color: var(--s-ink);
+}
+
+.admin-root .chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0 44px;
+  color: var(--s-soft);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.admin-root .chart-table {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.admin-root .chart-table summary {
+  width: fit-content;
+  color: var(--s-soft);
+  cursor: pointer;
+}
+
+.admin-root .chart-table table {
+  display: block;
+  max-height: 240px;
+  margin-top: 8px;
+  overflow-y: auto;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-root :is(.chart-table, .numbers-table) :is(th, td) {
+  padding: 6px 16px 6px 0;
+  border-top: 1px solid var(--s-line);
+  color: var(--s-ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.admin-root :is(.chart-table, .numbers-table) thead th {
+  color: var(--s-soft);
+}
+
+.admin-root .rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+}
+
+.admin-root .ranking {
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .ranking-rows {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-root .ranking-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.admin-root .ranking-name {
+  overflow: hidden;
+  color: var(--s-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Square at its baseline, rounded at its end. */
+.admin-root .ranking-bar {
+  display: block;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background-color: rgb(var(--s-k) / 0.7);
+}
+
+.admin-root .ranking-value {
+  color: var(--s-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-root .ranking-share {
+  color: var(--s-soft);
+}
+
+.admin-root .ranking-empty {
+  margin-top: 12px;
+  color: var(--s-soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.admin-root .numbers-facts {
+  max-width: 520px;
+}
+
+.admin-root .numbers-facts .data-row {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+@media (max-width: 640px) {
+  .admin-root .numbers-facts .data-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.admin-root .table-wrap {
+  overflow-x: auto;
+  padding: 0 20px 12px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .numbers-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-root .numbers-table th[scope="row"] {
+  white-space: nowrap;
+}
+
+.admin-root .numbers-table caption {
+  padding: 16px 0 12px;
+  color: var(--s-soft);
+  text-align: left;
+}
+
+.admin-root .connect {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .connect-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-root .connect-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.admin-root .connect-row .field {
+  flex: 1 1 240px;
+}
+
+/* -------------------------------------------------------------------------------- editor */
+
+.admin-root .editor {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-root .editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-root .field-input.editor-text {
+  height: auto;
+  min-height: 520px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.admin-root .editor-preview {
+  max-height: 70vh;
+  padding: 40px;
+  overflow: auto;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .editor-publish {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--s-radius);
+  background-color: var(--s-panel);
+}
+
+.admin-root .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--s-soft);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.admin-root .check strong {
+  color: var(--s-ink);
+  font-weight: 500;
+}
+
+.admin-root .check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  accent-color: var(--s-ink);
+}
+
+.admin-root .editor-date {
+  max-width: 220px;
+}
+
+.admin-root .editor-warning {
+  color: var(--g-warning);
+}
+
+.admin-root .editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.admin-root .editor-history {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-root .history-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-root .history-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--s-line);
+  color: var(--s-ink);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 640px) {
+  .admin-root .admin-card,
+  .admin-root .editor-preview {
+    padding: 20px;
+  }
+
+  .admin-root .history-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-root .history-row > .note {
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-root :is(.tab, .segmented-option, .chart-bar) {
+    transition: none;
+  }
+}

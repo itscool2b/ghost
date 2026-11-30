@@ -23,7 +23,7 @@ import type { AppStore } from "../../lib/chat/appStore";
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { inTauri } from "../../lib/ipc";
-import { acceptLegal, PRIVACY_URL, TERMS_URL } from "../../lib/legal";
+import { acceptLegal, PRIVACY_URL, TERMS_URL, usePublishedLegal } from "../../lib/legal";
 import { type RemoteApi, remoteApi } from "../../lib/remote";
 import { type SetupApi, setMotionPreference, setupApi } from "../../lib/setup";
 import { type CloneApi, cloneApi } from "../../lib/setup-actions/api";
@@ -103,6 +103,8 @@ export function Onboarding({
   const reduced = usePrefersReducedMotion();
   const agentsState = useSyncExternalStore(app.subscribe, app.getSnapshot, app.getSnapshot);
   const [saved, setSaved] = useState<SetupSnapshot | null>(null);
+  // Continuing accepts the Terms and Privacy the site shows now: their version, asked as setup opens.
+  const legalPublished = usePublishedLegal(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cinematic, setCinematic] = useState(!restart);
@@ -311,12 +313,12 @@ export function Onboarding({
   const open = (page: Page) =>
     void run(async () => {
       // Leaving the first page is continuing, which the page says accepts the Terms and Privacy.
-      acceptLegal();
+      acceptLegal(undefined, legalPublished);
       if (saves(page) !== saving) await apply({ type: "visit", step: saves(page) });
       setLater(page === "bots" || page === "phone" ? page : null);
     });
   const advance = () => {
-    acceptLegal();
+    acceptLegal(undefined, legalPublished);
     const next = STEPS[index + 1]?.id;
     if (next === undefined) void run(() => apply({ type: "finish" }));
     else open(next);
@@ -426,7 +428,7 @@ export function Onboarding({
           className="g-button g-button-ghost g-button-28 setup-skip"
           disabled={busy}
           onClick={() => {
-            acceptLegal();
+            acceptLegal(undefined, legalPublished);
             if (saved) void run(() => apply({ type: "finish" }));
             else onDone();
           }}

@@ -92,7 +92,8 @@
   line-height: 28px;
 }
 
-.prose > * + * {
+.prose > * + *,
+.legal-body > * + * {
   margin-top: 16px;
 }
 

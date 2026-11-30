@@ -545,6 +545,11 @@ pub fn start_automatic_checks(app: tauri::AppHandle) {
                     )
                     .await;
                 }
+                // The Terms of Service and the Privacy Policy as the site publishes them, for the
+                // notice of a material change (legal_check.rs): the same switch, the same builds.
+                if released && !staging() && !state.launch.is_smoke() {
+                    crate::legal_check::refresh(&app).await;
+                }
             }
         }
     });

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329 # the checks are called by name through step(), which ShellCheck cannot follow
 # The part of the Hermes watch that runs Hermes (.github/workflows/hermes.yml, docs/hermes.md). It
 # runs inside a container, never on the runner itself: Hermes' installer and Hermes are upstream
 # code, and code that runs on a runner can write that branch's build caches, which release builds

@@ -222,7 +222,20 @@ test("the site is for a local app: no account pages, and no page offers one", as
   ]) {
     const stated = /<strong>Effective date:<\/strong> ([A-Z][a-z]+ \d{1,2}, \d{4})/.exec(page)?.[1];
     assert.ok(stated, `${name} states its effective date`);
-    assert.ok(page.includes(`Effective ${stated}.`), `${name}'s title line says ${stated}`);
+    assert.ok(
+      page.includes(`Effective <span data-legal-date="${name}">${stated}</span>.`),
+      `${name}'s title line says ${stated}`,
+    );
+    // The markers the site's Worker puts an edited text and its date in place by: each once, the
+    // text's holder last of its tag's attributes, and no div of its own inside it.
+    assert.equal(page.split(` data-legal="${name}">`).length, 2, `${name} marks its text once`);
+    assert.equal(
+      page.split(` data-legal-date="${name}">`).length,
+      2,
+      `${name} marks its date once`,
+    );
+    const held = page.split(` data-legal="${name}">`)[1].split("</div>")[0];
+    assert.doesNotMatch(held, /<div/, `${name}'s text holds no div`);
   }
 });
 test("third-party notices are emitted and linked from every page footer", async () => {
