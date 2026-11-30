@@ -1,7 +1,7 @@
 import { BotMark } from "@ghost/ui/bot-mark";
 import { BOTS, type BotId, botNamed } from "@ghost/ui/graphite";
 import { Bot, Coffee, LogIn, Monitor, MonitorSmartphone, Smartphone, Webhook } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import type {
   LoginStart,
@@ -636,66 +636,41 @@ export function hermesCommand(program: string, file: string): string {
 }
 
 /**
- * Hermes on this computer, in one step: a command that registers Ghost's helper with Hermes
- * (`hermes mcp add`, which the Hermes watch runs every day, docs/hermes.md). The helper reads the
- * link's address from a file Ghost keeps, so the address never sits in Hermes' own settings, the
- * calls never leave this computer, and a renewed link needs nothing from its owner. `remote` is
- * what a Hermes on another computer takes instead; it is all there is when the file cannot be
- * made.
+ * Hermes on this computer, in one step: what the command that registers Ghost's helper with
+ * Hermes needs (`hermes mcp add`, which the Hermes watch runs every day, docs/hermes.md). The
+ * helper reads the link's address from a file Ghost keeps, so the address never sits in Hermes'
+ * own settings, the calls never leave this computer, and a renewed link needs nothing from its
+ * owner. `null` while the file is being made, and `"none"` when it cannot be (or when this is
+ * not asked for): the link is then given the way a Hermes on another computer takes it.
  */
-function HermesOnThisComputer({
-  link,
-  program,
-  linkFile,
-  remote,
-}: {
-  readonly link: RemoteBotLink;
-  readonly program: () => Promise<string>;
-  readonly linkFile: (id: string, url: string) => Promise<string>;
-  readonly remote: ReactNode;
-}) {
-  const [local, setLocal] = useState<{ program: string; file: string } | "none" | null>(null);
+function useHermesHere(
+  link: RemoteBotLink | null,
+  program: (() => Promise<string>) | undefined,
+  linkFile: ((id: string, url: string) => Promise<string>) | undefined,
+): { readonly program: string; readonly file: string } | "none" | null {
+  const [here, setHere] = useState<{ program: string; file: string } | "none" | null>(null);
+  const id = link?.id;
+  const url = link?.url;
   useEffect(() => {
+    if (!id || !url || !program || !linkFile) {
+      setHere(id && url ? "none" : null);
+      return;
+    }
     let live = true;
-    Promise.all([program(), linkFile(link.id, link.url)]).then(
+    setHere(null);
+    Promise.all([program(), linkFile(id, url)]).then(
       ([path, file]) => {
-        if (live) setLocal({ program: path, file });
+        if (live) setHere({ program: path, file });
       },
       () => {
-        if (live) setLocal("none");
+        if (live) setHere("none");
       },
     );
     return () => {
       live = false;
     };
-  }, [program, linkFile, link.id, link.url]);
-  if (local === null) {
-    return (
-      <p className="remote-note" role="status">
-        Getting Hermes' command ready…
-      </p>
-    );
-  }
-  if (local === "none") return remote;
-  return (
-    <>
-      <CopyField value={hermesCommand(local.program, local.file)} label="Command for Hermes" />
-      <ol className="remote-steps">
-        <li>Run this command in a terminal on this computer.</li>
-        <li>Hermes lists Ghost's tools and asks which to turn on. Press Enter for all of them.</li>
-        <li>Ask it to list your Ghost chats.</li>
-      </ol>
-      <p className="remote-note">
-        Its calls stay on this computer and never pass through the relay. The address is kept in a
-        file only you can read, not in Hermes' settings: removing this link removes the file, and
-        renewing the link changes nothing for Hermes.
-      </p>
-      <details className="settings-more">
-        <summary>If Hermes runs on another computer</summary>
-        {remote}
-      </details>
-    </>
-  );
+  }, [id, url, program, linkFile]);
+  return here;
 }
 
 /**
@@ -1003,7 +978,22 @@ const SETUP: Readonly<
   },
 };
 
-function CopyField({ value, label }: { readonly value: string; readonly label: string }) {
+/** About how many characters of the dialog's monospace type fit on one of its lines. */
+const COMMAND_LINE = 50;
+
+function CopyField({
+  value,
+  label,
+  whole = false,
+}: {
+  readonly value: string;
+  readonly label: string;
+  /**
+   * A command to run: shown whole and wrapped, so all of it can be read before it is run. What
+   * is copied is still the one line.
+   */
+  readonly whole?: boolean;
+}) {
   const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
   const field = useId();
@@ -1025,18 +1015,23 @@ function CopyField({ value, label }: { readonly value: string; readonly label: s
   };
   // Lines to paste (a config entry) are shown whole, with Copy under them.
   const lines = value.includes("\n");
+  const wrapped = whole && !lines && value.length > COMMAND_LINE;
   return (
-    <div className="remote-copy" data-lines={lines ? "" : undefined}>
+    <div
+      className="remote-copy"
+      data-lines={lines || wrapped ? "" : undefined}
+      data-wrapped={wrapped ? "" : undefined}
+    >
       <label className="sr-only" htmlFor={field}>
         {label}
       </label>
-      {lines ? (
+      {lines || wrapped ? (
         <textarea
           id={field}
           className="g-input remote-secret"
           readOnly
-          rows={value.split("\n").length}
-          wrap="off"
+          rows={wrapped ? Math.ceil(value.length / COMMAND_LINE) : value.split("\n").length}
+          wrap={wrapped ? "soft" : "off"}
           value={value}
           spellCheck={false}
           onFocus={(event) => event.currentTarget.select()}
@@ -1372,7 +1367,7 @@ export function CallbackDialog({
             ))}
           </ol>
           {fresh ? (
-            <CopyField value={fresh.command(secret)} label={`Command for ${words.name}`} />
+            <CopyField value={fresh.command(secret)} label={`Command for ${words.name}`} whole />
           ) : null}
           <label className="settings-field" htmlFor={`${fields}-url`}>
             <span>Address</span>
@@ -1520,7 +1515,12 @@ export function BotDialog({
       </ol>
     </>
   ) : null;
-  const hermesHere = bot === "hermes" && program && linkFile;
+  const here = useHermesHere(
+    link,
+    bot === "hermes" ? program : undefined,
+    bot === "hermes" ? linkFile : undefined,
+  );
+  const hermesHere = bot === "hermes" && here !== null && here !== "none" ? here : null;
   return (
     <Modal title="Link a bot" onClose={onClose}>
       {link ? (
@@ -1530,18 +1530,35 @@ export function BotDialog({
             has it can read your chats and direct your agents. Removing the link here stops it.
           </p>
           {hermesHere ? (
-            <HermesOnThisComputer
-              link={link}
-              program={program}
-              linkFile={linkFile}
-              remote={remote}
-            />
+            <>
+              <CopyField
+                value={hermesCommand(hermesHere.program, hermesHere.file)}
+                label="Command for Hermes"
+                whole
+              />
+              <ol className="remote-steps">
+                <li>Run this command in a terminal on this computer.</li>
+                <li>
+                  Hermes lists Ghost's tools and asks which to turn on. Press Enter for all of them.
+                </li>
+                <li>Ask it to list your Ghost chats.</li>
+              </ol>
+              <p className="remote-note">
+                Its calls stay on this computer and never pass through the relay. The address is
+                kept in a file only you can read, not in Hermes' settings: removing this link
+                removes the file, and renewing the link changes nothing for Hermes.
+              </p>
+            </>
+          ) : bot === "hermes" && here === null ? (
+            <p className="remote-note" role="status">
+              Getting Hermes' command ready…
+            </p>
           ) : (
             remote
           )}
           <p className="remote-note">
             {bot === "hermes"
-              ? "Then teach it Ghost: run this, and Hermes installs Ghost's skill from Ghost's site and keeps it up to date with its other skills."
+              ? "Then teach it Ghost: run this. Hermes asks for a category (press Enter for none) and whether to install (answer y), then keeps Ghost's skill with its others."
               : "Then teach it Ghost: ask it to read this and keep it as a skill."}{" "}
             Try "Have Ghost fix the failing login test", "What needs me in Ghost?" or "Queue the
             README cleanup for tonight".
@@ -1550,7 +1567,14 @@ export function BotDialog({
             value={bot === "hermes" ? HERMES_SKILL : "https://onghost.dev/skill.md"}
             label="Ghost's skill"
           />
-          {program && !hermesHere ? <OnThisComputer address={link.url} program={program} /> : null}
+          {hermesHere ? (
+            <details className="settings-more">
+              <summary>If Hermes runs on another computer</summary>
+              {remote}
+            </details>
+          ) : program && bot !== "hermes" ? (
+            <OnThisComputer address={link.url} program={program} />
+          ) : null}
           {called ? (
             <p className="remote-note" role="status" data-testid="remote-bot-called">
               {called(link.id)

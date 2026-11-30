@@ -273,6 +273,15 @@ textarea.remote-secret {
   align-self: flex-end;
 }
 
+/*
+ * A command to run is one long line: it is shown whole and wrapped, breaking inside a path where
+ * it must, so all of it can be read before it is run. What is copied is still the one line.
+ */
+.remote-copy:where([data-wrapped]) > textarea.remote-secret {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* A bot link's two actions sit on one line at the row's end. */
 .remote-row-actions {
   display: flex;

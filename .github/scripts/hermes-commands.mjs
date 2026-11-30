@@ -368,8 +368,9 @@ function main(argv) {
   }));
   // Ghost's skill is one page on Ghost's site (apps/web/public/skill.md), which Hermes reads as a
   // skill as it stands. Ghost gives a Hermes owner this command (`HERMES_SKILL` in
-  // RemotePanel.tsx), so it is run here as given: against the live page, and answered yes if
-  // Hermes asks before installing something from outside its own catalog.
+  // RemotePanel.tsx), so it is run here as given, against the live page, and answered as Ghost
+  // tells its owner to: Hermes 0.23 asks for a category (Enter for none), scans the skill, and
+  // asks whether to install (y).
   check(
     "skill-inspect",
     "used",
@@ -391,7 +392,7 @@ function main(argv) {
         exited(r) ?? (/cancelled|aborted/i.test(r.stdout) ? "it asked and did not install" : null),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
-    { input: "y\n" },
+    { input: "\ny\n" },
   );
   check(
     "skill-list",
