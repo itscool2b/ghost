@@ -491,6 +491,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.admin-root .numbers-table th[scope="row"] {
+  white-space: nowrap;
+}
+
 .admin-root .numbers-table caption {
   padding: 16px 0 12px;
   color: var(--s-soft);
