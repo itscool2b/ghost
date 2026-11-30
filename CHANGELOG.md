@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-11-30
 
+- New versions of the Terms of Service and Privacy Policy reach you without an app update. When one is published on the website, Ghost shows its notice with both links, just as it does when an update brings one. ([#248](https://github.com/itscool2b/ghost/pull/248))
 - Updating takes one step, and Ghost tells you what is new. Update and Download now get the newest version straight away, even if you skipped several, instead of one version at a time. After an update Ghost opens again by itself: on Windows it could come back hidden, so you had to click it in the taskbar. Then a card shows what changed since the version you had, across every version you skipped. ([#247](https://github.com/itscool2b/ghost/pull/247))
 - Ghost now finds Hermes' real settings folder on Windows, and follows the Hermes profile you chose. On Windows the Plugin library was reading a folder Hermes does not use, so it showed the wrong plugins and skills, and a plugin you installed from Ghost landed where Hermes never looked. On any computer, if you switch Hermes to another profile, Ghost now reads that profile too, the same one your Hermes chats run on. ([#246](https://github.com/itscool2b/ghost/pull/246))
 
