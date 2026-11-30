@@ -152,7 +152,10 @@ build, an old preview build) report `disabled` and say to install from the downl
   Just before it installs, the app leaves `update-restart.json` in its data folder (when and from
   which version); the next start reads it once, removes it, and shows its window even in the
   background when the note is under fifteen minutes old. A failed installation takes the note
-  back, and a start at sign-in later on stays in the tray as before.
+  back, and a start at sign-in later on stays in the tray as before. On Windows a start in the
+  background also opens its window when something other than Explorer started it (Explorer starts
+  the `Run` key's entries at sign-in; an installer starts the new version itself), which covers the
+  update to 0.17.0 that 0.16.1, from before the note, installs.
 - **What's new opens after an update** (owner, 30 November 2026): the window shows a card of the
   changes the person has not seen, from `CHANGELOG.md` as the build carries it
   (`apps/desktop/scripts/whats-new.mjs`), however many versions they skipped. What was seen is

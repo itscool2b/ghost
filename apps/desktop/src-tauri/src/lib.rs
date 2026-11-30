@@ -297,8 +297,14 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
 
     // Opened at sign-in (login_start): the window stays hidden until the tray icon, the Dock or
     // another launch opens it, and its page knows it is not seen. The restart of an update opens
-    // it: the person pressed Install a moment ago and is waiting for Ghost to come back.
-    if login_start::in_background(&args) && smoke.is_none() && !after_update {
+    // it: the person pressed Install a moment ago and is waiting for Ghost to come back. Its note
+    // says so, or on Windows the installer started it rather than Explorer, as for an update an
+    // earlier version installed.
+    if login_start::in_background(&args)
+        && smoke.is_none()
+        && !after_update
+        && login_start::started_by_shell()
+    {
         shown.claim();
         window::set_webview_visible(app.handle(), false);
     }
