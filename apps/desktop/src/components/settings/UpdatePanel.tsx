@@ -5,7 +5,9 @@ import { UPDATE_LABEL, type UpdatesApi, updateBusy } from "../../lib/updates";
 
 /**
  * The Updates row of About: the phase as its label, the version under it, and the one next step
- * at right. Progress, release notes, the install question and errors open under the row.
+ * at right. Progress, release notes, the install question and errors open under the row. Download
+ * and Install each read the release feed again first (src-tauri/src/updater.rs), so they always
+ * get the newest version, even one released since the check that found an update.
  */
 export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
@@ -133,7 +135,13 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
             disabled={working}
             onClick={() => void run("check")}
           >
-            {working ? "Checking…" : "Check for updates"}
+            {phase === "downloading"
+              ? "Downloading…"
+              : phase === "installing"
+                ? "Installing…"
+                : working
+                  ? "Checking…"
+                  : "Check for updates"}
           </button>
         )
       ) : null}
@@ -169,7 +177,8 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
           <strong>Install and restart Ghost?</strong>
           <p>
             Installing stops every chat's agent and closes terminals, then restarts. Chats pick up
-            where they were, and drafts are saved first. It waits if a Git change is still running.
+            where they were, and drafts are saved first. It waits if a Git change is still running,
+            and if a newer version came out since the download, Ghost gets that one first.
           </p>
           <div>
             <button

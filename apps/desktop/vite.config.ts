@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { noticesPlugin } from "../../.github/scripts/third-party-notices.mjs";
+import { whatsNewPlugin } from "./scripts/whats-new.mjs";
 
 // The Tauri CLI sets these when it runs the dev server (beforeDevCommand) or a build
 // (beforeBuildCommand). A plain `vite build` (CI's frontend step) sees neither.
@@ -23,7 +24,8 @@ export const WEBKIT_TARGET = "safari16.4";
 export const WEBVIEW2_TARGET = "chrome130";
 
 export default defineConfig({
-  plugins: [react(), noticesPlugin("desktop")],
+  // What's new reads the changelog as the app is built (scripts/whats-new.mjs).
+  plugins: [react(), noticesPlugin("desktop"), whatsNewPlugin()],
   resolve: {
     // Mermaid's optional ELK layout needs elkjs, which is EPL-2.0 or GPL-3.0: Ghost ships a stub
     // in its place (src/lib/elkStub.ts), and the third-party notices leave elkjs out.

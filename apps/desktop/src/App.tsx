@@ -10,6 +10,7 @@ import { Sidebar } from "./components/Sidebar";
 import { StressView } from "./components/StressView";
 import { type Page as SettingsPage, SettingsScreen } from "./components/settings/SettingsScreen";
 import { Onboarding } from "./components/setup/Onboarding";
+import { WhatsNewCard } from "./components/whatsNew/WhatsNew";
 import type { AppStore } from "./lib/chat/appStore";
 import type { Transport } from "./lib/chat/transport";
 import { errorMessage } from "./lib/errors";
@@ -29,6 +30,7 @@ import { setNoticeSoundsAvailable, subscribeNoticeSounds } from "./lib/sounds";
 import { activityOf } from "./lib/stream";
 import { DEFAULT_STRESS } from "./lib/stress";
 import { updatesApi } from "./lib/updates";
+import { loadWhatsNew, markSeen, type WhatsNew } from "./lib/whatsNew";
 import type { WorkspaceStore } from "./lib/workspace";
 
 type Boot =
@@ -215,6 +217,31 @@ export function App({
     if (glass !== null) document.documentElement.dataset.glass = glass;
   }, [glass]);
 
+  // What's new: after an update the window opens on what changed since the version the person had
+  // (components/whatsNew). Undefined while it is read; the tour waits for it, and for the card.
+  const [whatsNew, setWhatsNew] = useState<WhatsNew | null | undefined>(undefined);
+  const launchType = boot.status === "ready" ? boot.info.launch.type : null;
+  useEffect(() => {
+    if (launchType === null) return;
+    if (launchType !== "normal") {
+      setWhatsNew(null);
+      return;
+    }
+    let live = true;
+    loadWhatsNew(setUp).then(
+      (found) => {
+        if (live) setWhatsNew(found);
+      },
+      (error: unknown) => {
+        console.error("Ghost: could not read what's new", error);
+        if (live) setWhatsNew(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [launchType, setUp]);
+
   // Sounds stay silent until the app info says this window may make them (Linux without
   // GStreamer's plugins may not).
   const media = boot.status === "ready" && boot.info.media;
@@ -350,7 +377,7 @@ export function App({
             workspace={workspace}
             openChatRequest={openChatRequest}
             newChatRequest={newChatRequest}
-            offersTour={info.launch.type === "normal"}
+            offersTour={info.launch.type === "normal" && whatsNew === null}
             tourRequest={tourRequest}
             tourArrive={fromSetup}
             app={chats}
@@ -409,6 +436,19 @@ export function App({
             onTour={() => {
               setTourRequest({ id: String(Date.now()) });
               setView("chats");
+            }}
+          />
+        ) : null}
+        {whatsNew && view === "chats" && !dashboardOpen ? (
+          <WhatsNewCard
+            found={whatsNew}
+            onClose={() => {
+              setWhatsNew(null);
+              restoreFocusSoon();
+              // A record that could not be saved shows the card again on the next launch.
+              markSeen().catch((error: unknown) =>
+                console.error("Ghost: could not record what's new as seen", error),
+              );
             }}
           />
         ) : null}

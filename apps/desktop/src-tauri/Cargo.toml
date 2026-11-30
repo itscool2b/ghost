@@ -105,13 +105,15 @@ windows-registry = "=0.6.1"
 # The data cleanup mode (uninstall.rs): its dialogs, attaching to a terminal, waiting for the app
 # to exit; the window caption's colours (window.rs); how much room a disk has, before the
 # larger dictation model is fetched unasked (dictation/larger.rs); and the hour on the
-# computer's clock, for work bots leave for tonight (remote.rs). Raw bindings, already in the
-# tree.
+# computer's clock, for work bots leave for tonight (remote.rs); and which program started this
+# one, to tell a start at sign-in from an update's restart (login_start.rs). Raw bindings, already
+# in the tree.
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",

@@ -44,6 +44,68 @@ pub fn in_background(args: &[String]) -> bool {
     args.iter().skip(1).any(|arg| arg == BACKGROUND_ARG)
 }
 
+/// Whether Windows' shell started this process, as it starts the entries under the `Run` key at
+/// sign-in. An update's installer starts the new version itself, with the old one's arguments,
+/// `--background` included, so a start in the background by anything but Explorer is the restart
+/// of an update the person just installed, and it opens its window. This matters most for an
+/// update installed by a version from before the restart note (updater.rs `restarted_by_update`).
+/// Not knowing reads as the shell: the window stays hidden, as it did before.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn started_by_shell() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    // SAFETY: one snapshot of the process list, walked with a properly sized entry the calls fill
+    // in, and closed before returning.
+    let processes = unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return true;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = Vec::new();
+        let mut more = Process32FirstW(snapshot, &mut entry) != 0;
+        while more {
+            let name = &entry.szExeFile;
+            let end = name
+                .iter()
+                .position(|&unit| unit == 0)
+                .unwrap_or(name.len());
+            found.push((
+                entry.th32ProcessID,
+                entry.th32ParentProcessID,
+                String::from_utf16_lossy(&name[..end]),
+            ));
+            more = Process32NextW(snapshot, &mut entry) != 0;
+        }
+        CloseHandle(snapshot);
+        found
+    };
+    parent_is_shell(&processes, std::process::id())
+}
+
+#[cfg(not(windows))]
+pub fn started_by_shell() -> bool {
+    true
+}
+
+/// Whether `pid`'s parent among `processes` (id, parent id, program) is Explorer. A parent that has
+/// gone, as an installer goes once it has started the new version, is not.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parent_is_shell(processes: &[(u32, u32, String)], pid: u32) -> bool {
+    let Some(&(_, parent, _)) = processes.iter().find(|(id, _, _)| *id == pid) else {
+        return true;
+    };
+    processes
+        .iter()
+        .find(|(id, _, _)| *id == parent)
+        .is_some_and(|(_, _, program)| program.eq_ignore_ascii_case("explorer.exe"))
+}
+
 /// Whether this copy of Ghost opens when the person signs in, for Settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct LoginStart {
@@ -602,6 +664,30 @@ mod tests {
             !in_background(&args(&["--background"])),
             "the program's own path is not an argument"
         );
+    }
+
+    #[test]
+    fn only_explorer_starts_ghost_at_sign_in() {
+        let processes = |parent: &str| {
+            vec![
+                (4, 0, "System".to_owned()),
+                (100, 4, parent.to_owned()),
+                (200, 100, "ghost.exe".to_owned()),
+            ]
+        };
+        // Windows starts the Run key's entries from Explorer.
+        assert!(parent_is_shell(&processes("explorer.exe"), 200));
+        assert!(parent_is_shell(&processes("EXPLORER.EXE"), 200));
+        // An update's installer, or anything else, is not the shell.
+        assert!(!parent_is_shell(
+            &processes("Ghost_0.17.0_x64-setup.exe"),
+            200
+        ));
+        assert!(!parent_is_shell(&processes("cmd.exe"), 200));
+        // An installer that has gone once it started the new version is not either.
+        assert!(!parent_is_shell(&[(200, 100, "ghost.exe".to_owned())], 200));
+        // This process not in the list: not knowing reads as the shell, hidden as before.
+        assert!(parent_is_shell(&processes("cmd.exe"), 999));
     }
 
     #[test]
