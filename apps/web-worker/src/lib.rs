@@ -1,8 +1,15 @@
 //! Static website responses, and the site's two counters (`count`): downloads at `/get/…` and
-//! copies that ran at `/api/count`. The remote relay is a separate Worker on the more-specific
-//! `/api/remote/*` route.
+//! copies that ran at `/api/count`. The Terms of Service and the Privacy Policy as last published
+//! (`legal`), their version at `/api/legal`, and the owner's admin page's API at `/api/admin/*`
+//! (`admin`, `stats`, glued to the platform in `web`). The remote relay is a separate Worker on
+//! the more-specific `/api/remote/*` route.
 
+pub mod admin;
 pub mod count;
+pub mod legal;
+pub mod stats;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 /// The site's address.
 pub const SITE: &str = "https://onghost.dev";
@@ -327,9 +334,38 @@ mod edge {
         {
             return counting(plan, &request, &env, COMMON).await;
         }
+        let method = request.method();
+        if !former && path == "/api/legal" {
+            return if matches!(method, Method::Get | Method::Head) {
+                crate::web::legal_version(&env, COMMON).await
+            } else {
+                plain(405, "Method not allowed\n".into(), COMMON)
+            };
+        }
+        if !former && (path == "/api/admin" || path.starts_with("/api/admin/")) {
+            return crate::web::admin(request, &env, &host, &path, COMMON).await;
+        }
         let conditional = request.headers().get("If-None-Match")?;
+        // A document the owner has edited since the site was built serves as last published.
+        if !former
+            && matches!(method, Method::Get | Method::Head)
+            && let Some(doc) = crate::legal::Doc::of_path(&path)
+        {
+            let built = crate::respond("GET", &host, &path, None, ASSETS, COMMON);
+            if let Some(response) = crate::web::legal_page(
+                &env,
+                doc,
+                &built,
+                method == Method::Head,
+                conditional.as_deref(),
+            )
+            .await?
+            {
+                return Ok(response);
+            }
+        }
         let plan = crate::respond(
-            request.method().as_ref(),
+            method.as_ref(),
             &host,
             &path,
             conditional.as_deref(),

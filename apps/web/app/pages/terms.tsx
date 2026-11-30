@@ -1,4 +1,4 @@
-import { Legal } from "../legal/Legal";
+import { Legal, LegalDate } from "../legal/Legal";
 import source from "../legal/terms.md?raw";
 import { Arrow, Page } from "../ui";
 
@@ -12,9 +12,16 @@ export const meta = () => [
 
 export default function Terms() {
   return (
-    <Page title="Terms of Service." lead="Effective November 29, 2026.">
+    <Page
+      title="Terms of Service."
+      lead={
+        <>
+          Effective <LegalDate doc="terms" />.
+        </>
+      }
+    >
       <article className="prose">
-        <Legal source={source} />
+        <Legal doc="terms" source={source} />
         <a className="text-link" href="/privacy">
           Read the Privacy Policy <Arrow />
         </a>

@@ -321,14 +321,8 @@ fn line_end(c: char) -> bool {
 fn js_space(c: char) -> bool {
     matches!(
         c,
-        '\t' | '\n'
-            | '\u{b}'
-            | '\u{c}'
-            | '\r'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}'
                 | '\u{2028}'
                 | '\u{2029}'
                 | '\u{202f}'
@@ -426,12 +420,14 @@ fn token(text: &str, at: usize, out: &mut String, plain: usize) -> Option<usize>
 // ------------------------------------------------------------------------------------- the page
 
 /// A document's prerendered page with `body` (its text as HTML) and `date` in place of what it
-/// was built with. The page marks both: the article that holds the text carries
-/// `data-legal="<name>"` as its last attribute, and the date under the title is
-/// `<span data-legal-date="<name>">`. None when a marker is missing, so the built page serves.
+/// was built with. The page marks both (`apps/web/app/pages/terms.tsx`): the `div` that holds
+/// the text carries `data-legal="<name>"` as its last attribute, and the text holds no `div` of
+/// its own; the date under the title is `<span data-legal-date="<name>">`. None when a marker is
+/// missing, so the built page serves.
 pub fn page(built: &[u8], doc: Doc, body: &str, date: &str) -> Option<Vec<u8>> {
     let text = std::str::from_utf8(built).ok()?;
-    let (text_start, text_end) = between(text, &format!(" data-legal=\"{}\">", doc.name()), "</article>")?;
+    let (text_start, text_end) =
+        between(text, &format!(" data-legal=\"{}\">", doc.name()), "</div>")?;
     let (date_start, date_end) = between(
         text,
         &format!(" data-legal-date=\"{}\">", doc.name()),
@@ -580,7 +576,11 @@ mod tests {
     fn the_built_documents_render_and_keep_their_dates() {
         for doc in Doc::ALL {
             let out = html(doc.built_in());
-            assert!(out.starts_with("<p><strong>Operator:</strong>"), "{}", doc.name());
+            assert!(
+                out.starts_with("<p><strong>Operator:</strong>"),
+                "{}",
+                doc.name()
+            );
             assert!(!out.contains("<script"));
             assert_eq!(
                 stated_date(doc.built_in()),
@@ -593,23 +593,49 @@ mod tests {
 
     #[test]
     fn days_and_versions() {
-        assert_eq!(Day::parse("2026-11-29").unwrap().human(), "November 29, 2026");
+        assert_eq!(
+            Day::parse("2026-11-29").unwrap().human(),
+            "November 29, 2026"
+        );
         assert_eq!(Day::parse("2028-02-29").unwrap().to_string(), "2028-02-29");
-        for bad in ["2026-02-29", "2026-13-01", "2026-00-10", "26-11-29", "2026-11-3", "2026-11-31", "２０２６-11-29"] {
+        for bad in [
+            "2026-02-29",
+            "2026-13-01",
+            "2026-00-10",
+            "26-11-29",
+            "2026-11-3",
+            "2026-11-31",
+            "２０２６-11-29",
+        ] {
             assert_eq!(Day::parse(bad), None, "{bad}");
         }
         let base = Version::parse("2026-11-29").unwrap();
         assert_eq!(base.nth, 1);
-        assert_eq!(Version::parse("2026-11-29-2").unwrap().to_string(), "2026-11-29-2");
-        for bad in ["2026-11-29-1", "2026-11-29-02", "2026-11-29-", "2026-11-29x", "2026-11-29-2-3"] {
+        assert_eq!(
+            Version::parse("2026-11-29-2").unwrap().to_string(),
+            "2026-11-29-2"
+        );
+        for bad in [
+            "2026-11-29-1",
+            "2026-11-29-02",
+            "2026-11-29-",
+            "2026-11-29x",
+            "2026-11-29-2-3",
+        ] {
             assert_eq!(Version::parse(bad), None, "{bad}");
         }
         assert!(Version::parse("2026-11-29-2").unwrap() > base);
         assert!(Version::parse("2026-11-30").unwrap() > Version::parse("2026-11-29-9").unwrap());
         // A later day starts its own count; the same day counts on; an earlier day is refused.
         let later = Day::parse("2026-12-05").unwrap();
-        assert_eq!(Version::next(base, later).unwrap().to_string(), "2026-12-05");
-        assert_eq!(Version::next(base, base.day).unwrap().to_string(), "2026-11-29-2");
+        assert_eq!(
+            Version::next(base, later).unwrap().to_string(),
+            "2026-12-05"
+        );
+        assert_eq!(
+            Version::next(base, base.day).unwrap().to_string(),
+            "2026-11-29-2"
+        );
         assert_eq!(Version::next(base, Day::parse("2026-11-28").unwrap()), None);
         assert_eq!(Version::built().to_string(), "2026-11-29");
     }
@@ -626,20 +652,32 @@ mod tests {
         assert!(prepare("a\u{0}b").is_err());
         assert!(prepare("Write to [mailing address].").is_err());
         assert_eq!(prepare("tabs\tstay").unwrap(), "tabs\tstay");
-        assert_eq!(stated_date("**Effective date:** December 5, 2026\nmore"), Some("December 5, 2026"));
+        assert_eq!(
+            stated_date("**Effective date:** December 5, 2026\nmore"),
+            Some("December 5, 2026")
+        );
         assert_eq!(stated_date("no date"), None);
     }
 
     #[test]
     fn a_page_takes_the_new_text_and_date_or_stays_as_built() {
-        let built = "<html><p class=\"page-lead\">Effective <span data-legal-date=\"terms\">November 29, 2026</span>.</p><article class=\"prose\" data-legal=\"terms\"><p>old</p></article><a href=\"/privacy\">x</a></html>";
-        let out = page(built.as_bytes(), Doc::Terms, "<p>new</p>", "December 5, 2026").unwrap();
+        let built = "<html><p class=\"page-lead\">Effective <span data-legal-date=\"terms\">November 29, 2026</span>.</p><article class=\"prose\"><div class=\"legal-body\" data-legal=\"terms\"><p>old</p></div><a href=\"/privacy\">x</a></article></html>";
+        let out = page(
+            built.as_bytes(),
+            Doc::Terms,
+            "<p>new</p>",
+            "December 5, 2026",
+        )
+        .unwrap();
         assert_eq!(
             String::from_utf8(out).unwrap(),
-            "<html><p class=\"page-lead\">Effective <span data-legal-date=\"terms\">December 5, 2026</span>.</p><article class=\"prose\" data-legal=\"terms\"><p>new</p></article><a href=\"/privacy\">x</a></html>"
+            "<html><p class=\"page-lead\">Effective <span data-legal-date=\"terms\">December 5, 2026</span>.</p><article class=\"prose\"><div class=\"legal-body\" data-legal=\"terms\"><p>new</p></div><a href=\"/privacy\">x</a></article></html>"
         );
         // The other document's markers, or none at all: the built page serves.
-        assert_eq!(page(built.as_bytes(), Doc::Privacy, "<p>new</p>", "x"), None);
+        assert_eq!(
+            page(built.as_bytes(), Doc::Privacy, "<p>new</p>", "x"),
+            None
+        );
         assert_eq!(page(b"<html></html>", Doc::Terms, "<p>new</p>", "x"), None);
         // A marker twice is not a page this knows.
         let twice = format!("{built}{built}");

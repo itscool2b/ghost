@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "worker:build": "pnpm --filter @ghost/web build && worker-build --release",
-    "worker:test": "node --test tests/runtime.test.mjs",
+    "worker:test": "node --test tests/runtime.test.mjs tests/admin.test.mjs",
     "worker:check": "wrangler deploy --dry-run --env preview --outdir ../../target/web-worker-dry-run"
   },
   "devDependencies": {

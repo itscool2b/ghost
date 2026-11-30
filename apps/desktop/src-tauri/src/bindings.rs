@@ -301,6 +301,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             crate::remote::remote_set_keep_awake,
             crate::login_start::login_start_status,
             crate::login_start::login_start_set,
+            crate::legal_check::legal_published,
+            crate::legal_check::legal_refresh,
             crate::remote::remote_pair,
             crate::remote::remote_cancel_pairing,
             crate::remote::remote_remove_device,

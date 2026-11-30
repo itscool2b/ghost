@@ -556,6 +556,13 @@ export const commands = {
 	loginStartStatus: () => __TAURI_INVOKE<LoginStart>("login_start_status"),
 	/**  Opens this copy of Ghost at sign-in, in the background, or stops. */
 	loginStartSet: (on: boolean) => typedError<LoginStart, AppError>(__TAURI_INVOKE("login_start_set", { on })),
+	/**  The documents' version as the site last said this launch, without asking it again. */
+	legalPublished: () => __TAURI_INVOKE<PublishedLegal | null>("legal_published"),
+	/**
+	 *  Asks the site for the documents' version now: setup's first page, so a new person accepts
+	 *  the documents the site shows.
+	 */
+	legalRefresh: () => __TAURI_INVOKE<PublishedLegal | null>("legal_refresh"),
 	/**  Opens a pairing link, good once and for ten minutes. It replaces the link before it. */
 	remotePair: () => typedError<RemotePairing, AppError>(__TAURI_INVOKE("remote_pair")),
 	remoteCancelPairing: () => typedError<RemoteStatus, AppError>(__TAURI_INVOKE("remote_cancel_pairing")),
@@ -3964,6 +3971,14 @@ export type ProposeProjectMemory = {
 	reason: string,
 	chat_id: string | null,
 	idempotency_key: string,
+};
+
+/**  The documents' version as the site publishes it, and the day it takes effect as people read it. */
+export type PublishedLegal = {
+	/**  The effective date, `YYYY-MM-DD`, then `-2`, `-3` for a later version the same day. */
+	version: string,
+	/**  "December 5, 2026". */
+	date: string,
 };
 
 export type PullRequestInput = {

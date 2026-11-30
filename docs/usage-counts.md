@@ -35,7 +35,10 @@ with `day` (US Eastern, `YYYY-MM-DD`), `event` (`download`, `ran`, `installed`),
 
 ## Reading the numbers
 
-Cloudflare dashboard, Storage and databases, D1, `o7-counts`, Console; or any chat with the
+The admin page, onghost.dev/admin ([admin.md](admin.md)), shows them to the signed-in owner, a day
+at a time over 7, 30 or 90 days, with the breakdowns by system and version, beside the site's own
+traffic and GitHub's numbers. Nobody else can read them through the site. They can also be read in
+the Cloudflare dashboard, Storage and databases, D1, `o7-counts`, Console; or from any chat with the
 Cloudflare API tools (`POST /accounts/<account>/d1/database/<id>/query`).
 
 ```sql

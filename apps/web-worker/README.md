@@ -2,10 +2,20 @@
 
 This Worker serves the existing `apps/web/build/client` prerender output through a normal Workers
 code deployment. React rendering and `scripts/headers.mjs` remain build-time tooling; routing,
-response policies and body selection run in Rust. It has no Assets binding, object bucket, secret,
-outbound subrequest or runtime filesystem access. Its one binding is `COUNTS`, the D1 database of the
-site's anonymous download and daily-use counters (`src/count.rs`, `schema.sql`,
-[docs/usage-counts.md](../../docs/usage-counts.md)).
+response policies and body selection run in Rust. It has no Assets binding, object bucket or
+runtime filesystem access. Its bindings:
+
+- `COUNTS`, the D1 database of the site's anonymous download and daily-use counters
+  (`src/count.rs`, `schema.sql`, [docs/usage-counts.md](../../docs/usage-counts.md)).
+- `SITE`, the site's own D1 database (`site.sql`): the Terms of Service and the Privacy Policy as the
+  owner publishes them from the admin page, which `/terms`, `/privacy` and `/api/legal` serve
+  (`src/legal.rs`), and the admin page's passkeys, challenges, sessions and settings
+  (`src/admin.rs`, `src/web.rs`, [docs/admin.md](../../docs/admin.md)). Production uses `ghost-site`,
+  the preview `ghost-site-preview`; apply `site.sql` to a new one before deploying to it.
+- One secret, `ADMIN_SETUP`: the SHA-256 of the admin page's setup code and when it stops working.
+
+Its only outbound requests are the signed-in owner's numbers (`src/stats.rs`): GitHub's public API,
+and Cloudflare's GraphQL analytics with the read-only token the owner gives the admin page.
 
 The existing assets-only configuration remains an alternative. Do not deploy both configurations
 to the same website route. This code path does not call the denied Static Assets upload endpoint,

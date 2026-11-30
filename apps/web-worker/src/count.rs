@@ -1,10 +1,11 @@
 //! The site's two counters: downloads, and copies of Ghost that ran on a day.
 //!
 //! Who may do what, and how it is checked:
-//! - Anyone may add one to a count; nobody can read one through the site. The totals are read in
-//!   Cloudflare (`docs/usage-counts.md`). A count can be inflated by someone set on it, and that is
-//!   all it can be: the only write is one fixed statement adding one to a row whose every column
-//!   comes from a short fixed list or a checked version number.
+//! - Anyone may add one to a count; only the signed-in owner can read them through the site, on
+//!   the admin page (`stats.rs`, `docs/admin.md`), and in Cloudflare (`docs/usage-counts.md`). A
+//!   count can be inflated by someone set on it, and that is all it can be: the only write is one
+//!   fixed statement adding one to a row whose every column comes from a short fixed list or a
+//!   checked version number.
 //! - Nothing that identifies a person or a computer is stored or sent: no address, no identifier,
 //!   no cookie, no user agent. A row is a day, an event, a platform, a version and a number.
 //! - A download is always sent on to its file on GitHub, whether or not counting worked, and only
@@ -208,7 +209,7 @@ fn eastern_offset(unix: i64) -> i64 {
 }
 
 /// Days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
-fn civil(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -221,7 +222,7 @@ fn civil(days: i64) -> (i64, i64, i64) {
     (year, month, day)
 }
 
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
     let yoe = year.rem_euclid(400);

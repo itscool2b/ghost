@@ -299,9 +299,12 @@ is set in ink and the rest of the line follows it as the body.
 
 ## Terms and Privacy
 
-BASH.AI LLC publishes Ghost's Terms of Service and Privacy Policy (owner, 25 November 2026). Their
-text is `apps/web/app/legal/terms.md` and `privacy.md`, shown at onghost.dev/terms and /privacy;
-change them only with the owner's approved wording. In the app, `apps/desktop/src/lib/legal.ts`
+BASH.AI LLC publishes Ghost's Terms of Service and Privacy Policy (owner, 25 November 2026). Since
+30 November 2026 the owner edits and publishes both on the site's admin page, onghost.dev/admin
+([admin.md](admin.md)), without a pull request: a material change takes a new version there, which
+installed copies read from `/api/legal` and ask their person to accept. The site was built with
+`apps/web/app/legal/terms.md` and `privacy.md`, shown at onghost.dev/terms and /privacy until the
+owner's first publish; change them only with the owner's approved wording. In the app, `apps/desktop/src/lib/legal.ts`
 holds their version (`LEGAL_VERSION`: the effective date, with a number after it when a second
 version takes effect the same day). Setup's Welcome page says that continuing accepts
 them, and a copy that has not accepted the current version shows one notice with both links until

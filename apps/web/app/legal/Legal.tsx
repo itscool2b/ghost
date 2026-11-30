@@ -1,70 +1,35 @@
-import { Fragment, type ReactNode } from "react";
+import { escapeHtml, legalDate, legalHtml } from "./render";
+import legalVersion from "./version.json";
+
+/** Which document a page shows: its name in the page's markers and the site's addresses. */
+export type LegalDoc = "terms" | "privacy";
 
 /**
- * The Terms of Service and the Privacy Policy, kept as Markdown beside this file so the text the
- * operator approved is the text the site shows (owner, 25 November 2026). Only what those texts
- * use is read: `##` and `###` headings, paragraphs, `-` lists, `**bold**`, `` `code` ``,
- * `[text](url)` links and a line break where a line ends in two spaces. Everything renders on the
- * server, so the pages read whole without JavaScript.
+ * A document's text, as HTML that hydration leaves as it is (render.ts). The site's Worker finds it
+ * by `data-legal`, which stays the last attribute on its `div`, and puts the owner's newest
+ * published text in its place (apps/web-worker/src/legal.rs).
  */
-export function Legal({ source }: { readonly source: string }) {
-  const blocks = source
-    .replace(/\r\n/g, "\n")
-    .trim()
-    .split(/\n{2,}/);
-  return <>{blocks.map((block, index) => renderBlock(block, index))}</>;
-}
-
-function renderBlock(block: string, key: number): ReactNode {
-  if (block.startsWith("### ")) return <h3 key={key}>{inline(block.slice(4))}</h3>;
-  if (block.startsWith("## ")) return <h2 key={key}>{inline(block.slice(3))}</h2>;
-  const lines = block.split("\n");
-  if (lines.every((line) => line.startsWith("- "))) {
-    return (
-      <ul key={key}>
-        {lines.map((line, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed text, read in order
-          <li key={index}>{inline(line.slice(2))}</li>
-        ))}
-      </ul>
-    );
-  }
+export function Legal({ doc, source }: { readonly doc: LegalDoc; readonly source: string }) {
   return (
-    <p key={key}>
-      {lines.map((line, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed text, read in order
-        <Fragment key={index}>
-          {inline(line.replace(/ {2}$/, ""))}
-          {line.endsWith("  ") && index < lines.length - 1 ? <br /> : null}
-          {!line.endsWith("  ") && index < lines.length - 1 ? " " : null}
-        </Fragment>
-      ))}
-    </p>
+    <div
+      className="legal-body"
+      data-legal={doc}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: render.ts escapes every character it is given.
+      dangerouslySetInnerHTML={{ __html: legalHtml(source) }}
+      suppressHydrationWarning
+    />
   );
 }
 
-const TOKEN = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
-
-/** Bold, code and links inside one line. */
-function inline(text: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const match of text.matchAll(TOKEN)) {
-    const at = match.index ?? 0;
-    if (at > last) out.push(text.slice(last, at));
-    const [, bold, code, label, href] = match;
-    if (bold !== undefined) out.push(<strong key={at}>{inline(bold)}</strong>);
-    else if (code !== undefined) out.push(<code key={at}>{code}</code>);
-    else if (label !== undefined && href !== undefined) {
-      const external = /^https?:/.test(href) && !href.startsWith("https://onghost.dev");
-      out.push(
-        <a key={at} href={href} {...(external ? { rel: "noreferrer" } : {})}>
-          {label}
-        </a>,
-      );
-    }
-    last = at + match[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
+/** The day the documents take effect, as the line under a page's title says it. The Worker puts
+ * a newer day in its place the same way. */
+export function LegalDate({ doc }: { readonly doc: LegalDoc }) {
+  return (
+    <span
+      data-legal-date={doc}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: a date the site writes itself, escaped.
+      dangerouslySetInnerHTML={{ __html: escapeHtml(legalDate(legalVersion.version)) }}
+      suppressHydrationWarning
+    />
+  );
 }
