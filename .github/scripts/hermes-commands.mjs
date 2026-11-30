@@ -133,7 +133,7 @@ function mentions(text, words) {
   return missing.length ? `the help no longer names ${missing.join(", ")}` : null;
 }
 
-function run(hermes, args, { cwd, timeout = 180_000 } = {}) {
+function run(hermes, args, { cwd, timeout = 180_000, input } = {}) {
   const started = Date.now();
   const result = spawnSync(hermes, args, {
     cwd,
@@ -142,7 +142,8 @@ function run(hermes, args, { cwd, timeout = 180_000 } = {}) {
     shell: process.platform === "win32",
     maxBuffer: 32 * 1024 * 1024,
     env: { ...process.env, NO_COLOR: "1", TERM: "dumb" },
-    stdio: ["ignore", "pipe", "pipe"],
+    // A command that asks a question gets its answer here; the rest get no input at all.
+    ...(input === undefined ? { stdio: ["ignore", "pipe", "pipe"] } : { input }),
   });
   return {
     exit: result.status,
@@ -174,7 +175,7 @@ function main(argv) {
 
   /** Runs one command and records the check. `judge` returns `{ problem, facts }`. */
   const check = (id, kind, use, args, judge, options = {}) => {
-    const result = run(hermes, args, { cwd: options.cwd ?? folder, timeout: options.timeout });
+    const result = run(hermes, args, { cwd: options.cwd ?? folder, timeout: options.timeout, input: options.input });
     writeFileSync(join(out, `${id}.txt`), `$ hermes ${args.join(" ")}\nexit ${result.exit}${result.signal ? ` (${result.signal})` : ""} in ${result.ms} ms\n\n--- stdout\n${result.stdout}\n--- stderr\n${result.stderr}\n`);
     let verdict;
     if (result.error && result.exit === null) verdict = { problem: `it did not run: ${result.error}` };
@@ -263,7 +264,12 @@ function main(argv) {
     "planned",
     "Connect Hermes",
     ["mcp", "add", SERVER, "--command", process.execPath, "--args", self, "--mcp-stub"],
-    (r) => ({ problem: exited(r), facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""] }),
+    (r) => ({
+      problem: exited(r) ?? (/cancelled/i.test(r.stdout) ? "it asked a question and cancelled" : null),
+      facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+    }),
+    // Hermes 0.23 connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
+    { input: "y\n" },
   );
   check("config-get-mcp", "planned", "reading Hermes' servers without parsing its YAML", ["config", "get", "mcp_servers", "--json"], (r) => {
     const problem = exited(r);

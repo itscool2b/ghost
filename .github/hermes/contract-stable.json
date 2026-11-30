@@ -1,6 +1,6 @@
 {
   "agent": "hermes-agent",
-  "recordedWith": "0.22.5",
+  "recordedWith": "0.23.5",
   "facts": [
     "capability: loadSession",
     "capability: promptCapabilities.image",
@@ -24,15 +24,31 @@
     "mode: accept_edits",
     "mode: default",
     "mode: dont_ask",
+    "option edit_approval_policy: ask",
+    "option edit_approval_policy: session",
+    "option edit_approval_policy: workspace_session",
+    "option reasoning_effort: high",
+    "option reasoning_effort: low",
+    "option reasoning_effort: max",
+    "option reasoning_effort: medium",
+    "option reasoning_effort: minimal",
+    "option reasoning_effort: none",
+    "option reasoning_effort: ultra",
+    "option reasoning_effort: xhigh",
+    "option: edit_approval_policy (mode, select)",
+    "option: model (model, select)",
+    "option: reasoning_effort (thought_level, select)",
     "protocol: 1",
     "session/new reply: _meta.hermes.sessionProvenance",
+    "session/new reply: configOptions",
     "session/new reply: models",
     "session/new reply: modes",
     "session/new reply: sessionId",
     "session/resume reply: _meta.hermes.sessionProvenance",
+    "session/resume reply: configOptions",
     "session/resume reply: models",
     "session/resume reply: modes",
-    "sign-in: hermes-setup (terminal)",
-    "sign-in: nous (agent)"
+    "sign-in: custom (agent)",
+    "sign-in: hermes-setup (terminal)"
   ]
 }
