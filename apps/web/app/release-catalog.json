@@ -3,64 +3,64 @@
     "channel": "stable",
     "signed": true,
     "publisher_signed": false,
-    "version": "0.16.1",
-    "pub_date": "2026-11-30T00:53:05-05:00",
-    "notes": "Ghost now finds Hermes' real settings folder on Windows, and follows the Hermes profile you chose.\nHermes can use Ghost after one command.\nHermes shows its version and updates from Ghost, and its plugin actions work.\nFull auto and Auto-edit work again with new versions of Hermes.",
-    "checksums_url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/SHA256SUMS",
+    "version": "0.17.0",
+    "pub_date": "2026-11-30T12:40:07-05:00",
+    "notes": "New versions of the Terms of Service and Privacy Policy reach you without an app update.\nUpdating takes one step, and Ghost tells you what is new.",
+    "checksums_url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/SHA256SUMS",
     "downloads": [
       {
         "kind": "macos_universal_dmg",
         "label": "macOS · Apple silicon and Intel",
         "requirements": "macOS 13.3 or newer",
-        "file": "Ghost_0.16.1_universal.dmg",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost_0.16.1_universal.dmg",
-        "sha256": "35b1481d54876ca8d2167640aa9b671c7c80c456e6018c297abf2ff49410462f",
-        "bytes": 236869133
+        "file": "Ghost_0.17.0_universal.dmg",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost_0.17.0_universal.dmg",
+        "sha256": "8d51bf0dc93f974a9a9cb7b957174c3b7021e8e59b3d7c4b2d3774c0cc8dc8b7",
+        "bytes": 237050084
       },
       {
         "kind": "windows_x64_nsis",
         "label": "Windows · x64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.16.1_x64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost_0.16.1_x64-setup.exe",
-        "sha256": "e7eea54d69b4bbd10c26deb11c63790739f5b36299e9979953385487c25ff2a8",
-        "bytes": 192481231
+        "file": "Ghost_0.17.0_x64-setup.exe",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost_0.17.0_x64-setup.exe",
+        "sha256": "955e89a17c9cf0eefba77ef6359ecfea8249cd574afbbd39dc2741328aadf8ad",
+        "bytes": 192513575
       },
       {
         "kind": "windows_arm64_nsis",
         "label": "Windows · ARM64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.16.1_arm64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost_0.16.1_arm64-setup.exe",
-        "sha256": "aa42e71e39c77230a7edb994c00287c5e082c02df598c424d56d9a340e3a4585",
-        "bytes": 189738807
+        "file": "Ghost_0.17.0_arm64-setup.exe",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost_0.17.0_arm64-setup.exe",
+        "sha256": "8d880ff08885d1cf5444c1cd660f79db42a3867da37348f2c67a3697a3c09810",
+        "bytes": 189709319
       },
       {
         "kind": "linux_x64_appimage",
         "label": "Linux · AppImage",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.16.1_amd64.AppImage",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost_0.16.1_amd64.AppImage",
-        "sha256": "5fd9bc3bf1e1f8bcc9848acac8f8c51c9c35039b2b0d27aa1d56bd84c415d19a",
-        "bytes": 289131000
+        "file": "Ghost_0.17.0_amd64.AppImage",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost_0.17.0_amd64.AppImage",
+        "sha256": "8845b2f344742eb4239c857c219087dc512882c6edd34a8cd70eaf99312d2602",
+        "bytes": 289331704
       },
       {
         "kind": "linux_x64_deb",
         "label": "Linux · Debian and Ubuntu",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.16.1_amd64.deb",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost_0.16.1_amd64.deb",
-        "sha256": "34f7db19eda70ef92a6fe873a80319ea316d94286d09c32f67fd35a413d47a68",
-        "bytes": 207678550
+        "file": "Ghost_0.17.0_amd64.deb",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost_0.17.0_amd64.deb",
+        "sha256": "ac45ccf1711d5d559ea0ac92f4d963353a053210b64040745456f2568ab5af1a",
+        "bytes": 207867190
       },
       {
         "kind": "linux_x64_rpm",
         "label": "Linux · Fedora and other RPM systems",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost-0.16.1-1.x86_64.rpm",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.16.1/Ghost-0.16.1-1.x86_64.rpm",
-        "sha256": "5969cd90c20fe8c01c0b8caac9f427d5f7e593a60a9be322e750d86780a9d5a6",
-        "bytes": 207684725
+        "file": "Ghost-0.17.0-1.x86_64.rpm",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.17.0/Ghost-0.17.0-1.x86_64.rpm",
+        "sha256": "b81ae0e76f97d35af59a9714ae6b11215f82c0a2c7fca14f4d53de1c3e8bcf64",
+        "bytes": 207878377
       }
     ]
   }
