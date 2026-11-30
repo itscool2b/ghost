@@ -217,15 +217,17 @@ jobs:
         run: pnpm --filter @ghost/desktop exec node scripts/check-terminal-panel.mjs
 
       # Fourteen checks in two engines took 16 minutes on GitHub's Macs by November 2026, past one
-      # step's 15: the suite runs in two parts.
-      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats and Canvas
+      # step's 15: the suite runs in two parts. By 30 November the second part alone ran past 15
+      # (the Game pane takes four and a half), so the split moved to nine and seven, about 10 and
+      # 12 minutes, with 20 for a slow runner.
+      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats, Canvas, the browser and the Device pane
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 1
 
-      - name: Check the browser, the Device and Game panes, opening, the tour, plans and reading aloud
+      - name: Check the Game pane, web games, opening, the tour, plans and reading aloud
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 2
 
       - name: Check Delete all Ghost data

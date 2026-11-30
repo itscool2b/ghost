@@ -3,7 +3,7 @@
  * Dashboard, typing while a turn streams, agent update notices, terminal chats, Canvas, the
  * browser beside the chat, the sidebar while the app opens, the tour, the plan card, reading aloud and the larger dictation model) against one owned Vite
  * server, as CI's lint job does. Each check covers both browser engines itself. `--part 1` runs
- * the first seven and `--part 2` the rest, so each of CI's two steps fits its 15 minutes.
+ * the first nine and `--part 2` the rest, so each of CI's two steps fits its 20 minutes.
  * Usage: node scripts/check-fixture-suite.mjs [--server URL] [--part 1|2]
  */
 import { spawn } from "node:child_process";
@@ -67,7 +67,7 @@ try {
     "check-dictation-larger.mjs",
   ];
   const part =
-    values.part === "1" ? scripts.slice(0, 7) : values.part === "2" ? scripts.slice(7) : scripts;
+    values.part === "1" ? scripts.slice(0, 9) : values.part === "2" ? scripts.slice(9) : scripts;
   for (const script of part) {
     await new Promise((complete, reject) => {
       const check = spawn(process.execPath, [resolve(app, "scripts", script)], {
