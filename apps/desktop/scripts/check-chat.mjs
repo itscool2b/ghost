@@ -720,8 +720,18 @@ async function fileLinks(page, theme) {
   await openWork(page);
   // Each step opens: its group, then the call itself. The edited step is in the last turn, at the
   // end, where the virtual list renders it, and a group renders its calls a moment after it
-  // opens, so keep the end in view and open what shows until the step's location does.
+  // opens, so keep the end in view and open what shows until the step's location is drawn. Then
+  // stop opening and bring it to the middle: whatever opened after it grows the transcript, and
+  // Chromium's scroll anchoring holds the view at the end, which carried the step out of the rows
+  // the virtual list keeps (WebKit has no scroll anchoring, so only Chromium failed).
   await page.waitForFunction(() => {
+    const target = [...document.querySelectorAll('[data-testid="tool-locations"] button')].find(
+      (button) => button.textContent === "src/styles.css:4",
+    );
+    if (target && target.getClientRects().length > 0) {
+      target.scrollIntoView({ block: "center" });
+      return true;
+    }
     const transcript = document.querySelector('[data-testid="transcript"]');
     if (transcript) transcript.scrollTop = transcript.scrollHeight;
     for (const group of document.querySelectorAll(
@@ -730,14 +740,18 @@ async function fileLinks(page, theme) {
       group.click();
     for (const summary of document.querySelectorAll(".chat-tool-head"))
       if (summary.parentElement && !summary.parentElement.open) summary.click();
-    return [...document.querySelectorAll('[data-testid="tool-locations"] button')].some(
-      (button) => button.textContent === "src/styles.css:4",
-    );
+    return false;
   });
   const location = page
     .getByTestId("tool-locations")
     .getByRole("button", { name: "src/styles.css:4", exact: true });
-  await location.waitFor();
+  try {
+    await location.waitFor({ timeout: 10000 });
+  } catch (failure) {
+    const engine = page.context().browser()?.browserType().name() ?? "browser";
+    await page.screenshot({ path: resolve(out, `${engine}-file-links-failure-${theme}.png`) });
+    throw failure;
+  }
   await location.click();
   // The step's own diff opens the file too, without a line: its numbers are the excerpt's.
   await page.getByRole("button", { name: "Open src/styles.css in Cursor", exact: true }).click();
