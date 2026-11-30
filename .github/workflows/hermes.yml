@@ -1,0 +1,244 @@
+# The Hermes watch (docs/hermes.md). Hermes ships a build nearly every day, so every day this
+# installs the newest one on GitHub's machines and runs Ghost against it: the commands Ghost issues,
+# what Hermes advertises over ACP against the committed contract, the free probe and the smoke
+# scenarios, the last with a scripted model that costs nothing and needs no key. When Hermes
+# drifts, the run goes red and one issue says what changed.
+#
+# Three jobs, split on purpose:
+#   tool    builds ghost-cli. It holds the build cache and runs nothing from Hermes.
+#   watch   runs Hermes, inside a container. Hermes' installer and Hermes are upstream code, and
+#           code that runs on a runner itself can write that branch's build caches, which release
+#           builds restore. The container sees the repository (read-only), ghost-cli and one
+#           evidence folder; the job has no secret and no right to write anything.
+#   report  writes the issue. It runs nothing from Hermes and treats the watch's results as text.
+#
+# Linux only: GitHub's macOS and Windows machines have no such container.
+name: Hermes watch
+
+on:
+  schedule:
+    # Canary builds land between 07:00 and 08:00 UTC.
+    - cron: "30 8 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Which Hermes to install
+        type: choice
+        options:
+          - both
+          - stable
+          - main
+        default: both
+      report:
+        description: Open or update the issue when something drifted
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  RUST_BACKTRACE: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      channels: ${{ steps.plan.outputs.channels }}
+      report: ${{ steps.plan.outputs.report }}
+    steps:
+      - name: Decide what runs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CHANNEL: ${{ inputs.channel }}
+          REPORT: ${{ inputs.report }}
+        run: |
+          # The daily run: both channels, and the issue.
+          channel=both
+          report=true
+          if [ "$EVENT" = workflow_dispatch ]; then
+            channel=${CHANNEL:-both}
+            report=${REPORT:-true}
+          fi
+          case $channel in
+          both) channels='["stable","main"]' ;;
+          stable | main) channels="[\"$channel\"]" ;;
+          *)
+            echo "::error::unknown channel \"$channel\""
+            exit 1
+            ;;
+          esac
+          {
+            echo "channels=$channels"
+            echo "report=$report"
+          } >>"$GITHUB_OUTPUT"
+          echo "Channels: $channels, report: $report"
+
+  tool:
+    name: build ghost-cli
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the watch's scripts
+        run: |
+          node --test .github/scripts/fake-model.test.mjs .github/scripts/acp-contract.test.mjs \n            .github/scripts/hermes-commands.test.mjs .github/scripts/hermes-report.test.mjs
+          shellcheck -x .github/scripts/hermes-watch.sh
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev libxdo-dev
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Its own cache, written only here: the job that runs Hermes has none.
+          shared-key: hermes-watch
+          cache-on-failure: true
+      - name: Build ghost-cli
+        run: cargo build --locked -p ghost-cli --bin ghost-cli
+      - name: Keep ghost-cli for the watch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermes-tool
+          path: target/debug/ghost-cli
+          if-no-files-found: error
+          retention-days: 3
+
+  watch:
+    name: watch (${{ matrix.channel }})
+    needs: [plan, tool]
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(needs.plan.outputs.channels) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      # node:24-bookworm, by digest: a tag can be moved.
+      IMAGE: node@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch ghost-cli
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hermes-tool
+          path: ${{ runner.temp }}/ghost-tool
+      - name: Run Hermes in a container
+        id: run
+        timeout-minutes: 45
+        run: |
+          evidence="$RUNNER_TEMP/hermes-watch"
+          mkdir -p "$evidence"
+          chmod +x "$RUNNER_TEMP/ghost-tool/ghost-cli"
+          # No runner environment, no Docker socket, no host network: only these three mounts.
+          docker run --rm --init --pids-limit 4096 \
+            --env CHANNEL --env HOST_UID="$(id -u)" \
+            --volume "$GITHUB_WORKSPACE:/work:ro" \
+            --volume "$RUNNER_TEMP/ghost-tool:/tool:ro" \
+            --volume "$evidence:/evidence" \
+            "$IMAGE" bash /work/.github/scripts/hermes-watch.sh
+      - name: Say what drifted
+        id: collect
+        if: ${{ !cancelled() }}
+        env:
+          RAN: ${{ steps.run.outcome }}
+        run: |
+          evidence="$RUNNER_TEMP/hermes-watch"
+          # What the container left is data, never followed: no link in it may point at this runner.
+          find "$evidence" -type l -delete
+          outcomes="watch=$RAN"
+          if [ -f "$evidence/outcomes.txt" ]; then outcomes="$outcomes,$(head -c 400 "$evidence/outcomes.txt" | tr -cd 'a-z=,-')"; fi
+          status=0
+          node .github/scripts/hermes-report.mjs collect --evidence "$evidence" --os linux --channel "$CHANNEL" --outcomes "$outcomes" || status=$?
+          {
+            echo '~~~~'
+            head -c 20000 "$evidence/result.md" | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+            echo '~~~~'
+          } >>"$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/hermes-result"
+          cp "$evidence/result.json" "$evidence/result.md" "$RUNNER_TEMP/hermes-result/"
+          exit "$status"
+      - name: Keep the result for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermes-result-${{ matrix.channel }}
+          path: ${{ runner.temp }}/hermes-result
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermes-evidence-${{ matrix.channel }}
+          path: ${{ runner.temp }}/hermes-watch
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: report
+    needs: [plan, watch]
+    if: ${{ always() && needs.plan.outputs.report == 'true' && needs.watch.result == 'failure' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch every result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hermes-result-*
+          path: ${{ runner.temp }}/results
+      - name: Write the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          out="$RUNNER_TEMP/issue"
+          find "$RUNNER_TEMP/results" -type l -delete
+          node .github/scripts/hermes-report.mjs issue --results "$RUNNER_TEMP/results" --out "$out" --run "$RUN_URL"
+          if [ "$(cat "$out/state.txt")" != drift ]; then
+            echo "Nothing drifted: the watch failed for another reason. Read its log."
+            exit 0
+          fi
+          fingerprint=$(cat "$out/fingerprint.txt")
+          gh label create hermes-watch --description "Hermes changed under Ghost (the daily watch)" --color 6e7781 --force
+          number=$(gh issue list --label hermes-watch --state open --author "app/github-actions" --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh issue create --title "$(cat "$out/title.txt")" --body-file "$out/body.md" --label hermes-watch
+          elif gh issue view "$number" --json body,comments --jq '[.body, (.comments[].body)] | join("\n")' | grep -q "hermes-watch:$fingerprint"; then
+            echo "Issue #$number already says this."
+          else
+            gh issue comment "$number" --body-file "$out/body.md"
+          fi

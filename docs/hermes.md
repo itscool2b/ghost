@@ -1,0 +1,82 @@
+# Hermes
+
+Hermes Agent (Nous Research) is unlike the other agents Ghost runs. It is a standing personal agent with a home of its own (`~/.hermes`, and named profiles under `~/.hermes/profiles/<name>`), its own accounts and keys, memory, skills, plugins, scheduled jobs, and a gateway daemon that owns every session and reaches the person on Telegram, Discord and the rest. A Hermes chat in Ghost is that same Hermes pointed at a folder: Ghost starts `hermes acp`, which is a viewer of the person's gateway, so the chat uses their profile, their logins, their memory and skills, and lands in their Hermes history.
+
+Hermes also ships a build nearly every day and a stable release every few days. This page says how Ghost stays working across that without anyone chasing it.
+
+## Five rules
+
+1. **Touch Hermes only through standards it cannot casually break.** ACP going in (the same server Zed, VS Code and JetBrains start), MCP coming out. Nothing else is on the path of a chat.
+2. **Ask Hermes, never know Hermes.** What Ghost needs is read from what the running Hermes advertises, or from a command where Hermes reads its own files. Ghost detects features, never versions.
+3. **Flip the direction.** What is built around Hermes lives on Ghost's side of the line: Hermes drives Ghost through Ghost's own tools (`docs/remote-sessions.md`), a contract Ghost owns.
+4. **A robot meets every Hermes build before a person does.** The watch below.
+5. **Every Hermes extra fails soft.** A command Hermes changed hides its one feature with one line. It never breaks a chat.
+
+Three things were considered and turned down, and should stay turned down unless something here changes:
+
+- **Hermes' own gateway protocol** (`hermes gateway attach`, `hermes-gateway-v1`), which its docs suggest for desktop hosts. It offers every feature, but it is private to Hermes and its own docs list breaks with no grace path.
+- **A Ghost plugin written against Hermes' Python plugin API.** A second codebase against an API that moves. MCP and a skill reach as far with no code inside Hermes.
+- **A pinned, bundled or separately homed Hermes.** It would fork the person's own Hermes, and a second home starts a second gateway (`docs/design/m1a.md`).
+
+## The watch
+
+`.github/workflows/hermes.yml` runs every day at 08:30 UTC, after Hermes' canary builds land, and by hand (`gh workflow run hermes.yml`, with `channel`). It runs on Linux against both channels, `stable` (the newest release) and `main` (the newest build). It costs no model spend and holds no secret.
+
+For each channel it installs that Hermes with Hermes' own installer, points it at a scripted model, and checks four things (`.github/scripts/hermes-watch.sh`):
+
+| Check | Script | What drift looks like |
+|---|---|---|
+| The commands Ghost runs outside a chat | `.github/scripts/hermes-commands.mjs` | `hermes plugins list --json` stops printing JSON, a session export loses a field |
+| What Hermes advertises over ACP | `.github/scripts/acp-contract.mjs` against `.github/hermes/contract-<channel>.json` | a mode, a capability, a sign-in method or a slash command went or came |
+| The free probe, through Ghost's own driver | `ghost-cli probe hermes` | a mode change no longer reaches Hermes, a stop leaves a process |
+| The smoke scenarios, on the scripted model | `ghost-cli smoke hermes --scenario all --spend` | no permission card, an interrupt that does not cancel, a resume that loses the chat |
+
+The scripted model (`.github/scripts/fake-model.mjs`) is an OpenAI-compatible endpoint that answers the smoke prompts from a table: it replies `ok`, calls the agent's own file-writing tool (read from the request, never assumed), counts slowly enough to interrupt, and so on. It also logs every request, which shows what Hermes really sends a custom endpoint. `--spend` is passed because the smoke command refuses to send prompts without it; nothing is spent.
+
+The command check sorts each command into `used` (Ghost runs it today: a miss fails the run), `planned` (Ghost is about to rely on it: a miss is reported) and `info`.
+
+### Three jobs, on purpose
+
+- **tool** builds `ghost-cli`. It holds the build cache and runs nothing from Hermes.
+- **watch** runs Hermes, inside a container. Hermes' installer and Hermes are upstream code, and code that runs on a runner itself can write that branch's build caches, which release builds restore. The container sees the repository (read-only), `ghost-cli` and one evidence folder, and nothing of the runner; the job has no secret and no right to write anything. What the container leaves is read as data, and links in it are removed before anything is kept.
+- **report** writes the issue. It runs nothing from Hermes, and treats what the watch found as untrusted text: only ever inside a code block, cut to a limit, with a title that keeps version characters only.
+
+The watch is Linux only for that reason: GitHub's macOS and Windows machines offer no such container, so Hermes' behaviour that is particular to those systems (its gateway's start on Windows, for one) is not watched.
+
+### When the watch goes red
+
+One issue labelled `hermes-watch` says what drifted, per channel. The same drift on the next day's build adds nothing to it; a different drift adds one comment. Then:
+
+1. Read the issue's lines. `DRIFT contract gone: mode: dont_ask` names the fact; `DRIFT command plugins-list` names the command; `DRIFT probe 4 autonomy` names the probe step.
+2. Download the run's `hermes-evidence-<channel>` artifact. It holds each command's full output (`commands/`), the protocol logs (`probe-data/`, `smoke-data/`), the scripted model's request log (`model.jsonl`), the processes Hermes left running (`processes.txt`) and the new contract (`contract.json`).
+3. Fix Ghost if Ghost must change, following the five rules: prefer reading the new thing from Hermes over writing the new name into Ghost.
+4. When the change in Hermes is one Ghost accepts, copy the artifact's `contract.json` over `.github/hermes/contract-<channel>.json`.
+5. Turn a protocol log into a replay fixture with `ghost-cli fixture <log> --scenario <name> --out <file>` (`docs/development.md`), so the driver's tests hold the new behaviour.
+6. Close the issue.
+
+A drift on `main` only is a warning of what the next stable release brings. The two channels keep separate contracts for that reason.
+
+## What the first run found (Hermes 0.23.5, 29 November 2026)
+
+Ghost had last been checked against Hermes 0.22.5. The watch's first run, on 0.23.5 and on the build 617 commits after it, found:
+
+- **The modes moved.** Hermes still sends the old mode list (`default`, `accept_edits`, `dont_ask`), and now also a Mode option, `edit_approval_policy`, whose values are `ask`, `workspace_session` and `session` under the same three names ("Default", "Accept Edits", "Don't Ask"). Ghost prefers an option over the old list and looked for the old ids in it, found none, and fell back to asking before every action: Full auto and Auto-edit stopped working. The names never changed, only the ids.
+- **Effort arrived.** Hermes now offers `reasoning_effort` (none to ultra), which Ghost shows with no change, because it reads effort from what the agent offers.
+- **Every command Ghost runs still fits**: the plugin list (with one new field, `removed`), both session exports, the plugin and skill-source commands, `hermes auth`.
+- **`hermes mcp add` asks a question** ("Enable all N tools? [Y/n/select]") and cancels without an answer, so anything that runs it must answer.
+- **The gateway** runs as `python3 -m hermes_cli.main --profile default gateway run --quiet --idle-exit`, which Ghost's rule for sparing it still matches.
+- **Profiles work as documented**: `hermes profile create <name> --clone --no-alias` asks nothing, and `hermes -p <name> acp` starts.
+
+## What Ghost knows about Hermes, and where
+
+Rule 2 is a direction, not yet the whole truth. These are the places that still hold a Hermes fact, each covered by the watch:
+
+| Fact | Where | Watched by |
+|---|---|---|
+| The launch, `hermes acp`, and the gateway's process name | `crates/ghost-agents/src/catalog.rs` | probe (start, close), `processes.txt` |
+| The mode ids behind Ask, Auto-edit and Full auto | `crates/ghost-drivers/src/acp/dialect.rs` | contract, probe step 4 |
+| The plugin list's fields | `crates/ghost-agents/src/plugins.rs` | `plugins-list` |
+| The session export's fields and flags | `crates/ghost-core/src/session/terminal_import.rs` | `sessions-export-*` |
+| Plugin and skill-source commands | `crates/ghost-agents/src/config_vendor.rs` | `plugins-help`, `skills-tap` |
+| The `mcp_servers` block of Hermes' `config.yaml` | `crates/ghost-config/src/extensions.rs`, `crates/ghost-core/src/session/shared_mcp.rs` | `config-get-mcp` (planned replacement) |
+| The sign-in command, `hermes auth` | `crates/ghost-agents/src/maintenance.rs` | `auth` |
