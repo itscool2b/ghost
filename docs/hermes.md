@@ -81,8 +81,19 @@ Rule 2 is a direction, not yet the whole truth. These are the places that still 
 | The `mcp_servers` block of Hermes' `config.yaml`, in the block form | `crates/ghost-config/src/extensions.rs`, `crates/ghost-core/src/session/shared_mcp.rs` | `config-yaml-form`, against what `hermes mcp add` really wrote |
 | The sign-in command, `hermes auth`, and the update command, `hermes update` | `crates/ghost-agents/src/maintenance.rs` | `auth`, `update-check` |
 | Where Hermes' installer puts Hermes, and its release feed | `crates/ghost-agents/src/installation.rs`, `releases.rs` | `version`, the probe's `detect` |
+| Hermes' home, and the profile it is set to (`active_profile`) | `crates/ghost-agents/src/hermes.rs` | `profile-active-path` |
 
 One place deliberately stays a file read. Before a chat starts, Ghost needs the names of the MCP servers in Hermes' own configuration, to keep its own tools from colliding with them. `hermes config get mcp_servers --json` would give them with no knowledge of YAML, and the watch checks that it still does. But it means starting Hermes before every start, and printing values Ghost has no business reading. So Ghost reads the names from the file, in the one form Hermes writes, and the watch checks that form each day against what `hermes mcp add` wrote.
+
+## Which Hermes
+
+A Hermes chat in Ghost runs on whichever profile Hermes is set to. That choice is Hermes' own: `hermes profile use <name>` makes a profile the one every later Hermes command runs on, and `hermes acp`, which Ghost starts, follows it like the rest. A separate profile for coding, with its own memory and skills, is `hermes profile create coder --clone` and `hermes profile use coder`; the personal assistant on Telegram keeps the profile its gateway was started on.
+
+Ghost has no setting of its own for this, on purpose. A profile picker in Ghost would be a second place to make a choice Hermes already keeps, and would bring Hermes' profile rules into Ghost (each profile has its own sessions, so a chat moved to another profile cannot continue its Hermes session). Rule 2 says to follow Hermes instead.
+
+What Ghost reads beside the chat follows the same choice (`crates/ghost-agents/src/hermes.rs`): the names of Hermes' MCP servers before a chat starts, the Plugin library's Hermes inventory, and the home a reviewed plugin command is pinned to. Until 29 November 2026 those three read `~/.hermes` whatever Hermes was set to, so on another profile they read one Hermes while the chat ran on another. On Windows they read the wrong folder altogether: Hermes' installer keeps its home in `%LOCALAPPDATA%hermes`, not `.hermes` in the account's folder, so the Plugin library showed a folder Hermes never used and a plugin command acted on it.
+
+The home is `HERMES_HOME` when set; otherwise Hermes' root home (`~/.hermes`, or `%LOCALAPPDATA%hermes` on Windows when it is there), and under it `profiles/<name>` for the profile named by the one line of `active_profile`. The watch sets a profile and checks that Hermes' own answer to "where are your settings" is the folder Ghost would read.
 
 ## Hermes drives Ghost
 
