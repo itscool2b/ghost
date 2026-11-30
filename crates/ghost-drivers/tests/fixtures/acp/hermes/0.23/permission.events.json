@@ -1,0 +1,1092 @@
+{
+  "events": [
+    {
+      "type": "status",
+      "data": "spawning"
+    },
+    {
+      "type": "status",
+      "data": "initializing"
+    },
+    {
+      "type": "status",
+      "data": "opening"
+    },
+    {
+      "type": "status",
+      "data": "configuring"
+    },
+    {
+      "type": "options",
+      "data": [
+        {
+          "id": "edit_approval_policy",
+          "name": "Edits",
+          "description": null,
+          "category": "mode",
+          "kind": {
+            "type": "select",
+            "current": "session",
+            "choices": [
+              {
+                "value": "ask",
+                "name": "Default",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "workspace_session",
+                "name": "Accept Edits",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "session",
+                "name": "Don't Ask",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "model",
+          "name": "Model",
+          "description": null,
+          "category": "model",
+          "kind": {
+            "type": "select",
+            "current": "custom:ghost-fake",
+            "choices": [
+              {
+                "value": "custom:ghost-fake",
+                "name": "Custom endpoint · ghost-fake",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "reasoning_effort",
+          "name": "Reasoning effort",
+          "description": null,
+          "category": "effort",
+          "kind": {
+            "type": "select",
+            "current": "medium",
+            "choices": [
+              {
+                "value": "none",
+                "name": "none",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "minimal",
+                "name": "minimal",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "low",
+                "name": "low",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "medium",
+                "name": "medium",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "high",
+                "name": "high",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "xhigh",
+                "name": "xhigh",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "max",
+                "name": "max",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "ultra",
+                "name": "ultra",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        }
+      ]
+    },
+    {
+      "type": "autonomy",
+      "data": {
+        "requested": "full_auto",
+        "native_mode": "session",
+        "auto_answer": {
+          "type": "kinds",
+          "kinds": [
+            "execute"
+          ]
+        },
+        "note": null
+      }
+    },
+    {
+      "type": "status",
+      "data": "ready"
+    },
+    {
+      "type": "ready",
+      "data": {
+        "native_session_id": "<SESSION_1>",
+        "agent_name": "hermes-agent",
+        "agent_version": "0.23.5",
+        "capabilities": {
+          "images": true,
+          "steer": false,
+          "interrupt": true,
+          "resume": true,
+          "fork": false,
+          "rewind": false,
+          "set_model": true,
+          "set_effort": true,
+          "permissions": true,
+          "plans": true,
+          "usage": true,
+          "limits": false,
+          "slash_commands": true,
+          "add_dirs": false,
+          "autonomy_levels": [
+            "full_auto",
+            "auto_edit",
+            "ask"
+          ]
+        },
+        "resumed": {
+          "type": "resumed"
+        },
+        "spawn_id": "01a22a57-30bc-77ec-83f4-f41a176c5aa0",
+        "replay": {
+          "user_turns": 1,
+          "last_reply": "ok",
+          "last_reply_sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+        }
+      }
+    },
+    {
+      "type": "options",
+      "data": [
+        {
+          "id": "edit_approval_policy",
+          "name": "Edits",
+          "description": null,
+          "category": "mode",
+          "kind": {
+            "type": "select",
+            "current": "ask",
+            "choices": [
+              {
+                "value": "ask",
+                "name": "Default",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "workspace_session",
+                "name": "Accept Edits",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "session",
+                "name": "Don't Ask",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "model",
+          "name": "Model",
+          "description": null,
+          "category": "model",
+          "kind": {
+            "type": "select",
+            "current": "custom:ghost-fake",
+            "choices": [
+              {
+                "value": "custom:ghost-fake",
+                "name": "Custom endpoint · ghost-fake",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "reasoning_effort",
+          "name": "Reasoning effort",
+          "description": null,
+          "category": "effort",
+          "kind": {
+            "type": "select",
+            "current": "medium",
+            "choices": [
+              {
+                "value": "none",
+                "name": "none",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "minimal",
+                "name": "minimal",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "low",
+                "name": "low",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "medium",
+                "name": "medium",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "high",
+                "name": "high",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "xhigh",
+                "name": "xhigh",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "max",
+                "name": "max",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "ultra",
+                "name": "ultra",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        }
+      ]
+    },
+    {
+      "type": "options",
+      "data": [
+        {
+          "id": "edit_approval_policy",
+          "name": "Edits",
+          "description": null,
+          "category": "mode",
+          "kind": {
+            "type": "select",
+            "current": "ask",
+            "choices": [
+              {
+                "value": "ask",
+                "name": "Default",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "workspace_session",
+                "name": "Accept Edits",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "session",
+                "name": "Don't Ask",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "model",
+          "name": "Model",
+          "description": null,
+          "category": "model",
+          "kind": {
+            "type": "select",
+            "current": "custom:ghost-fake",
+            "choices": [
+              {
+                "value": "custom:ghost-fake",
+                "name": "Custom endpoint · ghost-fake",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "reasoning_effort",
+          "name": "Reasoning effort",
+          "description": null,
+          "category": "effort",
+          "kind": {
+            "type": "select",
+            "current": "medium",
+            "choices": [
+              {
+                "value": "none",
+                "name": "none",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "minimal",
+                "name": "minimal",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "low",
+                "name": "low",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "medium",
+                "name": "medium",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "high",
+                "name": "high",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "xhigh",
+                "name": "xhigh",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "max",
+                "name": "max",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "ultra",
+                "name": "ultra",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        }
+      ]
+    },
+    {
+      "type": "status",
+      "data": "prompting"
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "tool_call",
+          "tool_call_id": "01a22a57-4c76-766b-935e-2e243d667640.call_ghost_3",
+          "kind": "edit",
+          "title": "write_file: aura-perm.txt",
+          "status": "pending",
+          "locations": [
+            {
+              "path": "aura-perm.txt",
+              "line": null
+            }
+          ],
+          "raw_input": null,
+          "tool_name": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Preparing write to aura-perm.txt. Approval prompt shows the diff.",
+              "truncated": null
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "permission",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "request": {
+          "request_id": "01a22a57-4c76-766b-935e-2e243d667640.p1",
+          "tool_call_id": null,
+          "title": "Approve edit: <CWD>/aura-perm.txt",
+          "kind": "edit",
+          "raw_input": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "aura-perm.txt",
+              "content": ""
+            }
+          },
+          "content": [
+            {
+              "type": "diff",
+              "path": "<CWD>/aura-perm.txt",
+              "old_text": null,
+              "new_text": "",
+              "truncated": null
+            }
+          ],
+          "locations": [],
+          "options": [
+            {
+              "option_id": "allow_once",
+              "kind": "allow_once",
+              "label": "Allow once"
+            },
+            {
+              "option_id": "deny",
+              "kind": "reject_once",
+              "label": "Deny"
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "tool_update",
+          "tool_call_id": "01a22a57-4c76-766b-935e-2e243d667640.call_ghost_3",
+          "status": "failed",
+          "title": null,
+          "kind": "edit",
+          "locations": null,
+          "raw_input": null,
+          "tool_name": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "write_file failed for aura-perm.txt: Edit approval denied by ACP client; file was not modified.",
+              "truncated": null
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "usage_updated",
+          "context_used": 2537,
+          "context_size": 200000,
+          "cost": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "message_delta",
+          "message_id": "01a22a57-4c76-766b-935e-2e243d667640.m1",
+          "text": "\n\ndone"
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "usage_updated",
+          "context_used": 2564,
+          "context_size": 200000,
+          "cost": null
+        }
+      }
+    },
+    {
+      "type": "options",
+      "data": [
+        {
+          "id": "edit_approval_policy",
+          "name": "Edits",
+          "description": null,
+          "category": "mode",
+          "kind": {
+            "type": "select",
+            "current": "ask",
+            "choices": [
+              {
+                "value": "ask",
+                "name": "Default",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "workspace_session",
+                "name": "Accept Edits",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "session",
+                "name": "Don't Ask",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "model",
+          "name": "Model",
+          "description": null,
+          "category": "model",
+          "kind": {
+            "type": "select",
+            "current": "custom:ghost-fake",
+            "choices": [
+              {
+                "value": "custom:ghost-fake",
+                "name": "Custom endpoint · ghost-fake",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "reasoning_effort",
+          "name": "Reasoning effort",
+          "description": null,
+          "category": "effort",
+          "kind": {
+            "type": "select",
+            "current": "medium",
+            "choices": [
+              {
+                "value": "none",
+                "name": "none",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "minimal",
+                "name": "minimal",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "low",
+                "name": "low",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "medium",
+                "name": "medium",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "high",
+                "name": "high",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "xhigh",
+                "name": "xhigh",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "max",
+                "name": "max",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "ultra",
+                "name": "ultra",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "message_delta",
+          "message_id": "01a22a57-4c76-766b-935e-2e243d667640.m1",
+          "text": "\n\ndone\n\n⚠️ File-mutation verifier: 1 file edit(s) FAILED this turn despite any wording above that may suggest otherwise. Run `git status` or `read_file` to confirm what actually landed.\n  • `aura-perm.txt` — [write_file] Edit approval denied by ACP client; file was not modified."
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4c76-766b-935e-2e243d667640",
+        "event": {
+          "type": "message_completed",
+          "message_id": "01a22a57-4c76-766b-935e-2e243d667640.m1"
+        }
+      }
+    },
+    {
+      "type": "turn_ended",
+      "data": {
+        "turn_id": "01a22a57-4c76-766b-935e-2e243d667640",
+        "stop_reason": "end_turn",
+        "usage": {
+          "input_tokens": 5029,
+          "output_tokens": 11,
+          "cache_read_tokens": null,
+          "cache_write_tokens": null,
+          "reasoning_tokens": null,
+          "scope": "session"
+        },
+        "error": null
+      }
+    },
+    {
+      "type": "status",
+      "data": "ready"
+    },
+    {
+      "type": "status",
+      "data": "prompting"
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "tool_call",
+          "tool_call_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6.call_ghost_5",
+          "kind": "edit",
+          "title": "write_file: aura-perm.txt",
+          "status": "pending",
+          "locations": [
+            {
+              "path": "aura-perm.txt",
+              "line": null
+            }
+          ],
+          "raw_input": null,
+          "tool_name": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Preparing write to aura-perm.txt. Approval prompt shows the diff.",
+              "truncated": null
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "permission",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "request": {
+          "request_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6.p1",
+          "tool_call_id": null,
+          "title": "Approve edit: <CWD>/aura-perm.txt",
+          "kind": "edit",
+          "raw_input": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "aura-perm.txt",
+              "content": ""
+            }
+          },
+          "content": [
+            {
+              "type": "diff",
+              "path": "<CWD>/aura-perm.txt",
+              "old_text": null,
+              "new_text": "",
+              "truncated": null
+            }
+          ],
+          "locations": [],
+          "options": [
+            {
+              "option_id": "allow_once",
+              "kind": "allow_once",
+              "label": "Allow once"
+            },
+            {
+              "option_id": "deny",
+              "kind": "reject_once",
+              "label": "Deny"
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "tool_update",
+          "tool_call_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6.call_ghost_5",
+          "status": "completed",
+          "title": null,
+          "kind": "edit",
+          "locations": null,
+          "raw_input": null,
+          "tool_name": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "✅ write_file completed for `aura-perm.txt`\nFiles: `<CWD>/aura-perm.txt`",
+              "truncated": null
+            }
+          ],
+          "truncated": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "usage_updated",
+          "context_used": 2692,
+          "context_size": 200000,
+          "cost": null
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "message_delta",
+          "message_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6.m1",
+          "text": "\n\ndone"
+        }
+      }
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "usage_updated",
+          "context_used": 2719,
+          "context_size": 200000,
+          "cost": null
+        }
+      }
+    },
+    {
+      "type": "options",
+      "data": [
+        {
+          "id": "edit_approval_policy",
+          "name": "Edits",
+          "description": null,
+          "category": "mode",
+          "kind": {
+            "type": "select",
+            "current": "ask",
+            "choices": [
+              {
+                "value": "ask",
+                "name": "Default",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "workspace_session",
+                "name": "Accept Edits",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "session",
+                "name": "Don't Ask",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "model",
+          "name": "Model",
+          "description": null,
+          "category": "model",
+          "kind": {
+            "type": "select",
+            "current": "custom:ghost-fake",
+            "choices": [
+              {
+                "value": "custom:ghost-fake",
+                "name": "Custom endpoint · ghost-fake",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
+          "id": "reasoning_effort",
+          "name": "Reasoning effort",
+          "description": null,
+          "category": "effort",
+          "kind": {
+            "type": "select",
+            "current": "medium",
+            "choices": [
+              {
+                "value": "none",
+                "name": "none",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "minimal",
+                "name": "minimal",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "low",
+                "name": "low",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "medium",
+                "name": "medium",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "high",
+                "name": "high",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "xhigh",
+                "name": "xhigh",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "max",
+                "name": "max",
+                "description": null,
+                "group": null
+              },
+              {
+                "value": "ultra",
+                "name": "ultra",
+                "description": null,
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "data": {
+        "turn": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "event": {
+          "type": "message_completed",
+          "message_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6.m1"
+        }
+      }
+    },
+    {
+      "type": "turn_ended",
+      "data": {
+        "turn_id": "01a22a57-4f46-74b0-afd0-2294b42f90d6",
+        "stop_reason": "end_turn",
+        "usage": {
+          "input_tokens": 5293,
+          "output_tokens": 11,
+          "cache_read_tokens": null,
+          "cache_write_tokens": null,
+          "reasoning_tokens": null,
+          "scope": "turn"
+        },
+        "error": null
+      }
+    },
+    {
+      "type": "status",
+      "data": "ready"
+    },
+    {
+      "type": "status",
+      "data": "closing"
+    },
+    {
+      "type": "commands",
+      "data": [
+        {
+          "name": "help",
+          "description": "List available commands",
+          "input_hint": null
+        },
+        {
+          "name": "model",
+          "description": "Show current model and provider, or switch models",
+          "input_hint": "model name to switch to"
+        },
+        {
+          "name": "tools",
+          "description": "List available tools",
+          "input_hint": null
+        },
+        {
+          "name": "context",
+          "description": "Show conversation context usage",
+          "input_hint": null
+        },
+        {
+          "name": "reset",
+          "description": "Clear conversation history",
+          "input_hint": null
+        },
+        {
+          "name": "compress",
+          "description": "Compress conversation context",
+          "input_hint": null
+        },
+        {
+          "name": "steer",
+          "description": "Inject guidance into the currently running agent turn",
+          "input_hint": "guidance for the active turn"
+        },
+        {
+          "name": "queue",
+          "description": "Queue a prompt to run after the current turn finishes",
+          "input_hint": "prompt to run next"
+        },
+        {
+          "name": "usage",
+          "description": "Show token usage and rate limits",
+          "input_hint": null
+        },
+        {
+          "name": "status",
+          "description": "Show session, model, token, and context info",
+          "input_hint": null
+        },
+        {
+          "name": "version",
+          "description": "Show Hermes version",
+          "input_hint": null
+        },
+        {
+          "name": "title",
+          "description": "Show or set the session title",
+          "input_hint": "new title"
+        },
+        {
+          "name": "undo",
+          "description": "Remove the last N user turns and their replies",
+          "input_hint": "number of turns"
+        },
+        {
+          "name": "retry",
+          "description": "Resend the last user message",
+          "input_hint": null
+        }
+      ]
+    }
+  ],
+  "replies": [
+    {
+      "set_autonomy": "ask",
+      "reply": {
+        "ok": {
+          "requested": "ask",
+          "native_mode": "ask",
+          "auto_answer": {
+            "type": "never"
+          },
+          "note": "Hermes asks before it edits files. Shell commands go to its own safety check first, which can run harmless ones without asking."
+        }
+      }
+    }
+  ],
+  "exit": {
+    "type": "closed"
+  }
+}

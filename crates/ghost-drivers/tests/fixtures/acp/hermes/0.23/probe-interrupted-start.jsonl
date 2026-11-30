@@ -1,0 +1,16 @@
+{"d":"note","note":{"text":"Recorded scenario probe-interrupted-start: hermes (hermes-agent 0.23.5), curated by ghost-cli."}}
+{"t":0,"d":"note","note":{"spawn":{"label":"hermes acp","program":"<HOME>/.local/bin/hermes","args":["acp"],"cwd":"<CWD>","removed":[],"set":[],"pid":1879}}}
+{"t":1,"d":"note","note":{"start":{"agent_id":"hermes","dialect":"hermes","resume":"<SESSION_1>","autonomy":"full_auto","desired":{"edit_approval_policy":{"type":"choice","value":"session"},"model":{"type":"choice","value":"custom:ghost-fake"},"reasoning_effort":{"type":"choice","value":"medium"}},"spawn_id":"01a22a56-ec2d-7454-936c-cb77393c27c8"}}}
+{"t":1,"d":"out","msg":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"session":{"notices":{},"configOptions":{"boolean":{}}},"auth":{"terminal":true},"_meta":{"terminal_output":true}},"clientInfo":{"name":"ghost","title":"Ghost ADE","version":"0.1.0"}}}}
+{"t":809,"d":"err","line":"<TIME> [INFO] acp_adapter.entry: Loaded env from <HOME>/.hermes/.env"}
+{"t":809,"d":"err","line":"<TIME> [INFO] acp_adapter.entry: Starting hermes-agent ACP adapter"}
+{"t":1073,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-browser-use' registered browser provider: browser-use"}
+{"t":1079,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-browserbase' registered browser provider: browserbase"}
+{"t":1090,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-firecrawl' registered browser provider: firecrawl"}
+{"t":1217,"d":"in","msg":{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true},"sessionCapabilities":{"fork":{},"list":{},"resume":{}}},"agentInfo":{"name":"hermes-agent","version":"0.23.5"},"authMethods":[{"description":"Authenticate Hermes using the currently configured custom runtime credentials.","id":"custom","name":"custom runtime credentials"},{"args":["--setup"],"description":"Open Hermes' interactive model/provider setup in a terminal. Use this when Hermes has not been configured on this machine yet.","id":"hermes-setup","name":"Configure Hermes provider","type":"terminal"}],"protocolVersion":1}}}
+{"t":1217,"d":"out","msg":{"jsonrpc":"2.0","id":2,"method":"session/resume","params":{"sessionId":"<SESSION_1>","cwd":"<CWD>","mcpServers":[{"name":"ghost_project_memory","command":"/tool/ghost-cli","args":["--ghost-memory-helper","--mcp"],"env":[{"name":"GHOST_MEMORY_ENDPOINT","value":"<REDACTED>"},{"name":"GHOST_MEMORY_TOKEN","value":"<REDACTED>"}]}]}}}
+{"t":1220,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'default' registered delegation provider: default"}
+{"t":1226,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'deepinfra' registered image_gen provider: deepinfra"}
+{"t":1230,"d":"err","line":"<TIME> [INFO] hermes_cli.plugins: Plugin 'fal' registered image_gen provider: fal"}
+{"t":1239,"d":"note","note":{"exit":{"code":null,"signal":15}}}
+{"t":1286,"d":"note","note":{"shutdown":{"steps":["SentSigterm { processes: 1 }","ExitedAfterSigterm"],"took_ms":54}}}

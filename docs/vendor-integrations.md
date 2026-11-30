@@ -20,6 +20,15 @@ Ghost reads only approved public declarations to bind the review. Protected or m
 declarations make the review unavailable. A missing personal configuration folder is permitted
 for first installation and is distinguished from an unreadable folder.
 
+Hermes and Grok Build are bound differently, because Ghost does not read their settings field by
+field (Hermes' are YAML; Grok keeps no public list of its plugins). The whole documents their
+commands change stand for the declarations: Hermes' `config.yaml` and `skills/.hub/taps.json`, and
+Grok's `config.toml`. Their bytes are hashed, never parsed, and any change to one between the
+review and the start refuses the start. Each folder on the way and the file itself must be real: a
+link, a folder where the file should be, or a file past 8 MiB makes the review unavailable. Until
+29 November 2026 neither agent was bound at all, so every plugin and skill-source action offered
+for them was refused at review.
+
 ## Reviewed command sources
 
 Claude Code 2.1.310 uses the [official plugin CLI reference](https://code.claude.com/docs/en/plugins/cli-reference):

@@ -138,6 +138,37 @@ fn declaration_revision(plan: &VendorPlan) -> Result<String, SessionError> {
             plan.config.display()
         ));
     }
+    // Hermes and Grok: Ghost does not read their settings field by field (Hermes' are YAML, Grok
+    // keeps no public list of its plugins), so the whole documents their commands change stand for
+    // the declarations. Any change to one between the review and the start refuses the start.
+    // Until 29 November 2026 these two had no arm here, so every plugin and skill-source action
+    // the Plugin library offered for them was refused at review.
+    let documents: &[&str] = match plan.review.request.provider {
+        VendorProvider::Hermes => &["config.yaml", "skills/.hub/taps.json"],
+        VendorProvider::Grok => &["config.toml"],
+        _ => &[],
+    };
+    if !documents.is_empty() {
+        // No inventory item of these agents carries a revision Ghost could compare.
+        if plan.review.request.item_revision.is_some() {
+            return Err(unavailable());
+        }
+        let mut hash = Sha256::new();
+        if missing(&plan.config)? {
+            hash.update(b"missing-root");
+        } else {
+            for document in documents {
+                match document_bytes(&plan.config, document)? {
+                    None => hash.update(b"absent"),
+                    Some(bytes) => {
+                        hash.update((bytes.len() as u64).to_le_bytes());
+                        hash.update(bytes.as_slice());
+                    }
+                }
+            }
+        }
+        return Ok(format!("{:x}", hash.finalize()));
+    }
     let (provider, path, format, fields) = match plan.review.request.provider {
         VendorProvider::Claude => (
             Provider::Claude,
@@ -205,6 +236,37 @@ fn declaration_revision(plan: &VendorPlan) -> Result<String, SessionError> {
     }
     Ok(format!("{:x}", hash.finalize()))
 }
+/// The most of one settings document that is read for its fingerprint. Hermes 0.23 writes a
+/// `config.yaml` of about 130 KiB.
+const MAX_DOCUMENT: u64 = 8 * 1024 * 1024;
+
+/// The bytes of the document `relative` under `root`, or `None` when it does not exist. Every
+/// folder on the way and the file itself must be real, not a link: a link could name another file
+/// at the review than at the start. Anything else (a link, a folder where the file should be, a
+/// file past the limit, a read that fails) is refused, never taken for an absent document.
+fn document_bytes(root: &Path, relative: &str) -> Result<Option<Vec<u8>>, SessionError> {
+    let mut path = root.to_path_buf();
+    let mut parts = relative.split('/').peekable();
+    while let Some(part) = parts.next() {
+        path.push(part);
+        let metadata = match std::fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(unavailable()),
+        };
+        let last = parts.peek().is_none();
+        let fits = if last {
+            metadata.is_file() && metadata.len() <= MAX_DOCUMENT
+        } else {
+            metadata.is_dir()
+        };
+        if metadata.is_symlink() || !fits {
+            return Err(unavailable());
+        }
+    }
+    std::fs::read(&path).map(Some).map_err(|_| unavailable())
+}
+
 fn missing(path: &Path) -> Result<bool, SessionError> {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => Ok(false),
@@ -303,5 +365,86 @@ mod tests {
             created: Instant::now() - Duration::from_secs(600),
         };
         assert!(expired.expired());
+    }
+
+    #[test]
+    fn hermes_and_grok_reviews_are_bound_to_their_whole_documents() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut plan = plan(temp.path());
+        plan.review.request.provider = VendorProvider::Hermes;
+        plan.review.request.target = "mcp-serve".into();
+        plan.config = temp.path().join(".hermes");
+        // No home yet, an empty home, and each document: every state reviews, each differently.
+        let no_home = declaration_revision(&plan).unwrap();
+        std::fs::create_dir(&plan.config).unwrap();
+        let empty = declaration_revision(&plan).unwrap();
+        assert_ne!(no_home, empty);
+        std::fs::write(
+            plan.config.join("config.yaml"),
+            "plugins:\n  enabled:\n  - a\n",
+        )
+        .unwrap();
+        let with_config = declaration_revision(&plan).unwrap();
+        assert_ne!(empty, with_config);
+        assert_eq!(with_config, declaration_revision(&plan).unwrap());
+        std::fs::write(
+            plan.config.join("config.yaml"),
+            "plugins:\n  enabled:\n  - a\n  - b\n",
+        )
+        .unwrap();
+        let changed = declaration_revision(&plan).unwrap();
+        assert_ne!(with_config, changed);
+        std::fs::create_dir_all(plan.config.join("skills/.hub")).unwrap();
+        assert_eq!(
+            changed,
+            declaration_revision(&plan).unwrap(),
+            "folders alone are no document"
+        );
+        std::fs::write(
+            plan.config.join("skills/.hub/taps.json"),
+            r#"{"taps":[{"repo":"team/skills"}]}"#,
+        )
+        .unwrap();
+        assert_ne!(changed, declaration_revision(&plan).unwrap());
+        // A skill source is reviewed the same way; a selected item's revision cannot be checked.
+        plan.review.request.kind = VendorKind::Marketplace;
+        assert!(declaration_revision(&plan).is_ok());
+        plan.review.request.item_revision = Some("f".repeat(64));
+        assert!(declaration_revision(&plan).is_err());
+        plan.review.request.item_revision = None;
+        // A folder where a document should be is refused, never read as absent.
+        std::fs::remove_file(plan.config.join("config.yaml")).unwrap();
+        std::fs::create_dir(plan.config.join("config.yaml")).unwrap();
+        assert!(declaration_revision(&plan).is_err());
+
+        // Grok: its one document.
+        plan.review.request.provider = VendorProvider::Grok;
+        plan.review.request.kind = VendorKind::Plugin;
+        plan.config = temp.path().join(".grok");
+        std::fs::create_dir(&plan.config).unwrap();
+        let before = declaration_revision(&plan).unwrap();
+        std::fs::write(plan.config.join("config.toml"), "[plugins]\n").unwrap();
+        assert_ne!(before, declaration_revision(&plan).unwrap());
+        // An agent with neither kind of arm is still refused.
+        plan.review.request.provider = VendorProvider::Cursor;
+        assert!(declaration_revision(&plan).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_document_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut plan = plan(temp.path());
+        plan.review.request.provider = VendorProvider::Hermes;
+        plan.config = temp.path().join(".hermes");
+        std::fs::create_dir(&plan.config).unwrap();
+        std::fs::write(temp.path().join("elsewhere.yaml"), "a: 1\n").unwrap();
+        std::os::unix::fs::symlink(
+            temp.path().join("elsewhere.yaml"),
+            plan.config.join("config.yaml"),
+        )
+        .unwrap();
+        assert!(declaration_revision(&plan).is_err());
+        assert_eq!(document_bytes(&plan.config, "missing.yaml").unwrap(), None);
     }
 }

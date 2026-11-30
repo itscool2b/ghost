@@ -51,7 +51,7 @@ One issue labelled `hermes-watch` says what drifted, per channel. The same drift
 2. Download the run's `hermes-evidence-<channel>` artifact. It holds each command's full output (`commands/`), the protocol logs (`probe-data/`, `smoke-data/`), the scripted model's request log (`model.jsonl`), the processes Hermes left running (`processes.txt`) and the new contract (`contract.json`).
 3. Fix Ghost if Ghost must change, following the five rules: prefer reading the new thing from Hermes over writing the new name into Ghost.
 4. When the change in Hermes is one Ghost accepts, copy the artifact's `contract.json` over `.github/hermes/contract-<channel>.json`.
-5. Turn a protocol log into a replay fixture with `ghost-cli fixture <log> --scenario <name> --out <file>` (`docs/development.md`), so the driver's tests hold the new behaviour.
+5. Copy what changed from the artifact's `fixtures/` folder into `crates/ghost-drivers/tests/fixtures/acp/hermes/<version>/`, so the driver's tests hold the new behaviour. Every run leaves each of its protocol logs there already curated, with its golden (`ghost-cli fixture` and `ghost-cli replay --update`, `docs/development.md`). The recordings of 0.22.5 stay beside those of 0.23: people run both.
 6. Close the issue.
 
 A drift on `main` only is a warning of what the next stable release brings. The two channels keep separate contracts for that reason.
@@ -78,5 +78,12 @@ Rule 2 is a direction, not yet the whole truth. These are the places that still 
 | The plugin list's fields | `crates/ghost-agents/src/plugins.rs` | `plugins-list` |
 | The session export's fields and flags | `crates/ghost-core/src/session/terminal_import.rs` | `sessions-export-*` |
 | Plugin and skill-source commands | `crates/ghost-agents/src/config_vendor.rs` | `plugins-help`, `skills-tap` |
-| The `mcp_servers` block of Hermes' `config.yaml` | `crates/ghost-config/src/extensions.rs`, `crates/ghost-core/src/session/shared_mcp.rs` | `config-get-mcp` (planned replacement) |
-| The sign-in command, `hermes auth` | `crates/ghost-agents/src/maintenance.rs` | `auth` |
+| The `mcp_servers` block of Hermes' `config.yaml`, in the block form | `crates/ghost-config/src/extensions.rs`, `crates/ghost-core/src/session/shared_mcp.rs` | `config-yaml-form`, against what `hermes mcp add` really wrote |
+| The sign-in command, `hermes auth`, and the update command, `hermes update` | `crates/ghost-agents/src/maintenance.rs` | `auth`, `update-check` |
+| Where Hermes' installer puts Hermes, and its release feed | `crates/ghost-agents/src/installation.rs`, `releases.rs` | `version`, the probe's `detect` |
+
+One place deliberately stays a file read. Before a chat starts, Ghost needs the names of the MCP servers in Hermes' own configuration, to keep its own tools from colliding with them. `hermes config get mcp_servers --json` would give them with no knowledge of YAML, and the watch checks that it still does. But it means starting Hermes before every start, and printing values Ghost has no business reading. So Ghost reads the names from the file, in the one form Hermes writes, and the watch checks that form each day against what `hermes mcp add` wrote.
+
+## Updates
+
+Ghost shows which Hermes is installed and which release is out (GitHub's latest release of `NousResearch/hermes-agent`, which is what Hermes' stable channel installs; the daily builds are prereleases and never count). For a Hermes that its own installer put there, Update runs `hermes update` in the terminal sheet after review, like every other agent's own updater. A copy Ghost cannot place is told to update the way it was installed.
