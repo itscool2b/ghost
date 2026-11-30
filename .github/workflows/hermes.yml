@@ -33,10 +33,6 @@ on:
         description: Open or update the issue when something drifted
         type: boolean
         default: true
-  # DEV ONLY, removed before this merges: runs on pushes to the branch that builds the watch.
-  push:
-    branches:
-      - codex/hermes-watch
 
 permissions:
   contents: read
@@ -70,23 +66,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           CHANNEL: ${{ inputs.channel }}
           REPORT: ${{ inputs.report }}
-          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          # The daily run: both channels, and the issue.
           channel=both
           report=true
-          case $EVENT in
-          workflow_dispatch)
+          if [ "$EVENT" = workflow_dispatch ]; then
             channel=${CHANNEL:-both}
             report=${REPORT:-true}
-            ;;
-          push)
-            # DEV ONLY: tags in the commit message choose the run.
-            channel=stable
-            report=false
-            case $MESSAGE in *"[both]"*) channel=both ;; *"[main]"*) channel=main ;; esac
-            case $MESSAGE in *"[report]"*) report=true ;; esac
-            ;;
-          esac
+          fi
           case $channel in
           both) channels='["stable","main"]' ;;
           stable | main) channels="[\"$channel\"]" ;;

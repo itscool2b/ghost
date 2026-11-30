@@ -8,7 +8,12 @@ import { compare, contractOf, factsOf, parse } from "./acp-contract.mjs";
 const fixture = (name) =>
   parse(
     readFileSync(
-      fileURLToPath(new URL(`../../crates/ghost-drivers/tests/fixtures/acp/hermes/${name}.jsonl`, import.meta.url)),
+      fileURLToPath(
+        new URL(
+          `../../crates/ghost-drivers/tests/fixtures/acp/hermes/${name}.jsonl`,
+          import.meta.url,
+        ),
+      ),
       "utf8",
     ),
   );
@@ -35,7 +40,10 @@ test("a recorded Hermes session yields what Hermes advertised", () => {
   ]) {
     assert.ok(facts.includes(fact), `missing "${fact}" in:\n${facts.join("\n")}`);
   }
-  assert.ok(!facts.some((fact) => fact.includes("nous/welcome")), "a model id is the account's, not a fact");
+  assert.ok(
+    !facts.some((fact) => fact.includes("nous/welcome")),
+    "a model id is the account's, not a fact",
+  );
   assert.deepEqual(facts, [...facts].sort());
 });
 

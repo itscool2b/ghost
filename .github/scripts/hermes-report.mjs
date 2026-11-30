@@ -52,7 +52,9 @@ export function collect({ evidence, os, channel, outcomes }) {
   const signals = [];
   const lines = [];
   const version = read(join(evidence, "version.txt")).trim().split("\n")[0] ?? "";
-  const failedSteps = Object.entries(outcomes).filter(([, outcome]) => outcome === "failure" || outcome === "cancelled");
+  const failedSteps = Object.entries(outcomes).filter(
+    ([, outcome]) => outcome === "failure" || outcome === "cancelled",
+  );
   let commands = null;
   try {
     commands = JSON.parse(read(join(evidence, "commands", "commands.json")));
@@ -63,14 +65,19 @@ export function collect({ evidence, os, channel, outcomes }) {
     if (check.ok) continue;
     const drifted = check.kind === "used";
     if (drifted) signals.push(`command:${check.id}`);
-    lines.push(`${drifted ? "DRIFT" : "miss "} command ${check.id} (${check.kind}): ${check.command}\n      ${check.problem}`);
+    lines.push(
+      `${drifted ? "DRIFT" : "miss "} command ${check.id} (${check.kind}): ${check.command}\n      ${check.problem}`,
+    );
   }
   const contract = read(join(evidence, "contract.txt"));
   for (const [kind, fact] of contractChanges(contract)) {
     signals.push(`contract:${kind}:${fact}`);
     lines.push(`DRIFT contract ${kind}: ${fact}`);
   }
-  for (const [name, file] of [["probe", "probe.txt"], ["smoke", "smoke.txt"]]) {
+  for (const [name, file] of [
+    ["probe", "probe.txt"],
+    ["smoke", "smoke.txt"],
+  ]) {
     for (const [step, text] of failures(read(join(evidence, file)))) {
       signals.push(`${name}:${step}`);
       lines.push(`DRIFT ${name} ${step}: ${text}`);
@@ -121,7 +128,9 @@ export function versionWord(text) {
 /** The issue's parts from every job's result. */
 export function issue(results, run) {
   const drifted = results.filter((entry) => entry.result?.drift);
-  const signals = [...new Set(drifted.flatMap((entry) => entry.result.signals ?? []).map(String))].sort();
+  const signals = [
+    ...new Set(drifted.flatMap((entry) => entry.result.signals ?? []).map(String)),
+  ].sort();
   const fingerprint = createHash("sha256").update(signals.join("\n")).digest("hex").slice(0, 16);
   const versions = [...new Set(results.map((entry) => versionWord(entry.result?.version)))];
   const state = drifted.length > 0 ? "drift" : "green";
@@ -149,14 +158,17 @@ export function issue(results, run) {
   if (run) parts.push(`Run: ${run}`, "");
   parts.push(`<!-- hermes-watch:${fingerprint} -->`);
   let body = parts.join("\n");
-  if (body.length > BODY_LIMIT) body = `${body.slice(0, BODY_LIMIT)}\n… (cut)\n<!-- hermes-watch:${fingerprint} -->`;
+  if (body.length > BODY_LIMIT)
+    body = `${body.slice(0, BODY_LIMIT)}\n… (cut)\n<!-- hermes-watch:${fingerprint} -->`;
   return { state, title, body, fingerprint };
 }
 
 function options(argv) {
   const values = {};
-  for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index].startsWith("--")) values[argv[index].slice(2)] = argv[(index += 1)];
+  for (let index = 0; index + 1 < argv.length; index += 1) {
+    if (!argv[index].startsWith("--")) continue;
+    values[argv[index].slice(2)] = argv[index + 1];
+    index += 1;
   }
   return values;
 }
@@ -171,7 +183,12 @@ function main(argv) {
         .map((pair) => pair.split("="))
         .filter(([step, outcome]) => step && outcome),
     );
-    const { result, text } = collect({ evidence: args.evidence, os: args.os, channel: args.channel, outcomes });
+    const { result, text } = collect({
+      evidence: args.evidence,
+      os: args.os,
+      channel: args.channel,
+      outcomes,
+    });
     writeFileSync(join(args.evidence, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
     writeFileSync(join(args.evidence, "result.md"), text);
     console.log(text);
@@ -183,7 +200,8 @@ function main(argv) {
     const folders = readdirSync(args.results, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => ({ name: entry.name, folder: join(args.results, entry.name) }));
-    if (existsSync(join(args.results, "result.json"))) folders.push({ name: "watch", folder: args.results });
+    if (existsSync(join(args.results, "result.json")))
+      folders.push({ name: "watch", folder: args.results });
     for (const entry of folders) {
       const folder = entry.folder;
       let result = null;
@@ -194,16 +212,26 @@ function main(argv) {
       }
       if (!result || typeof result !== "object") {
         // A job that left no result did not finish: that is a finding too.
-        result = { os: entry.name, channel: "", version: "", drift: true, signals: [`step:no-result:${entry.name}`] };
+        result = {
+          os: entry.name,
+          channel: "",
+          version: "",
+          drift: true,
+          signals: [`step:no-result:${entry.name}`],
+        };
       }
-      results.push({ result, text: read(join(folder, "result.md")) || `${entry.name}: the job left no result` });
+      results.push({
+        result,
+        text: read(join(folder, "result.md")) || `${entry.name}: the job left no result`,
+      });
     }
     if (results.length === 0) {
       console.error(`no results under ${args.results}`);
       return 2;
     }
     // The released Hermes first: it names the issue when both channels drifted.
-    const order = (entry) => `${entry.result.channel === "stable" ? 0 : 1}${entry.result.os}${entry.result.channel}`;
+    const order = (entry) =>
+      `${entry.result.channel === "stable" ? 0 : 1}${entry.result.os}${entry.result.channel}`;
     results.sort((a, b) => order(a).localeCompare(order(b)));
     const made = issue(results, args.run);
     mkdirSync(args.out, { recursive: true });
@@ -214,7 +242,9 @@ function main(argv) {
     console.log(`${made.state}: ${made.title} (${made.fingerprint})`);
     return 0;
   }
-  console.error("usage: hermes-report.mjs collect --evidence <folder> --os <name> --channel <name> --outcomes <list>\n       hermes-report.mjs issue --results <folder> --out <folder> [--run <url>]");
+  console.error(
+    "usage: hermes-report.mjs collect --evidence <folder> --os <name> --channel <name> --outcomes <list>\n       hermes-report.mjs issue --results <folder> --out <folder> [--run <url>]",
+  );
   return 2;
 }
 

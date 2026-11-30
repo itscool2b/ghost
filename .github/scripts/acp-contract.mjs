@@ -95,7 +95,8 @@ export function factsOf(records) {
       flatten(result.agentCapabilities, "", capabilities);
       for (const capability of capabilities) facts.add(`capability: ${capability}`);
       for (const auth of result.authMethods ?? []) {
-        if (typeof auth?.id === "string") facts.add(`sign-in: ${auth.id} (${auth.type ?? "agent"})`);
+        if (typeof auth?.id === "string")
+          facts.add(`sign-in: ${auth.id} (${auth.type ?? "agent"})`);
       }
     } else if (OPEN_METHODS.includes(method)) {
       for (const key of keysOf(result)) facts.add(`${method} reply: ${key}`);
@@ -158,9 +159,13 @@ function main(argv) {
   let against = null;
   let write = null;
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === "--against") against = argv[(index += 1)];
-    else if (argv[index] === "--write") write = argv[(index += 1)];
-    else paths.push(argv[index]);
+    const word = argv[index];
+    if (word === "--against" || word === "--write") {
+      // The option's value is the next word; a missing one is caught below.
+      index += 1;
+      if (word === "--against") against = argv[index];
+      else write = argv[index];
+    } else paths.push(word);
   }
   if (paths.length === 0 || against === undefined || write === undefined) {
     console.error("usage: acp-contract.mjs <log or folder>... [--against <file>] [--write <file>]");
@@ -172,7 +177,9 @@ function main(argv) {
     console.error(`no initialize reply in ${files.length} log file(s): the agent never answered`);
     return 2;
   }
-  console.log(`${contract.agent ?? "agent"} ${contract.recordedWith ?? ""}: ${contract.facts.length} facts from ${files.length} log file(s)`);
+  console.log(
+    `${contract.agent ?? "agent"} ${contract.recordedWith ?? ""}: ${contract.facts.length} facts from ${files.length} log file(s)`,
+  );
   for (const fact of contract.facts) console.log(`  ${fact}`);
   if (write) writeFileSync(write, `${JSON.stringify(contract, null, 2)}\n`);
   if (!against) return 0;
@@ -182,7 +189,9 @@ function main(argv) {
     console.log(`Same as ${against} (recorded with ${base.recordedWith ?? "an unknown version"}).`);
     return 0;
   }
-  console.log(`Differs from ${against} (recorded with ${base.recordedWith ?? "an unknown version"}):`);
+  console.log(
+    `Differs from ${against} (recorded with ${base.recordedWith ?? "an unknown version"}):`,
+  );
   for (const fact of gone) console.log(`  gone  ${fact}`);
   for (const fact of added) console.log(`  new   ${fact}`);
   return 1;

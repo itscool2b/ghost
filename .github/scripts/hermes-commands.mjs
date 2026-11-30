@@ -61,14 +61,23 @@ export function checkPlugins(stdout) {
   const value = jsonIn(stdout);
   if (value === undefined) return { problem: "the output is not JSON" };
   const list = Array.isArray(value) ? value : Array.isArray(value?.plugins) ? value.plugins : null;
-  if (!list) return { problem: `the JSON is not a list (${typeof value}: ${Object.keys(value ?? {}).join(", ")})` };
+  if (!list)
+    return {
+      problem: `the JSON is not a list (${typeof value}: ${Object.keys(value ?? {}).join(", ")})`,
+    };
   const named = list.filter((item) => typeof item?.name === "string");
   if (list.length > 0 && named.length === 0) return { problem: "no entry has a name" };
   const keys = [...new Set(list.flatMap((item) => Object.keys(item ?? {})))].sort();
-  const missing = ["version", "description", "status", "source"].filter((key) => list.length > 0 && !keys.includes(key));
+  const missing = ["version", "description", "status", "source"].filter(
+    (key) => list.length > 0 && !keys.includes(key),
+  );
   return {
     problem: Array.isArray(value) ? null : "the list moved under a `plugins` key",
-    facts: [`${list.length} plugins`, `keys: ${keys.join(", ")}`, ...(missing.length ? [`not present: ${missing.join(", ")}`] : [])],
+    facts: [
+      `${list.length} plugins`,
+      `keys: ${keys.join(", ")}`,
+      ...(missing.length ? [`not present: ${missing.join(", ")}`] : []),
+    ],
   };
 }
 
@@ -103,26 +112,38 @@ export function checkExport(stdout, expect) {
   const facts = [`${sessions.length} sessions`];
   if (skipped > 0) facts.push(`${skipped} lines are not JSON`);
   if (sessions.length === 0) {
-    return { problem: expect ? "no session was exported" : skipped > 0 ? "no line is JSON" : null, facts };
+    return {
+      problem: expect ? "no session was exported" : skipped > 0 ? "no line is JSON" : null,
+      facts,
+    };
   }
   const first = sessions[0];
   facts.push(`session keys: ${Object.keys(first).sort().join(", ")}`);
   const message = (first.messages ?? [])[0];
   if (message) facts.push(`message keys: ${Object.keys(message).sort().join(", ")}`);
   const problems = [];
-  if (!sessions.every((session) => typeof session.id === "string")) problems.push("a session has no id");
-  if (!sessions.every((session) => session.started_at !== undefined)) problems.push("a session has no started_at");
-  if (!sessions.every((session) => Array.isArray(session.messages))) problems.push("a session has no messages list");
+  if (!sessions.every((session) => typeof session.id === "string"))
+    problems.push("a session has no id");
+  if (!sessions.every((session) => session.started_at !== undefined))
+    problems.push("a session has no started_at");
+  if (!sessions.every((session) => Array.isArray(session.messages)))
+    problems.push("a session has no messages list");
   if (expect) {
-    const here = sessions.filter((session) => typeof session.cwd === "string" && sameFolder(session.cwd, expect.folder));
+    const here = sessions.filter(
+      (session) => typeof session.cwd === "string" && sameFolder(session.cwd, expect.folder),
+    );
     if (here.length === 0) problems.push("no session names the chat's folder in cwd");
     const asked = here.some((session) =>
       (session.messages ?? []).some(
-        (item) => item?.role === "user" && JSON.stringify(item.content ?? "").includes(expect.prompt),
+        (item) =>
+          item?.role === "user" && JSON.stringify(item.content ?? "").includes(expect.prompt),
       ),
     );
-    if (here.length > 0 && !asked) problems.push("the session does not hold the prompt as a user message");
-    const stamped = here.every((session) => (session.messages ?? []).every((item) => item?.timestamp !== undefined));
+    if (here.length > 0 && !asked)
+      problems.push("the session does not hold the prompt as a user message");
+    const stamped = here.every((session) =>
+      (session.messages ?? []).every((item) => item?.timestamp !== undefined),
+    );
     if (here.length > 0 && !stamped) problems.push("a message has no timestamp");
   }
   return { problem: problems.join("; ") || null, facts, id: first.id };
@@ -162,7 +183,9 @@ function main(argv) {
   };
   const out = option("--out");
   if (!out) {
-    console.error("usage: hermes-commands.mjs --out <folder> [--hermes <program>] [--folder <dir>]");
+    console.error(
+      "usage: hermes-commands.mjs --out <folder> [--hermes <program>] [--folder <dir>]",
+    );
     return 2;
   }
   const hermes = option("--hermes") ?? "hermes";
@@ -175,10 +198,18 @@ function main(argv) {
 
   /** Runs one command and records the check. `judge` returns `{ problem, facts }`. */
   const check = (id, kind, use, args, judge, options = {}) => {
-    const result = run(hermes, args, { cwd: options.cwd ?? folder, timeout: options.timeout, input: options.input });
-    writeFileSync(join(out, `${id}.txt`), `$ hermes ${args.join(" ")}\nexit ${result.exit}${result.signal ? ` (${result.signal})` : ""} in ${result.ms} ms\n\n--- stdout\n${result.stdout}\n--- stderr\n${result.stderr}\n`);
+    const result = run(hermes, args, {
+      cwd: options.cwd ?? folder,
+      timeout: options.timeout,
+      input: options.input,
+    });
+    writeFileSync(
+      join(out, `${id}.txt`),
+      `$ hermes ${args.join(" ")}\nexit ${result.exit}${result.signal ? ` (${result.signal})` : ""} in ${result.ms} ms\n\n--- stdout\n${result.stdout}\n--- stderr\n${result.stderr}\n`,
+    );
     let verdict;
-    if (result.error && result.exit === null) verdict = { problem: `it did not run: ${result.error}` };
+    if (result.error && result.exit === null)
+      verdict = { problem: `it did not run: ${result.error}` };
     else {
       try {
         verdict = judge(result) ?? {};
@@ -198,14 +229,22 @@ function main(argv) {
       facts: verdict.facts ?? [],
     };
     checks.push(entry);
-    console.log(`${entry.ok ? "PASS" : kind === "used" ? "FAIL" : "MISS"}  ${id} (${kind}): ${entry.problem ?? entry.facts.join("; ")}`);
+    console.log(
+      `${entry.ok ? "PASS" : kind === "used" ? "FAIL" : "MISS"}  ${id} (${kind}): ${entry.problem ?? entry.facts.join("; ")}`,
+    );
     return { ...result, ...verdict, ok: entry.ok };
   };
-  const exited = (result) => (result.exit === 0 ? null : `exit ${result.exit}: ${(result.stderr || result.stdout).trim().split("\n").slice(-3).join(" | ").slice(0, 400)}`);
+  const exited = (result) =>
+    result.exit === 0
+      ? null
+      : `exit ${result.exit}: ${(result.stderr || result.stdout).trim().split("\n").slice(-3).join(" | ").slice(0, 400)}`;
 
   const version = check("version", "used", "detection", ["--version"], (r) => {
     const found = /\d+\.\d+\.\d+[^\s]*/.exec(r.stdout);
-    return { problem: exited(r) ?? (found ? null : "no x.y.z in the output"), facts: [r.stdout.trim().split("\n")[0]] };
+    return {
+      problem: exited(r) ?? (found ? null : "no x.y.z in the output"),
+      facts: [r.stdout.trim().split("\n")[0]],
+    };
   });
   check("acp-check", "info", "the chat's server", ["acp", "--check"], (r) => ({
     problem: exited(r),
@@ -217,14 +256,28 @@ function main(argv) {
     "info",
     "makes the session the export checks read",
     ["chat", "-q", prompt, "--oneshot", "-Q"],
-    (r) => ({ problem: exited(r) ?? (/\bok\b/.test(r.stdout) ? null : "the answer is not ok"), facts: [r.stdout.trim().slice(-80)] }),
+    (r) => ({
+      problem: exited(r) ?? (/\bok\b/.test(r.stdout) ? null : "the answer is not ok"),
+      facts: [r.stdout.trim().slice(-80)],
+    }),
   );
   const expect = chat.ok ? { folder, prompt } : null;
   const exported = check(
     "sessions-export-folder",
     "used",
     "bringing a terminal chat back (terminal_import.rs)",
-    ["sessions", "export", "--format", "jsonl", "--yes", "--cwd", folder, "--newer-than", "2d", "-"],
+    [
+      "sessions",
+      "export",
+      "--format",
+      "jsonl",
+      "--yes",
+      "--cwd",
+      folder,
+      "--newer-than",
+      "2d",
+      "-",
+    ],
     (r) => {
       const problem = exited(r);
       return problem ? { problem } : checkExport(r.stdout, expect);
@@ -240,21 +293,45 @@ function main(argv) {
         const problem = exited(r);
         if (problem) return { problem };
         const verdict = checkExport(r.stdout, expect);
-        return verdict.id === exported.id ? verdict : { ...verdict, problem: verdict.problem ?? "another session came back" };
+        return verdict.id === exported.id
+          ? verdict
+          : { ...verdict, problem: verdict.problem ?? "another session came back" };
       },
     );
   }
-  check("plugins-list", "used", "the Plugin library (plugins.rs)", ["plugins", "list", "--json"], (r) => {
-    const problem = exited(r);
-    return problem ? { problem } : checkPlugins(r.stdout);
-  });
-  check("skills-tap", "used", "adding a skill source (config_vendor.rs)", ["skills", "tap", "--help"], (r) => ({
-    problem: exited(r) ?? mentions(r.stdout + r.stderr, ["add", "remove"]),
+  check(
+    "plugins-list",
+    "used",
+    "the Plugin library (plugins.rs)",
+    ["plugins", "list", "--json"],
+    (r) => {
+      const problem = exited(r);
+      return problem ? { problem } : checkPlugins(r.stdout);
+    },
+  );
+  check(
+    "skills-tap",
+    "used",
+    "adding a skill source (config_vendor.rs)",
+    ["skills", "tap", "--help"],
+    (r) => ({
+      problem: exited(r) ?? mentions(r.stdout + r.stderr, ["add", "remove"]),
+    }),
+  );
+  check(
+    "plugins-help",
+    "used",
+    "plugin actions (config_vendor.rs)",
+    ["plugins", "--help"],
+    (r) => ({
+      problem:
+        exited(r) ??
+        mentions(r.stdout + r.stderr, ["install", "update", "remove", "enable", "disable"]),
+    }),
+  );
+  check("auth", "used", "the sign-in command (maintenance.rs)", ["auth", "--help"], (r) => ({
+    problem: exited(r),
   }));
-  check("plugins-help", "used", "plugin actions (config_vendor.rs)", ["plugins", "--help"], (r) => ({
-    problem: exited(r) ?? mentions(r.stdout + r.stderr, ["install", "update", "remove", "enable", "disable"]),
-  }));
-  check("auth", "used", "the sign-in command (maintenance.rs)", ["auth", "--help"], (r) => ({ problem: exited(r) }));
   check("terminal-flags", "used", "terminal chats (terminal.rs)", ["--help"], (r) => ({
     problem: exited(r) ?? mentions(r.stdout + r.stderr, ["--resume", "--yolo"]),
   }));
@@ -265,52 +342,89 @@ function main(argv) {
     "Connect Hermes",
     ["mcp", "add", SERVER, "--command", process.execPath, "--args", self, "--mcp-stub"],
     (r) => ({
-      problem: exited(r) ?? (/cancelled/i.test(r.stdout) ? "it asked a question and cancelled" : null),
+      problem:
+        exited(r) ?? (/cancelled/i.test(r.stdout) ? "it asked a question and cancelled" : null),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
     // Hermes 0.23 connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
     { input: "y\n" },
   );
-  check("config-get-mcp", "planned", "reading Hermes' servers without parsing its YAML", ["config", "get", "mcp_servers", "--json"], (r) => {
-    const problem = exited(r);
-    if (problem) return { problem };
-    const value = jsonIn(r.stdout);
-    if (!value || typeof value !== "object") return { problem: "the output is not a JSON object" };
-    const entry = value[SERVER];
-    return {
-      problem: entry ? null : `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
-      facts: entry ? [`entry keys: ${Object.keys(entry).sort().join(", ")}`] : [],
-    };
-  });
+  check(
+    "config-get-mcp",
+    "planned",
+    "reading Hermes' servers without parsing its YAML",
+    ["config", "get", "mcp_servers", "--json"],
+    (r) => {
+      const problem = exited(r);
+      if (problem) return { problem };
+      const value = jsonIn(r.stdout);
+      if (!value || typeof value !== "object")
+        return { problem: "the output is not a JSON object" };
+      const entry = value[SERVER];
+      return {
+        problem: entry
+          ? null
+          : `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
+        facts: entry ? [`entry keys: ${Object.keys(entry).sort().join(", ")}`] : [],
+      };
+    },
+  );
   check("mcp-test", "planned", "Connect Hermes", ["mcp", "test", SERVER], (r) => ({
     problem: exited(r),
     facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
   }));
-  check("mcp-remove", "planned", "Connect Hermes", ["mcp", "remove", SERVER], (r) => ({ problem: exited(r) }));
+  check("mcp-remove", "planned", "Connect Hermes", ["mcp", "remove", SERVER], (r) => ({
+    problem: exited(r),
+  }));
 
   const home = hermesHome();
-  check("profile-create", "planned", "a coding profile", ["profile", "create", PROFILE, "--clone", "--no-alias"], (r) => {
-    const problem = exited(r);
-    if (problem) return { problem };
-    const dir = join(home, "profiles", PROFILE);
-    const identity = IDENTITY.filter((name) => existsSync(join(dir, name)));
-    return {
-      problem: identity.length ? null : `no identity file under ${dir}`,
-      facts: [`identity files: ${identity.join(", ")}`],
-    };
-  });
+  check(
+    "profile-create",
+    "planned",
+    "a coding profile",
+    ["profile", "create", PROFILE, "--clone", "--no-alias"],
+    (r) => {
+      const problem = exited(r);
+      if (problem) return { problem };
+      const dir = join(home, "profiles", PROFILE);
+      const identity = IDENTITY.filter((name) => existsSync(join(dir, name)));
+      return {
+        problem: identity.length ? null : `no identity file under ${dir}`,
+        facts: [`identity files: ${identity.join(", ")}`],
+      };
+    },
+  );
   check("profile-list", "planned", "listing profiles", ["profile", "list"], (r) => ({
     problem: exited(r) ?? (r.stdout.includes(PROFILE) ? null : "the new profile is not listed"),
   }));
-  check("profile-acp", "planned", "a chat on a chosen profile", ["-p", PROFILE, "acp", "--check"], (r) => ({
-    problem: exited(r),
-    facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
-  }));
-  check("profile-delete", "planned", "cleaning up", ["profile", "delete", PROFILE, "--yes"], (r) => ({ problem: exited(r) }));
+  check(
+    "profile-acp",
+    "planned",
+    "a chat on a chosen profile",
+    ["-p", PROFILE, "acp", "--check"],
+    (r) => ({
+      problem: exited(r),
+      facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+    }),
+  );
+  check(
+    "profile-delete",
+    "planned",
+    "cleaning up",
+    ["profile", "delete", PROFILE, "--yes"],
+    (r) => ({ problem: exited(r) }),
+  );
 
-  check("webhook-subscribe", "planned", "the call-back in one step", ["webhook", "subscribe", "--help"], (r) => ({
-    problem: exited(r) ?? mentions(r.stdout + r.stderr, ["--secret", "--deliver-only", "--prompt"]),
-  }));
+  check(
+    "webhook-subscribe",
+    "planned",
+    "the call-back in one step",
+    ["webhook", "subscribe", "--help"],
+    (r) => ({
+      problem:
+        exited(r) ?? mentions(r.stdout + r.stderr, ["--secret", "--deliver-only", "--prompt"]),
+    }),
+  );
   check("update-check", "info", "what an update would do", ["update", "--check"], (r) => ({
     facts: [`exit ${r.exit}`, (r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
   }));
@@ -335,13 +449,16 @@ function main(argv) {
     "",
   ].join("\n");
   writeFileSync(join(out, "commands.md"), table);
-  console.log(`${checks.length} commands: ${drift.length} drifted, ${missed.length} planned ones missing`);
+  console.log(
+    `${checks.length} commands: ${drift.length} drifted, ${missed.length} planned ones missing`,
+  );
   return drift.length > 0 ? 1 : 0;
 }
 
 /** A minimal MCP server on stdio: `initialize`, `tools/list` with one tool, `tools/call`. */
 function mcpStub() {
-  const reply = (id, result) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
+  const reply = (id, result) =>
+    process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
   createInterface({ input: process.stdin }).on("line", (line) => {
     let message;
     try {
@@ -358,14 +475,22 @@ function mcpStub() {
       });
     } else if (message.method === "tools/list") {
       reply(message.id, {
-        tools: [{ name: "ping", description: "Answers pong.", inputSchema: { type: "object", properties: {} } }],
+        tools: [
+          {
+            name: "ping",
+            description: "Answers pong.",
+            inputSchema: { type: "object", properties: {} },
+          },
+        ],
       });
     } else if (message.method === "tools/call") {
       reply(message.id, { content: [{ type: "text", text: "pong" }] });
     } else if (message.method === "ping") {
       reply(message.id, {});
     } else {
-      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "no such method" } })}\n`);
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "no such method" } })}\n`,
+      );
     }
   });
 }

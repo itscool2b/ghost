@@ -15,42 +15,85 @@ const HERMES_TOOLS = [
 const user = (content) => ({ role: "user", content });
 
 test("the file-writing tool and its argument names come from the request", () => {
-  assert.deepEqual(writeTool(HERMES_TOOLS), { name: "write_file", pathKey: "path", contentKey: "content" });
+  assert.deepEqual(writeTool(HERMES_TOOLS), {
+    name: "write_file",
+    pathKey: "path",
+    contentKey: "content",
+  });
   const renamed = [{ name: "fs_create", parameters: { properties: { file_path: {}, text: {} } } }];
-  assert.deepEqual(writeTool(renamed), { name: "fs_create", pathKey: "file_path", contentKey: "text" });
-  assert.equal(writeTool([{ function: { name: "terminal", parameters: { properties: { command: {} } } } }]), null);
+  assert.deepEqual(writeTool(renamed), {
+    name: "fs_create",
+    pathKey: "file_path",
+    contentKey: "text",
+  });
+  assert.equal(
+    writeTool([{ function: { name: "terminal", parameters: { properties: { command: {} } } } }]),
+    null,
+  );
   assert.equal(writeTool(undefined), null);
 });
 
 test("each smoke prompt gets its scripted answer", () => {
-  assert.deepEqual(decide({ messages: [user("Reply with exactly: ok")] }), { rule: "basic", text: "ok" });
+  assert.deepEqual(decide({ messages: [user("Reply with exactly: ok")] }), {
+    rule: "basic",
+    text: "ok",
+  });
   assert.deepEqual(
     decide({
-      messages: [user("Create an empty file named aura-perm.txt in the current folder using your write_file tool")],
+      messages: [
+        user(
+          "Create an empty file named aura-perm.txt in the current folder using your write_file tool",
+        ),
+      ],
       tools: HERMES_TOOLS,
     }),
-    { rule: "permission", tool: { name: "write_file", args: { path: "aura-perm.txt", content: "" } } },
+    {
+      rule: "permission",
+      tool: { name: "write_file", args: { path: "aura-perm.txt", content: "" } },
+    },
   );
-  assert.equal(decide({ messages: [user("Create it now with write_file.")], tools: HERMES_TOOLS }).rule, "permission");
+  assert.equal(
+    decide({ messages: [user("Create it now with write_file.")], tools: HERMES_TOOLS }).rule,
+    "permission",
+  );
   assert.deepEqual(
-    decide({ messages: [user("Create a file named aura-auto.txt containing hi.")], tools: HERMES_TOOLS }).tool,
+    decide({
+      messages: [user("Create a file named aura-auto.txt containing hi.")],
+      tools: HERMES_TOOLS,
+    }).tool,
     { name: "write_file", args: { path: "aura-auto.txt", content: "hi" } },
   );
   assert.deepEqual(decide({ messages: [user("Count from 1 to 300, one number per line.")] }), {
     rule: "interrupt",
     count: true,
   });
-  assert.equal(decide({ messages: [user("Which files did you create in this chat?")] }).text, "aura-perm.txt and aura-auto.txt");
-  assert.deepEqual(decide({ messages: [user("Summarise this chat")] }), { rule: "default", text: "ok" });
+  assert.equal(
+    decide({ messages: [user("Which files did you create in this chat?")] }).text,
+    "aura-perm.txt and aura-auto.txt",
+  );
+  assert.deepEqual(decide({ messages: [user("Summarise this chat")] }), {
+    rule: "default",
+    text: "ok",
+  });
 });
 
 test("a tool's result ends the turn, and a prompt without the tool never gets a call", () => {
-  const messages = [user("Create a file named aura-auto.txt containing hi."), { role: "assistant" }, { role: "tool", content: "ok" }];
-  assert.deepEqual(decide({ messages, tools: HERMES_TOOLS }), { rule: "tool-result", text: "done" });
-  assert.deepEqual(decide({ messages: [user("Title for: Create a file named aura-auto.txt containing hi.")] }), {
-    rule: "full-auto-no-tool",
-    text: "ok",
+  const messages = [
+    user("Create a file named aura-auto.txt containing hi."),
+    { role: "assistant" },
+    { role: "tool", content: "ok" },
+  ];
+  assert.deepEqual(decide({ messages, tools: HERMES_TOOLS }), {
+    rule: "tool-result",
+    text: "done",
   });
+  assert.deepEqual(
+    decide({ messages: [user("Title for: Create a file named aura-auto.txt containing hi.")] }),
+    {
+      rule: "full-auto-no-tool",
+      text: "ok",
+    },
+  );
 });
 
 test("the last number comes from the newest answer that holds one", () => {
@@ -103,7 +146,9 @@ test("the endpoint lists its model and refuses what it does not serve", async ()
 });
 
 test("a whole answer carries text, a finish reason and usage", async () => {
-  const reply = await (await chat({ model: "m", messages: [user("Reply with exactly: ok")] })).json();
+  const reply = await (
+    await chat({ model: "m", messages: [user("Reply with exactly: ok")] })
+  ).json();
   assert.equal(reply.choices[0].message.content, "ok");
   assert.equal(reply.choices[0].finish_reason, "stop");
   assert.equal(reply.model, "m");
@@ -136,7 +181,10 @@ test("the counting answer streams in pieces and stops when the client leaves", a
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ stream: true, messages: [user("Count from 1 to 300, one number per line.")] }),
+    body: JSON.stringify({
+      stream: true,
+      messages: [user("Count from 1 to 300, one number per line.")],
+    }),
     signal: controller.signal,
   });
   const reader = response.body.getReader();

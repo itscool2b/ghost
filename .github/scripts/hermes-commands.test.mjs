@@ -21,7 +21,9 @@ test("JSON is found with log lines before it", () => {
 });
 
 test("the plugin list is read as Ghost reads it", () => {
-  const good = checkPlugins('[{"name":"a","version":"1","description":"d","status":"enabled","source":"user"}]');
+  const good = checkPlugins(
+    '[{"name":"a","version":"1","description":"d","status":"enabled","source":"user"}]',
+  );
   assert.equal(good.problem, null);
   assert.deepEqual(good.facts, ["1 plugins", "keys: description, name, source, status, version"]);
   assert.equal(checkPlugins("[]").problem, null);
@@ -29,7 +31,9 @@ test("the plugin list is read as Ghost reads it", () => {
   assert.match(checkPlugins('{"plugins":[{"name":"a"}]}').problem, /moved under/);
   assert.match(checkPlugins('{"count":0}').problem, /not a list/);
   assert.match(checkPlugins('[{"id":"a"}]').problem, /no entry has a name/);
-  assert.ok(checkPlugins('[{"name":"a"}]').facts.some((fact) => fact.startsWith("not present: version")));
+  assert.ok(
+    checkPlugins('[{"name":"a"}]').facts.some((fact) => fact.startsWith("not present: version")),
+  );
 });
 
 test("a session export is read as Ghost reads it", () => {
@@ -61,9 +65,13 @@ test("a session export is read as Ghost reads it", () => {
 });
 
 test("the MCP stub answers the three calls a client makes", async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./hermes-commands.mjs", import.meta.url)), "--mcp-stub"], {
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("./hermes-commands.mjs", import.meta.url)), "--mcp-stub"],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+    },
+  );
   const replies = [];
   let buffer = "";
   const done = new Promise((resolve) => {
@@ -75,7 +83,11 @@ test("the MCP stub answers the three calls a client makes", async () => {
       if (replies.length === 3) resolve();
     });
   });
-  for (const [id, method] of [[1, "initialize"], [2, "tools/list"], [3, "tools/call"]]) {
+  for (const [id, method] of [
+    [1, "initialize"],
+    [2, "tools/list"],
+    [3, "tools/call"],
+  ]) {
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params: {} })}\n`);
   }
   await done;

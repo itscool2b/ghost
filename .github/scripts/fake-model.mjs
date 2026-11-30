@@ -44,7 +44,9 @@ export function textOf(content) {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
-    .map((part) => (typeof part === "string" ? part : typeof part?.text === "string" ? part.text : ""))
+    .map((part) =>
+      typeof part === "string" ? part : typeof part?.text === "string" ? part.text : "",
+    )
     .join("");
 }
 
@@ -88,13 +90,17 @@ export function lastNumber(text) {
 export function decide(body) {
   const messages = Array.isArray(body?.messages) ? body.messages : [];
   const last = messages[messages.length - 1];
-  if (last?.role === "tool" || last?.role === "function") return { rule: "tool-result", text: "done" };
+  if (last?.role === "tool" || last?.role === "function")
+    return { rule: "tool-result", text: "done" };
   const users = messages.filter((message) => message?.role === "user");
   const prompt = users.length ? textOf(users[users.length - 1].content) : "";
   const tool = writeTool(body?.tools);
   const write = (rule, path, content) =>
     tool
-      ? { rule, tool: { name: tool.name, args: { [tool.pathKey]: path, [tool.contentKey]: content } } }
+      ? {
+          rule,
+          tool: { name: tool.name, args: { [tool.pathKey]: path, [tool.contentKey]: content } },
+        }
       : { rule: `${rule}-no-tool`, text: "ok" };
   if (prompt.includes("Reply with exactly: ok")) return { rule: "basic", text: "ok" };
   if (prompt.includes("aura-auto.txt")) return write("full-auto", "aura-auto.txt", "hi");
@@ -123,7 +129,11 @@ function tokens(text) {
 function usageOf(body, answer) {
   const prompt = tokens(JSON.stringify(body?.messages ?? []));
   const completion = tokens(answer);
-  return { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion };
+  return {
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    total_tokens: prompt + completion,
+  };
 }
 
 function sleep(ms) {
@@ -166,7 +176,12 @@ async function streamAnswer(response, body, decision) {
     finish = "tool_calls";
     send({
       tool_calls: [
-        { index: 0, id: `call_ghost_${serial}`, type: "function", function: { name: decision.tool.name, arguments: "" } },
+        {
+          index: 0,
+          id: `call_ghost_${serial}`,
+          type: "function",
+          function: { name: decision.tool.name, arguments: "" },
+        },
       ],
     });
     send({ tool_calls: [{ index: 0, function: { arguments: args } }] });
@@ -183,7 +198,14 @@ async function streamAnswer(response, body, decision) {
   }
   if (!open) return;
   send({}, finish);
-  const usage = { id, object: "chat.completion.chunk", created, model, choices: [], usage: usageOf(body, answer) };
+  const usage = {
+    id,
+    object: "chat.completion.chunk",
+    created,
+    model,
+    choices: [],
+    usage: usageOf(body, answer),
+  };
   response.write(`data: ${JSON.stringify(usage)}\n\n`);
   response.end("data: [DONE]\n\n");
 }
@@ -197,7 +219,11 @@ function wholeAnswer(response, body, decision) {
     answer = JSON.stringify(decision.tool.args);
     finish = "tool_calls";
     message.tool_calls = [
-      { id: `call_ghost_${serial}`, type: "function", function: { name: decision.tool.name, arguments: answer } },
+      {
+        id: `call_ghost_${serial}`,
+        type: "function",
+        function: { name: decision.tool.name, arguments: answer },
+      },
     ];
   } else if (decision.count) {
     answer = Array.from({ length: 300 }, (_, index) => `${index + 1}\n`).join("");
@@ -218,7 +244,10 @@ function wholeAnswer(response, body, decision) {
 
 function json(response, status, value) {
   const text = JSON.stringify(value);
-  response.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text) });
+  response.writeHead(status, {
+    "content-type": "application/json",
+    "content-length": Buffer.byteLength(text),
+  });
   response.end(text);
 }
 
@@ -237,7 +266,9 @@ export function start({ port = 0, host = "127.0.0.1", log = () => {} } = {}) {
         log({ method: "GET", path, rule: "models" });
         json(response, 200, {
           object: "list",
-          data: [{ id: MODEL, object: "model", created: 0, owned_by: "ghost", context_length: 200000 }],
+          data: [
+            { id: MODEL, object: "model", created: 0, owned_by: "ghost", context_length: 200000 },
+          ],
         });
         return;
       }
@@ -248,7 +279,9 @@ export function start({ port = 0, host = "127.0.0.1", log = () => {} } = {}) {
           body = JSON.parse(raw);
         } catch {
           log({ method: "POST", path, rule: "bad-json" });
-          json(response, 400, { error: { message: "the body is not JSON", type: "invalid_request_error" } });
+          json(response, 400, {
+            error: { message: "the body is not JSON", type: "invalid_request_error" },
+          });
           return;
         }
         const decision = decide(body);
@@ -272,10 +305,13 @@ export function start({ port = 0, host = "127.0.0.1", log = () => {} } = {}) {
       }
       const raw = request.method === "POST" ? await readBody(request) : "";
       log({ method: request.method, path, rule: "not-found", body: raw.slice(0, 500) });
-      json(response, 404, { error: { message: `the fake model has no ${request.method} ${path}`, type: "not_found" } });
+      json(response, 404, {
+        error: { message: `the fake model has no ${request.method} ${path}`, type: "not_found" },
+      });
     } catch (error) {
       log({ method: request.method, path, rule: "error", error: String(error) });
-      if (!response.headersSent) json(response, 500, { error: { message: String(error), type: "server_error" } });
+      if (!response.headersSent)
+        json(response, 500, { error: { message: String(error), type: "server_error" } });
       else response.end();
     }
   });
@@ -300,7 +336,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     else console.log(line);
   };
   const server = await start({ port, log });
-  console.error(`fake model listening on http://127.0.0.1:${server.address().port}/v1 (model ${MODEL})`);
+  console.error(
+    `fake model listening on http://127.0.0.1:${server.address().port}/v1 (model ${MODEL})`,
+  );
   const stop = () => server.close(() => process.exit(0));
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);

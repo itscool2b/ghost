@@ -56,6 +56,17 @@ One issue labelled `hermes-watch` says what drifted, per channel. The same drift
 
 A drift on `main` only is a warning of what the next stable release brings. The two channels keep separate contracts for that reason.
 
+## What the first run found (Hermes 0.23.5, 29 November 2026)
+
+Ghost had last been checked against Hermes 0.22.5. The watch's first run, on 0.23.5 and on the build 617 commits after it, found:
+
+- **The modes moved.** Hermes still sends the old mode list (`default`, `accept_edits`, `dont_ask`), and now also a Mode option, `edit_approval_policy`, whose values are `ask`, `workspace_session` and `session` under the same three names ("Default", "Accept Edits", "Don't Ask"). Ghost prefers an option over the old list and looked for the old ids in it, found none, and fell back to asking before every action: Full auto and Auto-edit stopped working. The names never changed, only the ids.
+- **Effort arrived.** Hermes now offers `reasoning_effort` (none to ultra), which Ghost shows with no change, because it reads effort from what the agent offers.
+- **Every command Ghost runs still fits**: the plugin list (with one new field, `removed`), both session exports, the plugin and skill-source commands, `hermes auth`.
+- **`hermes mcp add` asks a question** ("Enable all N tools? [Y/n/select]") and cancels without an answer, so anything that runs it must answer.
+- **The gateway** runs as `python3 -m hermes_cli.main --profile default gateway run --quiet --idle-exit`, which Ghost's rule for sparing it still matches.
+- **Profiles work as documented**: `hermes profile create <name> --clone --no-alias` asks nothing, and `hermes -p <name> acp` starts.
+
 ## What Ghost knows about Hermes, and where
 
 Rule 2 is a direction, not yet the whole truth. These are the places that still hold a Hermes fact, each covered by the watch:
