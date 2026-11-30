@@ -6,7 +6,40 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { checkExport, checkPlugins, hermesHome, jsonIn } from "./hermes-commands.mjs";
+import {
+  checkExport,
+  checkPlugins,
+  hermesHome,
+  jsonIn,
+  yamlServerNames,
+} from "./hermes-commands.mjs";
+
+test("server names are read from config.yaml only in the block form Ghost reads", () => {
+  const block = [
+    "model:",
+    "  provider: custom",
+    "mcp_servers:",
+    "  ghost-watch:",
+    "    command: node",
+    "    args:",
+    "    - a.mjs",
+    "  # a comment",
+    "  other_one:",
+    "    url: https://example.test",
+    "approvals:",
+    "  mode: manual",
+    "  not-a-server:",
+  ].join("\r\n");
+  assert.deepEqual(yamlServerNames(block), { names: ["ghost-watch", "other_one"], notices: [] });
+  assert.deepEqual(yamlServerNames("mcp_servers: {a: {command: x}}\n").notices, [
+    "mcp_servers is not a block",
+  ]);
+  assert.deepEqual(yamlServerNames("mcp_servers:\n  - name: a\n"), {
+    names: [],
+    notices: ["not a server line: - name: a"],
+  });
+  assert.deepEqual(yamlServerNames("model:\n  default: x\n"), { names: [], notices: [] });
+});
 
 test("Hermes' home follows HERMES_HOME, then the installer's place on each system", () => {
   assert.equal(hermesHome({ HERMES_HOME: "/x/h" }, "linux"), "/x/h");

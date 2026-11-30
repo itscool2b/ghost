@@ -19,7 +19,7 @@
 // `hermes mcp add` check registers.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -79,6 +79,37 @@ export function checkPlugins(stdout) {
       ...(missing.length ? [`not present: ${missing.join(", ")}`] : []),
     ],
   };
+}
+
+/**
+ * The MCP server names in Hermes' `config.yaml`, read the way Ghost reads them
+ * (`crates/ghost-config/src/extensions.rs`): only the block form, a line `mcp_servers:` at the
+ * left edge and each server as `  name:` two spaces in. Ghost reads the file instead of running
+ * Hermes, so nothing of Hermes runs before a chat starts and no value is ever read; the price is
+ * this one assumption about how Hermes writes the block, which is why it is checked here against
+ * what `hermes mcp add` really wrote. `notices` are the forms Ghost would refuse to read.
+ */
+export function yamlServerNames(text) {
+  const names = [];
+  const notices = [];
+  let inServers = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const trimmed = line.trim();
+    if (!line.startsWith(" ") && trimmed !== "" && !line.startsWith("#")) {
+      inServers = trimmed === "mcp_servers:";
+      if (trimmed.startsWith("mcp_servers:") && !inServers)
+        notices.push("mcp_servers is not a block");
+      continue;
+    }
+    if (inServers && line.startsWith("  ") && !line.startsWith("   ")) {
+      const name = trimmed.endsWith(":") ? trimmed.slice(0, -1).trim() : null;
+      if (name && /^[A-Za-z0-9_-]+$/.test(name)) names.push(name);
+      else if (trimmed !== "" && !trimmed.startsWith("#"))
+        notices.push(`not a server line: ${trimmed.slice(0, 60)}`);
+    }
+  }
+  return { names, notices };
 }
 
 function sameFolder(a, b) {
@@ -366,6 +397,28 @@ function main(argv) {
           ? null
           : `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
         facts: entry ? [`entry keys: ${Object.keys(entry).sort().join(", ")}`] : [],
+      };
+    },
+  );
+  check(
+    "config-yaml-form",
+    "used",
+    "the server names Ghost reads from config.yaml (extensions.rs)",
+    ["config", "path"],
+    (r) => {
+      const problem = exited(r);
+      if (problem) return { problem };
+      const path = r.stdout.trim().split("\n").slice(-1)[0] ?? "";
+      if (!existsSync(path))
+        return { problem: `no file at the path it printed (${path.slice(0, 120)})` };
+      const { names, notices } = yamlServerNames(readFileSync(path, "utf8"));
+      return {
+        problem: notices.length
+          ? `Ghost would not read this form: ${notices[0]}`
+          : names.includes(SERVER)
+            ? null
+            : `the server just added is not found (${names.join(", ") || "no names"})`,
+        facts: [`names: ${names.join(", ")}`],
       };
     },
   );
