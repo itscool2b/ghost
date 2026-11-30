@@ -2,9 +2,9 @@
 # Two bindings: COUNTS, the D1 database of the site's counters (src/count.rs, schema.sql), and SITE,
 # the site's own database of the published Terms of Service and Privacy Policy and the owner's
 # admin sign-in (src/web.rs, site.sql). One rate limit, ADMIN_LIMIT: sixty admin requests a minute
-# from each address, counted by Cloudflare (src/web.rs). One secret, ADMIN_SETUP, opens the admin
-# page's first passkey (src/admin.rs, docs/admin.md); it is set per Worker with `wrangler secret
-# put`, never here. No Assets, R2, email or other API bindings.
+# from each address, counted by Cloudflare (src/web.rs). One secret, ADMIN_LOGIN, is the owner's
+# username with the salted SHA-256 of their password (src/admin.rs, docs/admin.md); it is set per
+# Worker with `wrangler secret put`, never here. No Assets, R2, email or other API bindings.
 name = "ghost-web-local"
 main = "build/index.js"
 compatibility_date = "2026-10-26"

@@ -1,23 +1,30 @@
-// The owner's admin page against the compiled Rust Worker: signing in with a passkey (a real P-256
-// key made here, signing as an authenticator would), every refusal on the way, publishing the
+// The owner's admin page against the compiled Rust Worker: signing in with a username and password
+// made as the owner's are (scripts/admin-login.mjs), every refusal on the way, publishing the
 // Terms of Service and the Privacy Policy, the pages and the version installed copies read, and the
 // numbers. No production service is contacted: GitHub's and Cloudflare's answers are made here,
 // and any other request out fails the test.
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import {
+  ALPHABET,
+  LENGTH,
+  loginSecret,
+  makePassword,
+  makeUsername,
+} from "../scripts/admin-login.mjs";
 
 const root = new URL("../", import.meta.url);
 const publicRoot = new URL("../web/build/client/", root);
 const SITE = "https://onghost.dev";
-const SETUP_CODE = "a test setup code that is long enough";
-const SETUP_SECRET = [
-  createHash("sha256").update(SETUP_CODE).digest("hex"),
-  Math.floor(Date.now() / 1000) + 3600,
-].join(":");
+const USERNAME = "owner-test";
+// Made for each run, never written down: the Worker keeps only its salted hash, as it does the
+// owner's (`ADMIN_LOGIN`, src/admin.rs).
+const PASSWORD = makePassword();
+const LOGIN = loginSecret(USERNAME, PASSWORD);
 const TOKEN = "t".repeat(40);
 /** Today in US Eastern time, the site's clock. */
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
@@ -88,7 +95,7 @@ before(async () => {
       d1Databases: { COUNTS: "counts-admin-test", SITE: "site-admin-test" },
       // Enough for this file's own requests in a minute; the last test spends one address's.
       ratelimits: { ADMIN_LIMIT: { namespace_id: "4100", simple: { limit: 150, period: 60 } } },
-      bindings: { ADMIN_SETUP: SETUP_SECRET },
+      bindings: { ADMIN_LOGIN: LOGIN },
     }),
     cf: false,
     host: "127.0.0.1",
@@ -114,9 +121,6 @@ before(async () => {
   );
 });
 after(async () => runtime?.dispose());
-
-const sha = (data) => createHash("sha256").update(data).digest();
-const b64 = (data) => Buffer.from(data).toString("base64url");
 
 /** A call to the admin API as the admin page makes it. */
 const call = (path, { body, cookie, origin = SITE, host = SITE, method } = {}) =>
@@ -144,57 +148,35 @@ const cookieOf = (response) => {
   return set.split(";")[0];
 };
 
-/** A passkey, as an authenticator holds it: a P-256 key and its ID. */
-const passkey = () => ({
-  id: randomBytes(16),
-  keys: generateKeyPairSync("ec", { namedCurve: "P-256" }),
-  count: 0,
-});
-
-const authenticatorData = (rp, flags, count, credential) => {
-  const head = Buffer.alloc(5);
-  head[0] = flags;
-  head.writeUInt32BE(count, 1);
-  const parts = [sha(rp), head];
-  if (credential) {
-    const length = Buffer.alloc(2);
-    length.writeUInt16BE(credential.length);
-    // An AAGUID of zeros, the ID, and a stand-in for the COSE key the site does not read.
-    parts.push(Buffer.alloc(16), length, credential, Buffer.from([0xa5, 0x01, 0x02]));
-  }
-  return Buffer.concat(parts);
-};
-
-const clientData = (type, challenge, origin = SITE) =>
-  Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
-
-/** Makes `key` with the options the Worker gave, as the browser's create() would answer. */
-const register = (key, options, { origin = SITE, flags = 0x45 } = {}) => ({
-  id: b64(key.id),
-  clientData: b64(clientData("webauthn.create", options.challenge, origin)),
-  authenticatorData: b64(authenticatorData(options.rp.id, flags, 0, key.id)),
-  publicKey: b64(key.keys.publicKey.export({ type: "spki", format: "der" })),
-  algorithm: -7,
-});
-
-/** Answers a sign-in challenge with `key`, as the browser's get() would. */
-const answer = (key, options, { origin = SITE, flags = 0x05, count } = {}) => {
-  key.count = count ?? key.count + 1;
-  const data = authenticatorData(options.rpId, flags, key.count, null);
-  const client = clientData("webauthn.get", options.challenge, origin);
-  const signature = sign("sha256", Buffer.concat([data, sha(client)]), key.keys.privateKey);
-  return {
-    id: b64(key.id),
-    clientData: b64(client),
-    authenticatorData: b64(data),
-    signature: b64(signature),
-  };
-};
-
-const owner = passkey();
 let session = null;
 
-test("the first passkey takes the setup code, and the code is spent once it exists", async () => {
+test("a made password is long, of every kind and never the same; its secret is a salted hash", () => {
+  const made = new Set(Array.from({ length: 200 }, () => makePassword()));
+  assert.equal(made.size, 200);
+  for (const password of made) {
+    assert.equal(password.length, LENGTH);
+    assert.ok(
+      [...password].every((character) => ALPHABET.includes(character)),
+      password,
+    );
+    for (const kind of [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/]) assert.match(password, kind);
+    assert.doesNotMatch(password, /[\s"'`\\]/);
+  }
+  assert.equal(ALPHABET.length, 76);
+  assert.match(makeUsername(), /^owner-[a-km-np-z2-9]{10}$/);
+  const [name, salt, hash] = LOGIN.split(" ");
+  assert.equal(name, USERNAME);
+  assert.match(salt, /^[0-9a-f]{32}$/);
+  assert.equal(
+    hash,
+    createHash("sha256").update(Buffer.from(salt, "hex")).update(PASSWORD).digest("hex"),
+  );
+  assert.ok(!LOGIN.includes(PASSWORD), "the secret never holds the password");
+  // A new salt each time: the same password never gives the same secret twice.
+  assert.notEqual(loginSecret(USERNAME, PASSWORD), LOGIN);
+});
+
+test("only the owner's username and password sign in", async () => {
   // Only the site and its preview have an admin API.
   assert.equal((await call("state", { host: "https://auracode.test" })).status, 404);
   assert.equal((await call("state", { host: "https://o7.codes" })).status, 404);
@@ -202,120 +184,55 @@ test("the first passkey takes the setup code, and the code is spent once it exis
   assert.equal(state.status, 200);
   assert.equal(state.headers.get("cache-control"), "no-store");
   assert.equal(state.headers.get("x-robots-tag"), "noindex, nofollow");
-  assert.deepEqual(await state.json(), { signedIn: false, canSetUp: true });
+  assert.deepEqual(await state.json(), { signedIn: false, configured: true });
 
-  // A change from anywhere but the admin page itself is refused, before anything is read.
+  const owner = { username: USERNAME, password: PASSWORD };
+  // A sign-in from anywhere but the admin page itself is refused, before anything is read.
   for (const origin of [
     null,
     "https://evil.example",
     "http://onghost.dev",
     "https://preview.onghost.dev",
   ])
-    assert.equal(
-      (await call("setup", { body: { code: SETUP_CODE }, origin })).status,
-      403,
-      String(origin),
-    );
-  const notJson = await runtime.dispatchFetch(`${SITE}/api/admin/setup`, {
+    assert.equal((await call("sign-in", { body: owner, origin })).status, 403, String(origin));
+  const notJson = await runtime.dispatchFetch(`${SITE}/api/admin/sign-in`, {
     method: "POST",
     headers: { Origin: SITE, "Content-Type": "text/plain" },
-    body: JSON.stringify({ code: SETUP_CODE }),
+    body: JSON.stringify(owner),
   });
   assert.equal(notJson.status, 403);
 
-  // A wrong code is refused and counted.
-  const wrong = await call("setup", { body: { code: "not the code" } });
-  assert.equal(wrong.status, 403);
-  assert.match((await wrong.json()).error, /setup code/);
-
-  const options = await (await call("setup", { body: { code: `  ${SETUP_CODE}\n` } })).json();
-  assert.deepEqual(options.rp, { id: "onghost.dev", name: "Ghost admin" });
-  assert.equal(options.user.id, b64("ghost-owner"));
-  assert.match(options.challenge, /^[A-Za-z0-9_-]{43}$/);
-
-  // The browser's answer must be for this site, by a person verified, with a key the site takes.
-  // Each try uses its challenge up, refused or not, so each takes a fresh one.
-  for (const [why, build] of [
-    ["another origin", (fresh) => register(owner, fresh, { origin: "https://evil.example" })],
-    ["nobody verified", (fresh) => register(owner, fresh, { flags: 0x41 })],
-    ["another key type", (fresh) => ({ ...register(owner, fresh), algorithm: -257 })],
-    [
-      "an ID not the authenticator's",
-      (fresh) => ({ ...register(owner, fresh), id: b64(randomBytes(16)) }),
-    ],
+  // Anything but both, exactly, is refused without saying which was wrong, and opens nothing.
+  for (const [why, body] of [
+    ["a wrong password", { username: USERNAME, password: "not the password" }],
+    ["the password and a space", { username: USERNAME, password: `${PASSWORD} ` }],
+    ["the password in capitals", { username: USERNAME, password: PASSWORD.toUpperCase() }],
+    ["another username", { username: "owner", password: PASSWORD }],
+    ["the username in capitals", { username: USERNAME.toUpperCase(), password: PASSWORD }],
+    ["nothing", {}],
+    ["numbers, not words", { username: 1, password: 2 }],
+    ["a password longer than any", { username: USERNAME, password: PASSWORD.repeat(20) }],
   ]) {
-    const fresh = await (await call("setup", { body: { code: SETUP_CODE } })).json();
-    assert.equal((await call("register", { body: build(fresh) })).status, 400, why);
+    const refused = await call("sign-in", { body });
+    assert.equal(refused.status, 403, why);
+    assert.equal((await refused.json()).error, "That username and password do not match.", why);
+    assert.equal(refused.headers.get("set-cookie"), null, why);
   }
-  // A challenge answers once: the one just refused cannot be answered again.
-  const once = await (await call("setup", { body: { code: SETUP_CODE } })).json();
-  assert.equal(
-    (await call("register", { body: { ...register(owner, once), algorithm: -257 } })).status,
-    400,
-  );
-  assert.equal((await call("register", { body: register(owner, once) })).status, 400);
 
-  const made = await call("register", {
-    body: register(owner, await (await call("setup", { body: { code: SETUP_CODE } })).json()),
+  // A username pasted with spaces around it still signs in; the password is taken as typed.
+  const signedIn = await call("sign-in", {
+    body: { username: `  ${USERNAME} `, password: PASSWORD },
   });
-  assert.equal(made.status, 200, await made.clone().text());
-  session = cookieOf(made);
+  assert.equal(signedIn.status, 200, await signedIn.clone().text());
+  session = cookieOf(signedIn);
   assert.deepEqual(await (await call("state", { cookie: session })).json(), {
     signedIn: true,
-    canSetUp: false,
-    passkeys: 1,
+    configured: true,
   });
 
-  // The code no longer opens anything.
-  const again = await call("setup", { body: { code: SETUP_CODE } });
-  assert.equal(again.status, 409);
-});
-
-test("a passkey signs in once per challenge, with its own signature and a count that moves on", async () => {
-  const challenge = async () => (await call("challenge", { body: {} })).json();
-  let options = await challenge();
-  assert.equal(options.rpId, "onghost.dev");
-  assert.deepEqual(options.allow, [b64(owner.id)]);
-
-  // Another key's signature is not the owner's.
-  const stranger = { ...passkey(), id: owner.id };
-  const forged = await call("sign-in", { body: answer(stranger, options) });
-  assert.equal(forged.status, 403);
-  assert.equal(forged.headers.get("set-cookie"), null);
-  // That challenge is used up, whatever happened.
-  const reused = await call("sign-in", { body: answer(owner, options) });
-  assert.equal(reused.status, 403);
-
-  options = await challenge();
-  const signedIn = await call("sign-in", { body: answer(owner, options) });
-  assert.equal(signedIn.status, 200, await signedIn.clone().text());
-  const second = cookieOf(signedIn);
+  // Each sign-in is a session of its own; signing out ends that one and no other.
+  const second = cookieOf(await call("sign-in", { body: owner }));
   assert.notEqual(second, session);
-  assert.equal((await call("state", { cookie: second })).status, 200);
-
-  // A count that goes back is a copied passkey.
-  options = await challenge();
-  const copied = await call("sign-in", { body: answer(owner, options, { count: 1 }) });
-  assert.equal(copied.status, 403);
-  assert.match((await copied.json()).error, /copied/);
-
-  // A sign-in from the preview's origin, or without the person verified, is refused.
-  options = await challenge();
-  assert.equal(
-    (
-      await call("sign-in", {
-        body: answer(owner, options, { origin: "https://preview.onghost.dev" }),
-      })
-    ).status,
-    403,
-  );
-  options = await challenge();
-  assert.equal(
-    (await call("sign-in", { body: answer(owner, options, { flags: 0x01 }) })).status,
-    403,
-  );
-
-  // Signing out ends that session and no other.
   const out = await call("sign-out", { body: {}, cookie: second });
   assert.match(out.headers.get("set-cookie") ?? "", /Max-Age=0/);
   assert.equal((await (await call("state", { cookie: second })).json()).signedIn, false);
@@ -325,7 +242,7 @@ test("a passkey signs in once per challenge, with its own signature and a count 
 test("everything but signing in waits for a session", async () => {
   for (const path of ["legal", "stats", "legal/revision?id=1"])
     assert.equal((await call(path)).status, 401, path);
-  for (const path of ["legal", "cloudflare", "passkey"])
+  for (const path of ["legal", "cloudflare"])
     assert.equal((await call(path, { body: {} })).status, 401, path);
   assert.equal(
     (await call("legal", { cookie: "__Host-ghost-admin=" + "A".repeat(43) })).status,
@@ -540,10 +457,10 @@ test("the admin page itself is never stored or indexed", async () => {
 
 test("an address that asks too often waits a minute, and nobody else does", async () => {
   const from = (address) =>
-    runtime.dispatchFetch(`${SITE}/api/admin/setup`, {
+    runtime.dispatchFetch(`${SITE}/api/admin/sign-in`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": address },
-      body: JSON.stringify({ code: "a wrong code" }),
+      body: JSON.stringify({ username: USERNAME, password: "a wrong guess" }),
     });
   let throttled = 0;
   for (let index = 0; index < 160; index += 1)

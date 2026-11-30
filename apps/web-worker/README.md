@@ -9,12 +9,13 @@ runtime filesystem access. Its bindings:
   (`src/count.rs`, `schema.sql`, [docs/usage-counts.md](../../docs/usage-counts.md)).
 - `SITE`, the site's own D1 database (`site.sql`): the Terms of Service and the Privacy Policy as the
   owner publishes them from the admin page, which `/terms`, `/privacy` and `/api/legal` serve
-  (`src/legal.rs`), and the admin page's passkeys, challenges, sessions and settings
+  (`src/legal.rs`), and the admin page's sessions and settings
   (`src/admin.rs`, `src/web.rs`, [docs/admin.md](../../docs/admin.md)). Production uses `ghost-site`,
   the preview `ghost-site-preview`; apply `site.sql` to a new one before deploying to it.
 - One rate limit, `ADMIN_LIMIT`: sixty admin requests a minute from each address, counted by
   Cloudflare.
-- One secret, `ADMIN_SETUP`: the SHA-256 of the admin page's setup code and when it stops working.
+- One secret, `ADMIN_LOGIN`: the owner's username, a salt and the SHA-256 of the salt and their
+  password, which signs in to the admin page.
 
 Its only outbound requests are the signed-in owner's numbers (`src/stats.rs`): GitHub's public API,
 and Cloudflare's GraphQL analytics with the read-only token the owner gives the admin page.

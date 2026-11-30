@@ -20,9 +20,9 @@ const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
 
 /**
  * The owner's admin page (owner, 30 November 2026): the site's numbers, and the Terms of Service
- * and the Privacy Policy, edited and published without a pull request. Only a passkey signs in;
- * the first one is set up with the setup code the owner was given (apps/web-worker/src/admin.rs,
- * docs/admin.md). Nothing here is linked from the site, and search engines are asked to leave it.
+ * and the Privacy Policy, edited and published without a pull request. Only the owner's username
+ * and password sign in (apps/web-worker/src/admin.rs, docs/admin.md). Nothing here is linked from
+ * the site, and search engines are asked to leave it.
  */
 export default function Admin() {
   const [state, setState] = useState<AdminState | null>(null);
@@ -53,9 +53,7 @@ export default function Admin() {
     >
       <div className="admin-root">
         <noscript>
-          <p className="note admin-note">
-            This page needs JavaScript: signing in uses a passkey, which is a browser feature.
-          </p>
+          <p className="note admin-note">This page needs JavaScript.</p>
         </noscript>
         {failure ? (
           <div className="admin-card">
@@ -71,42 +69,44 @@ export default function Admin() {
             Opening…
           </p>
         ) : state.signedIn ? (
-          <SignedIn
-            state={state}
-            focusFirst={moved}
-            onSignedOut={reread}
-            onChanged={() => void read()}
-          />
+          <SignedIn focusFirst={moved} onSignedOut={reread} />
         ) : (
-          <SignIn canSetUp={state.canSetUp} focusFirst={moved} onSignedIn={reread} />
+          <SignIn configured={state.configured} focusFirst={moved} onSignedIn={reread} />
         )}
       </div>
     </Page>
   );
 }
 
+/**
+ * The owner's username and password, as a form a password manager knows: it can fill both and
+ * offer to keep them. The Worker checks them against its `ADMIN_LOGIN` secret.
+ */
 function SignIn({
-  canSetUp,
+  configured,
   focusFirst,
   onSignedIn,
 }: {
-  readonly canSetUp: boolean;
+  readonly configured: boolean;
   readonly focusFirst: boolean;
   readonly onSignedIn: () => void;
 }) {
-  const [code, setCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusFirst) heading.current?.focus();
   }, [focusFirst]);
-  const run = async (action: () => Promise<unknown>) => {
-    if (busy) return;
+  const empty = username.trim() === "" || password === "";
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || empty || !configured) return;
     setBusy(true);
     setError(null);
     try {
-      await action();
+      await admin.signIn(username, password);
       onSignedIn();
     } catch (failure) {
       setError((failure as AdminError).message);
@@ -114,63 +114,46 @@ function SignIn({
       setBusy(false);
     }
   };
-  if (canSetUp)
-    return (
-      <form
-        className="admin-card"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          if (code.trim() !== "") void run(() => admin.setUp(code));
-        }}
-      >
-        <h2 ref={heading} tabIndex={-1} className="numbers-heading">
-          Set up your passkey
-        </h2>
-        <p className="note">
-          Enter the setup code you were given. Your device then makes a passkey for this site:
-          Windows Hello, Touch ID, your phone or your password manager. From then on the passkey is
-          how you sign in, and the code no longer works.
-        </p>
-        <label className="field">
-          <span className="field-label">Setup code</span>
-          <input
-            className="field-input mono"
-            autoComplete="off"
-            spellCheck={false}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </label>
-        <div className="admin-actions">
-          <button
-            type="submit"
-            className="btn btn-primary"
-            aria-disabled={busy || code.trim() === "" || undefined}
-          >
-            {busy ? "Waiting for your device…" : "Set up a passkey"}
-          </button>
-        </div>
-        {error ? (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </form>
-    );
   return (
-    <div className="admin-card">
+    <form className="admin-card" onSubmit={(event) => void submit(event)}>
       <h2 ref={heading} tabIndex={-1} className="numbers-heading">
         Sign in
       </h2>
-      <p className="note">With the passkey you set up for this site.</p>
+      {configured ? null : (
+        <p className="note numbers-error" role="status">
+          Signing in is not set up on this site yet.
+        </p>
+      )}
+      <label className="field">
+        <span className="field-label">Username</span>
+        <input
+          className="field-input"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Password</span>
+        <input
+          className="field-input"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </label>
       <div className="admin-actions">
         <button
-          type="button"
+          type="submit"
           className="btn btn-primary"
-          aria-disabled={busy || undefined}
-          onClick={() => void run(() => admin.signIn())}
+          aria-disabled={busy || empty || !configured || undefined}
         >
-          {busy ? "Waiting for your device…" : "Sign in with a passkey"}
+          {busy ? "Signing in…" : "Sign in"}
         </button>
       </div>
       {error ? (
@@ -178,29 +161,22 @@ function SignIn({
           {error}
         </p>
       ) : null}
-    </div>
+    </form>
   );
 }
 
 function SignedIn({
-  state,
   focusFirst,
   onSignedOut,
-  onChanged,
 }: {
-  readonly state: AdminState;
   readonly focusFirst: boolean;
   readonly onSignedOut: () => void;
-  /** Reads the account again, as after a passkey is added. */
-  readonly onChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("numbers");
   const [stats, setStats] = useState<Stats | null>(null);
   const [legal, setLegal] = useState<LegalState | null>(null);
   const [drafts, setDrafts] = useState<{ terms: string; privacy: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     if (focusFirst) tabs.current[0]?.focus();
@@ -268,31 +244,6 @@ function SignedIn({
           ))}
         </div>
         <div className="admin-account">
-          <span className="note">
-            {state.passkeys === 1 ? "1 passkey" : `${state.passkeys ?? 0} passkeys`}
-          </span>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            aria-disabled={adding || undefined}
-            onClick={async () => {
-              if (adding) return;
-              setAdding(true);
-              setNotice(null);
-              setError(null);
-              try {
-                await admin.addPasskey();
-                setNotice("Another passkey is set up. Either one signs in.");
-                onChanged();
-              } catch (failure) {
-                setError((failure as AdminError).message);
-              } finally {
-                setAdding(false);
-              }
-            }}
-          >
-            {adding ? "Waiting for your device…" : "Add a passkey"}
-          </button>
           <button
             type="button"
             className="btn btn-quiet btn-sm"
@@ -311,11 +262,6 @@ function SignedIn({
       {error ? (
         <p className="form-error" role="alert">
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="note" role="status">
-          {notice}
         </p>
       ) : null}
       <div

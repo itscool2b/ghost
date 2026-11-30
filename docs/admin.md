@@ -3,32 +3,28 @@
 `onghost.dev/admin` is the owner's page (owner, 30 November 2026): the site's numbers, and the
 Terms of Service and the Privacy Policy, edited and published without a pull request. Nothing on
 the site links to it, and search engines are asked to leave it (`X-Robots-Tag: noindex`). The
-preview site has its own at `preview.onghost.dev/admin`, with its own database and passkeys, for
+preview site has its own at `preview.onghost.dev/admin`, with its own database and sign-in, for
 trying changes.
 
 ## Signing in
 
-Only a passkey signs in: Windows Hello, Touch ID, a phone, or a password manager that keeps
-passkeys. There is no password.
+The owner's username and password sign in (owner, 30 November 2026: "just set a username and
+password, make it complex"; until then a passkey did). Both were made at random for the owner and
+kept only in the owner's own file and password manager: the site keeps the username and a salted
+hash of the password, never the password. The form is one a password manager knows, so it can fill
+both and offer to keep them. **Sign out** ends the session; a session also ends by itself after
+twelve hours.
 
-- **The first time**, the page asks for the setup code the owner was given. The device then makes a
-  passkey for the site, and the owner is signed in. The code works only while no passkey exists,
-  and only until the day it was made to stop working: once the first passkey is there, the code
-  opens nothing.
-- **After that**, Sign in with a passkey, and confirm on the device.
-- **Add a passkey** (signed in) sets up another device, so losing one does not lock the owner out.
-- **Sign out** ends the session. A session also ends by itself after twelve hours.
+### A new password
 
-### A new setup code (every passkey lost)
-
-1. Make a new code and keep it somewhere private: `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`.
-2. Its secret is the code's SHA-256 in hex, a colon, and the second it stops working (a few days
-   ahead): `node -e "const c=process.argv[1];console.log(require('crypto').createHash('sha256').update(c).digest('hex')+':'+(Math.floor(Date.now()/1000)+7*86400))" "<the code>"`.
-3. Put it on the Worker: `node node_modules/wrangler/bin/wrangler.js secret put ADMIN_SETUP --env production`
-   from `apps/web-worker` (or the Cloudflare dashboard: Workers, `ghost-web`, Settings, Variables
-   and Secrets).
-4. Remove the lost passkeys, so the code opens setup again: in the D1 console of `ghost-site`,
-   `DELETE FROM passkeys; DELETE FROM sessions;`.
+1. Make one: `node apps/web-worker/scripts/admin-login.mjs <file>`. It writes a new username and a
+   32-character random password to the file (one that does not exist yet), for the owner, and
+   prints the Worker's secret: the username, a salt and the SHA-256 of the salt and the password.
+2. Put the printed line on the Worker as `ADMIN_LOGIN`:
+   `node node_modules/wrangler/bin/wrangler.js secret put ADMIN_LOGIN --env production` from
+   `apps/web-worker` (or the Cloudflare dashboard: Workers, `ghost-web`, Settings, Variables and
+   Secrets). It works at once; the old password stops working.
+3. To end every session at once as well: in the D1 console of `ghost-site`, `DELETE FROM sessions;`.
 
 ## The documents
 
@@ -83,24 +79,25 @@ counts are by US Eastern day; Cloudflare's totals are by UTC day.
 
 `apps/web-worker/src/admin.rs` holds the rules; `src/web.rs` the API; `site.sql` the records.
 
-- Only a passkey signs in. The site keeps each passkey's public key; the private key never leaves
-  the owner's device. A passkey answers only the site it was made for.
-- The first passkey needs the setup code, kept on the Worker only as its SHA-256 with the moment it
-  stops working (`ADMIN_SETUP`). It works while no passkey exists.
-- Each challenge answers once, within five minutes, for the ceremony it was made for. The browser's
-  words must name the ceremony, the challenge and the site's exact origin, and the authenticator
-  must say a person was present and verified. A sign-in's signature is checked with the platform's
-  WebCrypto; a passkey whose count goes back reads as copied and is refused.
+- Only the owner's username and password sign in. The Worker's `ADMIN_LOGIN` secret keeps the
+  username, a random salt and the SHA-256 of the salt and the password; a Worker secret cannot be
+  read back, only replaced. Both are compared as hashes in full, so the time a refusal takes says
+  nothing about which was wrong, and a refusal does not say which either.
+- The password is 32 characters drawn from 76 (about 200 bits), so one fast hash is as good as a
+  slow one: guessing is hopeless. A slow hash would matter only for a short password a person
+  chose, so a new one should come from the script above.
 - Each address may make sixty admin requests a minute (`ADMIN_LIMIT`, counted by Cloudflare; the
   site keeps no address). Nothing counts everyone together, so nobody can use a shared limit up
-  to lock the owner out; guessing the code or forging a signature is hopeless at any rate.
+  to lock the owner out.
 - A session is a random token in a cookie scripts cannot read (`__Host-`, `HttpOnly`, `Secure`,
   `SameSite=Strict`), kept as its SHA-256 for twelve hours.
-- A change must come from the admin page itself: its `Origin` is the site's and its body is JSON.
+- A change, signing in included, must come from the admin page itself: its `Origin` is the site's
+  and its body is JSON.
 - The pages render published text through one renderer that escapes every character and makes
   links only to the web, mail or the site's own pages, under the site's policy that runs no script
   it did not ship. The site and its Worker hold the same renderer to the same bytes.
 - The only requests the site makes are the admin page's numbers: GitHub's public API, and
   Cloudflare's analytics with the owner's token. Nothing else leaves.
 
-`apps/web-worker/tests/admin.test.mjs` signs in with a real P-256 key and walks every refusal.
+`apps/web-worker/tests/admin.test.mjs` signs in with a username and password made by the same
+script and walks every refusal.
