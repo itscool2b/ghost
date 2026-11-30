@@ -528,7 +528,9 @@ export async function checkGame(browser, url, out, engine) {
       await shot("point-note");
       await note.getByRole("textbox").fill("It sinks into the floor when it lands");
       await send.click();
-      await until(async () => (await sent()).length === 1, `${label}: the note is sent`);
+      // Sending first draws the pointed object's outline on the picture and encodes it as a PNG,
+      // which took more than the usual 5 seconds once on a busy runner (30 November 2026).
+      await until(async () => (await sent()).length === 1, `${label}: the note is sent`, 20000);
       {
         const [message] = await sent();
         assert.match(
