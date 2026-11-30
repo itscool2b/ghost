@@ -12,6 +12,8 @@ runtime filesystem access. Its bindings:
   (`src/legal.rs`), and the admin page's passkeys, challenges, sessions and settings
   (`src/admin.rs`, `src/web.rs`, [docs/admin.md](../../docs/admin.md)). Production uses `ghost-site`,
   the preview `ghost-site-preview`; apply `site.sql` to a new one before deploying to it.
+- One rate limit, `ADMIN_LIMIT`: sixty admin requests a minute from each address, counted by
+  Cloudflare.
 - One secret, `ADMIN_SETUP`: the SHA-256 of the admin page's setup code and when it stops working.
 
 Its only outbound requests are the signed-in owner's numbers (`src/stats.rs`): GitHub's public API,

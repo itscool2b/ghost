@@ -291,6 +291,16 @@ pub async fn admin(
     let Some(rp) = admin::relying_party(host) else {
         return refusal(404, "Not found", common);
     };
+    // Each address may make so many requests a minute, counted by Cloudflare and kept nowhere by
+    // the site. Nothing counts everyone together, which anyone could use up to lock the owner out;
+    // and a guess at a passkey's signature or at the setup code is hopeless at any rate.
+    if limited(env, &request).await {
+        return refusal(
+            429,
+            "Too many requests from here. Wait a minute, then try again.",
+            common,
+        );
+    }
     let Ok(db) = env.d1("SITE") else {
         return refusal(
             503,
@@ -374,6 +384,23 @@ pub async fn admin(
     }
 }
 
+/// Whether this address has made more admin requests this minute than it may (`ADMIN_LIMIT`).
+async fn limited(env: &Env, request: &Request) -> bool {
+    let Ok(limiter) = env.rate_limiter("ADMIN_LIMIT") else {
+        return false;
+    };
+    let address = request
+        .headers()
+        .get("CF-Connecting-IP")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "unknown".into());
+    limiter
+        .limit(format!("admin:{address}"))
+        .await
+        .is_ok_and(|outcome| !outcome.success)
+}
+
 fn field<'a>(body: &'a Value, key: &str) -> Option<&'a str> {
     body.get(key).and_then(Value::as_str)
 }
@@ -415,36 +442,6 @@ impl Admin<'_> {
         Ok(row
             .and_then(|row| row.get("n").and_then(Value::as_f64))
             .unwrap_or(0.0) as i64)
-    }
-
-    /// Failures or requests of a kind this hour.
-    async fn attempts(&self, kind: &str) -> Result<i64> {
-        let row = self
-            .db
-            .prepare("SELECT n FROM attempts WHERE hour = ?1 AND kind = ?2")
-            .bind(&[int(admin::hour(self.now)), text(kind)])?
-            .first::<Value>(None)
-            .await?;
-        Ok(row
-            .and_then(|row| row.get("n").and_then(Value::as_f64))
-            .unwrap_or(0.0) as i64)
-    }
-
-    async fn attempt(&self, kind: &str) -> Result<()> {
-        let hour = admin::hour(self.now);
-        let add = self
-            .db
-            .prepare(
-                "INSERT INTO attempts (hour, kind, n) VALUES (?1, ?2, 1) \
-                 ON CONFLICT (hour, kind) DO UPDATE SET n = n + 1",
-            )
-            .bind(&[int(hour), text(kind)])?;
-        let forget = self
-            .db
-            .prepare("DELETE FROM attempts WHERE hour < ?1")
-            .bind(&[int(hour - 24)])?;
-        self.db.batch(vec![add, forget]).await?;
-        Ok(())
     }
 
     /// A new challenge for `purpose`, kept as its hash, good for five minutes.
@@ -557,12 +554,6 @@ impl Admin<'_> {
 
     /// The first passkey: the setup code opens it, while no passkey exists.
     async fn setup(&self, body: &Value) -> Result<Response> {
-        if self.attempts("setup").await? >= admin::SETUP_FAILURES {
-            return self.refuse(
-                429,
-                "Too many wrong setup codes this hour. Try again later.",
-            );
-        }
         if self.passkey_count().await? > 0 {
             return self.refuse(409, "A passkey is set up already. Sign in with it.");
         }
@@ -576,7 +567,6 @@ impl Admin<'_> {
             field(body, "code").unwrap_or_default(),
             self.now,
         ) {
-            self.attempt("setup").await?;
             return self.refuse(403, why);
         }
         let challenge = self.new_challenge("register-setup").await?;
@@ -663,10 +653,6 @@ impl Admin<'_> {
 
     /// A challenge to sign in with.
     async fn challenge(&self) -> Result<Response> {
-        if self.attempts("challenge").await? >= admin::CHALLENGES {
-            return self.refuse(429, "Too many sign-ins started this hour. Try again later.");
-        }
-        self.attempt("challenge").await?;
         let allow = self.passkey_ids().await?;
         if allow.is_empty() {
             return self.refuse(
@@ -679,16 +665,10 @@ impl Admin<'_> {
     }
 
     async fn sign_in(&self, body: &Value) -> Result<Response> {
-        if self.attempts("sign-in").await? >= admin::SIGN_IN_FAILURES {
-            return self.refuse(429, "Too many failed sign-ins this hour. Try again later.");
-        }
         let result = self.check_sign_in(body).await?;
         match result {
             Ok(()) => self.open_session(&json!({ "signedIn": true })).await,
-            Err(why) => {
-                self.attempt("sign-in").await?;
-                self.refuse(403, why)
-            }
+            Err(why) => self.refuse(403, why),
         }
     }
 

@@ -82,13 +82,14 @@ A span of 7, 30 or 90 days scopes the tiles and the charts; the breakdowns cover
 - Only a passkey signs in. The site keeps each passkey's public key; the private key never leaves
   the owner's device. A passkey answers only the site it was made for.
 - The first passkey needs the setup code, kept on the Worker only as its SHA-256 with the moment it
-  stops working (`ADMIN_SETUP`). It works while no passkey exists; ten wrong codes an hour are
-  refused outright.
+  stops working (`ADMIN_SETUP`). It works while no passkey exists.
 - Each challenge answers once, within five minutes, for the ceremony it was made for. The browser's
   words must name the ceremony, the challenge and the site's exact origin, and the authenticator
   must say a person was present and verified. A sign-in's signature is checked with the platform's
-  WebCrypto; a passkey whose count goes back reads as copied and is refused. Thirty failed sign-ins
-  an hour are refused outright.
+  WebCrypto; a passkey whose count goes back reads as copied and is refused.
+- Each address may make sixty admin requests a minute (`ADMIN_LIMIT`, counted by Cloudflare; the
+  site keeps no address). Nothing counts everyone together, so nobody can use a shared limit up
+  to lock the owner out; guessing the code or forging a signature is hopeless at any rate.
 - A session is a random token in a cookie scripts cannot read (`__Host-`, `HttpOnly`, `Secure`,
   `SameSite=Strict`), kept as its SHA-256 for twelve hours.
 - A change must come from the admin page itself: its `Origin` is the site's and its body is JSON.

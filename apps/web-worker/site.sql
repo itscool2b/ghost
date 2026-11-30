@@ -42,14 +42,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL
 );
 
--- Failed setup codes and sign-ins, and sign-ins started, per hour, for their limits.
-CREATE TABLE IF NOT EXISTS attempts (
-  hour INTEGER NOT NULL,
-  kind TEXT NOT NULL,
-  n INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (hour, kind)
-) WITHOUT ROWID;
-
 -- The admin page's settings: the read-only Cloudflare token that reads the site's traffic.
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,

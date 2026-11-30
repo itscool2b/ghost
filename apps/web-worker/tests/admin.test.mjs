@@ -86,6 +86,8 @@ before(async () => {
         assert.fail(`the Worker must not reach ${request.url}`);
       },
       d1Databases: { COUNTS: "counts-admin-test", SITE: "site-admin-test" },
+      // Enough for this file's own requests in a minute; the last test spends one address's.
+      ratelimits: { ADMIN_LIMIT: { namespace_id: "4100", simple: { limit: 150, period: 60 } } },
       bindings: { ADMIN_SETUP: SETUP_SECRET },
     }),
     cf: false,
@@ -534,4 +536,20 @@ test("the admin page itself is never stored or indexed", async () => {
   assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
   assert.match(await response.text(), /This page needs JavaScript/);
+});
+
+test("an address that asks too often waits a minute, and nobody else does", async () => {
+  const from = (address) =>
+    runtime.dispatchFetch(`${SITE}/api/admin/setup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": address },
+      body: JSON.stringify({ code: "a wrong code" }),
+    });
+  let throttled = 0;
+  for (let index = 0; index < 160; index += 1)
+    if ((await from("203.0.113.7")).status === 429) throttled += 1;
+  assert.ok(throttled > 0, "the address is held back");
+  // Another address, the owner's, is not.
+  assert.notEqual((await from("198.51.100.4")).status, 429);
+  assert.equal((await call("state", { cookie: session })).status, 200);
 });

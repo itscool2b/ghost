@@ -10,7 +10,11 @@
 //! - **The first passkey takes a setup code**, made for the owner and kept as its SHA-256 in the
 //!   Worker's `ADMIN_SETUP` secret with the moment it stops working. It works only while no
 //!   passkey exists, so it is spent once the owner has one; further passkeys are added from a
-//!   signed-in session. Wrong codes are counted, ten an hour.
+//!   signed-in session.
+//! - **Each address may make sixty admin requests a minute** (`ADMIN_LIMIT`, counted by
+//!   Cloudflare; the site keeps no address). Nothing counts everyone together, so nobody can use a
+//!   shared limit up to lock the owner out, and guessing a 150-bit code or forging a signature is
+//!   hopeless at any rate.
 //! - **A challenge answers once**, within five minutes, for the ceremony it was made for.
 //! - **The browser's own words are checked**: the ceremony, the challenge, the site's exact origin
 //!   (the site and its preview are separate sites, each with its own passkeys and database), and
@@ -36,11 +40,6 @@ pub const CHALLENGE_SECONDS: i64 = 5 * 60;
 /// The owner, as passkeys name the account they are for.
 pub const USER_ID: &[u8] = b"ghost-owner";
 
-/// Failures and requests allowed in one hour, per kind.
-pub const SETUP_FAILURES: i64 = 10;
-pub const SIGN_IN_FAILURES: i64 = 30;
-pub const CHALLENGES: i64 = 120;
-
 /// Why something was refused, in words the admin page shows as they are.
 pub type Refusal = &'static str;
 
@@ -62,11 +61,6 @@ pub fn origin(rp: &str) -> String {
 /// A request that changes something came from the admin page: its `Origin` is the site's own.
 pub fn same_origin(header: Option<&str>, rp: &str) -> bool {
     header == Some(origin(rp).as_str())
-}
-
-/// The hour a limit counts in.
-pub fn hour(now: i64) -> i64 {
-    now.div_euclid(3600)
 }
 
 pub fn sha256(bytes: &[u8]) -> [u8; 32] {
