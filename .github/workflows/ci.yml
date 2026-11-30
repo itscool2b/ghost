@@ -222,18 +222,23 @@ jobs:
         run: pnpm --filter @ghost/desktop exec node scripts/check-terminal-panel.mjs
 
       # Fourteen checks in two engines took 16 minutes on GitHub's Macs by November 2026, past one
-      # step's 15: the suite runs in two parts. By 30 November the second part alone ran past 15
-      # (the Game pane takes four and a half), so the split moved to nine and seven, about 10 and
-      # 12 minutes, with 20 for a slow runner.
-      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats, Canvas, the browser and the Device pane
+      # step's 15: the suite runs in parts. By 30 November the second of two parts alone ran past 15
+      # (the Game pane takes four and a half minutes, seven and a half on a slow runner), so there
+      # are three: on the slowest runner seen, about 8, 12 and 9 minutes.
+      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats and Canvas
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 15
         run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 1
 
-      - name: Check the Game pane, web games, opening, the tour, plans and reading aloud
+      - name: Check the browser, the Device pane and the Game pane
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 15
         run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 2
+
+      - name: Check web games, opening, the tour, plans and reading aloud
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 3
 
       - name: Check Delete all Ghost data
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
@@ -365,9 +370,7 @@ jobs:
       - name: Install browser test engine
         run: pnpm --filter @ghost/desktop exec playwright install --with-deps ${{ matrix.engine }}
       - name: Check every preview's layout
-        # WebKit takes about 15 minutes on a usual runner and half as long again on a slow one
-        # (30 November 2026: 20 minutes ran out with nothing stuck).
-        timeout-minutes: 30
+        timeout-minutes: 20
         run: >-
           pnpm --filter @ghost/desktop exec node scripts/check-layout.mjs
           --engines ${{ matrix.engine }} --themes ${{ matrix.theme }}

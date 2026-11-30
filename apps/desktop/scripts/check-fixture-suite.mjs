@@ -3,8 +3,9 @@
  * Dashboard, typing while a turn streams, agent update notices, terminal chats, Canvas, the
  * browser beside the chat, the sidebar while the app opens, the tour, the plan card, reading aloud and the larger dictation model) against one owned Vite
  * server, as CI's lint job does. Each check covers both browser engines itself. `--part 1` runs
- * the first nine and `--part 2` the rest, so each of CI's two steps fits its 20 minutes.
- * Usage: node scripts/check-fixture-suite.mjs [--server URL] [--part 1|2]
+ * the first seven, `--part 2` the browser, the Device pane and the Game pane, and `--part 3` the
+ * rest, so each of CI's three steps fits its 15 minutes.
+ * Usage: node scripts/check-fixture-suite.mjs [--server URL] [--part 1|2|3]
  */
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -15,8 +16,9 @@ import { parseArgs } from "node:util";
 const { values } = parseArgs({
   options: { server: { type: "string" }, part: { type: "string" } },
 });
-if (values.part !== undefined && values.part !== "1" && values.part !== "2")
-  throw new Error(`--part is 1 or 2, not ${values.part}`);
+const PARTS = { 1: [0, 7], 2: [7, 10], 3: [10, Infinity] };
+if (values.part !== undefined && !Object.hasOwn(PARTS, values.part))
+  throw new Error(`--part is 1, 2 or 3, not ${values.part}`);
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const url = values.server ?? "http://127.0.0.1:1476";
@@ -66,8 +68,7 @@ try {
     "check-read-aloud.mjs",
     "check-dictation-larger.mjs",
   ];
-  const part =
-    values.part === "1" ? scripts.slice(0, 9) : values.part === "2" ? scripts.slice(9) : scripts;
+  const part = values.part === undefined ? scripts : scripts.slice(...PARTS[values.part]);
   for (const script of part) {
     await new Promise((complete, reject) => {
       const check = spawn(process.execPath, [resolve(app, "scripts", script)], {
