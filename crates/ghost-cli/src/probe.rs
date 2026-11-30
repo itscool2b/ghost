@@ -2859,6 +2859,7 @@ mod tests {
 
     #[test]
     fn expected_modes_are_read_as_the_session_offers_them() {
+        use serde_json::json;
         // Hermes 0.23: the three modes under new values and their old names.
         let option = ghost_drivers::acp::options::parse_config_option(&json!({
             "id": "edit_approval_policy", "name": "Edits", "category": "mode", "type": "select", "currentValue": "ask",
