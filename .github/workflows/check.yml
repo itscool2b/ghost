@@ -132,6 +132,28 @@ jobs:
           read -r -a args <<< "$TESTS"
           cargo test --locked "${args[@]}"
 
+      # The desktop crate's tests write apps/desktop/src/bindings.ts from the Rust commands and
+      # types (export_bindings). A branch written without a local build cannot make that file, so
+      # when it differs from what is committed this run fails and keeps the generated one to copy.
+      - name: Generated bindings match what is committed
+        id: bindings
+        if: ${{ !cancelled() && env.TESTS != 'none' }}
+        run: |
+          if git diff --exit-code -- apps/desktop/src/bindings.ts; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/generated-bindings"
+          cp apps/desktop/src/bindings.ts "$RUNNER_TEMP/generated-bindings/bindings.ts"
+          echo "::error file=apps/desktop/src/bindings.ts::bindings.ts is out of date. The generated file is this run's generated-bindings artifact: commit it."
+          exit 1
+
+      - name: Keep the generated bindings
+        if: ${{ !cancelled() && steps.bindings.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-bindings
+          path: ${{ runner.temp }}/generated-bindings/bindings.ts
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Set up pnpm
         if: ${{ !cancelled() && steps.plan.outputs.node == 'true' }}
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0

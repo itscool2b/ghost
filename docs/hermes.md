@@ -84,6 +84,23 @@ Rule 2 is a direction, not yet the whole truth. These are the places that still 
 
 One place deliberately stays a file read. Before a chat starts, Ghost needs the names of the MCP servers in Hermes' own configuration, to keep its own tools from colliding with them. `hermes config get mcp_servers --json` would give them with no knowledge of YAML, and the watch checks that it still does. But it means starting Hermes before every start, and printing values Ghost has no business reading. So Ghost reads the names from the file, in the one form Hermes writes, and the watch checks that form each day against what `hermes mcp add` wrote.
 
+## Hermes drives Ghost
+
+Rule 3 in practice. Settings, Remote access, Link a bot, with Hermes chosen, gives one command for a Hermes on this computer:
+
+```
+hermes mcp add ghost --command "<Ghost's program>" --args --ghost-bot-helper --link-file "<the link's file>"
+```
+
+It registers Ghost's own helper as an MCP server in Hermes. From then on Hermes has Ghost's tools (`inbox`, `chats`, `task`, `send`, `wait` and the rest, `docs/remote-sessions.md`), from wherever its owner talks to it: tell it on Telegram to fix a bug and it starts a Ghost task on its own branch, with a second agent's review; its scheduled jobs can queue work for tonight; and the agent that does the coding can be Claude Code or Codex as well as Hermes itself.
+
+- **Local.** The helper reaches the running Ghost through its door on loopback. Nothing passes through the relay.
+- **The address is not in Hermes' settings.** The helper reads it from a file Ghost keeps for that link (`apps/desktop/src-tauri/src/bot_link_file.rs`). Removing the link removes the file; renewing the link rewrites it, and Hermes notices nothing.
+- **The same rules.** The link's level and its two switches decide what Hermes may do, checked on every call, exactly as for a link used over the relay.
+- **Being told.** The call-back dialog makes the route's secret and puts it in the `hermes webhook subscribe` command, so Hermes can tell its owner when a chat is done without a secret being copied out of Hermes' files.
+
+Nothing in this depends on a Hermes version beyond two commands, `hermes mcp add` and `hermes webhook subscribe`, and the watch runs the first in the exact shape Ghost gives and checks the second still takes a secret. Ghost does not run the command itself: a person pastes it, sees what Hermes lists, and answers Hermes' own question. Not yet run: a real Hermes calling a real Ghost through the door (the watch has no Ghost window to call).
+
 ## Updates
 
 Ghost shows which Hermes is installed and which release is out (GitHub's latest release of `NousResearch/hermes-agent`, which is what Hermes' stable channel installs; the daily builds are prereleases and never count). For a Hermes that its own installer put there, Update runs `hermes update` in the terminal sheet after review, like every other agent's own updater. A copy Ghost cannot place is told to update the way it was installed.

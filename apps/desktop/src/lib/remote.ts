@@ -24,6 +24,12 @@ export interface RemoteApi {
   readonly pair: () => Promise<RemotePairing>;
   /** This program's path: an assistant on this computer starts it with `--ghost-bot-helper`. */
   readonly localProgram: () => Promise<string>;
+  /**
+   * Keeps a bot link's address in a file only this account can read, and returns the file's
+   * path: Hermes on this computer starts Ghost's helper with `--link-file`, so the address never
+   * sits in Hermes' own settings.
+   */
+  readonly linkFile: (id: string, url: string) => Promise<string>;
   /** The open workspace's projects, for an automation to start its tasks in. */
   readonly projects: () => Promise<readonly RemoteProject[]>;
   /**
@@ -102,6 +108,7 @@ export const remoteApi: RemoteApi = {
   setLoginStart: (on) => settle(commands.loginStartSet(on)),
   pair: () => settle(commands.remotePair()),
   localProgram: () => settle(commands.remoteLocalProgram()),
+  linkFile: (id, url) => settle(commands.remoteBotLinkFile(id, url)),
   projects: async () =>
     (
       await settle(commands.workspaceSnapshot({ include_archived: false, project_id: null }))

@@ -3,10 +3,11 @@
 //! its door on loopback (`ghost_remote`, `door.json` in Ghost's data folder), never through the relay,
 //! so a bot's calls stay on this computer.
 //!
-//! The assistant starts it with the bot link's address in `GHOST_LINK`, as Settings shows it: the
-//! link's token is what Ghost checks, and the link's level decides the tools it lists and what each
-//! call may do, exactly as through the relay. The tools are the relay's own list
-//! (`apps/relay/src/tools.json`), filtered as the relay filters them.
+//! The assistant starts it with the bot link's address, as Settings shows it: in a file named
+//! after `--link-file` (bot_link_file.rs), which Ghost writes and rewrites when the link is
+//! renewed, or in `GHOST_LINK`. The link's token is what Ghost checks, and the link's level
+//! decides the tools it lists and what each call may do, exactly as through the relay. The tools
+//! are the relay's own list (`apps/relay/src/tools.json`), filtered as the relay filters them.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -34,8 +35,53 @@ struct Link {
     version: u32,
 }
 
+/// Where this run's link comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LinkSource {
+    /// The file named after `--link-file`, read at every call: a renewed link takes effect, and a
+    /// removed one stops, without the assistant starting the helper again.
+    File(std::path::PathBuf),
+    /// `GHOST_LINK`, as the helper was started with it.
+    Value(String),
+}
+
+impl LinkSource {
+    /// From what follows the helper's own switch and from `GHOST_LINK`. The file wins when both
+    /// are given.
+    fn resolve(
+        arguments: impl IntoIterator<Item = std::ffi::OsString>,
+        env: Option<String>,
+    ) -> Self {
+        let mut arguments = arguments.into_iter();
+        while let Some(argument) = arguments.next() {
+            if argument == "--link-file"
+                && let Some(file) = arguments.next()
+            {
+                return LinkSource::File(file.into());
+            }
+        }
+        LinkSource::Value(env.unwrap_or_default())
+    }
+
+    /// The link's address now, or why there is none, in words for the assistant's owner.
+    fn address(&self) -> Result<String, String> {
+        match self {
+            LinkSource::File(file) => crate::bot_link_file::read(file),
+            LinkSource::Value(link) if link.trim().is_empty() => Err(
+                "Set GHOST_LINK to this bot link's address, from Ghost: Settings, Remote access."
+                    .into(),
+            ),
+            LinkSource::Value(link) => Ok(link.clone()),
+        }
+    }
+}
+
 pub fn run() {
-    let link = std::env::var("GHOST_LINK").unwrap_or_default();
+    // The first argument is the helper's switch (main.rs).
+    let link = Arc::new(LinkSource::resolve(
+        std::env::args_os().skip(2),
+        std::env::var("GHOST_LINK").ok(),
+    ));
     let out = Arc::new(Mutex::new(std::io::stdout()));
     let write = {
         let out = Arc::clone(&out);
@@ -90,7 +136,7 @@ pub fn run() {
             }
             Some("tools/call") => {
                 // A call may wait minutes; others are answered meanwhile.
-                let (link, write) = (link.clone(), write.clone());
+                let (link, write) = (Arc::clone(&link), write.clone());
                 std::thread::spawn(move || {
                     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
                     let args = params.get("arguments").cloned().unwrap_or(json!({}));
@@ -107,8 +153,10 @@ pub fn run() {
 }
 
 /// One tool call, as MCP answers it: the text, and a picture when the call returned one.
-fn call(link: &str, name: &str, args: Value) -> Value {
-    let reply = door(json!({ "link": link, "op": "call", "tool": name, "args": args }));
+fn call(link: &LinkSource, name: &str, args: Value) -> Value {
+    let reply = link.address().and_then(|address| {
+        door(json!({ "link": address, "op": "call", "tool": name, "args": args }))
+    });
     let reply = match reply {
         Ok(reply) => reply,
         Err(text) => {
@@ -133,8 +181,8 @@ fn call(link: &str, name: &str, args: Value) -> Value {
     })
 }
 
-fn rights(link: &str) -> Result<Link, String> {
-    let reply = door(json!({ "link": link, "op": "rights" }))?;
+fn rights(link: &LinkSource) -> Result<Link, String> {
+    let reply = door(json!({ "link": link.address()?, "op": "rights" }))?;
     if reply.get("ok").and_then(Value::as_bool) != Some(true) {
         return Err(reply
             .get("text")
@@ -158,12 +206,6 @@ fn door(request: Value) -> Result<Value, String> {
     let away = || {
         "Ghost is not running on this computer, or its remote access is off. Open Ghost and turn remote access on in Settings, then try again.".to_owned()
     };
-    if request["link"].as_str().is_none_or(str::is_empty) {
-        return Err(
-            "Set GHOST_LINK to this bot link's address, from Ghost: Settings, Remote access."
-                .into(),
-        );
-    }
     let root = ghost_core::paths::DataRoot::resolve().map_err(|_| away())?;
     let file = std::fs::read(root.root().join("door.json")).map_err(|_| away())?;
     let door = serde_json::from_slice::<Value>(&file).map_err(|_| away())?;
@@ -320,6 +362,63 @@ mod tests {
         for tool in full.iter().chain(&chats) {
             assert!(tool.get("full").is_none() && tool.get("since").is_none());
         }
+    }
+
+    #[test]
+    fn the_link_comes_from_its_file_or_from_the_environment() {
+        let arguments = |list: &[&str]| {
+            list.iter()
+                .map(std::ffi::OsString::from)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            LinkSource::resolve(arguments(&["--link-file", "/data/links/a.link"]), None),
+            LinkSource::File("/data/links/a.link".into())
+        );
+        // The file wins over the variable; a switch with no file after it is not one.
+        assert_eq!(
+            LinkSource::resolve(
+                arguments(&["--other", "--link-file", "x.link"]),
+                Some("https://x/a.b".into())
+            ),
+            LinkSource::File("x.link".into())
+        );
+        assert_eq!(
+            LinkSource::resolve(arguments(&["--link-file"]), Some("https://x/a.b".into())),
+            LinkSource::Value("https://x/a.b".into())
+        );
+        assert_eq!(
+            LinkSource::Value("https://x/a.b".into())
+                .address()
+                .as_deref(),
+            Ok("https://x/a.b")
+        );
+        assert!(
+            LinkSource::resolve(arguments(&[]), None)
+                .address()
+                .is_err_and(|text| text.contains("GHOST_LINK"))
+        );
+        // A file is read at every call: what it holds now is the link, and a removed one says so.
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("a.link");
+        let source = LinkSource::File(file.clone());
+        assert!(
+            source
+                .address()
+                .is_err_and(|text| text.contains("removed in Ghost"))
+        );
+        std::fs::write(&file, "https://x/a.first\n").expect("written");
+        assert_eq!(source.address().as_deref(), Ok("https://x/a.first"));
+        std::fs::write(&file, "https://x/a.second\n").expect("written");
+        assert_eq!(source.address().as_deref(), Ok("https://x/a.second"));
+        // With no link there is nothing to send: the call answers in words and never reaches the door.
+        let refused = call(&LinkSource::Value(String::new()), "inbox", json!({}));
+        assert_eq!(refused["isError"], true);
+        assert!(
+            refused["content"][0]["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("GHOST_LINK"))
+        );
     }
 
     /// What a bot is told first is what the relay tells it, word for word.

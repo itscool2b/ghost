@@ -19,7 +19,15 @@
 // `hermes mcp add` check registers.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -366,24 +374,68 @@ function main(argv) {
   check("terminal-flags", "used", "terminal chats (terminal.rs)", ["--help"], (r) => ({
     problem: exited(r) ?? mentions(r.stdout + r.stderr, ["--resume", "--yolo"]),
   }));
+  // Ghost's skill is one page on Ghost's site (apps/web/public/skill.md), which Hermes reads as a
+  // skill as it stands. Ghost gives a Hermes owner this command (`HERMES_SKILL` in
+  // RemotePanel.tsx), so it is run here as given, against the live page, and answered as Ghost
+  // tells its owner to: Hermes 0.23 asks for a category (Enter for none), scans the skill, and
+  // asks whether to install (y).
+  check(
+    "skill-inspect",
+    "used",
+    "Ghost's skill, as Hermes reads the page Ghost points assistants at",
+    ["skills", "inspect", "https://onghost.dev/skill.md"],
+    (r) => ({
+      problem:
+        exited(r) ??
+        (/Skill: Ghost/.test(r.stdout) ? null : "Hermes does not read it as the skill Ghost"),
+    }),
+  );
+  check(
+    "skill-install",
+    "used",
+    "the command Ghost gives to teach Hermes its skill (RemotePanel.tsx)",
+    ["skills", "install", "https://onghost.dev/skill.md"],
+    (r) => ({
+      problem:
+        exited(r) ?? (/cancelled|aborted/i.test(r.stdout) ? "it asked and did not install" : null),
+      facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+    }),
+    { input: "\ny\n" },
+  );
+  check(
+    "skill-list",
+    "used",
+    "the skill is then among Hermes' skills",
+    ["skills", "list"],
+    (r) => ({
+      problem: exited(r) ?? (/ghost/i.test(r.stdout) ? null : "Ghost is not listed"),
+    }),
+  );
 
+  // The command Ghost gives a person to connect Hermes on their computer (Settings, Remote
+  // access; `hermesCommand` in RemotePanel.tsx) has this shape: a program, then `--args` with
+  // everything after it as the server's own arguments, the first of which starts with dashes
+  // (`--ghost-bot-helper --link-file <file>`). The stub stands in for Ghost's helper with the
+  // same shape: a switch first, then a path, then two more switches.
+  const helperArgs = ["--no-warnings", self, "--mcp-stub", "--link-file", join(out, "stub.link")];
   check(
     "mcp-add",
-    "planned",
-    "Connect Hermes",
-    ["mcp", "add", SERVER, "--command", process.execPath, "--args", self, "--mcp-stub"],
+    "used",
+    "the command Ghost gives to connect Hermes (RemotePanel.tsx)",
+    ["mcp", "add", SERVER, "--command", process.execPath, "--args", ...helperArgs],
     (r) => ({
       problem:
         exited(r) ?? (/cancelled/i.test(r.stdout) ? "it asked a question and cancelled" : null),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
-    // Hermes 0.23 connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
-    { input: "y\n" },
+    // Hermes connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
+    // Ghost tells the person to press Enter, so Enter alone is what answers here.
+    { input: "\n" },
   );
   check(
     "config-get-mcp",
-    "planned",
-    "reading Hermes' servers without parsing its YAML",
+    "used",
+    "what that command leaves in Hermes' settings: the program and its arguments, unchanged",
     ["config", "get", "mcp_servers", "--json"],
     (r) => {
       const problem = exited(r);
@@ -392,11 +444,18 @@ function main(argv) {
       if (!value || typeof value !== "object")
         return { problem: "the output is not a JSON object" };
       const entry = value[SERVER];
+      if (!entry)
+        return {
+          problem: `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
+        };
+      const kept =
+        entry.command === process.execPath &&
+        JSON.stringify(entry.args) === JSON.stringify(helperArgs);
       return {
-        problem: entry
+        problem: kept
           ? null
-          : `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
-        facts: entry ? [`entry keys: ${Object.keys(entry).sort().join(", ")}`] : [],
+          : `the entry is not what was added: ${JSON.stringify({ command: entry.command, args: entry.args }).slice(0, 300)}`,
+        facts: [`entry keys: ${Object.keys(entry).sort().join(", ")}`],
       };
     },
   );
@@ -459,6 +518,73 @@ function main(argv) {
       problem: exited(r),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
+  );
+  // Which Hermes a chat runs on is Hermes' own choice: `hermes profile use <name>` makes a profile
+  // the one every later `hermes` command runs on, `hermes acp` included (docs/hermes.md, "Which
+  // Hermes"). Recorded here: where Hermes then says its settings are, and where for one command
+  // run under another profile.
+  const settingsPath = (r) => (r.stdout || "").trim().split("\n").slice(-1)[0] ?? "";
+  check(
+    "profile-use",
+    "info",
+    "the profile Hermes is set to",
+    ["profile", "use", PROFILE],
+    (r) => ({
+      facts: [`exit ${r.exit}`],
+    }),
+  );
+  check(
+    "profile-active-path",
+    "info",
+    "where Hermes says its settings are, on the profile it is set to",
+    ["config", "path"],
+    (r) => {
+      const path = settingsPath(r);
+      const under = path.replaceAll("\\", "/").includes(`/profiles/${PROFILE}/`);
+      // Where Hermes keeps that choice: the small files at the top of its home that name the
+      // profile now. Recorded only; Ghost reads none of them.
+      const naming = [];
+      try {
+        for (const entry of readdirSync(home, { withFileTypes: true })) {
+          if (!entry.isFile()) continue;
+          const file = join(home, entry.name);
+          if (statSync(file).size > 4096) continue;
+          const text = readFileSync(file, "utf8");
+          if (text.includes(PROFILE)) naming.push(`${entry.name}: ${text.trim().slice(0, 80)}`);
+        }
+      } catch {
+        // The home could not be listed: nothing to record.
+      }
+      return {
+        facts: [
+          `exit ${r.exit}`,
+          under ? "under the chosen profile" : `elsewhere: ${path}`,
+          `kept in: ${naming.join(" | ") || "no small file at the top of its home"}`,
+        ],
+      };
+    },
+  );
+  check(
+    "profile-use-default",
+    "info",
+    "back to the default",
+    ["profile", "use", "default"],
+    (r) => ({
+      facts: [`exit ${r.exit}`],
+    }),
+  );
+  check(
+    "profile-one-command-path",
+    "info",
+    "where Hermes says its settings are, for one command under a profile",
+    ["-p", PROFILE, "config", "path"],
+    (r) => {
+      const path = settingsPath(r);
+      const under = path.replaceAll("\\", "/").includes(`/profiles/${PROFILE}/`);
+      return {
+        facts: [`exit ${r.exit}`, under ? "under the chosen profile" : `elsewhere: ${path}`],
+      };
+    },
   );
   check(
     "profile-delete",

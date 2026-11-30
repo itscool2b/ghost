@@ -229,9 +229,22 @@ export async function checkRemote(browser, url, out, engine) {
       .waitFor();
     const kinds = telling.getByRole("group", { name: "Its assistant" });
     assert.equal(await kinds.getByRole("radio", { name: "Another" }).isChecked(), true);
+    // Hermes takes a secret of the caller's choosing: Ghost makes one, puts it in the command and
+    // fills it in as the key, so nothing is copied out of Hermes' files.
     await kinds.getByRole("radio", { name: "Hermes" }).check();
-    await telling.getByText("hermes webhook subscribe ghost", { exact: false }).waitFor();
+    const subscribe = await telling
+      .getByRole("textbox", { name: "Command for Hermes" })
+      .inputValue();
+    assert.match(
+      subscribe,
+      /^hermes webhook subscribe ghost --deliver telegram --deliver-chat-id <your chat> --deliver-only --mirror-to-session --prompt "\{message\}" --secret [0-9a-f]{48}$/,
+    );
+    assert.equal(await telling.getByLabel("Key").inputValue(), subscribe.split(" ").at(-1));
+    await telling.getByText("already filled in as the key here", { exact: false }).waitFor();
+    // Another assistant's key is its own: the made one leaves the field with Hermes.
     await kinds.getByRole("radio", { name: "Grok Bot" }).check();
+    assert.equal(await telling.getByLabel("Key").inputValue(), "");
+    assert.equal(await telling.getByRole("textbox", { name: "Command for Hermes" }).count(), 0);
     await telling
       .getByText("Its Webhook section shows POST to and key", { exact: false })
       .waitFor();
@@ -269,14 +282,16 @@ export async function checkRemote(browser, url, out, engine) {
     await page.getByRole("button", { name: "Remove Research bot" }).click();
     assert.equal((await calls()).at(-1), "remove-bot:bot-1");
 
-    // Each assistant is given the address the way it takes one: Hermes as lines for its
-    // config, OpenClaw as a command, both with room to wait for a turn. A link named for an
+    // Each assistant is given the address the way it takes one. Hermes on this computer gets one
+    // command that starts Ghost's helper with the link's own file, so the address is in neither
+    // the command nor Hermes' settings; a Hermes elsewhere gets lines for its config. OpenClaw
+    // gets a command. Both remote forms leave room to wait for a turn. A link named for an
     // assistant wears its mark in the list.
     for (const [assistant, label, wanted] of [
       [
         "Hermes",
-        "Lines for Hermes' config",
-        /^mcp_servers:\n {2}ghost:\n {4}url: "https:\/\/onghost\.dev\/api\/remote\/v1\/mcp\/h{22}\/b{11}\.t{43}"\n {4}timeout: 300$/,
+        "Command for Hermes",
+        /^hermes mcp add ghost --command "C:\\Users\\you\\AppData\\Local\\Ghost\\ghost\.exe" --args --ghost-bot-helper --link-file "C:\\Users\\you\\AppData\\Local\\Ghost\\links\\bot-1\.link"$/,
       ],
       [
         "OpenClaw",
@@ -289,8 +304,33 @@ export async function checkRemote(browser, url, out, engine) {
       await bot.getByRole("button", { name: "Create link" }).click();
       assert.match(await bot.getByRole("textbox", { name: label }).inputValue(), wanted);
       assert.equal(await bot.getByText("Add a custom connector").count(), 0);
-      if (assistant === "Hermes")
+      if (assistant === "Hermes") {
+        assert.equal((await calls()).at(-1), "link-file:bot-1");
+        await bot.getByText("Press Enter for all of them", { exact: false }).waitFor();
+        // Hermes installs Ghost's skill itself, from the same page the others are pointed at.
+        assert.equal(
+          await bot.getByRole("textbox", { name: "Ghost's skill" }).inputValue(),
+          "hermes skills install https://onghost.dev/skill.md",
+        );
+        await bot.getByText("removing this link removes the file", { exact: false }).waitFor();
+        // The helper is Hermes' own way in here, so the general "on this computer" part is gone.
+        assert.equal(await bot.getByText("If your assistant runs on this computer").count(), 0);
+        await settled(page);
+        assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
         await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-hermes.png`) });
+        // A Hermes on another computer still takes the address, as lines for its config.
+        await bot.getByText("If Hermes runs on another computer").click();
+        assert.match(
+          await bot.getByRole("textbox", { name: "Lines for Hermes' config" }).inputValue(),
+          /^mcp_servers:\n {2}ghost:\n {4}url: "https:\/\/onghost\.dev\/api\/remote\/v1\/mcp\/h{22}\/b{11}\.t{43}"\n {4}timeout: 300$/,
+        );
+        await bot.getByText("Run /reload-mcp in Hermes.").waitFor();
+        await settled(page);
+        assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+        await page.screenshot({
+          path: resolve(out, `${engine}-${colorScheme}-remote-hermes-elsewhere.png`),
+        });
+      }
       await bot.getByRole("button", { name: "Done" }).click();
       const row = page.locator(".settings-row", { hasText: assistant });
       assert.equal(await row.locator(".g-agent-mark").count(), 1, assistant);

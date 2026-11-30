@@ -147,6 +147,10 @@ export function remoteFixture(): RemoteApi {
     },
     projects: async () => projects,
     localProgram: async () => "C:\\Users\\you\\AppData\\Local\\Ghost\\ghost.exe",
+    linkFile: async (id) => {
+      calls.push(`link-file:${id}`);
+      return `C:\\Users\\you\\AppData\\Local\\Ghost\\links\\${id}.link`;
+    },
     createAutomation: async (name, project, instruction) => {
       calls.push(`create-automation:${name}:${project}`);
       if (!instruction.trim()) throw new Error("Say what its agent should do with what is sent.");

@@ -46,7 +46,8 @@ its name, then shows one MCP address, once, the way that assistant takes it:
 |---|---|---|
 | Grok Bot | the address | in the Grok Bot app: Connect apps > Add a custom connector > Remote HTTPS, as the Server URL, then Add plugin |
 | Muse | the address | Muse is asked to add a custom connector, and takes it as the server's URL |
-| Hermes | four lines of YAML (`mcp_servers: Ghost: url, timeout: 300`) | `~/.hermes/config.yaml`, then `/reload-mcp` |
+| Hermes, on this computer | one command, `hermes mcp add ghost --command "<Ghost's program>" --args --ghost-bot-helper --link-file "<the link's file>"` | a terminal on this computer; Hermes lists the tools and asks which to turn on (Enter for all). See "On this computer" below |
+| Hermes, on another computer | four lines of YAML (`mcp_servers: ghost: url, timeout: 300`) | `~/.hermes/config.yaml`, then `/reload-mcp` |
 | OpenClaw | `openclaw mcp add ghost --url ... --transport streamable-http --timeout 300` | a terminal on the computer OpenClaw runs on |
 | Another | the address | wherever it takes a remote MCP server (streamable HTTP) |
 
@@ -54,7 +55,9 @@ Setup offers the same four on a page of its own (docs/onboarding.md). Hermes' an
 entries set a five minute tool timeout, so a call may wait for an agent's turn (below) whatever
 their defaults are (Hermes documents 300 seconds; OpenClaw's default is not published). The Hermes and OpenClaw steps come from their
 published documentation and Grok Bot's from xAI's (read again on 23 November 2026); Muse's come from secondary sources, and none of
-the four has been tried with the real assistant.
+the four has been tried with the real assistant, with one exception: Hermes' command is run every day against the newest Hermes by the
+Hermes watch (docs/hermes.md), with a stand-in for Ghost's helper of the same shape, and what Hermes then keeps in its settings is
+checked to be the program and its arguments unchanged. A real Hermes calling a real Ghost through the door has not been run.
 
 Once the link is made, its dialog says "Waiting for <name>'s first call" and changes to
 "Connected" when that call arrives, so the person knows the assistant reached this computer
@@ -309,6 +312,24 @@ the bot link's address in the environment variable `GHOST_LINK` (Settings shows 
 assistant runs on this computer" when a link is made). Its calls then never leave the computer.
 It works while Ghost runs with remote access on, even when the relay cannot be reached.
 
+For Hermes this is the first way offered, as one command (29 November 2026), and the address goes in
+a file instead of the environment:
+
+- **The link's file.** `hermes mcp add` keeps a server as a program and its arguments in Hermes' own
+  `config.yaml`, with no place for an environment variable on its command line. An address passed
+  there would sit in Hermes' settings in the clear. So Ghost keeps it: making the link's command writes
+  the address to `links/<link id>.link` in Ghost's data folder (mode 0600 in a 0700 folder on Unix;
+  on Windows the data folder is the account's own), and the helper is started with
+  `--link-file <that file>` (`bot_link_file.rs`). The command and Hermes' settings then hold a path,
+  never the token.
+- **Read at every call.** The helper reads the file each time it is asked something, so removing the
+  link in Ghost removes the file and the helper says the link is gone, and renewing the link rewrites
+  the file (written beside it and renamed over it, so a reader sees the old address or the new one)
+  and Hermes goes on working with nothing changed on its side.
+- **What may be written.** Only an address of that link is taken: https, one line, ending in
+  `<link id>.<token>`, at most 2048 bytes. The id is checked before it names a file, so nothing can be
+  written outside `links/`. The file gives its reader nothing the link's owner did not already have.
+
 - **The tools and the rules are the same.** The helper lists the relay's own tool list
   (`apps/relay/src/tools.json`) filtered as the relay filters it for the link's level and set
   (a test checks its instructions are the relay's word for word), and each call is answered by
@@ -352,6 +373,12 @@ woken once.
 
 Each form was read from the assistant's own documentation on 23 November 2026; none has been
 run against the real assistant. Muse documents no way to be woken.
+
+Hermes' route takes a secret of the caller's choosing (`hermes webhook subscribe ... --secret`,
+which the Hermes watch checks is still offered). So for a first setup the dialog makes one (24
+random bytes as hex, from the system's generator), shows it in the command to run and fills it in
+as the key: nothing is copied out of `~/.hermes/webhook_subscriptions.json`. Changing a kept
+call-back makes none, since its key stays unless one is typed.
 
 **When a link is told.** Only about a chat it started, sent to or answered (the last forty),
 only when that chat stops working (it finished, failed, or asks for an answer or a permission),
@@ -1006,10 +1033,12 @@ Security, from the review of 10 November 2026 (each is a known limit, not a surp
   seconds from one address are refused for ten seconds (infra/README.md). It blunts a flood from
   one place; it does not tell rooms apart, and a flood from many addresses passes it.
 
-- **A bot's address in a config file or a shell's history.** Hermes takes the address in
-  `~/.hermes/config.yaml` and OpenClaw in a command, so the token is written where those keep
-  things, in the clear. It is the same secret a Grok or Muse connector stores on its service;
-  removing the link in Settings ends it wherever it is written.
+- **A bot's address in a config file or a shell's history.** A Hermes on another computer takes
+  the address in `~/.hermes/config.yaml` and OpenClaw in a command, so the token is written where
+  those keep things, in the clear. It is the same secret a Grok or Muse connector stores on its
+  service; removing the link in Settings ends it wherever it is written. A Hermes on this computer
+  set up with Ghost's command holds only the path of the link's file (above); the address is then
+  on disk once, in Ghost's own data folder, readable by the account that owns it.
 
 Features:
 

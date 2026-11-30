@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { deviceApp, deviceNotifications, told, usage } from "./RemotePanel";
+import {
+  deviceApp,
+  deviceNotifications,
+  hermesCommand,
+  newSecret,
+  told,
+  usage,
+} from "./RemotePanel";
 
 describe("a bot link's use, as its row says it", () => {
   it("says nothing before the first call", () => {
@@ -50,5 +57,24 @@ describe("Ghost for iPhone, as its row says it", () => {
     // A copy of the service from before notifications says nothing of them: off.
     expect(deviceNotifications({ kind: "ios" }, now)).toBe(" · Notifications off");
     expect(deviceNotifications({ kind: "browser", notifications: true }, now)).toBe("");
+  });
+});
+
+describe("Hermes on this computer", () => {
+  it("gets one command that names the link's file and never the address", () => {
+    expect(
+      hermesCommand("C:Program FilesGhostghost.exe", "C:UsersyouAppDataLocalGhostlinks\b1.link"),
+    ).toBe(
+      'hermes mcp add ghost --command "C:Program FilesGhostghost.exe" --args --ghost-bot-helper --link-file "C:UsersyouAppDataLocalGhostlinks\b1.link"',
+    );
+    // What follows --args is the helper's whole command line, so it comes last.
+    expect(hermesCommand("/usr/bin/ghost", "/home/you/links/b1.link")).toMatch(
+      / --args --ghost-bot-helper --link-file "\/home\/you\/links\/b1\.link"$/,
+    );
+  });
+  it("makes a call-back secret that is new each time", () => {
+    const [first, second] = [newSecret(), newSecret()];
+    expect(first).toMatch(/^[0-9a-f]{48}$/);
+    expect(second).not.toBe(first);
   });
 });
