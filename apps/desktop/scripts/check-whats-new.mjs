@@ -37,7 +37,16 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const origin = "http://127.0.0.1:1482";
 const out = resolve(app, "../../target/whats-new-browser");
-const known = whatsNewData(await readFile(resolve(app, "../../CHANGELOG.md"), "utf8")).known.length;
+const changelog = whatsNewData(await readFile(resolve(app, "../../CHANGELOG.md"), "utf8"));
+const known = changelog.known.length;
+// What a copy from before the card is shown: this build's changes beyond what 0.16.1 listed.
+const before = new Set(
+  (await readFile(resolve(app, "src/lib/whatsNewBefore.ts"), "utf8"))
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .match(/\d+/g)
+    .map(Number),
+);
+const sinceBefore = changelog.known.filter((pull) => !before.has(pull)).length;
 const server = spawn(
   process.execPath,
   [
@@ -169,11 +178,23 @@ try {
         await axe(page, `${engine} ${scheme}: skipped versions`);
         await page.screenshot({ path: resolve(out, `${engine}-${scheme}-skipped.png`) });
 
-        // A copy from before the card kept no record: it shows what this version added.
+        // A copy from before the card kept no record: it shows what this build has beyond 0.16.1,
+        // or, with nothing beyond it yet, no card and a record of this build's changes.
         await open("first");
-        await card.waitFor();
-        assert.match((await summary.textContent())?.trim() ?? "", /^\d+ changes? in this update$/);
-        assert.ok((await changes.count()) >= 1);
+        if (sinceBefore > 0) {
+          await card.waitFor();
+          assert.equal(
+            (await summary.textContent())?.trim(),
+            `${sinceBefore} ${sinceBefore === 1 ? "change" : "changes"} in this update`,
+          );
+          assert.equal(await changes.count(), Math.min(sinceBefore, 12));
+          await page.keyboard.press("Escape");
+          await card.waitFor({ state: "detached" });
+        } else {
+          await page.waitForTimeout(300);
+          assert.equal(await card.count(), 0);
+        }
+        assert.equal(await calls(page), `seen:${known}`);
 
         // Nothing new: no card, and this version's changes are recorded at once.
         await open("none");
