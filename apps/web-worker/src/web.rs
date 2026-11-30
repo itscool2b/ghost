@@ -6,12 +6,11 @@
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use worker::js_sys::{self, Array, Function, Object, Reflect, Uint8Array};
+use worker::js_sys::{self, Function, Reflect, Uint8Array};
 use worker::wasm_bindgen::{JsCast, JsValue};
-use worker::wasm_bindgen_futures::JsFuture;
 use worker::*;
 
-use crate::admin::{self, Ceremony, Refusal};
+use crate::admin;
 use crate::legal::{self, Day, Doc, Version};
 use crate::stats;
 
@@ -215,6 +214,7 @@ pub async fn legal_page(
 
 // ------------------------------------------------------------------------------- WebCrypto glue
 
+/// 32 bytes from the platform's cryptographic random source, for a session token.
 fn random() -> Result<[u8; 32]> {
     let crypto = Reflect::get(&js_sys::global(), &text("crypto"))?;
     let fill: Function = Reflect::get(&crypto, &text("getRandomValues"))?.dyn_into()?;
@@ -225,57 +225,12 @@ fn random() -> Result<[u8; 32]> {
     Ok(out)
 }
 
-fn subtle() -> Result<JsValue> {
-    let crypto = Reflect::get(&js_sys::global(), &text("crypto"))?;
-    Ok(Reflect::get(&crypto, &text("subtle"))?)
-}
-
-/// Imports a P-256 public key (SubjectPublicKeyInfo DER) for verifying; an error when it is not a
-/// point on the curve.
-async fn import_key(spki: &[u8]) -> Result<JsValue> {
-    let subtle = subtle()?;
-    let import: Function = Reflect::get(&subtle, &text("importKey"))?.dyn_into()?;
-    let algorithm = Object::new();
-    Reflect::set(&algorithm, &text("name"), &text("ECDSA"))?;
-    Reflect::set(&algorithm, &text("namedCurve"), &text("P-256"))?;
-    let usages = Array::of1(&text("verify"));
-    let args = Array::of5(
-        &text("spki"),
-        &Uint8Array::from(spki),
-        &algorithm,
-        &JsValue::FALSE,
-        &usages,
-    );
-    let promise = import.apply(&subtle, &args)?;
-    Ok(JsFuture::from(js_sys::Promise::from(promise)).await?)
-}
-
-/// Whether `signature` (r then s) is the key's ES256 signature of `data`.
-async fn verify(spki: &[u8], signature: &[u8; 64], data: &[u8]) -> Result<bool> {
-    let key = import_key(spki).await?;
-    let subtle = subtle()?;
-    let verify: Function = Reflect::get(&subtle, &text("verify"))?.dyn_into()?;
-    let params = Object::new();
-    Reflect::set(&params, &text("name"), &text("ECDSA"))?;
-    Reflect::set(&params, &text("hash"), &text("SHA-256"))?;
-    let args = Array::of4(
-        &params,
-        &key,
-        &Uint8Array::from(&signature[..]),
-        &Uint8Array::from(data),
-    );
-    let promise = verify.apply(&subtle, &args)?;
-    let answer = JsFuture::from(js_sys::Promise::from(promise)).await?;
-    Ok(answer.as_bool() == Some(true))
-}
-
 // ------------------------------------------------------------------------------- the admin API
 
 struct Admin<'a> {
     db: D1Database,
     counts: Option<D1Database>,
     env: &'a Env,
-    rp: &'static str,
     common: &'a [(&'a str, &'a str)],
     now: i64,
 }
@@ -288,12 +243,12 @@ pub async fn admin(
     path: &str,
     common: &[(&str, &str)],
 ) -> Result<Response> {
-    let Some(rp) = admin::relying_party(host) else {
+    let Some(site) = admin::site(host) else {
         return refusal(404, "Not found", common);
     };
     // Each address may make so many requests a minute, counted by Cloudflare and kept nowhere by
     // the site. Nothing counts everyone together, which anyone could use up to lock the owner out;
-    // and a guess at a passkey's signature or at the setup code is hopeless at any rate.
+    // and guessing the owner's long random password is hopeless at any rate.
     if limited(env, &request).await {
         return refusal(
             429,
@@ -312,7 +267,6 @@ pub async fn admin(
         db,
         counts: env.d1("COUNTS").ok(),
         env,
-        rp,
         common,
         now: now(),
     };
@@ -344,7 +298,8 @@ pub async fn admin(
     // A change comes from the admin page itself, as JSON.
     let origin = request.headers().get("Origin")?;
     let content_type = request.headers().get("Content-Type")?.unwrap_or_default();
-    if !admin::same_origin(origin.as_deref(), rp) || !content_type.starts_with("application/json") {
+    if !admin::same_origin(origin.as_deref(), site) || !content_type.starts_with("application/json")
+    {
         return refusal(
             403,
             "That request did not come from the admin page.",
@@ -367,17 +322,11 @@ pub async fn admin(
         return refusal(400, "That request could not be read.", common);
     };
     match path {
-        "/api/admin/setup" => admin.setup(&body).await,
-        "/api/admin/challenge" => admin.challenge().await,
         "/api/admin/sign-in" => admin.sign_in(&body).await,
-        "/api/admin/register" => admin.register(&body, session.as_deref()).await,
         "/api/admin/sign-out" => admin.sign_out(session.as_deref()).await,
-        "/api/admin/passkey" | "/api/admin/legal" | "/api/admin/cloudflare"
-            if session.is_none() =>
-        {
+        "/api/admin/legal" | "/api/admin/cloudflare" if session.is_none() => {
             refusal(401, "Sign in first.", common)
         }
-        "/api/admin/passkey" => admin.add_passkey().await,
         "/api/admin/legal" => admin.publish(&body).await,
         "/api/admin/cloudflare" => admin.cloudflare(&body).await,
         _ => refusal(404, "Not found", common),
@@ -405,10 +354,6 @@ fn field<'a>(body: &'a Value, key: &str) -> Option<&'a str> {
     body.get(key).and_then(Value::as_str)
 }
 
-fn decoded(body: &Value, key: &str) -> Option<Vec<u8>> {
-    field(body, key).and_then(admin::decode)
-}
-
 impl Admin<'_> {
     fn ok(&self, value: &Value) -> Result<Response> {
         json_response(200, value, self.common, None)
@@ -431,69 +376,6 @@ impl Admin<'_> {
             .first::<Value>(None)
             .await?;
         Ok(found.map(|_| kept))
-    }
-
-    async fn passkey_count(&self) -> Result<i64> {
-        let row = self
-            .db
-            .prepare("SELECT COUNT(*) AS n FROM passkeys")
-            .first::<Value>(None)
-            .await?;
-        Ok(row
-            .and_then(|row| row.get("n").and_then(Value::as_f64))
-            .unwrap_or(0.0) as i64)
-    }
-
-    /// A new challenge for `purpose`, kept as its hash, good for five minutes.
-    async fn new_challenge(&self, purpose: &str) -> Result<String> {
-        let challenge = admin::encode(&random()?);
-        let keep = self
-            .db
-            .prepare("INSERT INTO challenges (id, purpose, expires_at) VALUES (?1, ?2, ?3)")
-            .bind(&[
-                text(&admin::kept(&challenge)),
-                text(purpose),
-                int(self.now + admin::CHALLENGE_SECONDS),
-            ])?;
-        let forget = self
-            .db
-            .prepare("DELETE FROM challenges WHERE expires_at <= ?1")
-            .bind(&[int(self.now)])?;
-        self.db.batch(vec![forget, keep]).await?;
-        Ok(challenge)
-    }
-
-    /// Uses up the challenge the browser answered, if it was made for one of `purposes` and is
-    /// still good; which purpose it was.
-    async fn use_challenge(
-        &self,
-        client_data: &[u8],
-        purposes: &[&str],
-    ) -> Result<Option<(String, String)>> {
-        let Some(challenge) = serde_json::from_slice::<Value>(client_data)
-            .ok()
-            .and_then(|data| {
-                data.get("challenge")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-            })
-        else {
-            return Ok(None);
-        };
-        let row = self
-            .db
-            .prepare("DELETE FROM challenges WHERE id = ?1 AND expires_at > ?2 RETURNING purpose")
-            .bind(&[text(&admin::kept(&challenge)), int(self.now)])?
-            .first::<Value>(None)
-            .await?;
-        let purpose = row.and_then(|row| {
-            row.get("purpose")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        });
-        Ok(purpose
-            .filter(|purpose| purposes.contains(&purpose.as_str()))
-            .map(|purpose| (challenge, purpose)))
     }
 
     /// Signs in: a new session, and its cookie.
@@ -519,223 +401,33 @@ impl Admin<'_> {
         )
     }
 
-    /// Whether the visitor is signed in, and whether a passkey can still be set up with the code.
-    async fn state(&self, signed_in: bool) -> Result<Response> {
-        let passkeys = self.passkey_count().await?;
-        let mut value = json!({ "signedIn": signed_in, "canSetUp": passkeys == 0 });
-        if signed_in {
-            value["passkeys"] = json!(passkeys);
-        }
-        self.ok(&value)
-    }
-
-    fn creation_options(&self, challenge: &str, exclude: Vec<String>) -> Value {
-        json!({
-            "challenge": challenge,
-            "rp": { "id": self.rp, "name": "Ghost admin" },
-            "user": { "id": admin::encode(admin::USER_ID), "name": "owner", "displayName": "Ghost owner" },
-            "exclude": exclude,
-        })
-    }
-
-    async fn passkey_ids(&self) -> Result<Vec<String>> {
-        #[derive(Deserialize)]
-        struct Row {
-            id: String,
-        }
-        let rows = self
-            .db
-            .prepare("SELECT id FROM passkeys ORDER BY created_at")
-            .all()
-            .await?
-            .results::<Row>()?;
-        Ok(rows.into_iter().map(|row| row.id).collect())
-    }
-
-    /// The first passkey: the setup code opens it, while no passkey exists.
-    async fn setup(&self, body: &Value) -> Result<Response> {
-        if self.passkey_count().await? > 0 {
-            return self.refuse(409, "A passkey is set up already. Sign in with it.");
-        }
-        let secret = self
-            .env
-            .secret("ADMIN_SETUP")
+    /// The owner's username and password as the Worker keeps them (`ADMIN_LOGIN`), if set.
+    fn login(&self) -> Option<String> {
+        self.env
+            .secret("ADMIN_LOGIN")
             .ok()
-            .map(|secret| secret.to_string());
-        if let Err(why) = admin::setup_allows(
-            secret.as_deref(),
-            field(body, "code").unwrap_or_default(),
-            self.now,
-        ) {
-            return self.refuse(403, why);
-        }
-        let challenge = self.new_challenge("register-setup").await?;
-        self.ok(&self.creation_options(&challenge, Vec::new()))
+            .map(|secret| secret.to_string())
     }
 
-    /// Another passkey, from a signed-in session.
-    async fn add_passkey(&self) -> Result<Response> {
-        let challenge = self.new_challenge("register-session").await?;
-        let exclude = self.passkey_ids().await?;
-        self.ok(&self.creation_options(&challenge, exclude))
+    /// Whether the visitor is signed in, and whether signing in is set up on this site.
+    async fn state(&self, signed_in: bool) -> Result<Response> {
+        let configured = self
+            .login()
+            .is_some_and(|secret| admin::Login::parse(&secret).is_some());
+        self.ok(&json!({ "signedIn": signed_in, "configured": configured }))
     }
 
-    /// Keeps a passkey the browser just made, and signs in.
-    async fn register(&self, body: &Value, session: Option<&str>) -> Result<Response> {
-        let fail = |why: Refusal| self.refuse(400, why);
-        let (Some(id), Some(client_data), Some(authenticator_data), Some(public_key)) = (
-            decoded(body, "id"),
-            decoded(body, "clientData"),
-            decoded(body, "authenticatorData"),
-            decoded(body, "publicKey"),
-        ) else {
-            return fail("The browser's answer is missing a part.");
-        };
-        let Some((challenge, purpose)) = self
-            .use_challenge(&client_data, &["register-setup", "register-session"])
-            .await?
-        else {
-            return fail("That took too long, or it was already used. Start again.");
-        };
-        // What opened the ceremony must still hold: no passkey yet, or a session.
-        match purpose.as_str() {
-            "register-setup" if self.passkey_count().await? > 0 => {
-                return self.refuse(409, "A passkey is set up already. Sign in with it.");
-            }
-            "register-session" if session.is_none() => return self.refuse(401, "Sign in first."),
-            _ => {}
-        }
-        if let Err(why) =
-            admin::check_client_data(&client_data, Ceremony::Create, &challenge, self.rp)
-        {
-            return fail(why);
-        }
-        let made =
-            match admin::check_authenticator_data(&authenticator_data, self.rp, Ceremony::Create) {
-                Ok(made) => made,
-                Err(why) => return fail(why),
-            };
-        if made.credential.as_deref() != Some(id.as_slice()) {
-            return fail("The passkey's answer is not for this site.");
-        }
-        let algorithm = body.get("algorithm").and_then(Value::as_i64).unwrap_or(0);
-        if let Err(why) = admin::check_public_key(&public_key, algorithm) {
-            return fail(why);
-        }
-        if import_key(&public_key).await.is_err() {
-            return fail("That passkey's key is not one the site can check.");
-        }
-        let label = field(body, "label")
-            .map(|label| {
-                label
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(60)
-                    .collect::<String>()
-            })
-            .filter(|label| !label.trim().is_empty())
-            .unwrap_or_else(|| format!("Added {}", Day::eastern(self.now).human()));
-        self.db
-            .prepare(
-                "INSERT INTO passkeys (id, public_key, sign_count, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-            )
-            .bind(&[
-                text(&admin::encode(&id)),
-                text(&admin::encode(&public_key)),
-                int(i64::from(made.sign_count)),
-                text(&label),
-                int(self.now),
-            ])?
-            .run()
-            .await?;
-        self.open_session(&json!({ "signedIn": true })).await
-    }
-
-    /// A challenge to sign in with.
-    async fn challenge(&self) -> Result<Response> {
-        let allow = self.passkey_ids().await?;
-        if allow.is_empty() {
-            return self.refuse(
-                409,
-                "No passkey is set up yet. Set one up with the setup code.",
-            );
-        }
-        let challenge = self.new_challenge("sign-in").await?;
-        self.ok(&json!({ "challenge": challenge, "rpId": self.rp, "allow": allow }))
-    }
-
+    /// Signs in with the owner's username and password.
     async fn sign_in(&self, body: &Value) -> Result<Response> {
-        let result = self.check_sign_in(body).await?;
-        match result {
+        let secret = self.login();
+        match admin::sign_in_allows(
+            secret.as_deref(),
+            field(body, "username").unwrap_or_default(),
+            field(body, "password").unwrap_or_default(),
+        ) {
             Ok(()) => self.open_session(&json!({ "signedIn": true })).await,
             Err(why) => self.refuse(403, why),
         }
-    }
-
-    async fn check_sign_in(&self, body: &Value) -> Result<std::result::Result<(), Refusal>> {
-        let (Some(id), Some(client_data), Some(authenticator_data), Some(signature)) = (
-            field(body, "id"),
-            decoded(body, "clientData"),
-            decoded(body, "authenticatorData"),
-            decoded(body, "signature"),
-        ) else {
-            return Ok(Err("The browser's answer is missing a part."));
-        };
-        let Some((challenge, _)) = self.use_challenge(&client_data, &["sign-in"]).await? else {
-            return Ok(Err(
-                "That took too long, or it was already used. Start again.",
-            ));
-        };
-        if let Err(why) = admin::check_client_data(&client_data, Ceremony::Get, &challenge, self.rp)
-        {
-            return Ok(Err(why));
-        }
-        let given =
-            match admin::check_authenticator_data(&authenticator_data, self.rp, Ceremony::Get) {
-                Ok(given) => given,
-                Err(why) => return Ok(Err(why)),
-            };
-        #[derive(Deserialize)]
-        struct Row {
-            public_key: String,
-            sign_count: f64,
-        }
-        let Some(key) = self
-            .db
-            .prepare("SELECT public_key, sign_count FROM passkeys WHERE id = ?1")
-            .bind(&[text(id)])?
-            .first::<Row>(None)
-            .await?
-        else {
-            return Ok(Err("That passkey is not one this site knows."));
-        };
-        let (Some(public_key), Some(raw)) = (
-            admin::decode(&key.public_key),
-            admin::signature_raw(&signature),
-        ) else {
-            return Ok(Err("The passkey's answer could not be checked."));
-        };
-        if !verify(
-            &public_key,
-            &raw,
-            &admin::signed(&authenticator_data, &client_data),
-        )
-        .await?
-        {
-            return Ok(Err("The passkey's signature does not match."));
-        }
-        let stored = key.sign_count as u32;
-        if admin::count_goes_back(stored, given.sign_count) {
-            return Ok(Err(
-                "That passkey looks copied: its count went back. Use another, or remove it and set it up again.",
-            ));
-        }
-        self.db
-            .prepare("UPDATE passkeys SET sign_count = ?1, used_at = ?2 WHERE id = ?3")
-            .bind(&[int(i64::from(given.sign_count)), int(self.now), text(id)])?
-            .run()
-            .await?;
-        Ok(Ok(()))
     }
 
     async fn sign_out(&self, session: Option<&str>) -> Result<Response> {

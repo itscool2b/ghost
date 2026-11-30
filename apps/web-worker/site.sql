@@ -18,25 +18,8 @@ CREATE TABLE IF NOT EXISTS legal (
 );
 CREATE INDEX IF NOT EXISTS legal_by_doc ON legal (doc, id);
 
--- The owner's passkeys: each one's ID and public key, as base64url. No private key is ever here.
-CREATE TABLE IF NOT EXISTS passkeys (
-  id TEXT PRIMARY KEY,
-  public_key TEXT NOT NULL,
-  sign_count INTEGER NOT NULL,
-  label TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  used_at INTEGER
-);
-
--- Challenges handed out for a passkey: each answers once, within five minutes. Kept as the
--- SHA-256 of the challenge.
-CREATE TABLE IF NOT EXISTS challenges (
-  id TEXT PRIMARY KEY,
-  purpose TEXT NOT NULL CHECK (purpose IN ('register-setup', 'register-session', 'sign-in')),
-  expires_at INTEGER NOT NULL
-);
-
--- Signed-in sessions, as the SHA-256 of each cookie's token: a row cannot sign anyone in.
+-- Signed-in sessions (the owner's username and password are the Worker's ADMIN_LOGIN secret, not
+-- a row here), as the SHA-256 of each cookie's token: a row cannot sign anyone in.
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL

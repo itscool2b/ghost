@@ -1,7 +1,7 @@
 /**
- * The admin page's calls to the site's Worker (`apps/web-worker/src/web.rs`, `/api/admin/*`), and
- * the browser's passkey ceremonies. Every call is same-origin; a change is a JSON POST, which the
- * Worker refuses from any other origin. The session is a cookie the page's scripts cannot read.
+ * The admin page's calls to the site's Worker (`apps/web-worker/src/web.rs`, `/api/admin/*`).
+ * Every call is same-origin; a change, signing in included, is a JSON POST, which the Worker
+ * refuses from any other origin. The session is a cookie the page's scripts cannot read.
  */
 
 export class AdminError extends Error {
@@ -45,9 +45,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 export interface AdminState {
   readonly signedIn: boolean;
-  /** No passkey exists yet, so the setup code can make the first. */
-  readonly canSetUp: boolean;
-  readonly passkeys?: number;
+  /** The site has the owner's username and password (its `ADMIN_LOGIN` secret). */
+  readonly configured: boolean;
 }
 
 export interface LegalDocument {
@@ -137,115 +136,6 @@ export const admin = {
   stats: () => call<Stats>("stats"),
   cloudflare: (token: string | null) => call<{ cloudflare: boolean }>("cloudflare", { token }),
   signOut: () => call<{ signedIn: false }>("sign-out", {}),
-  /** Makes the first passkey with the setup code. */
-  setUp: async (code: string) => {
-    const options = await call<CreationOptions>("setup", { code });
-    return register(options);
-  },
-  /** Adds another passkey, signed in. */
-  addPasskey: async () => {
-    const options = await call<CreationOptions>("passkey", {});
-    return register(options);
-  },
-  signIn: async () => {
-    const options = await call<{ challenge: string; rpId: string; allow: string[] }>(
-      "challenge",
-      {},
-    );
-    const credential = await ceremony(() =>
-      navigator.credentials.get({
-        publicKey: {
-          challenge: bytes(options.challenge),
-          rpId: options.rpId,
-          allowCredentials: options.allow.map((id) => ({ type: "public-key", id: bytes(id) })),
-          userVerification: "required",
-          timeout: 120_000,
-        },
-      }),
-    );
-    const response = credential.response as AuthenticatorAssertionResponse;
-    return call<{ signedIn: true }>("sign-in", {
-      id: text(credential.rawId),
-      clientData: text(response.clientDataJSON),
-      authenticatorData: text(response.authenticatorData),
-      signature: text(response.signature),
-    });
-  },
+  signIn: (username: string, password: string) =>
+    call<{ signedIn: true }>("sign-in", { username, password }),
 };
-
-interface CreationOptions {
-  readonly challenge: string;
-  readonly rp: { readonly id: string; readonly name: string };
-  readonly user: { readonly id: string; readonly name: string; readonly displayName: string };
-  readonly exclude: readonly string[];
-}
-
-async function register(options: CreationOptions) {
-  const credential = await ceremony(() =>
-    navigator.credentials.create({
-      publicKey: {
-        challenge: bytes(options.challenge),
-        rp: options.rp,
-        user: { ...options.user, id: bytes(options.user.id) },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
-        excludeCredentials: options.exclude.map((id) => ({ type: "public-key", id: bytes(id) })),
-        attestation: "none",
-        timeout: 120_000,
-      },
-    }),
-  );
-  const response = credential.response as AuthenticatorAttestationResponse;
-  const key = response.getPublicKey?.();
-  if (!key || typeof response.getAuthenticatorData !== "function")
-    throw new AdminError(
-      "This browser cannot hand over a passkey's key. Use a current Chrome, Edge, Safari or Firefox.",
-      0,
-    );
-  return call<{ signedIn: true }>("register", {
-    id: text(credential.rawId),
-    clientData: text(response.clientDataJSON),
-    authenticatorData: text(response.getAuthenticatorData()),
-    publicKey: text(key),
-    algorithm: response.getPublicKeyAlgorithm(),
-  });
-}
-
-/** Runs a passkey ceremony, saying in plain words why it did not finish. */
-async function ceremony(run: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
-  if (typeof window === "undefined" || !window.PublicKeyCredential)
-    throw new AdminError(
-      "This browser has no passkeys. Use a current Chrome, Edge, Safari or Firefox.",
-      0,
-    );
-  try {
-    const credential = await run();
-    if (!credential) throw new AdminError("No passkey was chosen.", 0);
-    return credential as PublicKeyCredential;
-  } catch (failure) {
-    if (failure instanceof AdminError) throw failure;
-    const name = failure instanceof DOMException ? failure.name : "";
-    throw new AdminError(
-      name === "NotAllowedError"
-        ? "The passkey was not used: it was cancelled, or it took too long."
-        : name === "InvalidStateError"
-          ? "That passkey is already set up here."
-          : "The passkey did not work. Try again.",
-      0,
-    );
-  }
-}
-
-function bytes(base64url: string): ArrayBuffer {
-  const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-  const out = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) out[index] = binary.charCodeAt(index);
-  return out.buffer;
-}
-
-function text(buffer: ArrayBuffer): string {
-  let binary = "";
-  for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
