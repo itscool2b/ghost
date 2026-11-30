@@ -12,7 +12,7 @@
     "apps/relay/package.json": "d245a1f42e59210498075c6a9c9fa52f0eec0f3042b6ed7b20266decd88a0942",
     "apps/web-worker/Cargo.toml": "82f1d525bf98ef6b4bc867d38785fc61edfde32ff2f09e8d198ca7c4cbf204b9",
     "apps/web-worker/package.json": "7b6f61f890d4ec469780072ae4e3dbe1d5e4d79f8c771201796fc9f608b7e6a0",
-    "apps/web/package.json": "7b3ea7fd48a08975cec5282264447e7149d87e89eaa04b757ec0e4f735805df5",
+    "apps/web/package.json": "6c75f929d1bcac13211701a3b137145b9066594fc0ad2dcf3e1b5fd0cb3e72aa",
     "crates/ghost-agents/Cargo.toml": "096095716ea5778a513dbe81959ad79f0183dd4f1857ed057978c3e5bc11972c",
     "crates/ghost-cli/Cargo.toml": "bf5834a8f258cf3f9c6595d8ad2e8093b088593eee24d734bae58d3b8681d1e1",
     "crates/ghost-config/Cargo.toml": "a551c96df5d40f941a4ffa7b3249cc236fd0708b3b60d82f271714302a89bb7d",
