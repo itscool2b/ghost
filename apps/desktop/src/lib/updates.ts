@@ -12,7 +12,9 @@ async function value(call: Promise<Reply>): Promise<UpdateStatus> {
 /**
  * The app's updater, as Rust exposes it (src-tauri/src/updater.rs). Reading the status never
  * touches the network. Rust looks for a newer version by itself a few times a day, unless
- * Settings turns that off; downloading and installing happen only when a button asks.
+ * Settings turns that off; downloading and installing happen only when a button asks. Download
+ * reads the release feed again before it fetches anything, and Install once more before anything
+ * stops, so a press always gets the newest release there is, however many came out since a check.
  */
 export const updatesApi = {
   status: () => commands.appUpdateStatus(),
@@ -41,12 +43,15 @@ export const UPDATE_LABEL: Record<UpdateStatus["phase"], string> = {
 
 /**
  * Whether the window should offer Update: a newer version was found, or one is on its way in. A
- * failure counts only while a version is known, so a check that could not reach the network
- * leaves the window as it was.
+ * failure, and a check under way, count only while a version is known: a check that could not
+ * reach the network leaves the window as it was, and the Update pill stays while a press reads
+ * the release feed again.
  */
 export function updateOffered(status: UpdateStatus | null): boolean {
   if (!status) return false;
   switch (status.phase) {
+    case "checking":
+      return status.version !== null;
     case "available":
     case "downloading":
     case "ready":
@@ -72,9 +77,10 @@ export interface AppUpdate {
   /** A step this window started is still running. */
   readonly busy: boolean;
   /**
-   * Downloads the update and, once it is verified, installs it and restarts: the whole of
-   * "Update and restart" in one go. It stops where Rust says to wait (a Git change still
-   * running, a draft that could not be saved), and pressing again carries on from there.
+   * Downloads the newest release and, once it is verified, installs it and restarts: the whole of
+   * "Update and restart" in one go, straight to the newest version however many came out since
+   * the window last checked. It stops where Rust says to wait (a Git change still running, a draft
+   * that could not be saved), and pressing again carries on from there.
    */
   readonly update: () => Promise<void>;
 }
@@ -124,9 +130,11 @@ export function useAppUpdate(api: UpdatesApi): AppUpdate {
     setError(null);
     try {
       let next = await api.status();
-      // A failed step is retried from the check, which also finds a still newer version.
-      if (next.phase === "failed" || next.phase === "idle") next = await api.check();
-      if (next.phase === "available") next = await api.download();
+      // Download reads the release feed first, so it fetches the newest release there is now,
+      // never one an earlier check found; a failed step is retried the same way. Install reads it
+      // once more and fetches a release that came out since, before it stops anything.
+      if (next.phase === "failed" || next.phase === "idle" || next.phase === "available")
+        next = await api.download();
       if (next.phase === "ready" || next.phase === "waiting_for_idle") next = await api.install();
       if (alive.current) setStatus(next);
     } catch (failure) {

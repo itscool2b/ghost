@@ -9,8 +9,10 @@ const MB = 1_048_576;
  * pops up for every merge, and if u click it updates"). Nothing shows while the app is current.
  * When Rust's own check has found a newer version, an Update pill appears beside the bell; it
  * opens the version, what changed and one button, Update and restart, which downloads the
- * package, checks its signature and installs it. The panel says first what the restart does to
- * work under way, and follows the download and the installation as they run.
+ * package, checks its signature and installs it. The button reads the release feed again first,
+ * so it installs the newest version there is, even one released after the pill appeared (the
+ * heading then names that one). The panel says first what the restart does to work under way,
+ * and follows the download and the installation as they run.
  */
 export function AppUpdate({
   api,
@@ -96,13 +98,15 @@ export function AppUpdate({
             disabled={running}
             onClick={() => void update()}
           >
-            {phase === "downloading"
-              ? "Downloading…"
-              : phase === "failed" || phase === "waiting_for_idle"
-                ? "Try again"
-                : phase === "ready"
-                  ? "Install and restart"
-                  : "Update and restart"}
+            {phase === "checking"
+              ? "Checking…"
+              : phase === "downloading"
+                ? "Downloading…"
+                : phase === "failed" || phase === "waiting_for_idle"
+                  ? "Try again"
+                  : phase === "ready"
+                    ? "Install and restart"
+                    : "Update and restart"}
           </button>
         </>
       )}

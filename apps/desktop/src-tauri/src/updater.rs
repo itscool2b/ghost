@@ -12,15 +12,22 @@
 //!   HTTPS, a few at most. No endpoint, host or key comes from a setting, the page or the manifest.
 //! - **When it is installed** is the person's choice: checking is automatic (Settings can turn it
 //!   off) and reads one small public file; downloading and installing happen only on a button.
+//! - **What a button installs is the newest release there is when it is pressed** (owner,
+//!   30 November 2026: "when they physically click download, it should retrieve the absolute
+//!   latest build"). Download reads the manifest again before it fetches anything, and Install
+//!   reads it once more before it stops anything: a release that came out since is fetched
+//!   instead, and one that was taken down is not installed. So a copy several versions behind
+//!   updates once, straight to the newest, instead of once for every version it missed.
 //! - No credential is read or sent, the webview has no updater permission, and a development
 //!   build never installs anything (it can exercise the flow against a loopback test server).
+use std::path::Path;
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -310,6 +317,161 @@ pub async fn app_update_check(
     check(&app, &state, &updates, false).await
 }
 
+/// How long a reading of the manifest may take: a check or a download, and the last reading before
+/// an installation, which installs the verified package without it when the network is gone.
+const READ_MANIFEST: Duration = Duration::from_secs(30);
+const READ_BEFORE_INSTALL: Duration = Duration::from_secs(15);
+
+/// Reads the manifest now and returns the update it offers this app: the newest release, when it
+/// is newer than what runs.
+async fn latest(
+    app: &tauri::AppHandle,
+    source: &Source,
+    timeout: Duration,
+) -> Result<Option<Update>, UpdateError> {
+    let response = client(timeout, source.test)?
+        .get(&source.manifest)
+        .send()
+        .await
+        .map_err(|_| error("Could not reach the update service. Retry when online."))?;
+    if response.status() == reqwest::StatusCode::NO_CONTENT {
+        return Ok(None);
+    }
+    let bytes = bounded_response(response, MAX_MANIFEST, |_| {}).await?;
+    let manifest = serde_json::from_slice(&bytes)
+        .map_err(|_| error("The update manifest is not valid JSON."))?;
+    // The verifier refuses to exist without an endpoint, though this code fetches the manifest
+    // itself and never asks it to: it gets the one address this build reads. (Until 19 November
+    // 2026 it got none, so no check could ever have passed; no build had updates on, so nobody met
+    // it.)
+    let endpoint = source
+        .manifest
+        .parse()
+        .map_err(|_| error("The update verifier could not be configured."))?;
+    let updater = app
+        .updater_builder()
+        .pubkey(&source.key)
+        .endpoints(vec![endpoint])
+        .and_then(|builder| builder.build())
+        .map_err(|_| error("The update verifier could not be configured."))?;
+    // This API applies target/version selection and mandates a signed version, even when the
+    // manifest was fetched separately. Separate fetch permits a hard metadata size bound.
+    let update = updater
+        .restore_update(manifest)
+        .map_err(|_| error("No valid update for this platform was found in the manifest."))?;
+    if let Some(update) = &update {
+        validate_download_url(&update.download_url, source)?;
+    }
+    Ok(update)
+}
+
+/// What makes an offer one package: its version, its address and its signature. Bytes verified
+/// against one offer are verified for any offer of the same package.
+type Package<'a> = (&'a str, &'a str, &'a str);
+
+fn package(update: &Update) -> Package<'_> {
+    (
+        &update.version,
+        update.download_url.as_str(),
+        &update.signature,
+    )
+}
+
+/// The phase after a reading of the manifest, and whether the package verified before it stays:
+/// only while the manifest still offers that very package. A newer one is to be downloaded; none
+/// at all (this app is the newest, or the release was taken down) leaves nothing to install.
+fn after_reading(
+    verified: Option<Package<'_>>,
+    offered: Option<Package<'_>>,
+) -> (UpdatePhase, bool) {
+    match (verified, offered) {
+        (_, None) => (UpdatePhase::Idle, false),
+        (Some(before), Some(now)) if before == now => (UpdatePhase::Ready, true),
+        (_, Some(_)) => (UpdatePhase::Available, false),
+    }
+}
+
+/// Records what a reading of the manifest found. A package already downloaded and verified stays
+/// while the manifest still names it; anything else takes its place, to be downloaded.
+fn found(updates: &Updates, update: Option<Update>) {
+    let mut inner = lock(&updates.inner);
+    let (phase, keep) = {
+        let verified = inner
+            .pending
+            .as_ref()
+            .filter(|pending| pending.bytes.is_some())
+            .map(|pending| package(&pending.update));
+        after_reading(verified, update.as_ref().map(package))
+    };
+    let kept = if keep { inner.pending.take() } else { None };
+    inner.status = UpdateStatus {
+        channel: channel().into(),
+        phase,
+        current_version: String::new(),
+        automatic: true,
+        version: update.as_ref().map(|u| u.version.clone()),
+        notes: update.as_ref().and_then(|u| u.body.clone()),
+        downloaded_bytes: 0,
+        total_bytes: None,
+        message: None,
+    };
+    inner.pending = kept.or_else(|| {
+        update.map(|update| Pending {
+            update,
+            bytes: None,
+        })
+    });
+}
+
+/// The offer still to be downloaded, when the one recorded has no verified package yet.
+fn undownloaded(updates: &Updates) -> Option<Update> {
+    lock(&updates.inner)
+        .pending
+        .as_ref()
+        .filter(|pending| pending.bytes.is_none())
+        .map(|pending| pending.update.clone())
+}
+
+/// Downloads `update`'s package, checks its signature and keeps it, ready to install. The status
+/// follows the bytes as they arrive.
+async fn fetch(updates: &Updates, source: &Source, update: &Update) -> Result<(), UpdateError> {
+    validate_download_url(&update.download_url, source)?;
+    {
+        let mut inner = lock(&updates.inner);
+        inner.status.phase = UpdatePhase::Downloading;
+        inner.status.message = None;
+        inner.status.downloaded_bytes = 0;
+        inner.status.total_bytes = None;
+    }
+    let response = client(Duration::from_secs(900), source.test)?
+        .get(update.download_url.clone())
+        .send()
+        .await
+        .map_err(|_| error("The update download could not start. Retry when online."))?;
+    lock(&updates.inner).status.total_bytes = response
+        .content_length()
+        .and_then(|n| u32::try_from(n).ok());
+    let bytes = bounded_response(response, MAX_PACKAGE, |total| {
+        lock(&updates.inner).status.downloaded_bytes = total as u32
+    })
+    .await?;
+    update.verify(&bytes).map_err(|_| {
+        error("The update signature or signed version is invalid. Nothing was installed.")
+    })?;
+    let mut inner = lock(&updates.inner);
+    match inner.pending.as_mut() {
+        Some(pending) if package(&pending.update) == package(update) => pending.bytes = Some(bytes),
+        _ => {
+            return Err(error(
+                "The update changed while it downloaded. Retry when ready.",
+            ));
+        }
+    }
+    inner.status.phase = UpdatePhase::Ready;
+    inner.status.message = None;
+    Ok(())
+}
+
 /// Reads the manifest and records whether it offers a newer version. A check the person asked for
 /// shows its failure; one Ghost made by itself leaves no trace when it fails (being offline is
 /// not news), and never disturbs a download or an installation.
@@ -326,66 +488,8 @@ async fn check(
     }
     let _operation = updates.begin()?;
     updates.phase(UpdatePhase::Checking, None);
-    let result = async {
-        let response = client(Duration::from_secs(30), source.test)?
-            .get(&source.manifest)
-            .send()
-            .await
-            .map_err(|_| error("Could not reach the update service. Retry when online."))?;
-        if response.status() == reqwest::StatusCode::NO_CONTENT {
-            return Ok(None);
-        }
-        let bytes = bounded_response(response, MAX_MANIFEST, |_| {}).await?;
-        let manifest = serde_json::from_slice(&bytes)
-            .map_err(|_| error("The update manifest is not valid JSON."))?;
-        // The verifier refuses to exist without an endpoint, though this code fetches the
-        // manifest itself and never asks it to: it gets the one address this build reads. (Until
-        // 19 November 2026 it got none, so no check could ever have passed; no build had updates
-        // on, so nobody met it.)
-        let endpoint = source
-            .manifest
-            .parse()
-            .map_err(|_| error("The update verifier could not be configured."))?;
-        let updater = app
-            .updater_builder()
-            .pubkey(&source.key)
-            .endpoints(vec![endpoint])
-            .and_then(|builder| builder.build())
-            .map_err(|_| error("The update verifier could not be configured."))?;
-        // This API applies target/version selection and mandates a signed version, even when the
-        // manifest was fetched separately. Separate fetch permits a hard metadata size bound.
-        let update = updater
-            .restore_update(manifest)
-            .map_err(|_| error("No valid update for this platform was found in the manifest."))?;
-        if let Some(update) = &update {
-            validate_download_url(&update.download_url, &source)?;
-        }
-        Ok::<_, UpdateError>(update)
-    }
-    .await;
-    match result {
-        Ok(update) => {
-            let mut inner = lock(&updates.inner);
-            inner.status = UpdateStatus {
-                channel: channel().into(),
-                phase: if update.is_some() {
-                    UpdatePhase::Available
-                } else {
-                    UpdatePhase::Idle
-                },
-                current_version: String::new(),
-                automatic: true,
-                version: update.as_ref().map(|u| u.version.clone()),
-                notes: update.as_ref().and_then(|u| u.body.clone()),
-                downloaded_bytes: 0,
-                total_bytes: None,
-                message: None,
-            };
-            inner.pending = update.map(|update| Pending {
-                update,
-                bytes: None,
-            });
-        }
+    match latest(app, &source, READ_MANIFEST).await {
+        Ok(update) => found(updates, update),
         Err(err) if quiet => {
             // Back to what it was: an update found earlier stays on offer.
             tracing::debug!(error = %err.message, "automatic update check failed");
@@ -451,6 +555,10 @@ pub fn start_automatic_checks(app: tauri::AppHandle) {
     });
 }
 
+/// Downloads the newest release and checks its signature. The manifest is read again first, so
+/// what downloads is the newest release at the moment of the press, never one an automatic check
+/// found hours or versions ago; a package already verified for it is kept, and when nothing newer
+/// than this app is offered any more there is nothing to download.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_update_download(
@@ -460,51 +568,20 @@ pub async fn app_update_download(
 ) -> Result<UpdateStatus, UpdateError> {
     let source = available(&state, &updates)?;
     let _operation = updates.begin()?;
-    let update = lock(&updates.inner)
-        .pending
-        .as_ref()
-        .map(|p| p.update.clone())
-        .ok_or_else(|| error("Check for an update first."))?;
-    validate_download_url(&update.download_url, &source)?;
-    {
-        let mut inner = lock(&updates.inner);
-        inner.status.downloaded_bytes = 0;
-        inner.status.total_bytes = None;
-        if let Some(pending) = inner.pending.as_mut() {
-            pending.bytes = None;
-        }
-    }
-    updates.phase(UpdatePhase::Downloading, None);
-    let result = async {
-        let response = client(Duration::from_secs(900), source.test)?
-            .get(update.download_url.clone())
-            .send()
-            .await
-            .map_err(|_| error("The update download could not start. Retry when online."))?;
-        lock(&updates.inner).status.total_bytes = response
-            .content_length()
-            .and_then(|n| u32::try_from(n).ok());
-        let bytes = bounded_response(response, MAX_PACKAGE, |total| {
-            lock(&updates.inner).status.downloaded_bytes = total as u32
-        })
-        .await?;
-        update.verify(&bytes).map_err(|_| {
-            error("The update signature or signed version is invalid. Nothing was installed.")
-        })?;
-        Ok::<_, UpdateError>(bytes)
-    }
-    .await;
-    match result {
-        Ok(bytes) => {
-            if let Some(pending) = lock(&updates.inner).pending.as_mut() {
-                pending.bytes = Some(bytes);
-            }
-            updates.phase(UpdatePhase::Ready, None);
-        }
+    updates.phase(UpdatePhase::Checking, None);
+    let newest = match latest(&app, &source, READ_MANIFEST).await {
+        Ok(newest) => newest,
         Err(err) => {
             updates.phase(UpdatePhase::Failed, Some(err.message.clone()));
             return Err(err);
         }
+    };
+    found(&updates, newest);
+    if let Some(update) = undownloaded(&updates)
+        && let Err(err) = fetch(&updates, &source, &update).await
+    {
+        updates.phase(UpdatePhase::Failed, Some(err.message.clone()));
+        return Err(err);
     }
     Ok(updates.report(&app))
 }
@@ -725,6 +802,29 @@ async fn install(app: tauri::AppHandle) -> Result<UpdateStatus, UpdateError> {
     {
         return Err(error("Download and verify an update before installing it."));
     }
+    // Once more before anything stops, the newest release as it is now: one that came out since the
+    // download is fetched first, while the chats keep working, and one that was taken down is not
+    // installed. Offline, the verified package installs as it is: it was the newest when it came.
+    updates.phase(UpdatePhase::Checking, None);
+    match latest(&app, &source, READ_BEFORE_INSTALL).await {
+        Ok(newest) => {
+            found(&updates, newest);
+            if let Some(update) = undownloaded(&updates)
+                && let Err(err) = fetch(&updates, &source, &update).await
+            {
+                updates.phase(UpdatePhase::Failed, Some(err.message.clone()));
+                return Err(err);
+            }
+            if lock(&updates.inner).pending.is_none() {
+                // Nothing newer than this app is offered any more: there is nothing to install.
+                return Ok(updates.report(&app));
+            }
+        }
+        Err(err) => {
+            tracing::info!(error = %err.message, "installing the verified update without a fresh manifest");
+            updates.phase(UpdatePhase::Ready, None);
+        }
+    }
     if source.test {
         // A development build stops here: the package is verified once more and nothing is
         // installed, no chat is stopped and the app keeps running.
@@ -815,11 +915,20 @@ async fn install(app: tauri::AppHandle) -> Result<UpdateStatus, UpdateError> {
     let bytes = pending
         .bytes
         .ok_or_else(|| error("The verified update is no longer available."))?;
+    // The new version opens its window, though the installer starts it with this copy's own
+    // arguments: `--background` too, where this copy opened at sign-in (`restarted_by_update`).
+    let data_dir = state.data_dir().map(Path::to_path_buf);
+    if let Some(dir) = &data_dir {
+        mark_restart(dir, now_secs(), &app.package_info().version.to_string());
+    }
     // install verifies the package again. On Windows it exits after launching NSIS. macOS returns,
     // and so does Linux once the AppImage is replaced or pkexec has installed the deb or rpm.
     match tauri::async_runtime::spawn_blocking(move || pending.update.install(bytes)).await {
         Ok(Ok(())) => app.restart(),
         _ => {
+            if let Some(dir) = &data_dir {
+                clear_restart(dir);
+            }
             updates.phase(
                 UpdatePhase::RestartRequired,
                 Some(
@@ -830,6 +939,72 @@ async fn install(app: tauri::AppHandle) -> Result<UpdateStatus, UpdateError> {
             Ok(updates.report(&app))
         }
     }
+}
+
+/// The note a copy leaves in its data folder as it installs an update, for the version it installs.
+/// Windows' installer starts the new version with this copy's arguments, and Tauri's restart on
+/// macOS and Linux does the same, so a copy that opened at sign-in (`--background`, login_start.rs)
+/// came back hidden in the tray after every update and had to be opened by hand (owner,
+/// 30 November 2026: "it updates, yeah, but then I have to click the app again"). The note tells
+/// the new version that the person just pressed Install, so it opens its window.
+const RESTART_FILE: &str = "update-restart.json";
+/// A start this long after the installation began is not its restart: a start at sign-in the next
+/// morning stays in the tray as it should.
+const RESTART_WITHIN: u64 = 15 * 60;
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+struct Restart {
+    /// Seconds since 1970 when the installation began.
+    at: u64,
+    /// The version that installed the update.
+    from: String,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+fn mark_restart(dir: &Path, at: u64, from: &str) {
+    let note = Restart {
+        at,
+        from: from.to_owned(),
+    };
+    let written = serde_json::to_vec(&note)
+        .map_err(std::io::Error::other)
+        .and_then(|bytes| std::fs::write(dir.join(RESTART_FILE), bytes));
+    if let Err(error) = written {
+        tracing::warn!(%error, "could not leave the update's restart note; the new version may open hidden");
+    }
+}
+
+fn clear_restart(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(RESTART_FILE));
+}
+
+/// Whether this launch is the restart of an update this copy began installing a moment ago, so its
+/// window opens even when it was started in the background. The note is read once and removed,
+/// whatever it says.
+pub fn restarted_by_update(dir: &Path) -> bool {
+    restarted_at(dir, now_secs())
+}
+
+fn restarted_at(dir: &Path, now: u64) -> bool {
+    let path = dir.join(RESTART_FILE);
+    let Ok(bytes) = std::fs::read(&path) else {
+        return false;
+    };
+    let _ = std::fs::remove_file(&path);
+    let Ok(note) = serde_json::from_slice::<Restart>(&bytes) else {
+        return false;
+    };
+    // A note from the future beyond a little clock drift is not believed either.
+    let recent = note.at <= now.saturating_add(60) && now.saturating_sub(note.at) <= RESTART_WITHIN;
+    if recent {
+        tracing::info!(from = %note.from, "restarted after installing an update");
+    }
+    recent
 }
 
 /// What a development build does instead of installing: checks the downloaded package against
@@ -1124,6 +1299,89 @@ mod tests {
         some.set_automatic(false);
         assert!(!some.snapshot().automatic);
     }
+    #[test]
+    fn a_verified_package_stays_only_while_the_manifest_still_offers_it() {
+        let old = (
+            "0.16.0",
+            "https://github.com/a/v0.16.0/Ghost.exe",
+            "sig-old",
+        );
+        let new = (
+            "0.16.1",
+            "https://github.com/a/v0.16.1/Ghost.exe",
+            "sig-new",
+        );
+        // The same package: its verified bytes stay, ready to install.
+        assert_eq!(
+            after_reading(Some(old), Some(old)),
+            (UpdatePhase::Ready, true)
+        );
+        // A newer release came out since the download: that one is downloaded instead.
+        assert_eq!(
+            after_reading(Some(old), Some(new)),
+            (UpdatePhase::Available, false)
+        );
+        // The same version with another file or signature is another package.
+        for other in [
+            (
+                "0.16.0",
+                "https://github.com/a/v0.16.0/Other.exe",
+                "sig-old",
+            ),
+            (
+                "0.16.0",
+                "https://github.com/a/v0.16.0/Ghost.exe",
+                "sig-other",
+            ),
+        ] {
+            assert_eq!(
+                after_reading(Some(old), Some(other)),
+                (UpdatePhase::Available, false)
+            );
+        }
+        // The release was taken down, or this app is the newest: nothing to install.
+        assert_eq!(after_reading(Some(old), None), (UpdatePhase::Idle, false));
+        // Nothing downloaded yet.
+        assert_eq!(
+            after_reading(None, Some(new)),
+            (UpdatePhase::Available, false)
+        );
+        assert_eq!(after_reading(None, None), (UpdatePhase::Idle, false));
+    }
+
+    #[test]
+    fn the_restart_of_an_update_opens_its_window_once_and_only_soon_after() {
+        let dir = tempfile::tempdir().unwrap();
+        let note = dir.path().join(RESTART_FILE);
+        // No note: an ordinary start.
+        assert!(!restarted_at(dir.path(), 1_000));
+        // A note from a moment ago is this start's, and is used up.
+        mark_restart(dir.path(), 1_000, "0.16.1");
+        assert!(note.exists());
+        assert!(restarted_at(dir.path(), 1_030));
+        assert!(!note.exists());
+        assert!(!restarted_at(dir.path(), 1_031), "read once");
+        // At the edge of the window, and past it.
+        mark_restart(dir.path(), 1_000, "0.16.1");
+        assert!(restarted_at(dir.path(), 1_000 + RESTART_WITHIN));
+        mark_restart(dir.path(), 1_000, "0.16.1");
+        assert!(!restarted_at(dir.path(), 1_001 + RESTART_WITHIN));
+        assert!(!note.exists(), "an old note goes too");
+        // A note from well in the future, or one that makes no sense, is not believed.
+        mark_restart(dir.path(), 10_000, "0.16.1");
+        assert!(!restarted_at(dir.path(), 1_000));
+        std::fs::write(&note, b"not json").unwrap();
+        assert!(!restarted_at(dir.path(), 1_000));
+        assert!(!note.exists());
+        // A little clock drift is fine.
+        mark_restart(dir.path(), 1_050, "0.16.1");
+        assert!(restarted_at(dir.path(), 1_000));
+        // An installation that failed takes its note back.
+        mark_restart(dir.path(), 1_000, "0.16.1");
+        clear_restart(dir.path());
+        assert!(!note.exists());
+    }
+
     #[test]
     fn chunk_bounds_apply_without_content_length_and_before_allocation() {
         assert_eq!(check_size(5, 5, 10).unwrap(), 10);

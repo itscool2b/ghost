@@ -131,11 +131,37 @@ build, an old preview build) report `disabled` and say to install from the downl
   version, what is new, what the restart does to work under way, and one button, Update and
   restart: it downloads at most 512 MiB, verifies the signature and the signed version, and
   installs.
+- **A press always gets the newest release** (owner, 30 November 2026: "when they physically
+  click download, it should retrieve the absolute latest build"). Download, from the sidebar or
+  Settings, About, reads the manifest again before it fetches anything, so it downloads the
+  release that is newest at that moment, not the one an earlier check found. Install reads it once
+  more before anything stops: a release that came out since the download is fetched first while
+  the chats keep working, and a release that was taken down is not installed (offline, the
+  package already verified installs). A copy several versions behind therefore updates once,
+  straight to the newest. Until then the button installed whatever the last automatic check had
+  found, up to four hours earlier (more on a computer that slept), so a copy behind by several
+  quick releases updated, restarted and offered the next one, again and again.
 - **Installing** stops every chat's agent and closes terminals, saves drafts, confirms the store
   is closed, then verifies again and installs. It never offers to discard unsaved work. It waits,
   and says so, while a Git change or an agent's own update runs. Windows exits into the installer;
   macOS and Linux restart. On Linux an AppImage replaces its own file and a deb or rpm installs
   through `pkexec`.
+- **The new version opens its window.** The installer on Windows and Tauri's restart elsewhere
+  start the new version with the old one's arguments, so a copy that opened at sign-in
+  (`--background`) came back hidden in the tray after every update and had to be opened by hand.
+  Just before it installs, the app leaves `update-restart.json` in its data folder (when and from
+  which version); the next start reads it once, removes it, and shows its window even in the
+  background when the note is under fifteen minutes old. A failed installation takes the note
+  back, and a start at sign-in later on stays in the tray as before. On Windows a start in the
+  background also opens its window when something other than Explorer started it (Explorer starts
+  the `Run` key's entries at sign-in; an installer starts the new version itself), which covers the
+  update to 0.17.0 that 0.16.1, from before the note, installs.
+- **What's new opens after an update** (owner, 30 November 2026): the window shows a card of the
+  changes the person has not seen, from `CHANGELOG.md` as the build carries it
+  (`apps/desktop/scripts/whats-new.mjs`), however many versions they skipped. What was seen is
+  `whats-new.json` in the data folder: the version that wrote it and the changes it knew, by pull
+  request. A first setup records without a card; a copy from before the card (0.16.1 or earlier)
+  counts from what 0.16.1 listed (`src/lib/whatsNewBefore.ts`). Nothing is fetched or sent.
 - **No updater permission is granted to the webview.** Every decision, request, bound and check is
   in Rust.
 
@@ -149,7 +175,9 @@ restart then says the package was verified and not installed. Any other address,
 variable alone, leaves updates off. A released build ignores both variables.
 
 `apps/desktop/scripts/check-app-update.mjs` checks the button and its panel in Chromium and WebKit
-against a synthetic updater.
+against a synthetic updater, including a release that came out after the button appeared and one
+that came out after its package was downloaded. `apps/desktop/scripts/check-whats-new.mjs` checks
+the What's new card against the changelog the build carries.
 
 ### Staging
 

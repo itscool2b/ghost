@@ -279,7 +279,9 @@ in Ghost"). The reader uses the app and may not be a programmer:
 
 - **Headline first.** The words up to the line's first colon or full stop are the headline: a plain
   statement of the change, about twelve words at most. Then one to three short sentences of detail,
-  and no more. Most lines stay well under 400 characters.
+  and no more. Most lines stay well under 400 characters. The line is also what people read in the
+  app: after an update, What's new opens on every line they have not seen, the headline in ink as
+  its title and the detail in grey under it (`apps/desktop/scripts/whats-new.mjs`).
 - **Short everyday words and short sentences.** Say what the app does differently now: "message
   box", not "composer"; "the chat shows", not "the transcript renders".
 - **No internal names.** No crates, files, functions, style names, protocol names, test names or

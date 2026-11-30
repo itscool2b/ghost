@@ -223,8 +223,21 @@ export const commands = {
 	profileActivate: (profileId: string) => typedError<AppInfo, AppError>(__TAURI_INVOKE("profile_activate", { profileId })),
 	appUpdateStatus: () => __TAURI_INVOKE<UpdateStatus>("app_update_status"),
 	appUpdateCheck: () => typedError<UpdateStatus, UpdateError>(__TAURI_INVOKE("app_update_check")),
+	/**
+	 *  Downloads the newest release and checks its signature. The manifest is read again first, so
+	 *  what downloads is the newest release at the moment of the press, never one an automatic check
+	 *  found hours or versions ago; a package already verified for it is kept, and when nothing newer
+	 *  than this app is offered any more there is nothing to download.
+	 */
 	appUpdateDownload: () => typedError<UpdateStatus, UpdateError>(__TAURI_INVOKE("app_update_download")),
 	appUpdateInstall: () => typedError<UpdateStatus, UpdateError>(__TAURI_INVOKE("app_update_install")),
+	/**  The version running now and what the window recorded last. */
+	whatsNewStatus: () => typedError<WhatsNewStatus, AppError>(__TAURI_INVOKE("whats_new_status")),
+	/**
+	 *  Records that the person has seen `changes`, every change this version lists: the next
+	 *  version shows only what it adds to them.
+	 */
+	whatsNewSeen: (changes: number[]) => typedError<null, AppError>(__TAURI_INVOKE("whats_new_seen", { changes })),
 	setupSnapshot: () => typedError<SetupSnapshot, AppError>(__TAURI_INVOKE("setup_snapshot")),
 	setupApply: (revision: number, action: SetupAction) => typedError<SetupSnapshot, AppError>(__TAURI_INVOKE("setup_apply", { revision, action })),
 	librarySnapshot: (folderId: string | null) => typedError<LibraryInventory, AppError>(__TAURI_INVOKE("library_snapshot", { folderId })),
@@ -5066,6 +5079,24 @@ export type VersionVerification = { state: "verified"; version: string; scope: s
  *  `ArrayBuffer`): a byte of kind, then the payload (`ghost_devices::manager::Viewer`).
  */
 export type VideoPacket = number[];
+
+/**  What the window recorded last. */
+export type WhatsNewSeen = {
+	/**  The version that recorded it. */
+	version: string,
+	/**  The pull requests of the changes that version knew, as the changelog numbers them. */
+	changes: number[],
+};
+
+export type WhatsNewStatus = {
+	/**  The version running now. */
+	current: string,
+	/**
+	 *  What was recorded last; none before the first record, including on copies from before
+	 *  this card existed.
+	 */
+	seen: WhatsNewSeen | null,
+};
 
 export type WorkspaceChat = {
 	chat: ChatSummary,

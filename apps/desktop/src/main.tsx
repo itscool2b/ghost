@@ -76,6 +76,10 @@ void appearanceReady.then((setUp) => {
         void import("./dev/glassPreview").then(({ emulateGlass }) => emulateGlass());
       if (new URLSearchParams(location.search).has("quit"))
         void import("./dev/quitPreview").then(({ mountQuitPreview }) => mountQuitPreview());
+      if (new URLSearchParams(location.search).has("whats-new"))
+        void import("./dev/whatsNewPreview").then(({ mountWhatsNewPreview }) =>
+          mountWhatsNewPreview(new URLSearchParams(location.search).get("whats-new") || "update"),
+        );
       if (mode === "project-chat")
         void import("./dev/projectChatPreview").then(({ mountProjectChatPreview }) =>
           mountProjectChatPreview(container),

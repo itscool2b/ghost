@@ -76,6 +76,7 @@ pub mod terminal_font;
 pub mod uninstall;
 pub mod updater;
 pub mod usage_count;
+pub mod whats_new;
 pub mod window;
 pub mod workspace_commands;
 pub mod workspace_removal_commands;
@@ -249,6 +250,10 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
     let rt = tauri::async_runtime::handle().inner().clone();
     let chats = sessions::start_chats(&mut booted, &version, &rt, sessions::Outside::real);
     let state = AppState::new(booted, chats, &os, glass, launch, version);
+    // This start is the restart of an update the person just installed: the installer starts the
+    // new version with the old one's arguments, `--background` included (updater.rs).
+    let after_update =
+        smoke.is_none() && state.data_dir().is_some_and(updater::restarted_by_update);
     let shown = Arc::clone(&state.window_shown);
     let reported = Arc::clone(&state.smoke_reported);
     let quit = Arc::clone(&state.quit);
@@ -293,8 +298,15 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
     drop(quit);
 
     // Opened at sign-in (login_start): the window stays hidden until the tray icon, the Dock or
-    // another launch opens it, and its page knows it is not seen.
-    if login_start::in_background(&args) && smoke.is_none() {
+    // another launch opens it, and its page knows it is not seen. The restart of an update opens
+    // it: the person pressed Install a moment ago and is waiting for Ghost to come back. Its note
+    // says so, or on Windows the installer started it rather than Explorer, as for an update an
+    // earlier version installed.
+    if login_start::in_background(&args)
+        && smoke.is_none()
+        && !after_update
+        && login_start::started_by_shell()
+    {
         shown.claim();
         window::set_webview_visible(app.handle(), false);
     }

@@ -196,6 +196,11 @@ jobs:
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-app-update.mjs
 
+      - name: Check What's new
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        timeout-minutes: 10
+        run: pnpm --filter @ghost/desktop exec node scripts/check-whats-new.mjs
+
       - name: Check coordinated projects
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         timeout-minutes: 10

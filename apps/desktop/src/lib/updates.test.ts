@@ -33,6 +33,11 @@ describe("the Update pill", () => {
       expect(updateOffered(status(phase, "0.1.1571"))).toBe(true);
   });
 
+  it("stays while a press reads the release feed again for an update it offered", () => {
+    // Download and Install read the feed first: the pill must not vanish under the person's hand.
+    expect(updateOffered(status("checking", "0.1.1571"))).toBe(true);
+  });
+
   it("keeps a failure in view only when a version is known", () => {
     // A check that could not reach the network is not news.
     expect(updateOffered(status("failed"))).toBe(false);
