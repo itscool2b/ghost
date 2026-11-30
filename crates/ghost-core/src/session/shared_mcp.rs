@@ -81,7 +81,7 @@ pub(super) async fn prepare_launch(
                     .or_else(|| super::plugin_library::opencode_root(&variables)),
                 // Hermes' own home: its installer's folder on Windows, and the profile it is set
                 // to, which is the one this chat's Hermes runs on.
-                "hermes" => ghost_agents::hermes::home(&variable),
+                "hermes" => ghost_agents::hermes::home(variable),
                 "cursor" => home.as_ref().map(|p| p.join(".cursor")),
                 _ => home.as_ref().map(|p| p.join(".grok")),
             };
