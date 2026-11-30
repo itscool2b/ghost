@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-11-29
 
+- Full auto and Auto-edit work again with new versions of Hermes. Hermes 0.23 gave its modes new names inside, so Ghost could not switch it and asked you before every action. Ghost now finds a mode by what the agent calls it, so the next time an agent renames one, nothing breaks. ([#243](https://github.com/itscool2b/ghost/pull/243))
 - The Terms of Service and Privacy Policy are dated November 29, 2026, the day they went up, instead of the day before, and a section number in the Privacy Policy now points to the right section. ([#240](https://github.com/itscool2b/ghost/pull/240))
 - The Terms of Service and Privacy Policy have a new version, so Ghost shows its notice with both links once more. They now cover Game: what your agent can do in a game you are building, getting Godot and exporting for the web, and what stays on your computer. The new version starts to apply to you when you press OK, or on December 29, 2026. ([#239](https://github.com/itscool2b/ghost/pull/239))
 

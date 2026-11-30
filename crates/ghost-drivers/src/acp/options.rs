@@ -225,6 +225,19 @@ impl OptionModel {
         self.mode().is_some_and(|option| offers(option, mode))
     }
 
+    /// The value the Mode option offers for the mode `wanted`: `wanted` itself when it is offered,
+    /// else the one choice that reads like it or like the name the legacy mode list gives it
+    /// ([`mode_choice`]). An autonomy level and a mode the agent reports both go through this, so
+    /// a mode keeps working when its agent renames the id and keeps the name.
+    pub fn resolve_mode(&self, wanted: &str) -> Option<String> {
+        let legacy_name = self
+            .legacy_modes
+            .as_ref()
+            .and_then(|list| list.available.iter().find(|mode| mode.id == wanted))
+            .map(|mode| mode.name.as_str());
+        mode_choice(self.mode()?, wanted, legacy_name)
+    }
+
     /// The display name of a mode, or the id.
     pub fn mode_name(&self, mode: &str) -> String {
         self.mode()
@@ -470,6 +483,44 @@ fn offers(option: &ConfigOption, value: &str) -> bool {
         ConfigKind::Select { choices, .. } => choices.iter().any(|choice| choice.value == value),
         ConfigKind::Toggle { .. } => false,
     }
+}
+
+/// A mode's id or name reduced to its letters and digits in lower case: `dont_ask`, `dontAsk` and
+/// "Don't Ask" all read `dontask`.
+pub fn mode_key(text: &str) -> String {
+    text.chars()
+        .filter(|character| character.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// The value of `option`'s choice for the mode `wanted`. A choice with that value is the answer.
+/// Otherwise it is the one choice whose value or name reads like `wanted` or like `also` (another
+/// name the mode goes by), compared as [`mode_key`] reads them; none when no choice does, or when
+/// more than one does.
+///
+/// Agents rename a mode's id more readily than what the mode is called. Hermes 0.23 moved its
+/// modes into an option whose values are `ask`, `workspace_session` and `session`, still named
+/// "Default", "Accept Edits" and "Don't Ask" as `default`, `accept_edits` and `dont_ask` were.
+pub fn mode_choice(option: &ConfigOption, wanted: &str, also: Option<&str>) -> Option<String> {
+    let ConfigKind::Select { choices, .. } = &option.kind else {
+        return None;
+    };
+    if choices.iter().any(|choice| choice.value == wanted) {
+        return Some(wanted.to_owned());
+    }
+    let keys: Vec<String> = [Some(wanted), also]
+        .into_iter()
+        .flatten()
+        .map(mode_key)
+        .filter(|key| !key.is_empty())
+        .collect();
+    let mut alike = choices.iter().filter(|choice| {
+        let (value, name) = (mode_key(&choice.value), mode_key(&choice.name));
+        keys.iter().any(|key| *key == value || *key == name)
+    });
+    let found = alike.next()?;
+    alike.next().is_none().then(|| found.value.clone())
 }
 
 fn choice_name(option: &ConfigOption, value: &str) -> Option<String> {
@@ -881,6 +932,79 @@ mod tests {
             Some("dont_ask"),
             "the synthesized mode keeps its value"
         );
+    }
+
+    /// Hermes 0.23's shape: the legacy modes, and the same modes as an option with new values and
+    /// the old names.
+    fn hermes_renamed_modes_reply() -> OpenReply {
+        OpenReply::parse(&json!({
+            "sessionId": "h",
+            "modes": {"currentModeId": "default", "availableModes": [
+                {"id": "default", "name": "Default"}, {"id": "accept_edits", "name": "Accept Edits"},
+                {"id": "dont_ask", "name": "Don't Ask"}]},
+            "configOptions": [
+                {"id": "edit_approval_policy", "name": "Edits", "category": "mode", "type": "select", "currentValue": "ask",
+                 "options": [{"value": "ask", "name": "Default"}, {"value": "workspace_session", "name": "Accept Edits"},
+                             {"value": "session", "name": "Don't Ask"}]}],
+        }))
+    }
+
+    #[test]
+    fn a_renamed_mode_is_found_by_its_name() {
+        assert_eq!(mode_key("Don't Ask"), "dontask");
+        assert_eq!(mode_key("dont_ask"), "dontask");
+        assert_eq!(mode_key("bypassPermissions"), "bypasspermissions");
+        assert_eq!(mode_key("--"), "");
+        let model = OptionModel::from_open(&hermes_renamed_modes_reply());
+        assert_eq!(
+            model.mode().map(|option| option.id.as_str()),
+            Some("edit_approval_policy"),
+            "the option wins over the legacy list"
+        );
+        assert_eq!(model.resolve_mode("dont_ask").as_deref(), Some("session"));
+        assert_eq!(
+            model.resolve_mode("accept_edits").as_deref(),
+            Some("workspace_session")
+        );
+        assert_eq!(model.resolve_mode("default").as_deref(), Some("ask"));
+        assert_eq!(
+            model.resolve_mode("session").as_deref(),
+            Some("session"),
+            "an offered value is itself"
+        );
+        assert_eq!(model.resolve_mode("plan"), None);
+        assert_eq!(model.resolve_mode(""), None);
+        // The old shape offers the ids themselves.
+        let old = OptionModel::from_open(&hermes_reply());
+        assert_eq!(old.resolve_mode("dont_ask").as_deref(), Some("dont_ask"));
+        assert_eq!(old.resolve_mode("plan"), None);
+        assert_eq!(
+            OptionModel::default().resolve_mode("default"),
+            None,
+            "no Mode option"
+        );
+    }
+
+    #[test]
+    fn a_mode_two_choices_read_like_is_not_guessed() {
+        let option = parse_config_option(&json!({
+            "id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": "a",
+            "options": [{"value": "a", "name": "Auto"}, {"value": "b", "name": "auto"}, {"value": "c", "name": "Plan"}]
+        }))
+        .expect("an option");
+        assert_eq!(mode_choice(&option, "auto", None), None);
+        assert_eq!(mode_choice(&option, "PLAN", None).as_deref(), Some("c"));
+        assert_eq!(
+            mode_choice(&option, "x", Some("Plan")).as_deref(),
+            Some("c"),
+            "another name the mode goes by"
+        );
+        assert_eq!(mode_choice(&option, "a", None).as_deref(), Some("a"));
+        let toggle = parse_config_option(
+            &json!({"id": "fast", "name": "Fast", "type": "boolean", "currentValue": true}),
+        )
+        .expect("a toggle");
+        assert_eq!(mode_choice(&toggle, "fast", None), None);
     }
 
     #[test]

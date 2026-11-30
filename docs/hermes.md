@@ -60,7 +60,7 @@ A drift on `main` only is a warning of what the next stable release brings. The 
 
 Ghost had last been checked against Hermes 0.22.5. The watch's first run, on 0.23.5 and on the build 617 commits after it, found:
 
-- **The modes moved.** Hermes still sends the old mode list (`default`, `accept_edits`, `dont_ask`), and now also a Mode option, `edit_approval_policy`, whose values are `ask`, `workspace_session` and `session` under the same three names ("Default", "Accept Edits", "Don't Ask"). Ghost prefers an option over the old list and looked for the old ids in it, found none, and fell back to asking before every action: Full auto and Auto-edit stopped working. The names never changed, only the ids.
+- **The modes moved.** Hermes still sends the old mode list (`default`, `accept_edits`, `dont_ask`), and now also a Mode option, `edit_approval_policy`, whose values are `ask`, `workspace_session` and `session` under the same three names ("Default", "Accept Edits", "Don't Ask"). Ghost prefers an option over the old list and looked for the old ids in it, found none, and fell back to asking before every action: Full auto and Auto-edit stopped working. The names never changed, only the ids. Fixed the same day by rule 2: a mode whose id is not offered is now found by what the agent calls it (`mode_choice` in `crates/ghost-drivers/src/acp/options.rs`), so the next rename of an id needs no change.
 - **Effort arrived.** Hermes now offers `reasoning_effort` (none to ultra), which Ghost shows with no change, because it reads effort from what the agent offers.
 - **Every command Ghost runs still fits**: the plugin list (with one new field, `removed`), both session exports, the plugin and skill-source commands, `hermes auth`.
 - **`hermes mcp add` asks a question** ("Enable all N tools? [Y/n/select]") and cancels without an answer, so anything that runs it must answer.
@@ -74,7 +74,7 @@ Rule 2 is a direction, not yet the whole truth. These are the places that still 
 | Fact | Where | Watched by |
 |---|---|---|
 | The launch, `hermes acp`, and the gateway's process name | `crates/ghost-agents/src/catalog.rs` | probe (start, close), `processes.txt` |
-| The mode ids behind Ask, Auto-edit and Full auto | `crates/ghost-drivers/src/acp/dialect.rs` | contract, probe step 4 |
+| The mode ids behind Ask, Auto-edit and Full auto, followed by name when Hermes renames an id | `crates/ghost-drivers/src/acp/dialect.rs`, `options.rs` | contract, probe step 4, smoke `full-auto` |
 | The plugin list's fields | `crates/ghost-agents/src/plugins.rs` | `plugins-list` |
 | The session export's fields and flags | `crates/ghost-core/src/session/terminal_import.rs` | `sessions-export-*` |
 | Plugin and skill-source commands | `crates/ghost-agents/src/config_vendor.rs` | `plugins-help`, `skills-tap` |

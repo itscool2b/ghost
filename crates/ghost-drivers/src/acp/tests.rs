@@ -1263,6 +1263,85 @@ async fn set_autonomy_replies_with_the_state_and_a_hand_picked_mode_turns_auto_a
     );
 }
 
+/// Hermes 0.23.5's open reply (recorded by the Hermes watch, 29 November 2026): the old mode list,
+/// and the same three modes as an option whose values were renamed and whose names were kept.
+fn hermes_renamed_modes_reply() -> Value {
+    json!({"sessionId": SESSION,
+        "modes": {"currentModeId": "default", "availableModes": [
+            {"id": "default", "name": "Default"}, {"id": "accept_edits", "name": "Accept Edits"},
+            {"id": "dont_ask", "name": "Don't Ask"}]},
+        "configOptions": [
+            {"id": "edit_approval_policy", "name": "Edits", "category": "mode", "type": "select", "currentValue": "ask",
+             "options": [{"value": "ask", "name": "Default"}, {"value": "workspace_session", "name": "Accept Edits"},
+                         {"value": "session", "name": "Don't Ask"}]}]})
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_mode_whose_id_was_renamed_is_found_by_its_name() {
+    let mut harness = Harness::start(setup("hermes")).await;
+    let (id, _) = harness.request("initialize").await;
+    harness.reply(&id, init_result());
+    let (id, _) = harness.request("session/new").await;
+    harness.reply(&id, hermes_renamed_modes_reply());
+    // Full auto is Hermes' "Don't Ask", which this Hermes offers as `session`.
+    let (id, params) = harness.request("session/set_config_option").await;
+    assert_eq!(
+        params,
+        json!({"sessionId": SESSION, "configId": "edit_approval_policy", "value": "session"})
+    );
+    // Hermes may still report the mode under its old id: the same mode, not a hand pick.
+    harness.update(json!({"sessionUpdate": "current_mode_update", "currentModeId": "dont_ask"}));
+    harness.reply(&id, json!({}));
+    let events = harness
+        .events_until(|event| matches!(event, DriverEvent::Ready(_)))
+        .await;
+    assert_eq!(
+        autonomy_of(&events),
+        [AutonomyState {
+            requested: Autonomy::FullAuto,
+            native_mode: Some("session".into()),
+            auto_answer: AutoAnswer::Kinds {
+                kinds: vec![ToolKind::Execute]
+            },
+            note: None
+        }]
+    );
+
+    // Ask is "Default", offered as `ask`.
+    let (reply, answer) = oneshot::channel();
+    harness.command(DriverCommand::SetAutonomy {
+        autonomy: Autonomy::Ask,
+        reply,
+    });
+    let (id, params) = harness.request("session/set_config_option").await;
+    assert_eq!(params["value"], "ask");
+    harness.reply(&id, json!({}));
+    let state = timeout(Duration::from_secs(5), answer)
+        .await
+        .expect("answered")
+        .expect("sent")
+        .expect("ok");
+    assert_eq!(state.native_mode.as_deref(), Some("ask"));
+    assert_eq!(state.note.as_deref(), Some(dialect::HERMES_ASK_NOTE));
+
+    // A mode reported under its old id that the candidate did not pick is a hand pick, shown
+    // under the value and the name this Hermes gives it.
+    harness
+        .update(json!({"sessionUpdate": "current_mode_update", "currentModeId": "accept_edits"}));
+    let events = harness
+        .events_until(|event| matches!(event, DriverEvent::Autonomy(_)))
+        .await;
+    assert_eq!(
+        autonomy_of(&events),
+        [AutonomyState {
+            requested: Autonomy::Ask,
+            native_mode: Some("workspace_session".into()),
+            auto_answer: AutoAnswer::Never,
+            note: Some("You picked the Accept Edits mode by hand, so Ghost asks before every action. Choose an autonomy level to hand control back.".into()),
+        }]
+    );
+}
+
 // ---- options -----------------------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]

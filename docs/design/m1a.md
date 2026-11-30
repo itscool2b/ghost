@@ -1572,6 +1572,15 @@ The mode is always set, because each agent's default is not ours: claude-acp sta
 takes effect at once for the policy; the mode change is sent at once, or after the turn on
 `mode_change_requires_idle` dialects.
 
+A candidate's mode is looked up in the Mode option by its id first. When no choice has that id, it is the one choice
+whose value or name reads like the id, or like the name the legacy `modes` list gives that id, compared as letters
+and digits in lower case (`dont_ask`, `dontAsk` and "Don't Ask" all read `dontask`); when two choices read alike,
+none is taken (`options::mode_choice`, added 29 November 2026). An agent renames a mode's id more readily than what
+the mode is called: Hermes 0.23 moved its modes into the option `edit_approval_policy` with the values `ask`,
+`workspace_session` and `session`, still named "Default", "Accept Edits" and "Don't Ask", and went on sending the
+legacy list under the old ids. The candidate then goes on under the value the agent offers, which is what
+`native_mode` names, and a `current_mode_update` that still carries an old id is read the same way.
+
 A Mode picked by hand (`SetOption` on the Mode option) or reported by the agent (`current_mode_update`) that differs
 from the applied candidate's mode turns auto-answers off: `AutonomyState { requested, native_mode: Some(<that
 mode>), auto_answer: Never, note: "You picked the <mode name> mode by hand, so auracode asks before every action.
