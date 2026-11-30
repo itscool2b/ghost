@@ -126,9 +126,10 @@ pub fn update_command(
         }
         InstallChannel::Unknown => Err(MaintenanceError::UnknownChannel),
         // Each vendor's own installer updates through its CLI: `claude update`, `codex update`,
-        // `grok update` and `cursor-agent update`.
+        // `grok update`, `cursor-agent update` and `hermes update` (Hermes CLI reference, checked
+        // 29 November 2026: it moves the install to the newest release of its channel).
         InstallChannel::VendorStandalone
-            if matches!(provider, "claude" | "codex" | "grok" | "cursor") =>
+            if matches!(provider, "claude" | "codex" | "grok" | "cursor" | "hermes") =>
         {
             Ok(vendor(installation, &["update"]))
         }
@@ -432,6 +433,7 @@ mod tests {
         for (agent, launch) in [
             ("grok", "/home/me/.grok/bin/grok"),
             ("cursor", "/home/me/.local/share/cursor-agent/cursor-agent"),
+            ("hermes", "/home/me/.local/bin/hermes"),
         ] {
             let mut installed = installation(InstallChannel::VendorStandalone);
             installed.agent_id = agent.into();
@@ -442,7 +444,7 @@ mod tests {
         }
         // An agent whose own installer has no reviewed update command still gets none.
         let mut other = installation(InstallChannel::VendorStandalone);
-        other.agent_id = "hermes".into();
+        other.agent_id = "opencode".into();
         assert_eq!(
             update_command(&other, &EnvMap::new()),
             Err(MaintenanceError::Unsupported)

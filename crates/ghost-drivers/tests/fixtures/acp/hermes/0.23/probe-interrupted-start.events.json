@@ -1,0 +1,25 @@
+{
+  "events": [
+    {
+      "type": "status",
+      "data": "spawning"
+    },
+    {
+      "type": "status",
+      "data": "initializing"
+    },
+    {
+      "type": "status",
+      "data": "opening"
+    }
+  ],
+  "replies": [],
+  "exit": {
+    "type": "start_failed",
+    "data": {
+      "kind": "agent_exited",
+      "message": "The agent exited before it finished starting.",
+      "detail": "<TIME> [INFO] acp_adapter.entry: Loaded env from <HOME>/.hermes/.env\n<TIME> [INFO] acp_adapter.entry: Starting hermes-agent ACP adapter\n<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-browser-use' registered browser provider: browser-use\n<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-browserbase' registered browser provider: browserbase\n<TIME> [INFO] hermes_cli.plugins: Plugin 'browser-firecrawl' registered browser provider: firecrawl\n<TIME> [INFO] hermes_cli.plugins: Plugin 'default' registered delegation provider: default\n<TIME> [INFO] hermes_cli.plugins: Plugin 'deepinfra' registered image_gen provider: deepinfra\n<TIME> [INFO] hermes_cli.plugins: Plugin 'fal' registered image_gen provider: fal\n"
+    }
+  }
+}

@@ -154,10 +154,26 @@ pub fn classify_channel(agent_id: &str, resolved_path: &str) -> InstallChannel {
                         || parts[1].starts_with("cursor-agent")
                         || parts[1].starts_with("agent"))
             }))
+        || (provider == "hermes" && hermes_installer(&lower))
     {
         return InstallChannel::VendorStandalone;
     }
     InstallChannel::Unknown
+}
+
+/// Whether a path's parts (lower case) are where Hermes' own installer puts Hermes: its checkout
+/// under its home (`~/.hermes/hermes-agent`, or `%LOCALAPPDATA%\hermes\hermes-agent`), or the
+/// launcher it writes (`~/.local/bin/hermes`, or `%LOCALAPPDATA%\hermes\bin\hermes.exe`). Seen on
+/// Hermes 0.22.5 (Windows) and 0.23.5 (Linux).
+fn hermes_installer(lower: &[String]) -> bool {
+    let checkout = lower.windows(2).any(|parts| {
+        matches!(parts[0].as_str(), ".hermes" | "hermes") && parts[1] == "hermes-agent"
+    });
+    let posix_launcher = lower.ends_with(&[".local".into(), "bin".into(), "hermes".into()]);
+    let windows_launcher = lower
+        .windows(3)
+        .any(|parts| parts[0] == "hermes" && parts[1] == "bin" && parts[2].starts_with("hermes"));
+    checkout || posix_launcher || windows_launcher
 }
 
 /// A badge records exact compatibility evidence, not an inferred promise about a newer version.
@@ -265,6 +281,36 @@ mod tests {
         );
         assert_eq!(
             classify_channel("cursor", "/home/me/tools/cursor-agent"),
+            InstallChannel::Unknown
+        );
+    }
+
+    #[test]
+    fn hermes_installer_is_its_vendors_own() {
+        for path in [
+            "/home/me/.local/bin/hermes",
+            "/home/me/.hermes/hermes-agent/venv/bin/hermes",
+            r"C:\Users\me\AppData\Local\hermes\bin\hermes.exe",
+            r"C:\Users\me\AppData\Local\hermes\bin\hermes.cmd",
+            r"C:\Users\me\AppData\Local\hermes\hermes-agent\venv\Scripts\hermes.exe",
+        ] {
+            assert_eq!(
+                classify_channel("hermes", path),
+                InstallChannel::VendorStandalone,
+                "{path}"
+            );
+        }
+        // A copy elsewhere, and another agent in the same folder, stay unknown.
+        assert_eq!(
+            classify_channel("hermes", "/opt/tools/hermes"),
+            InstallChannel::Unknown
+        );
+        assert_eq!(
+            classify_channel("hermes", "/home/me/.local/bin/hermes-old"),
+            InstallChannel::Unknown
+        );
+        assert_eq!(
+            classify_channel("opencode", "/home/me/.local/bin/hermes"),
             InstallChannel::Unknown
         );
     }

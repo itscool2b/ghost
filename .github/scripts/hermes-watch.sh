@@ -112,6 +112,21 @@ smoke() {
   "$GHOST_CLI" --data-dir "$EVIDENCE/smoke-data" smoke hermes --scenario all --spend 2>"$EVIDENCE/smoke.err" | tee "$EVIDENCE/smoke.txt"
 }
 
+# Each protocol log of this run as a replay fixture with its golden, ready to copy into
+# crates/ghost-drivers/tests/fixtures/acp/hermes. The probe and the smoke run end by naming the
+# command for each log ("  ghost-cli fixture <log> --scenario <name> --out <file>"). A convenience
+# for whoever fixes a drift, so it is not one of the outcomes: a log that will not curate is not
+# Hermes drifting.
+fixtures() {
+  mkdir -p "$EVIDENCE/fixtures"
+  local log name
+  while read -r _ _ log _ name _; do
+    "$GHOST_CLI" fixture "$log" --scenario "$name" --out "$EVIDENCE/fixtures/$name.jsonl" &&
+      "$GHOST_CLI" replay "$EVIDENCE/fixtures/$name.jsonl" --update
+  done < <(grep -h '^  ghost-cli fixture ' "$EVIDENCE/probe.txt" "$EVIDENCE/smoke.txt" 2>/dev/null)
+  ls -la "$EVIDENCE/fixtures"
+}
+
 step model start_model
 step install install
 if [[ " ${outcomes[*]} " != *" install=success "* ]]; then finish; fi
@@ -122,4 +137,8 @@ step probe probe
 step processes processes
 step contract contract
 step smoke smoke
+echo "::group::fixtures"
+fixtures >"$EVIDENCE/fixtures.txt" 2>&1 || true
+tail -n 30 "$EVIDENCE/fixtures.txt"
+echo "::endgroup::"
 finish

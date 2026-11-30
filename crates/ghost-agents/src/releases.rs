@@ -124,6 +124,10 @@ impl ReleaseSource {
                 "grok" => Some(Self { url: "https://registry.npmjs.org/-/package/@xai-official%2fgrok/dist-tags".into(), label: "npm latest".into(), selector: Selector::NpmTag }),
                 "pi" => Some(Self { url: "https://registry.npmjs.org/-/package/@earendil-works%2fpi-coding-agent/dist-tags".into(), label: "npm latest".into(), selector: Selector::NpmTag }),
                 "omp" => Some(Self { url: "https://registry.npmjs.org/-/package/@oh-my-pi%2fpi-coding-agent/dist-tags".into(), label: "npm latest".into(), selector: Selector::NpmTag }),
+                // `hermes update` installs the newest published release on its stable channel,
+                // which is GitHub's latest release there; the daily canary builds are prereleases
+                // and never come back as latest (checked 29 November 2026: v0.23.5).
+                "hermes" => Some(Self { url: "https://api.github.com/repos/NousResearch/hermes-agent/releases/latest".into(), label: "GitHub stable release".into(), selector: Selector::Github }),
                 _ => None,
             }
         }

@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-11-29
 
+- Hermes shows its version and updates from Ghost, and its plugin actions work. Ghost now says which Hermes you have and when a newer release is out, and Update runs Hermes' own updater after you review it. Installing, updating, turning on or removing a Hermes plugin or skill source from the Plugin library used to be refused every time, and the same for Grok Build. Now they open for review as they should. ([#244](https://github.com/itscool2b/ghost/pull/244))
 - Full auto and Auto-edit work again with new versions of Hermes. Hermes 0.23 gave its modes new names inside, so Ghost could not switch it and asked you before every action. Ghost now finds a mode by what the agent calls it, so the next time an agent renames one, nothing breaks. ([#243](https://github.com/itscool2b/ghost/pull/243))
 - The Terms of Service and Privacy Policy are dated November 29, 2026, the day they went up, instead of the day before, and a section number in the Privacy Policy now points to the right section. ([#240](https://github.com/itscool2b/ghost/pull/240))
 - The Terms of Service and Privacy Policy have a new version, so Ghost shows its notice with both links once more. They now cover Game: what your agent can do in a game you are building, getting Godot and exporting for the web, and what stays on your computer. The new version starts to apply to you when you press OK, or on December 29, 2026. ([#239](https://github.com/itscool2b/ghost/pull/239))
