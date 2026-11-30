@@ -24,6 +24,17 @@ test("a branch that changes the app raises the version", () => {
   assert.equal(inApp("apps/web/app/root.tsx"), false);
   assert.equal(inApp("docs/releases.md"), false);
   assert.equal(inApp("Cargo.toml.bak"), false);
+  // Tests and the browser checks never ship, so they alone need no new version; what the build
+  // runs (the What's new data, the bundling) does ship.
+  assert.equal(inApp("apps/desktop/scripts/check-game.mjs"), false);
+  assert.equal(inApp("apps/desktop/src/lib/whatsNew.test.ts"), false);
+  assert.equal(inApp("apps/desktop/src/components/chat/cards.test.tsx"), false);
+  assert.equal(inApp("crates/ghost-drivers/tests/fixtures/acp/hermes/probe.jsonl"), false);
+  assert.equal(inApp("apps/desktop/scripts/whats-new.mjs"), true);
+  assert.equal(inApp("apps/desktop/scripts/bundle.mjs"), true);
+  assert.equal(inApp("apps/desktop/src/lib/whatsNew.ts"), true);
+  assert.equal(inApp("crates/ghost-core/src/lib.rs"), true);
+  assert.deepEqual(checkVersion("0.17.0", "0.17.0", ["apps/desktop/scripts/check-game.mjs"]), []);
 
   const unraised = checkVersion("0.2.4", "0.2.4", ["crates/ghost-core/src/lib.rs"]);
   assert.equal(unraised.length, 1);

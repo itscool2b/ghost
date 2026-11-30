@@ -42,8 +42,20 @@ export function newer(a, b) {
 
 /** Whether a changed path is part of the app. */
 export function inApp(path) {
+  if (NOT_SHIPPED.some((pattern) => pattern.test(path))) return false;
   return APP_PATHS.some((app) => (app.endsWith("/") ? path.startsWith(app) : path === app));
 }
+
+/**
+ * Inside the app's folders but never shipped: its tests, and the browser checks CI runs against it.
+ * A change to these alone needs no new version, as docs/developing-in-ghost.md ("Version") says of
+ * the tests. Scripts the build runs (the What's new data, the bundling) are the app's.
+ */
+export const NOT_SHIPPED = [
+  /^apps\/desktop\/scripts\/check-[^/]+\.mjs$/u,
+  /^(?:apps\/desktop|packages\/ui)\/.+\.test\.(?:ts|tsx|mts|mjs|js)$/u,
+  /^crates\/[^/]+\/tests\//u,
+];
 
 /**
  * What is wrong with `version`, given main's version, the paths this branch changed (null when

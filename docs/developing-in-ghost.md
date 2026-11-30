@@ -245,7 +245,8 @@ the change is (owner, 23 November 2026):
 - The major number moves only when the owner says so (`1.0.0`).
 
 A pull request that only touches the website, the docs, the tests or the release tooling leaves
-it alone. Builds are made only when the owner approves one, so pull requests gather into one
+it alone; the tests include `*.test.*` files, the crates' `tests/` folders and the browser checks
+(`apps/desktop/scripts/check-*.mjs`), none of which ship. Builds are made only when the owner approves one, so pull requests gather into one
 release: once main's `VERSION` is above the last published version, a pull request may leave it
 as it is, and raises it further only when it is a bigger change than what was already raised (a
 big feature after only small ones). The published version is what main holds when the build is
