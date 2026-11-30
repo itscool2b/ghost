@@ -263,7 +263,13 @@ mod tests {
     #[test]
     fn a_folders_name_cannot_break_the_files_it_is_written_into() {
         assert_eq!(display_name(Path::new("/games/Moon Hop")), "Moon Hop");
-        assert_eq!(display_name(Path::new("/games/a\"b<c>&d\\e")), "abcde");
+        assert_eq!(display_name(Path::new("/games/a\"b<c>&de")), "abcde");
+        // Only outside Windows can a folder's name hold a backslash; on Windows it separates folders.
+        if cfg!(windows) {
+            assert_eq!(display_name(Path::new("C:\\games\\Moon Hop")), "Moon Hop");
+        } else {
+            assert_eq!(display_name(Path::new("/games/a\\b")), "ab");
+        }
         assert_eq!(display_name(Path::new("/")), "My Game");
         assert_eq!(
             display_name(Path::new(&"x".repeat(200))).chars().count(),
