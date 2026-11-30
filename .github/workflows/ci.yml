@@ -358,7 +358,9 @@ jobs:
       - name: Install browser test engine
         run: pnpm --filter @ghost/desktop exec playwright install --with-deps ${{ matrix.engine }}
       - name: Check every preview's layout
-        timeout-minutes: 20
+        # WebKit takes about 15 minutes on a usual runner and half as long again on a slow one
+        # (30 November 2026: 20 minutes ran out with nothing stuck).
+        timeout-minutes: 30
         run: >-
           pnpm --filter @ghost/desktop exec node scripts/check-layout.mjs
           --engines ${{ matrix.engine }} --themes ${{ matrix.theme }}
