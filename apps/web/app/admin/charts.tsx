@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useId, useState } from "react";
 import type { Share } from "./api";
+import { axis, count, full, shortDay, sum, type Unit } from "./figures";
 
 /**
  * The admin page's figures, in the site's one ink: a stat tile per headline number, one column
@@ -8,74 +9,21 @@ import type { Share } from "./api";
  * a table under a disclosure, so no value hides behind a hover.
  */
 
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const whole = new Intl.NumberFormat("en-US");
-
-/** 1,284 in full, then 12.9K and 4.2M. */
-export function count(n: number): string {
-  return n < 10_000 ? whole.format(n) : compact.format(n);
-}
-
-/** 12 MB, 1.4 GB. */
-export function size(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "30 Nov" for `2026-11-30`. */
-export function shortDay(day: string): string {
-  const [, month, date] = day.split("-").map(Number);
-  return `${date} ${MONTHS[(month ?? 1) - 1] ?? ""}`;
-}
-
-export function sum(values: readonly number[]): number {
-  return values.reduce((total, n) => total + n, 0);
-}
-
-/** A clean top for an axis: 1, 2 or 5 times a power of ten, at or above `max`. */
-function niceMax(max: number): number {
-  if (max <= 0) return 1;
-  const power = 10 ** Math.floor(Math.log10(max));
-  for (const step of [1, 2, 5, 10]) if (step * power >= max) return step * power;
-  return 10 * power;
-}
-
-/** A headline number, and how it moved against the same span before, when that is known. */
+/** A headline number, with a line under it: the same span before, or what it counts. */
 export function StatTile({
   label,
   value,
-  previous,
   note,
 }: {
   readonly label: string;
   readonly value: number;
-  /** The same measure over the span before; none when the data does not reach back. */
-  readonly previous?: number | null;
-  readonly note?: string;
+  readonly note?: string | null;
 }) {
-  const change =
-    previous === undefined || previous === null
-      ? null
-      : previous === 0
-        ? value === 0
-          ? "No change"
-          : "New"
-        : `${value >= previous ? "+" : "−"}${Math.abs(Math.round(((value - previous) / previous) * 100))}%`;
   return (
     <div className="stat">
       <p className="stat-label">{label}</p>
       <p className="stat-value">{count(value)}</p>
-      {change !== null || note ? (
-        <p className="stat-note">{change !== null ? `${change} against the span before` : note}</p>
-      ) : null}
+      {note ? <p className="stat-note">{note}</p> : null}
     </div>
   );
 }
@@ -90,19 +38,16 @@ export function Columns({
   days,
   values,
   unit,
-  format = count,
 }: {
   readonly title: string;
   readonly days: readonly string[];
   readonly values: readonly number[];
-  /** What one is called, for the readout: "downloads". */
-  readonly unit: string;
-  readonly format?: (n: number) => string;
+  /** What one is called, for the readout of a day: `["download", "downloads"]`. */
+  readonly unit: Unit;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const heading = useId();
-  const top = niceMax(Math.max(0, ...values));
-  const ticks = [0, top / 2, top];
+  const { top, ticks } = axis(Math.max(0, ...values));
   const total = sum(values);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const last = values.length - 1;
@@ -117,7 +62,7 @@ export function Columns({
             : event.key === "End"
               ? last
               : null;
-    if (next === null) return;
+    if (next === null || last < 0) return;
     event.preventDefault();
     setActive(next);
   };
@@ -131,11 +76,12 @@ export function Columns({
         <p className="chart-readout" aria-live="polite">
           {shown === null ? (
             <>
-              <strong>{format(total)}</strong> in {values.length} days
+              <strong>{count(total)}</strong> in {values.length} days
             </>
           ) : (
             <>
-              <strong>{format(shown.value)}</strong> {unit} on {shortDay(shown.day)}
+              <strong>{count(shown.value)}</strong> {shown.value === 1 ? unit[0] : unit[1]} on{" "}
+              {shortDay(shown.day)}
             </>
           )}
         </p>
@@ -144,7 +90,7 @@ export function Columns({
         <div className="chart-grid" aria-hidden="true">
           {ticks.map((tick) => (
             <div key={tick} className="chart-tick" style={{ bottom: `${(tick / top) * 100}%` }}>
-              <span>{format(tick)}</span>
+              <span>{count(tick)}</span>
             </div>
           ))}
         </div>
@@ -194,7 +140,7 @@ export function Columns({
               .map(({ day, value }) => (
                 <tr key={day}>
                   <td>{shortDay(day)}</td>
-                  <td>{whole.format(value)}</td>
+                  <td>{full(value)}</td>
                 </tr>
               ))}
           </tbody>
@@ -230,12 +176,14 @@ export function Ranking({
         <ul className="ranking-rows">
           {shares.map((share) => (
             <li key={share.name} className="ranking-row">
-              <span className="ranking-name">{name(share.name)}</span>
+              <span className="ranking-name" title={name(share.name)}>
+                {name(share.name)}
+              </span>
               <span className="ranking-track" aria-hidden="true">
                 <span className="ranking-bar" style={{ width: `${(share.n / largest) * 100}%` }} />
               </span>
               <span className="ranking-value">
-                {whole.format(share.n)}
+                {full(share.n)}
                 <span className="ranking-share"> · {Math.round((share.n / total) * 100)}%</span>
               </span>
             </li>
@@ -246,17 +194,18 @@ export function Ranking({
   );
 }
 
+/** Short enough for a ranking's name column: the installers by file, copies by system. */
 const SYSTEMS: Record<string, string> = {
   macos: "macOS",
-  "macos-arm64": "macOS, Apple silicon",
-  "macos-x64": "macOS, Intel",
+  "macos-arm64": "Mac, Apple silicon",
+  "macos-x64": "Mac, Intel",
   "windows-x64": "Windows x64",
   "windows-arm64": "Windows ARM64",
   "linux-x64": "Linux x64",
   "linux-arm64": "Linux ARM64",
-  "linux-appimage": "Linux, AppImage",
-  "linux-deb": "Linux, Debian and Ubuntu",
-  "linux-rpm": "Linux, Fedora and RPM",
+  "linux-appimage": "Linux AppImage",
+  "linux-deb": "Linux .deb",
+  "linux-rpm": "Linux .rpm",
 };
 
 /** A system as the site counts it, as people read it. */

@@ -1,9 +1,16 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { legalDate, legalHtml } from "../legal/render";
 import { type AdminError, admin, type LegalState } from "./api";
-import { shortDay } from "./charts";
+import { Segmented } from "./controls";
+import { shortDay } from "./figures";
 
 const NAMES = { terms: "Terms of Service", privacy: "Privacy Policy" } as const;
+
+const VIEWS = [
+  { value: "text", label: "Text" },
+  { value: "preview", label: "Preview" },
+] as const;
 
 /** The day a text gives itself on its `**Effective date:**` line. */
 function statedDate(body: string): string | null {
@@ -35,12 +42,13 @@ export function DocumentEditor({
   readonly onPublished: (state: LegalState) => void;
 }) {
   const current = state.documents[doc];
-  const [preview, setPreview] = useState(false);
+  const [view, setView] = useState<(typeof VIEWS)[number]["value"]>("text");
   const [material, setMaterial] = useState(false);
   const [effective, setEffective] = useState(state.today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const status = useRef<HTMLParagraphElement>(null);
   const editor = useId();
   const changed = draft !== current.body;
   const day = material ? effective : current.effective;
@@ -48,18 +56,24 @@ export function DocumentEditor({
   const mismatch = stated !== null && stated !== legalDate(day) ? stated : null;
   const history = state.history.filter((revision) => revision.doc === doc);
   const publish = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setDone(null);
     try {
       const next = await admin.publish(doc, draft, material, effective);
-      onPublished(next);
-      setMaterial(false);
-      setDone(
-        material
-          ? `Published as a new version, effective ${legalDate(effective)}. Copies of Ghost will ask their people to accept it.`
-          : "Published. The page shows it now.",
-      );
+      // Publishing leaves nothing to publish, so the button the focus is on turns off: the focus
+      // moves to what happened instead of falling back to the top of the page.
+      flushSync(() => {
+        onPublished(next);
+        setMaterial(false);
+        setDone(
+          material
+            ? `Published as a new version, effective ${legalDate(effective)}. Copies of Ghost will ask their people to accept it.`
+            : "Published. The page shows it now.",
+        );
+      });
+      status.current?.focus();
     } catch (failure) {
       setError((failure as AdminError).message);
     } finally {
@@ -81,31 +95,10 @@ export function DocumentEditor({
             </a>
           </p>
         </div>
-        <div className="segmented" role="radiogroup" aria-label="Editor view">
-          {/* biome-ignore lint/a11y/useSemanticElements: a pill row of two views. */}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!preview}
-            className="segmented-option"
-            onClick={() => setPreview(false)}
-          >
-            Text
-          </button>
-          {/* biome-ignore lint/a11y/useSemanticElements: a pill row of two views. */}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={preview}
-            className="segmented-option"
-            onClick={() => setPreview(true)}
-          >
-            Preview
-          </button>
-        </div>
+        <Segmented label="Editor view" options={VIEWS} value={view} onChange={setView} />
       </div>
 
-      {preview ? (
+      {view === "preview" ? (
         <div
           className="prose editor-preview"
           // biome-ignore lint/security/noDangerouslySetInnerHtml: render.ts escapes every character it is given.
@@ -178,7 +171,8 @@ export function DocumentEditor({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy || (!changed && !material) || mismatch !== null}
+            disabled={(!changed && !material) || mismatch !== null}
+            aria-disabled={busy || undefined}
             onClick={() => void publish()}
           >
             {busy ? "Publishing…" : material ? "Publish a new version" : "Publish"}
@@ -190,7 +184,7 @@ export function DocumentEditor({
           </p>
         ) : null}
         {done ? (
-          <p className="note editor-done" role="status">
+          <p ref={status} className="note editor-done" role="status" tabIndex={-1}>
             {done}
           </p>
         ) : null}
@@ -222,7 +216,7 @@ export function DocumentEditor({
                     try {
                       const old = await admin.revision(revision.id);
                       onDraft(old.body);
-                      setPreview(false);
+                      setView("text");
                       setDone(
                         `Loaded the text from ${shortDay(new Date(revision.publishedAt * 1000).toISOString().slice(0, 10))}. Publish it to put it back.`,
                       );

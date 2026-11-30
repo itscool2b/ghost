@@ -101,6 +101,29 @@
   outline-offset: 2px;
 }
 
+/* Where the page puts the focus after something changes; the next Tab goes on from there. */
+.admin-root [tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A button busy with what it started keeps the focus: it says so with aria-disabled. */
+.admin-root .btn[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.admin-root .btn[aria-disabled="true"]:active {
+  scale: none;
+}
+
+.admin-root .btn-primary[aria-disabled="true"]:hover {
+  background-color: var(--s-primary);
+}
+
+.admin-root .btn-quiet[aria-disabled="true"]:hover {
+  background-color: var(--s-quiet);
+}
+
 /* -------------------------------------------------------------------------------- fields */
 
 .admin-root .field {
@@ -398,7 +421,7 @@
 
 .admin-root .ranking-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(48px, 1fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(48px, 1fr) auto;
   align-items: center;
   gap: 12px;
   font-size: 13px;
@@ -443,6 +466,16 @@
   max-width: 520px;
 }
 
+.admin-root .numbers-facts .data-row {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+@media (max-width: 640px) {
+  .admin-root .numbers-facts .data-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
 .admin-root .table-wrap {
   overflow-x: auto;
   padding: 0 20px 12px;
@@ -470,6 +503,11 @@
   padding: 20px;
   border-radius: var(--s-radius);
   background-color: var(--s-panel);
+}
+
+.admin-root .connect-form {
+  display: grid;
+  gap: 12px;
 }
 
 .admin-root .connect-row {

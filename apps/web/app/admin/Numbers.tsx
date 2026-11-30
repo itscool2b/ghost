@@ -1,26 +1,23 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { type AdminError, admin, type Stats } from "./api";
-import {
-  Columns,
-  count,
-  countryName,
-  Ranking,
-  StatTile,
-  shortDay,
-  size,
-  sum,
-  systemName,
-} from "./charts";
+import { Columns, countryName, Ranking, StatTile, systemName } from "./charts";
+import { Segmented } from "./controls";
+import { count, plural, shortDay, size, sum } from "./figures";
 
-const SPANS = [7, 30, 90] as const;
-type Span = (typeof SPANS)[number];
+const SPANS = [
+  { value: 7, label: "7 days" },
+  { value: 30, label: "30 days" },
+  { value: 90, label: "90 days" },
+] as const;
+type Span = (typeof SPANS)[number]["value"];
 
 /**
  * The site's numbers (owner, 30 November 2026: "statistics about absolutely everything like how
  * many downloads, page visits"): downloads, copies of Ghost that ran and new copies from the site's
  * own counts; page views, visitors and countries from Cloudflare's traffic totals once a read-only
  * token is given; stars and each release's downloads from GitHub. One span, chosen above
- * everything, scopes every tile and chart.
+ * everything, scopes every total and chart; a daily measure's tile is yesterday, the last whole
+ * day, since a total of daily counts would count the same copy each day it ran.
  */
 export function Numbers({
   stats,
@@ -32,39 +29,29 @@ export function Numbers({
   const [span, setSpan] = useState<Span>(30);
   const [reloading, setReloading] = useState(false);
   const slice = (values: readonly number[]) => values.slice(-span);
+  /** The same total over the span before, when the days reach back that far. */
   const before = (values: readonly number[]) =>
-    values.length >= span * 2 ? sum(values.slice(-span * 2, -span)) : null;
+    values.length >= span * 2
+      ? `${count(sum(values.slice(-span * 2, -span)))} in the ${span} days before`
+      : null;
+  const yesterday = (values: readonly number[]) => values.at(-2) ?? 0;
+  const today = (values: readonly number[]) => `${count(values.at(-1) ?? 0)} so far today`;
   const days = stats.days.slice(-span);
   const site = stats.site;
   const traffic = stats.traffic;
-  const average = (values: readonly number[]) =>
-    Math.round(sum(values) / Math.max(1, values.length));
   return (
     <div className="numbers">
       <div className="numbers-bar">
-        <div className="segmented" role="radiogroup" aria-label="Span">
-          {SPANS.map((choice) => (
-            // biome-ignore lint/a11y/useSemanticElements: a pill row of three spans.
-            <button
-              key={choice}
-              type="button"
-              role="radio"
-              aria-checked={span === choice}
-              className="segmented-option"
-              onClick={() => setSpan(choice)}
-            >
-              {choice} days
-            </button>
-          ))}
-        </div>
+        <Segmented label="Span" options={SPANS} value={span} onChange={setSpan} />
         <p className="note numbers-span">
           {shortDay(days[0] ?? "")} to {shortDay(days.at(-1) ?? "")}, US Eastern days
         </p>
         <button
           type="button"
           className="btn btn-quiet btn-sm"
-          disabled={reloading}
+          aria-disabled={reloading || undefined}
           onClick={() => {
+            if (reloading) return;
             setReloading(true);
             void onReload().finally(() => setReloading(false));
           }}
@@ -74,32 +61,36 @@ export function Numbers({
       </div>
 
       <div className="stats" aria-busy={reloading}>
-        <StatTile
-          label="Downloads"
-          value={site ? sum(slice(site.download)) : 0}
-          previous={site ? before(site.download) : null}
-        />
-        <StatTile
-          label="New copies"
-          value={site ? sum(slice(site.installed)) : 0}
-          previous={site ? before(site.installed) : null}
-        />
-        <StatTile
-          label="Copies that ran, a day"
-          value={site ? average(slice(site.ran)) : 0}
-          note="On average, copies with update checks on"
-        />
+        {site ? (
+          <>
+            <StatTile
+              label="Downloads"
+              value={sum(slice(site.download))}
+              note={before(site.download)}
+            />
+            <StatTile
+              label="New copies"
+              value={sum(slice(site.installed))}
+              note={before(site.installed)}
+            />
+            <StatTile
+              label="Copies that ran yesterday"
+              value={yesterday(site.ran)}
+              note={today(site.ran)}
+            />
+          </>
+        ) : null}
         {traffic ? (
           <>
             <StatTile
               label="Page views"
               value={sum(slice(traffic.page_views))}
-              previous={before(traffic.page_views)}
+              note={before(traffic.page_views)}
             />
             <StatTile
-              label="Visitors, a day"
-              value={average(slice(traffic.visitors))}
-              note="On average, as Cloudflare counts them"
+              label="Visitors yesterday"
+              value={yesterday(traffic.visitors)}
+              note={today(traffic.visitors)}
             />
           </>
         ) : null}
@@ -114,15 +105,25 @@ export function Numbers({
           <p className="note numbers-lead">
             Downloads through the site's buttons; copies of Ghost that ran on a day and copies
             counting themselves for the first time, from copies with automatic update checks on. All
-            time: {count(site.totals.download)} downloads, {count(site.totals.installed)} new
-            copies.
+            time: {plural(site.totals.download, ["download", "downloads"])},{" "}
+            {plural(site.totals.installed, ["new copy", "new copies"])}.
           </p>
           <div className="charts">
-            <Columns title="Downloads" unit="downloads" days={days} values={slice(site.download)} />
-            <Columns title="Copies that ran" unit="copies" days={days} values={slice(site.ran)} />
+            <Columns
+              title="Downloads"
+              unit={["download", "downloads"]}
+              days={days}
+              values={slice(site.download)}
+            />
+            <Columns
+              title="Copies that ran"
+              unit={["copy", "copies"]}
+              days={days}
+              values={slice(site.ran)}
+            />
             <Columns
               title="New copies"
-              unit="new copies"
+              unit={["new copy", "new copies"]}
               days={days}
               values={slice(site.installed)}
             />
@@ -156,21 +157,22 @@ export function Numbers({
         {traffic ? (
           <>
             <p className="note numbers-lead">
-              Cloudflare's own totals for onghost.dev. The site sets no cookie and runs no analytics
-              script; these are what Cloudflare counts as it serves the site.{" "}
-              {size(sum(slice(traffic.bytes)))} served, {count(sum(slice(traffic.threats)))} threats
-              stopped, {count(sum(slice(traffic.requests)))} requests.
+              Cloudflare's own totals for onghost.dev, by UTC day. The site sets no cookie and runs
+              no analytics script; these are what Cloudflare counts as it serves the site. In these{" "}
+              {span} days: {size(sum(slice(traffic.bytes)))} served,{" "}
+              {plural(sum(slice(traffic.requests)), ["request", "requests"])},{" "}
+              {plural(sum(slice(traffic.threats)), ["threat", "threats"])} stopped.
             </p>
             <div className="charts">
               <Columns
                 title="Page views"
-                unit="page views"
+                unit={["page view", "page views"]}
                 days={days}
                 values={slice(traffic.page_views)}
               />
               <Columns
                 title="Visitors"
-                unit="visitors"
+                unit={["visitor", "visitors"]}
                 days={days}
                 values={slice(traffic.visitors)}
               />
@@ -256,7 +258,10 @@ export function Numbers({
   );
 }
 
-/** Gives the site a read-only Cloudflare token, or takes it back. */
+/**
+ * Gives the site a read-only Cloudflare token, or takes it back. The panel keeps the focus when
+ * what it shows changes, so the keyboard is not sent back to the top of the page.
+ */
 function Cloudflare({
   connected,
   onChange,
@@ -267,85 +272,87 @@ function Cloudflare({
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const panel = useRef<HTMLDivElement>(null);
+  const run = async (action: () => Promise<unknown>) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await admin.cloudflare(token.trim());
-      setToken("");
+      await action();
       await onChange();
+      panel.current?.focus();
     } catch (failure) {
       setError((failure as AdminError).message);
     } finally {
       setBusy(false);
     }
   };
-  if (connected)
-    return (
-      <div className="connect">
-        <p className="note">
-          Page views and visitors are read with a read-only Cloudflare token the site keeps and
-          never shows again.
-        </p>
-        <button
-          type="button"
-          className="btn btn-quiet btn-sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await admin.cloudflare(null);
-              await onChange();
-            } catch (failure) {
-              setError((failure as AdminError).message);
-            } finally {
-              setBusy(false);
-            }
+  return (
+    <div className="connect" ref={panel} tabIndex={-1}>
+      {connected ? (
+        <>
+          <p className="note">
+            Page views and visitors are read with a read-only Cloudflare token the site keeps and
+            never shows again.
+          </p>
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            aria-disabled={busy || undefined}
+            onClick={() => void run(() => admin.cloudflare(null))}
+          >
+            {busy ? "Forgetting…" : "Forget the token"}
+          </button>
+        </>
+      ) : (
+        <form
+          className="connect-form"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            if (token.trim() === "") return;
+            void run(async () => {
+              await admin.cloudflare(token.trim());
+              setToken("");
+            });
           }}
         >
-          Forget the token
-        </button>
-        {error ? (
-          <p className="form-error" role="alert">
-            {error}
+          <h3 className="chart-title">Page views and visitors</h3>
+          <p className="note">
+            Cloudflare already counts the site's page views and visitors as it serves it. To show
+            them here, make a read-only token at{" "}
+            <a className="text-link" href="https://dash.cloudflare.com/profile/api-tokens">
+              Cloudflare, API Tokens
+            </a>
+            : Create Token, Create Custom Token, permission Zone, Analytics, Read, for the zone
+            onghost.dev. Paste it here once; the site checks it, keeps it, and never shows it again.
           </p>
-        ) : null}
-      </div>
-    );
-  return (
-    <form className="connect" onSubmit={submit}>
-      <h3 className="chart-title">Page views and visitors</h3>
-      <p className="note">
-        Cloudflare already counts the site's page views and visitors as it serves it. To show them
-        here, make a read-only token at{" "}
-        <a className="text-link" href="https://dash.cloudflare.com/profile/api-tokens">
-          Cloudflare, API Tokens
-        </a>
-        : Create Token, Create Custom Token, permission Zone, Analytics, Read, for the zone
-        onghost.dev. Paste it here once; the site checks it, keeps it, and never shows it again.
-      </p>
-      <div className="connect-row">
-        <label className="field">
-          <span className="field-label">Token</span>
-          <input
-            className="field-input mono"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-          />
-        </label>
-        <button type="submit" className="btn btn-primary" disabled={busy || token.trim() === ""}>
-          {busy ? "Checking…" : "Connect"}
-        </button>
-      </div>
+          <div className="connect-row">
+            <label className="field">
+              <span className="field-label">Token</span>
+              <input
+                className="field-input mono"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
+              />
+            </label>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              aria-disabled={busy || token.trim() === "" || undefined}
+            >
+              {busy ? "Checking…" : "Connect"}
+            </button>
+          </div>
+        </form>
+      )}
       {error ? (
         <p className="form-error" role="alert">
           {error}
         </p>
       ) : null}
-    </form>
+    </div>
   );
 }
