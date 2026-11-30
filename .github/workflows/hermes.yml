@@ -170,7 +170,6 @@ jobs:
     env:
       CHANNEL: ${{ matrix.channel }}
       SYSTEM: ${{ matrix.os }}
-      EVIDENCE: ${{ runner.temp }}/hermes-watch
       FAKE_MODEL: http://127.0.0.1:8765/v1
     steps:
       - name: Keep LF line endings (Windows)
@@ -191,6 +190,9 @@ jobs:
           path: ${{ runner.temp }}/ghost-tool
       - name: Prepare
         run: |
+          # The runner context is not readable in a job's env, so the folder is named here.
+          EVIDENCE="$RUNNER_TEMP/hermes-watch"
+          echo "EVIDENCE=$EVIDENCE" >>"$GITHUB_ENV"
           mkdir -p "$EVIDENCE"
           tool="$RUNNER_TEMP/ghost-tool/ghost-cli"
           if [ "$RUNNER_OS" = Windows ]; then tool="$tool.exe"; fi
