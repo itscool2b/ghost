@@ -73,7 +73,11 @@ holds them together. Neither needs to change for a publish from this page.
   installed copies while it was the newest (update checks). GitHub limits requests it cannot tie
   to an account; the site keeps its answer ten minutes.
 
-A span of 7, 30 or 90 days scopes the tiles and the charts; the breakdowns cover the last 30 days.
+A span of 7, 30 or 90 days scopes the totals and the charts, and a total's tile gives the same
+span before when the counts reach back that far. Copies that ran and visitors are counted afresh
+each day, so their tiles show yesterday, the last whole day, with today so far: a sum over the span
+would count the same copy every day it ran. The breakdowns cover the last 30 days. The site's own
+counts are by US Eastern day; Cloudflare's totals are by UTC day.
 
 ## Who may do what, and how it is checked
 

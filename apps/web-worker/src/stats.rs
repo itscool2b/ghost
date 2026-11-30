@@ -539,14 +539,14 @@ mod tests {
             {"dimensions":{"date":"2026-11-29"},"sum":{"requests":1071,"pageViews":331,"bytes":2048,"threats":1,"countryMap":[{"clientCountryName":"US","requests":600},{"clientCountryName":"AU","requests":44}]},"uniq":{"uniques":236}},
             {"dimensions":{"date":"2026-11-30"},"sum":{"requests":729,"pageViews":66,"bytes":1024,"threats":0,"countryMap":[{"clientCountryName":"AU","requests":100}]},"uniq":{"uniques":71}}
         ]}]}},"errors":null}"#;
-        let traffic = traffic(&days, answer).unwrap();
-        assert_eq!(traffic.page_views, vec![331, 66]);
-        assert_eq!(traffic.visitors, vec![236, 71]);
-        assert_eq!(traffic.requests, vec![1071, 729]);
-        assert_eq!(traffic.bytes, vec![2048, 1024]);
-        assert_eq!(traffic.threats, vec![1, 0]);
+        let shown = traffic(&days, answer).unwrap();
+        assert_eq!(shown.page_views, vec![331, 66]);
+        assert_eq!(shown.visitors, vec![236, 71]);
+        assert_eq!(shown.requests, vec![1071, 729]);
+        assert_eq!(shown.bytes, vec![2048, 1024]);
+        assert_eq!(shown.threats, vec![1, 0]);
         assert_eq!(
-            traffic.countries,
+            shown.countries,
             vec![
                 Share {
                     name: "US".into(),
@@ -566,7 +566,7 @@ mod tests {
             refused.unwrap_err(),
             "Cloudflare said: not authorized for that zone"
         );
-        assert!(super::traffic(&days, "<html>").is_err());
+        assert!(traffic(&days, "<html>").is_err());
         let request: serde_json::Value = serde_json::from_str(&traffic_request(&days)).unwrap();
         assert_eq!(request["variables"]["since"], "2026-11-29");
         assert_eq!(request["variables"]["zone"], ZONE);
