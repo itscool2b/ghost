@@ -366,24 +366,40 @@ function main(argv) {
   check("terminal-flags", "used", "terminal chats (terminal.rs)", ["--help"], (r) => ({
     problem: exited(r) ?? mentions(r.stdout + r.stderr, ["--resume", "--yolo"]),
   }));
+  check(
+    "skill-inspect",
+    "info",
+    "Ghost's skill, as Hermes reads the page Ghost points assistants at",
+    ["skills", "inspect", "https://onghost.dev/skill.md"],
+    (r) => ({
+      facts: [`exit ${r.exit}`, (r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+    }),
+  );
 
+  // The command Ghost gives a person to connect Hermes on their computer (Settings, Remote
+  // access; `hermesCommand` in RemotePanel.tsx) has this shape: a program, then `--args` with
+  // everything after it as the server's own arguments, the first of which starts with dashes
+  // (`--ghost-bot-helper --link-file <file>`). The stub stands in for Ghost's helper with the
+  // same shape: a switch first, then a path, then two more switches.
+  const helperArgs = ["--no-warnings", self, "--mcp-stub", "--link-file", join(out, "stub.link")];
   check(
     "mcp-add",
-    "planned",
-    "Connect Hermes",
-    ["mcp", "add", SERVER, "--command", process.execPath, "--args", self, "--mcp-stub"],
+    "used",
+    "the command Ghost gives to connect Hermes (RemotePanel.tsx)",
+    ["mcp", "add", SERVER, "--command", process.execPath, "--args", ...helperArgs],
     (r) => ({
       problem:
         exited(r) ?? (/cancelled/i.test(r.stdout) ? "it asked a question and cancelled" : null),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
-    // Hermes 0.23 connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
-    { input: "y\n" },
+    // Hermes connects, lists the server's tools and asks "Enable all N tools? [Y/n/select]".
+    // Ghost tells the person to press Enter, so Enter alone is what answers here.
+    { input: "\n" },
   );
   check(
     "config-get-mcp",
-    "planned",
-    "reading Hermes' servers without parsing its YAML",
+    "used",
+    "what that command leaves in Hermes' settings: the program and its arguments, unchanged",
     ["config", "get", "mcp_servers", "--json"],
     (r) => {
       const problem = exited(r);
@@ -392,11 +408,18 @@ function main(argv) {
       if (!value || typeof value !== "object")
         return { problem: "the output is not a JSON object" };
       const entry = value[SERVER];
+      if (!entry)
+        return {
+          problem: `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
+        };
+      const kept =
+        entry.command === process.execPath &&
+        JSON.stringify(entry.args) === JSON.stringify(helperArgs);
       return {
-        problem: entry
+        problem: kept
           ? null
-          : `the server just added is not in it (${Object.keys(value).join(", ") || "empty"})`,
-        facts: entry ? [`entry keys: ${Object.keys(entry).sort().join(", ")}`] : [],
+          : `the entry is not what was added: ${JSON.stringify({ command: entry.command, args: entry.args }).slice(0, 300)}`,
+        facts: [`entry keys: ${Object.keys(entry).sort().join(", ")}`],
       };
     },
   );

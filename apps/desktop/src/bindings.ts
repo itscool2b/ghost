@@ -580,6 +580,13 @@ export const commands = {
 	 */
 	remoteLocalProgram: () => typedError<string, AppError>(__TAURI_INVOKE("remote_local_program")),
 	/**
+	 *  Keeps a bot link's address in a file only this account can read and returns the file's
+	 *  path, for an assistant on this computer that starts Ghost's helper with `--link-file`: the
+	 *  address then never sits in the assistant's own settings. Removing the link removes the file,
+	 *  and renewing the link rewrites it.
+	 */
+	remoteBotLinkFile: (id: string, url: string) => typedError<string, AppError>(__TAURI_INVOKE("remote_bot_link_file", { id, url })),
+	/**
 	 *  Removes a bot link. Its address stops working, and the key of its call-back, if it had
 	 *  one, leaves this computer's secure storage.
 	 */

@@ -482,6 +482,31 @@ pub fn remote_local_program() -> Result<String, AppError> {
         .map_err(|error| AppError::new(AppErrorCode::StorageUnavailable, error.to_string()))
 }
 
+/// Keeps a bot link's address in a file only this account can read and returns the file's
+/// path, for an assistant on this computer that starts Ghost's helper with `--link-file`: the
+/// address then never sits in the assistant's own settings. Removing the link removes the file,
+/// and renewing the link rewrites it.
+#[tauri::command]
+#[specta::specta]
+pub fn remote_bot_link_file(
+    state: State<'_, AppState>,
+    id: String,
+    url: String,
+) -> Result<String, AppError> {
+    let unavailable = |text: String| AppError::new(AppErrorCode::StorageUnavailable, text);
+    let folder = state
+        .data_dir()
+        .ok_or_else(|| unavailable("Ghost's data folder is not available.".into()))?;
+    if !crate::bot_link_file::is_address_of(&id, &url) {
+        return Err(AppError::invalid_argument(
+            "That is not this bot link's address.",
+        ));
+    }
+    crate::bot_link_file::keep(folder, &id, &url)
+        .map(|file| file.display().to_string())
+        .map_err(|error| unavailable(error.to_string()))
+}
+
 /// Makes an automation: an address that starts a task in `project` (one of the open
 /// workspace's) with `instruction`, from what is sent to it, which its agent is given as data.
 /// The address is returned only here.
@@ -522,10 +547,18 @@ pub async fn remote_create_automation(
 #[tauri::command]
 #[specta::specta]
 pub fn remote_renew_bot(app: tauri::AppHandle, id: String) -> Result<RemoteBotLink, AppError> {
-    service(&app)?
+    let link = service(&app)?
         .renew_bot(&id)
         .map_err(refused)?
-        .ok_or_else(|| AppError::invalid_argument("That bot link is gone."))
+        .ok_or_else(|| AppError::invalid_argument("That bot link is gone."))?;
+    // An assistant on this computer that reads the address from the link's file goes on working:
+    // the file gets the new address. One with no file has nothing written for it.
+    if let Some(folder) = app.state::<AppState>().data_dir()
+        && let Err(error) = crate::bot_link_file::renew(folder, &link.id, &link.url)
+    {
+        tracing::warn!(%error, "a renewed bot link's file could not be rewritten");
+    }
+    Ok(link)
 }
 
 /// Removes a bot link. Its address stops working, and the key of its call-back, if it had
@@ -538,6 +571,9 @@ pub async fn remote_remove_bot(
 ) -> Result<RemoteStatus, AppError> {
     let service = service(&app)?;
     service.remove_bot(&id).map_err(refused)?;
+    if let Some(folder) = app.state::<AppState>().data_dir() {
+        crate::bot_link_file::forget(folder, &id);
+    }
     let _ = tokio::task::spawn_blocking(move || crate::remote_callback::remove_key(&id)).await;
     Ok(service.status())
 }
