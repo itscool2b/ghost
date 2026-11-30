@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-11-30
+
+- Ghost now finds Hermes' real settings folder on Windows, and follows the Hermes profile you chose. On Windows the Plugin library was reading a folder Hermes does not use, so it showed the wrong plugins and skills, and a plugin you installed from Ghost landed where Hermes never looked. On any computer, if you switch Hermes to another profile, Ghost now reads that profile too, the same one your Hermes chats run on. ([#246](https://github.com/itscool2b/ghost/pull/246))
+
 ## 2026-11-29
 
 - Hermes can use Ghost after one command. In Settings, Remote access, link a bot and choose Hermes: Ghost gives you one line to run, and from then on your Hermes can start coding tasks in Ghost, read your chats and tell you what needs you, from wherever you talk to it. Its calls stay on your computer, and the link's secret address is kept by Ghost instead of in Hermes' settings. A second line installs Ghost's skill in Hermes, and setting up the call back no longer needs a secret copied out of Hermes' files. ([#245](https://github.com/itscool2b/ghost/pull/245))
