@@ -624,6 +624,12 @@ function OnThisComputer({
   );
 }
 
+/**
+ * The command that installs Ghost's skill in Hermes, from the page every assistant is pointed at.
+ * Hermes reads that page as a skill as it stands (the Hermes watch installs it every day).
+ */
+export const HERMES_SKILL = "hermes skills install https://onghost.dev/skill.md";
+
 /** The command that registers Ghost's helper with Hermes, as one line for a terminal. */
 export function hermesCommand(program: string, file: string): string {
   return `hermes mcp add ghost --command "${program}" --args --ghost-bot-helper --link-file "${file}"`;
@@ -1534,11 +1540,16 @@ export function BotDialog({
             remote
           )}
           <p className="remote-note">
-            Then teach it Ghost: ask it to read this and keep it as a skill. Try "Have Ghost fix the
-            failing login test", "What needs me in Ghost?" or "Queue the README cleanup for
-            tonight".
+            {bot === "hermes"
+              ? "Then teach it Ghost: run this, and Hermes installs Ghost's skill from Ghost's site and keeps it up to date with its other skills."
+              : "Then teach it Ghost: ask it to read this and keep it as a skill."}{" "}
+            Try "Have Ghost fix the failing login test", "What needs me in Ghost?" or "Queue the
+            README cleanup for tonight".
           </p>
-          <CopyField value="https://onghost.dev/skill.md" label="Ghost's skill" />
+          <CopyField
+            value={bot === "hermes" ? HERMES_SKILL : "https://onghost.dev/skill.md"}
+            label="Ghost's skill"
+          />
           {program && !hermesHere ? <OnThisComputer address={link.url} program={program} /> : null}
           {called ? (
             <p className="remote-note" role="status" data-testid="remote-bot-called">

@@ -306,8 +306,12 @@ export async function checkRemote(browser, url, out, engine) {
       assert.equal(await bot.getByText("Add a custom connector").count(), 0);
       if (assistant === "Hermes") {
         assert.equal((await calls()).at(-1), "link-file:bot-1");
-        assert.equal(await bot.getByText(/t{43}/).count(), 0, "the address is not in the command");
         await bot.getByText("Press Enter for all of them", { exact: false }).waitFor();
+        // Hermes installs Ghost's skill itself, from the same page the others are pointed at.
+        assert.equal(
+          await bot.getByRole("textbox", { name: "Ghost's skill" }).inputValue(),
+          "hermes skills install https://onghost.dev/skill.md",
+        );
         await bot.getByText("removing this link removes the file", { exact: false }).waitFor();
         // The helper is Hermes' own way in here, so the general "on this computer" part is gone.
         assert.equal(await bot.getByText("If your assistant runs on this computer").count(), 0);

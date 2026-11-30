@@ -366,13 +366,40 @@ function main(argv) {
   check("terminal-flags", "used", "terminal chats (terminal.rs)", ["--help"], (r) => ({
     problem: exited(r) ?? mentions(r.stdout + r.stderr, ["--resume", "--yolo"]),
   }));
+  // Ghost's skill is one page on Ghost's site (apps/web/public/skill.md), which Hermes reads as a
+  // skill as it stands. Ghost gives a Hermes owner this command (`HERMES_SKILL` in
+  // RemotePanel.tsx), so it is run here as given: against the live page, and answered yes if
+  // Hermes asks before installing something from outside its own catalog.
   check(
     "skill-inspect",
-    "info",
+    "used",
     "Ghost's skill, as Hermes reads the page Ghost points assistants at",
     ["skills", "inspect", "https://onghost.dev/skill.md"],
     (r) => ({
-      facts: [`exit ${r.exit}`, (r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+      problem:
+        exited(r) ??
+        (/Skill: Ghost/.test(r.stdout) ? null : "Hermes does not read it as the skill Ghost"),
+    }),
+  );
+  check(
+    "skill-install",
+    "used",
+    "the command Ghost gives to teach Hermes its skill (RemotePanel.tsx)",
+    ["skills", "install", "https://onghost.dev/skill.md"],
+    (r) => ({
+      problem:
+        exited(r) ?? (/cancelled|aborted/i.test(r.stdout) ? "it asked and did not install" : null),
+      facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
+    }),
+    { input: "y\n" },
+  );
+  check(
+    "skill-list",
+    "used",
+    "the skill is then among Hermes' skills",
+    ["skills", "list"],
+    (r) => ({
+      problem: exited(r) ?? (/ghost/i.test(r.stdout) ? null : "Ghost is not listed"),
     }),
   );
 
@@ -482,6 +509,55 @@ function main(argv) {
       problem: exited(r),
       facts: [(r.stdout || r.stderr).trim().split("\n").slice(-1)[0] ?? ""],
     }),
+  );
+  // Which Hermes a chat runs on is Hermes' own choice: `hermes profile use <name>` makes a profile
+  // the one every later `hermes` command runs on, `hermes acp` included (docs/hermes.md, "Which
+  // Hermes"). Recorded here: where Hermes then says its settings are, and where for one command
+  // run under another profile.
+  const settingsPath = (r) => (r.stdout || "").trim().split("\n").slice(-1)[0] ?? "";
+  check(
+    "profile-use",
+    "info",
+    "the profile Hermes is set to",
+    ["profile", "use", PROFILE],
+    (r) => ({
+      facts: [`exit ${r.exit}`],
+    }),
+  );
+  check(
+    "profile-active-path",
+    "info",
+    "where Hermes says its settings are, on the profile it is set to",
+    ["config", "path"],
+    (r) => {
+      const path = settingsPath(r);
+      const under = path.replaceAll("\\", "/").includes(`/profiles/${PROFILE}/`);
+      return {
+        facts: [`exit ${r.exit}`, under ? "under the chosen profile" : `elsewhere: ${path}`],
+      };
+    },
+  );
+  check(
+    "profile-use-default",
+    "info",
+    "back to the default",
+    ["profile", "use", "default"],
+    (r) => ({
+      facts: [`exit ${r.exit}`],
+    }),
+  );
+  check(
+    "profile-one-command-path",
+    "info",
+    "where Hermes says its settings are, for one command under a profile",
+    ["-p", PROFILE, "config", "path"],
+    (r) => {
+      const path = settingsPath(r);
+      const under = path.replaceAll("\\", "/").includes(`/profiles/${PROFILE}/`);
+      return {
+        facts: [`exit ${r.exit}`, under ? "under the chosen profile" : `elsewhere: ${path}`],
+      };
+    },
   );
   check(
     "profile-delete",
