@@ -79,9 +79,9 @@ pub(super) async fn prepare_launch(
             let user = match provider.as_str() {
                 "opencode" => variable("OPENCODE_CONFIG_DIR")
                     .or_else(|| super::plugin_library::opencode_root(&variables)),
-                "hermes" => {
-                    variable("HERMES_HOME").or_else(|| home.as_ref().map(|p| p.join(".hermes")))
-                }
+                // Hermes' own home: its installer's folder on Windows, and the profile it is set
+                // to, which is the one this chat's Hermes runs on.
+                "hermes" => ghost_agents::hermes::home(variable),
                 "cursor" => home.as_ref().map(|p| p.join(".cursor")),
                 _ => home.as_ref().map(|p| p.join(".grok")),
             };

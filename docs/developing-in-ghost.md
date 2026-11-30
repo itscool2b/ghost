@@ -25,6 +25,15 @@ machines instead:
     (`--os macos` likewise; scenarios are those of `run-smoke.sh`).
   - `--browser "check:chat --engines chromium; check:settings"`: browser checks, `;` between them.
   - `--no-wait` returns once it starts; `--watch <run id>` waits for a run already going.
+  - A new or changed Tauri command or type needs `apps/desktop/src/bindings.ts` regenerated, which
+    takes a build. The workspace's tests write it, so after them Check compares it with what is
+    committed: when they differ the run fails and keeps the generated file as the
+    `generated-bindings` artifact (`gh run download <run id> -n generated-bindings`) to commit.
+- **The Hermes watch** (`.github/workflows/hermes.yml`, [docs/hermes.md](hermes.md)) runs Ghost
+  against the newest real Hermes on a scripted model. Start it on a branch with
+  `gh workflow run hermes.yml --ref <branch> -f channel=stable -f report=false` to try a change to
+  anything Hermes touches; its `hermes-evidence-<channel>` artifact holds every command's output,
+  the protocol logs and ready-made replay fixtures.
 
   A branch's run starts from main's build cache. The first run on a system with none builds cold
   (CI once took 27 minutes of Clippy on Windows), so after a merge that changes dependencies, run

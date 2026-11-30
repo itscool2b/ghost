@@ -25,6 +25,7 @@ mod connection_choices;
 mod cursor_entry;
 mod detect;
 pub mod harness;
+pub mod hermes;
 pub mod hosts;
 mod install;
 pub mod installation;

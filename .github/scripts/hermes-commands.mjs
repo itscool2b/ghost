@@ -19,15 +19,7 @@
 // `hermes mcp add` check registers.
 
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -535,32 +527,31 @@ function main(argv) {
   );
   check(
     "profile-active-path",
-    "info",
-    "where Hermes says its settings are, on the profile it is set to",
+    "used",
+    "the home Ghost reads follows the profile Hermes is set to (crates/ghost-agents/src/hermes.rs)",
     ["config", "path"],
     (r) => {
-      const path = settingsPath(r);
-      const under = path.replaceAll("\\", "/").includes(`/profiles/${PROFILE}/`);
-      // Where Hermes keeps that choice: the small files at the top of its home that name the
-      // profile now. Recorded only; Ghost reads none of them.
-      const naming = [];
+      const problem = exited(r);
+      if (problem) return { problem };
+      // Ghost finds that home the way hermes.rs does: the one line of `active_profile` at the top
+      // of Hermes' root home names the profile, whose home is `profiles/<name>` under it. Hermes
+      // says where its settings are; the two must agree.
+      const said = settingsPath(r).replaceAll("\\", "/");
+      const expected = join(home, "profiles", PROFILE, "config.yaml").replaceAll("\\", "/");
+      let named = null;
       try {
-        for (const entry of readdirSync(home, { withFileTypes: true })) {
-          if (!entry.isFile()) continue;
-          const file = join(home, entry.name);
-          if (statSync(file).size > 4096) continue;
-          const text = readFileSync(file, "utf8");
-          if (text.includes(PROFILE)) naming.push(`${entry.name}: ${text.trim().slice(0, 80)}`);
-        }
+        named = readFileSync(join(home, "active_profile"), "utf8").trim();
       } catch {
-        // The home could not be listed: nothing to record.
+        named = null;
       }
       return {
-        facts: [
-          `exit ${r.exit}`,
-          under ? "under the chosen profile" : `elsewhere: ${path}`,
-          `kept in: ${naming.join(" | ") || "no small file at the top of its home"}`,
-        ],
+        problem:
+          named !== PROFILE
+            ? `active_profile at the top of Hermes' home holds ${JSON.stringify(named)}, not the profile`
+            : said !== expected
+              ? `Hermes says its settings are at ${said}, not ${expected}`
+              : null,
+        facts: ["active_profile names it, and Hermes' settings are under profiles/<name>"],
       };
     },
   );

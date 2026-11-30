@@ -78,7 +78,15 @@ pub fn prepare(
     }
     let folder = std::fs::canonicalize(folder).map_err(|_| VendorError::Folder)?;
     let (key, fallback) = config_path(request.provider);
-    let config = bind_path(&variable(key).unwrap_or_else(|| folder.join(fallback)))?;
+    // Hermes' home is its own to say: its installer's folder on Windows, and the profile it is
+    // set to (hermes.rs). The command is then pinned to that home, so a plugin lands in the
+    // profile the person's chats run on.
+    let configured = if request.provider == P::Hermes {
+        crate::hermes::home(|name| variable(name).filter(|path| path.is_absolute()))
+    } else {
+        variable(key)
+    };
+    let config = bind_path(&configured.unwrap_or_else(|| folder.join(fallback)))?;
     let crate::npm_entry::Command {
         program,
         prefix,

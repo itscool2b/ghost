@@ -606,6 +606,10 @@ impl SessionManager {
                     .map(PathBuf::from)
                     .filter(|p| p.is_absolute())
             };
+            // Hermes' own home: its installer's folder on Windows, and the profile it is set to.
+            if id == "hermes" {
+                return Some((id, ghost_agents::hermes::home(variable)?));
+            }
             let path = if key.is_empty() { None } else { variable(key) }.or_else(|| {
                 variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|p| p.join(suffix))
             })?;
