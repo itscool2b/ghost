@@ -1,0 +1,274 @@
+/*
+ * What's new (WhatsNew.tsx; docs/design/visual-language.md, Desktop composition): the card a
+ * window opens on after Ghost updates. A native modal dialog that fills the window and draws one
+ * panel in its middle, the raised layer at 20px with a hairline and the dialogs' shadow, over the
+ * dialogs' scrim. The wing and a two-tone line at display size lead it, centred as New chat's
+ * are; the changes follow as a column of paragraphs between hairlines, each opening in ink and
+ * explaining itself in grey, as the website's changelog sets them; the foot holds the changelog
+ * as a ghost and Got it as the one filled answer. The changes scroll between the two.
+ */
+
+.whats-new {
+  /* New chat's beat between words, and a quicker one between the changes that follow them. */
+  --whats-new-word-step: calc(var(--g-dur-flight) / 12);
+  --whats-new-row-step: calc(var(--g-dur-land) / 6);
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--g-space-24);
+  border: 0;
+  background: transparent;
+  color: var(--g-fg-1);
+  overflow: hidden;
+}
+
+.whats-new[open] {
+  display: grid;
+  place-items: center;
+}
+
+.whats-new::backdrop {
+  background-color: var(--g-scrim);
+  animation: ui-fade-in var(--g-dur-base) var(--g-ease-out) both;
+}
+
+.whats-new[data-closing]::backdrop {
+  animation: whats-new-fade var(--g-dur-exit) var(--g-ease-out) both;
+}
+
+.whats-new-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: min(720px, 100%);
+  overflow: hidden;
+  border-radius: var(--g-radius-20);
+  background-color: var(--g-glass-pop);
+  box-shadow:
+    var(--g-shadow-pop),
+    inset 0 0 0 1px var(--g-glass-rim);
+  animation: whats-new-in var(--g-dur-land) var(--g-ease-expo) both;
+}
+
+/* Going, it sinks a little as it fades, faster than it came; a click meanwhile does nothing. */
+.whats-new[data-closing] .whats-new-panel {
+  animation: whats-new-out var(--g-dur-exit) var(--g-ease-out) both;
+  pointer-events: none;
+}
+
+.whats-new-close {
+  position: absolute;
+  top: var(--g-space-12);
+  right: var(--g-space-12);
+}
+
+/* ---------------------------------------------------------------------------- hero */
+
+.whats-new-hero {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--g-space-40) var(--g-space-40) var(--g-space-24);
+  text-align: center;
+}
+
+/* The wing in ink, still: it is alive only where it flies (setup, the tour, launch, New chat). */
+.whats-new-wing {
+  display: block;
+  margin-bottom: var(--g-space-16);
+  color: var(--g-fg-1);
+}
+
+/* One line at display size: "What's new" in ink, the version it is in grey. */
+.whats-new-title {
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-display);
+  line-height: var(--g-leading-display);
+  font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-display);
+  text-wrap: balance;
+}
+
+.whats-new-tone {
+  color: var(--g-fg-3);
+}
+
+/*
+ * Each word flips up into place a beat after the one before, once the panel has arrived: from 45%
+ * down and tipped back 40 degrees, as New chat's line and X Money's opening do.
+ */
+.whats-new-word {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
+  animation: whats-new-word var(--g-dur-flight) var(--g-ease-expo)
+    calc(var(--g-dur-panel) + var(--whats-new-word, 0) * var(--whats-new-word-step)) backwards;
+}
+
+.whats-new-summary {
+  margin: var(--g-space-8) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------- changes */
+
+.whats-new-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--g-space-40) var(--g-space-8);
+  border-top: 1px solid var(--g-line-faint);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-line-strong) transparent;
+}
+
+/* Opened by a click the region shows no ring; reached by the keyboard, the focus line inside it. */
+.whats-new-scroll:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.whats-new-scroll:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: -2px;
+}
+
+.whats-new-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each change rises into place after the line above it, one after another. */
+.whats-new-change {
+  padding: var(--g-space-16) 0;
+  border-bottom: 1px solid var(--g-line-faint);
+  animation: whats-new-row var(--g-dur-land) var(--g-ease-expo)
+    calc(
+      var(--g-dur-panel) +
+      4 *
+      var(--whats-new-word-step) +
+      var(--whats-new-row, 0) *
+      var(--whats-new-row-step)
+    )
+    backwards;
+}
+
+.whats-new-change:last-child {
+  border-bottom: 0;
+}
+
+/*
+ * A change reads as its opening statement in ink at the chat's size, then what it explains in grey
+ * a step smaller under it: a title line to scan, the rest to read.
+ */
+.whats-new-change p {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  text-wrap: pretty;
+}
+
+.whats-new-statement {
+  display: block;
+  margin-bottom: var(--g-space-4);
+  color: var(--g-fg-1);
+  font-size: var(--g-text-chat);
+  line-height: var(--g-leading-chat);
+  font-weight: var(--g-weight-medium);
+  text-wrap: balance;
+}
+
+.whats-new-more {
+  margin: 0;
+  padding: var(--g-space-4) 0 var(--g-space-16);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+/* ---------------------------------------------------------------------------- foot */
+
+.whats-new-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--g-space-12);
+  padding: var(--g-space-16) var(--g-space-24) var(--g-space-20);
+  border-top: 1px solid var(--g-line-faint);
+}
+
+.whats-new-changelog > svg {
+  color: var(--g-fg-3);
+}
+
+/* ---------------------------------------------------------------------------- motion */
+
+@keyframes whats-new-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes whats-new-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@keyframes whats-new-word {
+  from {
+    opacity: 0;
+    transform: perspective(600px) translateY(45%) rotateX(-40deg);
+  }
+}
+
+@keyframes whats-new-row {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes whats-new-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Where motion is not welcome the card is simply there, whole, and simply gone. */
+@media (prefers-reduced-motion: reduce) {
+  .whats-new::backdrop,
+  .whats-new[data-closing]::backdrop,
+  .whats-new-panel,
+  .whats-new[data-closing] .whats-new-panel,
+  .whats-new-word,
+  .whats-new-change {
+    animation: none;
+  }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"])
+  :is(.whats-new-panel, .whats-new-word, .whats-new-change) {
+  animation: none;
+}
+
+/* A pseudo-element cannot sit inside :is(), so the scrim has a rule of its own. */
+:root:is([data-motion="reduced"], [data-motion="off"]) .whats-new::backdrop {
+  animation: none;
+}

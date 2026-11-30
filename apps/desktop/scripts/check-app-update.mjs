@@ -2,9 +2,10 @@
  * The app's own update on the real chat screen, with a synthetic updater
  * (`?preview=agent-updates&app-update=<case>`, src/dev/appUpdateFixture.ts): nothing shows while
  * the app is current; a newer version shows Update at the sidebar's foot; one button downloads,
- * installs and ends on the restart; a failed signature and a wait for work each say so and pass on
- * the next press; the pill folds to its arrow in the rail; and the panel is accessible in both
- * appearances.
+ * installs and ends on the restart; a release that came out after the pill appeared, or after its
+ * package was downloaded, is the one that installs, in one press; a failed signature and a wait
+ * for work each say so and pass on the next press; the pill folds to its arrow in the rail; and
+ * the panel is accessible in both appearances.
  *
  * Usage: node scripts/check-app-update.mjs [--engines chromium,webkit]
  */
@@ -158,7 +159,26 @@ try {
         await axe(page, `${engine} ${scheme}: a failed update`);
         await start.click();
         await panel.getByText("Preview: nothing was installed.").waitFor();
-        assert.equal(await calls(page), "download,check,download,install");
+        assert.equal(await calls(page), "download,download,install");
+
+        // Two releases came out after the pill appeared: one press installs the newest, not the
+        // one the pill was offering, and the heading names it.
+        await open("newer");
+        await pill.click();
+        await panel.getByRole("heading", { name: "Ghost 0.1.1571" }).waitFor();
+        await start.click();
+        await panel.getByRole("heading", { name: "Ghost 0.1.1573" }).waitFor();
+        await panel.getByText("Preview: nothing was installed.").waitFor();
+        assert.equal(await calls(page), "download,install", "one press, straight to the newest");
+
+        // A package downloaded earlier, and a release since: Install fetches the new one first.
+        await open("ready");
+        await pill.click();
+        assert.equal((await start.textContent())?.trim(), "Install and restart");
+        await start.click();
+        await panel.getByRole("heading", { name: "Ghost 0.1.1572" }).waitFor();
+        await panel.getByText("Preview: nothing was installed.").waitFor();
+        assert.equal(await calls(page), "install", "the newer release installs in the same press");
 
         // Work still finishing: it waits and says why; pressing again installs.
         await open("busy");
@@ -187,7 +207,7 @@ try {
         await context.close();
       }
       console.log(
-        `${engine}: nothing while current, the Update pill, one-button update, a failed signature, a wait for work, the rail and accessibility in both appearances passed`,
+        `${engine}: nothing while current, the Update pill, one-button update, straight to the newest release, a failed signature, a wait for work, the rail and accessibility in both appearances passed`,
       );
     } finally {
       await browser.close();
