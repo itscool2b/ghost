@@ -105,6 +105,10 @@ downloaded adapters. `--data-dir <dir>` runs on that data folder's own profile i
 while the app runs on it. `ghost-cli help` lists every option; `RUST_LOG` shows its logs on stderr
 (default: warnings only).
 
+The Hermes watch (`.github/workflows/hermes.yml`, `docs/hermes.md`) runs the probe and every smoke
+scenario against the newest Hermes each day on GitHub's machines, on a scripted model
+(`.github/scripts/fake-model.mjs`) that answers the smoke prompts and costs nothing.
+
 ### Checks
 
 CI runs only when deliberately dispatched for an integration checkpoint or final verification. The
