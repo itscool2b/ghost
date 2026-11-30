@@ -1566,6 +1566,7 @@ export function BotDialog({
           <CopyField
             value={bot === "hermes" ? HERMES_SKILL : "https://onghost.dev/skill.md"}
             label="Ghost's skill"
+            whole={bot === "hermes"}
           />
           {hermesHere ? (
             <details className="settings-more">
