@@ -77,6 +77,54 @@ pub fn auth_command(
     }
 }
 
+/// The command that makes an agent say which MCP servers it discovers for a folder, without
+/// starting a session. Only an agent whose CLI has one, seen working, is listed: Grok Build's
+/// `grok inspect --json` (1.0.97, 1 December 2026), which names every server it would load and
+/// where each comes from: its own settings, the project's, Cursor's, Claude Code's and plugins'.
+/// Asking the agent is the only list that stays right when the agent starts reading a new place,
+/// as Grok Build did when it took in Cursor's settings (docs/harness-watch.md).
+pub fn own_servers_command(
+    installation: &AgentInstallation,
+) -> Result<MaintenanceCommand, MaintenanceError> {
+    match native(installation)? {
+        "grok" => Ok(vendor(installation, &["inspect", "--json"])),
+        _ => Err(MaintenanceError::Unsupported),
+    }
+}
+
+/// The most servers an agent's answer is read for, and the longest name kept.
+const OWN_SERVERS_MAX: usize = 512;
+const OWN_SERVER_NAME_MAX: usize = 256;
+
+/// The server names in an agent's answer to [`own_servers_command`], or `None` when the answer
+/// is not one Ghost can rely on (it failed, ran out of time, was cut short, or has no server
+/// list): the caller then reads the agent's files itself. Only names are kept: addresses, paths
+/// and headers never enter Ghost's model.
+pub fn own_servers(output: &HelperOutput) -> Option<Vec<String>> {
+    if output.timed_out || output.stdout_truncated {
+        return None;
+    }
+    if output.exit.and_then(|exit| exit.code) != Some(0) {
+        return None;
+    }
+    let value = serde_json::from_slice::<serde_json::Value>(&output.stdout).ok()?;
+    let servers = value.get("mcpServers")?.as_array()?;
+    if servers.len() > OWN_SERVERS_MAX {
+        return None;
+    }
+    let mut names = Vec::with_capacity(servers.len());
+    for server in servers {
+        // A server with no name is not one Ghost understands: the whole answer is set aside.
+        let name = server.get("name")?.as_str()?;
+        if name.is_empty() || name.len() > OWN_SERVER_NAME_MAX || name.chars().any(char::is_control)
+        {
+            return None;
+        }
+        names.push(name.to_owned());
+    }
+    Some(names)
+}
+
 /// The terminal sheet may launch this command when the user asks to sign in. It cannot run as a
 /// background status probe: login owns the vendor's browser/terminal flow and may change auth state.
 ///
@@ -382,6 +430,18 @@ pub(crate) async fn run(
     registry: &LeftoverRegistry,
     timeout: Duration,
 ) -> Result<HelperOutput, MaintenanceError> {
+    run_in(command, env, registry, timeout, None, 64 * 1024).await
+}
+
+/// [`run`] in `folder` (the home folder when `None`), keeping up to `max_stdout` bytes of output.
+pub(crate) async fn run_in(
+    command: MaintenanceCommand,
+    env: Arc<ResolvedEnv>,
+    registry: &LeftoverRegistry,
+    timeout: Duration,
+    folder: Option<PathBuf>,
+    max_stdout: usize,
+) -> Result<HelperOutput, MaintenanceError> {
     let home = env
         .vars
         .get(&EnvKey::from(if cfg!(windows) {
@@ -397,12 +457,12 @@ pub(crate) async fn run(
         HelperSpec {
             program: command.program,
             args: command.args,
-            cwd: home,
+            cwd: folder.unwrap_or(home),
             env: HelperEnv::Resolved(env),
             set: Vec::new(),
             new_session: false,
             timeout,
-            max_stdout: 64 * 1024,
+            max_stdout,
         },
     )
     .await
@@ -576,6 +636,86 @@ mod tests {
             .to_string_lossy()
             .into_owned();
         assert_eq!(npm_global_prefix(&installed), None);
+    }
+
+    #[test]
+    fn an_agents_own_server_list_keeps_names_only_and_refuses_what_it_cannot_rely_on() {
+        let output = |code: i32, text: &str| HelperOutput {
+            exit: Some(ExitInfo {
+                code: Some(code),
+                signal: None,
+                at_ms: 0,
+            }),
+            stdout: text.as_bytes().to_vec(),
+            ..Default::default()
+        };
+        // The shape Grok Build 1.0.97 printed: each server with its name, address and source.
+        let said = r#"{"grokVersion":"1.0.97","mcpServers":[
+            {"name":"docs","transport":"http","target":"https://example.test/mcp?key=private",
+             "source":{"type":"configToml","path":"/home/a/.grok/config.toml"}},
+            {"name":"ghost_browser","transport":"stdio","target":"node server.js",
+             "source":{"type":"mcpJson","path":"/work/.cursor/mcp.json"},"vendor":"cursor"}]}"#;
+        assert_eq!(
+            own_servers(&output(0, said)),
+            Some(vec!["docs".to_owned(), "ghost_browser".to_owned()])
+        );
+        // No servers is an answer too.
+        assert_eq!(
+            own_servers(&output(0, r#"{"mcpServers":[]}"#)),
+            Some(Vec::new())
+        );
+        // An older agent with no such list, a failure, and anything cut short: no answer.
+        assert_eq!(own_servers(&output(0, r#"{"grokVersion":"1.0.70"}"#)), None);
+        assert_eq!(own_servers(&output(1, said)), None);
+        assert_eq!(own_servers(&output(0, "error: unknown command")), None);
+        assert_eq!(
+            own_servers(&output(0, r#"{"mcpServers":{"docs":{}}}"#)),
+            None
+        );
+        let mut cut = output(0, said);
+        cut.stdout_truncated = true;
+        assert_eq!(own_servers(&cut), None);
+        let mut late = output(0, said);
+        late.timed_out = true;
+        assert_eq!(own_servers(&late), None);
+        // A server Ghost cannot name sets the whole answer aside: a partial list would pass for
+        // a whole one.
+        assert_eq!(
+            own_servers(&output(
+                0,
+                r#"{"mcpServers":[{"name":"docs"},{"target":"x"}]}"#
+            )),
+            None
+        );
+        assert_eq!(
+            own_servers(&output(0, r#"{"mcpServers":[{"name":"a\u0007b"}]}"#)),
+            None
+        );
+        assert_eq!(
+            own_servers(&output(0, r#"{"mcpServers":[{"name":""}]}"#)),
+            None
+        );
+    }
+
+    #[test]
+    fn only_an_agent_seen_to_answer_is_asked_for_its_servers() {
+        let installation = |provider: &str, host: AgentHost| AgentInstallation {
+            provider: provider.into(),
+            host,
+            ..installation(InstallChannel::Npm {
+                package: "synthetic".into(),
+            })
+        };
+        let grok = own_servers_command(&installation("grok", AgentHost::Native)).unwrap();
+        assert_eq!(grok.args, ["inspect", "--json"]);
+        for provider in [
+            "claude", "codex", "cursor", "pi", "opencode", "hermes", "omp",
+        ] {
+            assert!(
+                own_servers_command(&installation(provider, AgentHost::Native)).is_err(),
+                "{provider}"
+            );
+        }
     }
 
     #[test]

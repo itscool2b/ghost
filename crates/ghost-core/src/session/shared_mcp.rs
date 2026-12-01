@@ -161,6 +161,7 @@ pub(super) async fn prepare_launch(
     env: &ghost_process::ResolvedEnv,
     spec: &ghost_agents::AgentSpec,
     host: &ghost_protocol::agents::AgentHost,
+    detector: &ghost_agents::Detector,
 ) -> Result<(Vec<ResolvedMcpServer>, bool, Option<String>), String> {
     let roots = super::config_library::roots(
         &env.vars,
@@ -176,13 +177,31 @@ pub(super) async fn prepare_launch(
     );
     let variables = env.vars.clone();
     let folder = context.chat.folder.clone();
-    let own = tokio::task::spawn_blocking(move || {
-        own_servers(&provider, compatible, roots.sources, &folder, &variables)
-    })
-    .await
-    // An inventory that could not be made at all read nothing of either half, so it is treated
-    // as the stricter of the two.
-    .unwrap_or_default();
+    // An agent that can say which servers it discovers is asked, and its answer is the whole
+    // list: its own settings, the project's, and whatever else it has come to read (Grok Build
+    // reads Cursor's and Claude Code's too). Reading its files is for an agent that cannot say,
+    // and for an answer that could not be relied on.
+    let asked = if *host == ghost_protocol::agents::AgentHost::Native {
+        detector
+            .own_mcp_servers(spec.id, &folder, std::sync::Arc::new(env.clone()))
+            .await
+    } else {
+        None
+    };
+    let own = match asked {
+        Some(names) => OwnServers {
+            names,
+            user: true,
+            project: true,
+        },
+        None => tokio::task::spawn_blocking(move || {
+            own_servers(&provider, compatible, roots.sources, &folder, &variables)
+        })
+        .await
+        // An inventory that could not be made at all read nothing of either half, so it is
+        // treated as the stricter of the two.
+        .unwrap_or_default(),
+    };
     let project_unread = compatible && !own.project;
     let user_partial = compatible && !own.user;
     // Ghost's own tools (project memory, the browser, the device) carry reserved names, so they join every

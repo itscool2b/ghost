@@ -57,6 +57,13 @@ loads depends on whose settings they are:
 | The person's own settings for the agent, in their home (`~/.claude`, `~/.codex`, `~/.grok`, ...) | Load, checked against the names that were read | Load | The check was partial, and the agent decides between two servers of one name |
 | The settings the project carries (its folder's `.mcp.json` and the like, `.cursor`, a `.grok` in it or above it) | Left out | Left out | Why, and that it runs with the agent's own servers |
 
+**An agent that can say what it loads is asked.** Grok Build prints every MCP server it discovers
+for a folder (`grok inspect --json`, about a tenth of a second): its own, the project's, and since
+late November 2026 Cursor's and Claude Code's as well, which Ghost's reading of `~/.grok` never
+saw. For a Grok chat Ghost takes that list as the whole one (names only), and reads files only
+when Grok gives no answer it can rely on (`maintenance::own_servers`). No other agent has such a
+command yet; the table above is for them.
+
 The two are not treated alike because they are not trusted alike. The home's settings are the
 person's own. A project's come with the repository, which may be someone else's: a file there
 that Ghost cannot read but the agent can is something its author can arrange, and a server in it

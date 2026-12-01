@@ -7969,7 +7969,7 @@ async fn prepare(
     let account = start_account(accounts, &spec, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
     let (mcp_servers, memory_mcp_available, mcp_notice) =
-        super::shared_mcp::prepare_launch(&context, &env, &spec, &agent_host)
+        super::shared_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector)
             .await
             .map_err(|message| StartFailure {
                 kind: ErrorKind::AgentUnavailable,
