@@ -8,6 +8,7 @@ import type {
   EditablePrompt,
   SessionStatus,
 } from "../../bindings";
+import { splitMemoryContext, withoutMemory } from "../../lib/chat/memoryContext";
 import { hasProcess } from "../../lib/chat/transcript";
 import type { ConversationTransport } from "../../lib/conversation";
 import { errorMessage } from "../../lib/errors";
@@ -239,7 +240,8 @@ export function ConversationDialog({
               <li key={turn.turn_id}>
                 <div>
                   <AgentMark agent={turn.agent_id} size={16} />
-                  <span>{turn.prompt_preview || "Agent activity"}</span>
+                  {/* A preview from before December 2026 could begin with attached memory. */}
+                  <span>{withoutMemory(turn.prompt_preview).trim() || "Agent activity"}</span>
                   <small>{turn.status}</small>
                 </div>
                 <div className="conversation-turn-actions">
@@ -326,7 +328,13 @@ export function ConversationDialog({
             {preview.prompt !== null ? (
               <>
                 <h3>Prompt to send</h3>
-                <pre>{preview.prompt}</pre>
+                {/* The person's words. Memory Ghost attached goes again by itself, as one line. */}
+                <pre>{splitMemoryContext(preview.prompt).text}</pre>
+                {splitMemoryContext(preview.prompt).memory ? (
+                  <p className="conversation-memory">
+                    The project memory this message carried goes with it again.
+                  </p>
+                ) : null}
               </>
             ) : (
               <p>Your next message will include this handoff. Confirming does not send a prompt.</p>

@@ -245,32 +245,140 @@
   transform: rotate(90deg);
 }
 
+/* How much there was, beside the name: "7 notes". */
+/* The same grey as the name: a fainter one falls under 4.5:1 on the dark card. */
+.chat-user-memory-count {
+  color: inherit;
+}
+
+.chat-user-memory-count::before {
+  content: "·";
+  margin-right: var(--g-space-6);
+}
+
+/*
+ * Opened: one flat card. What it is in grey, the brief as the text it is, then the notes as rows
+ * under a hairline, each a name, what it is for, and how old. A long memory scrolls in the card.
+ */
 .chat-user-memory-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-12);
   align-self: stretch;
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-line);
+  max-height: 360px;
+  padding: var(--g-space-12) var(--g-space-16);
+  overflow: auto;
+  border-radius: var(--g-radius-14);
+  background-color: var(--ui-card-flat);
   color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  user-select: text;
+}
+
+.chat-user-memory-body:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+}
+
+.chat-user-memory-note,
+.chat-user-memory-changed {
+  margin: 0;
+}
+
+.chat-user-memory-note {
+  color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
 
-.chat-user-memory-note {
-  margin: 0;
-  padding: var(--g-space-8) var(--g-space-12);
-  color: var(--g-fg-3);
+.chat-user-memory-changed {
+  color: var(--g-fg-1);
 }
 
-.chat-user-memory-text {
-  max-height: 320px;
-  margin: 0;
-  padding: var(--g-space-12);
-  overflow: auto;
-  border-top: 1px solid var(--g-line);
-  font-family: inherit;
-  white-space: pre-wrap;
+ul.chat-user-memory-changed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.chat-user-memory-brief {
+  color: var(--g-fg-1);
   overflow-wrap: anywhere;
-  user-select: text;
+}
+
+/* The brief starts on the card's edge, and its own headings stay at the text's size. */
+.chat-app .chat-user-memory-brief > .answer {
+  padding-left: 0;
+}
+
+.chat-app .chat-user-memory-brief .answer :is(p, li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.chat-app .chat-user-memory-brief .answer :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--g-space-12);
+  margin-bottom: 0;
+  color: var(--g-fg-1);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--g-weight-medium);
+}
+
+.chat-app .chat-user-memory-brief .answer .md-block:first-child > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+
+.chat-user-memory-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  padding-top: var(--g-space-12);
+  border-top: 1px solid var(--g-line);
+}
+
+.chat-user-memory-notes > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-user-memory-notes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--g-space-2) var(--g-space-12);
+  align-items: baseline;
+}
+
+.chat-user-memory-name {
+  min-width: 0;
+  color: var(--g-fg-1);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
+}
+
+.chat-user-memory-age {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  white-space: nowrap;
+}
+
+.chat-user-memory-about {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
 }
 
 .chat-steering-status {
