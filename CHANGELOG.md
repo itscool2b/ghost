@@ -12,7 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-01
 
-- Installing an agent from Ghost works on Windows. Install in setup and on the Agents page stopped at once with an error on every Windows computer, before anything was downloaded. That is fixed. Ghost also finds Claude Code, Codex and Grok Build after installing them this way, where they used to stay "Not installed". When the installer ends, Ghost now tells you whether the agent is ready, and lets you try again if it is not. An agent Ghost cannot install has a Guide button, and one that cannot run has See why. ([#252](https://github.com/itscool2b/ghost/pull/252))
+- Installing an agent from Ghost works on Windows. Install in setup and on the Agents page stopped at once with an error on every Windows computer, before anything was downloaded. That is fixed. Ghost also finds Claude Code, Codex and Grok Build after installing them this way, where they used to stay "Not installed". When the installer ends, Ghost now tells you whether the agent is ready, and lets you try again if it is not. An agent Ghost cannot install has a Guide button, and one that cannot run has See why. ([#253](https://github.com/itscool2b/ghost/pull/253))
 
 ## 2026-11-30
 
