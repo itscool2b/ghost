@@ -76,7 +76,7 @@ struct Request {
 }
 
 /// What an agent reads when the person turned Mobile off.
-pub(crate) const TURNED_OFF: &str = "Mobile is turned off in Ghost (Settings > Plugins & MCP > Universal plugins > Mobile). Ask the person to turn it on, or work without a device.";
+pub(crate) const TURNED_OFF: &str = "Mobile is turned off in Ghost (Settings > Mobile). Ask the person to turn it on, or work without a device.";
 
 impl MobileGrant {
     /// Listens for the session's helper. `enabled` is the Mobile plugin's switch.

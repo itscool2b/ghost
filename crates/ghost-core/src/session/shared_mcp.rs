@@ -4,9 +4,14 @@ use ghost_protocol::mcp::*;
 /// The shared MCP servers a launch takes, whether Aura's memory tools can join them, and a notice
 /// when shared servers were left out. Shared MCP applies to compatible agents: one whose own MCP
 /// configuration Ghost cannot read (Antigravity, oh-my-pi), a restricted fallback connection
-/// and an agent on another host start without shared servers, and their chat says so. A
-/// compatible agent whose configuration cannot be read still requires review, since its own
-/// servers might clash with shared ones.
+/// and an agent on another host start without shared servers, and their chat says so.
+///
+/// Reading an agent's own configuration here is a courtesy check for name clashes, and it fails
+/// soft (owner, 1 December 2026: "it assumes the architecture of these agents dont change.
+/// plugins break, mcps break"). A vendor that moves or reshapes its files must not cost a chat
+/// its tools: when the configuration cannot be read whole, the shared servers and Ghost's own
+/// tools still load, checked against the names that could be read, and the chat says the check
+/// was partial. Until then such a launch lost Ghost's own tools, or was refused outright.
 pub(super) async fn prepare_launch(
     context: &super::workspace_folders::LaunchFolders,
     env: &ghost_process::ResolvedEnv,
@@ -117,30 +122,33 @@ pub(super) async fn prepare_launch(
         Ok::<_, String>((names, checked))
     })
     .await
-    .map_err(|_| "Native MCP inventory could not be inspected.".to_owned())??;
+    // An inventory that could not be made at all reads as one that found nothing and checked
+    // nothing: the launch goes on, and says the check was partial.
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_default();
     // Ghost's own tools (project memory, the browser, the device) carry reserved names, so they join every
     // agent that takes MCP servers, also one whose own configuration Ghost cannot read: an
     // agent added later gets them with no step (owner, 10 November 2026: "if they add a new agent
-    // ... those skills should transfer over"). A listed agent whose configuration could not be
-    // read whole still waits for review, and a server of the same name keeps them out.
+    // ... those skills should transfer over"). A server of the same name that Ghost did read
+    // keeps them out; a configuration Ghost could not read does not.
     //
-    // The tradeoff, for an agent whose configuration cannot be read at all: a server of a reserved
+    // The tradeoff, for an agent whose configuration cannot be read, whole or at all: a server of a reserved
     // name in that agent's own configuration is not seen here, and could shadow Ghost's tool in
     // the agent's list. It gains nothing Ghost holds: the browser and project memory answer
     // only Ghost's own helper, which carries a token made for this session and passed in its
     // environment, never written to any configuration. A shadowing server can do what any server
     // in the agent's configuration already can, and no more.
-    let memory_available = (checked || !compatible)
-        && !names.iter().any(|name| {
-            matches!(
-                name.replace('-', "_").as_str(),
-                "ghost_project_memory"
-                    | "ghost_browser"
-                    | "ghost_mobile"
-                    | "ghost_game"
-                    | "ghost_project"
-            )
-        });
+    let memory_available = !names.iter().any(|name| {
+        matches!(
+            name.replace('-', "_").as_str(),
+            "ghost_project_memory"
+                | "ghost_browser"
+                | "ghost_mobile"
+                | "ghost_game"
+                | "ghost_project"
+        )
+    });
     match context
         .store
         .shared_mcp(crate::mcp::Command::ResolveChat {
@@ -172,10 +180,15 @@ pub(super) async fn prepare_launch(
             if let Some(reason) = left_out_because(native, headless, compatible) {
                 return Ok((Vec::new(), memory_available, left_out(reason)));
             }
-            if !checked {
-                return Err("Native MCP configuration could not be fully inspected. Review its diagnostics before loading shared definitions; no native configuration was overwritten.".into());
-            }
-            Ok((servers, memory_available, None))
+            // The shared servers load either way. Rust already left out any whose name clashed
+            // with a server it read (`native_names`); what it could not read it could not check.
+            let partial = (!checked).then(|| {
+                format!(
+                    "Ghost could not read all of {}'s own MCP settings, so it could not check the shared servers against them. If one of them has the same name as one of {}'s own, {} decides which it uses. Nothing in its settings was changed.",
+                    spec.name, spec.name, spec.name
+                )
+            });
+            Ok((servers, memory_available, partial))
         }
         _ => Err("Unexpected shared MCP resolution response.".into()),
     }

@@ -3,7 +3,7 @@ name: ghost-game
 description: Run, see and play the game you are building in Ghost's Game pane beside the chat: check a Godot project's scripts, start it, play it in frozen fixed-step time with filmstrips of what happened, read its live scene and its errors, with Ghost's session-scoped game tools.
 ---
 
-Ghost runs a chat's game beside the chat, and the Game plugin (Settings > Plugins & MCP > Universal plugins) gives the session's agent the `ghost_game` MCP tools in chats whose folder holds a game. The person watches the game in the pane, can play it themselves, and sees what you do in it.
+Ghost runs a chat's game beside the chat, and the Game plugin (Settings > Game) gives the session's agent the `ghost_game` MCP tools in chats whose folder holds a game. The person watches the game in the pane, can play it themselves, and sees what you do in it.
 
 Use it without being asked: whenever you make or change a game, run it and play it before you report. The person does not need to open the pane first: `game_run` opens it.
 

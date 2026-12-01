@@ -228,6 +228,21 @@ impl TerminalTicket {
         .map_err(|_| TerminalError::Start("Setup startup ended unexpectedly.".into()))?
     }
 
+    /// An agent's own interactive program, opened from Customize to change its settings. A person
+    /// works in it, so it has no ten-minute setup deadline: `limit` only ends one left open.
+    pub async fn start_native(
+        self,
+        spawner: Arc<Spawner>,
+        spec: SpawnSpec,
+        size: PtySize,
+        guard: Box<dyn Send + Sync>,
+        limit: Duration,
+    ) -> Result<String, TerminalError> {
+        tokio::spawn(self.start_guarded_owned(spawner, spec, size, guard, Some(limit), None))
+            .await
+            .map_err(|_| TerminalError::Start("The program's startup ended unexpectedly.".into()))?
+    }
+
     /// Reports setup completion from the process owner after confirmed cleanup. Dropping this
     /// sender on any launch error leaves the persisted attempt failed, never successful.
     pub async fn start_setup(

@@ -35,6 +35,9 @@ pub struct VendorPlan {
     pub set_env: Vec<(OsString, OsString)>,
 }
 
+/// How long an agent's own program stays open from Customize (`VendorKind::Native`).
+pub const NATIVE_SECONDS: u32 = 2 * 60 * 60;
+
 pub fn prepare(
     installation: &AgentInstallation,
     env: &EnvMap,
@@ -135,7 +138,11 @@ pub fn prepare(
         "Terminal output is not logged or synchronized. Ghost does not inspect vendor credentials. Refresh the Library after completion to verify the result.".into(),
     ];
     if request.kind == K::Native {
-        notices=vec![format!("Opens this agent's native interactive CLI. Use its {} customization screen or command. No slash command is typed automatically.",request.target),"Native changes belong to this agent and device. They do not become Ghost shared MCP definitions. The terminal is not logged or synchronized.".into(),"Closing the terminal stops this owned process. Existing native homes and configuration locations are preserved.".into()];
+        // Customize opens the agent's own program for its own settings: said in plain words.
+        notices = vec![
+            "Opens this agent's own program, signed in as you. What you change there is the agent's own setting on this computer, for every chat it runs.".into(),
+            "Ghost types nothing for you and keeps nothing you type. Closing this window stops the program.".into(),
+        ];
     }
     if request.kind == K::Marketplace && request.action == A::Remove {
         notices.push("Removing this marketplace can uninstall its plugins and delete their vendor-managed data, options and secrets. This cannot be undone by Library copy history.".into());
@@ -154,7 +161,13 @@ pub fn prepare(
         working_directory: folder_text,
         config_directory: config_text,
         revision: format!("{:x}", hash.finalize()),
-        timeout_seconds: 600,
+        // A command has ten minutes. The agent's own program, opened to change its settings, is
+        // somewhere a person works: two hours, which only ends one that was forgotten.
+        timeout_seconds: if request.kind == K::Native {
+            NATIVE_SECONDS
+        } else {
+            600
+        },
         notices,
     };
     // Pin both home spellings and the provider override so vendor cwd-dependent defaults cannot

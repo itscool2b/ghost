@@ -14,7 +14,15 @@ import { openXterm } from "./xterm";
 import "@xterm/xterm/css/xterm.css";
 import "./TerminalSheet.css";
 
-export type SheetPurpose = "sign-in" | "installation" | "setup" | "project" | "token" | "update";
+export type SheetPurpose =
+  | "sign-in"
+  | "installation"
+  | "setup"
+  | "project"
+  | "token"
+  | "update"
+  // An agent's own program, opened from Customize to change its settings (AgentCustomize.tsx).
+  | "customize";
 
 type SheetState = TerminalState | { state: "idle" };
 
@@ -33,6 +41,7 @@ const TITLE: Record<SheetPurpose, (agent: string) => string> = {
   setup: (agent) => `Set up ${agent}`,
   project: (agent) => `${agent} terminal`,
   update: (agent) => `Update ${agent}`,
+  customize: (agent) => agent,
 };
 
 const ABOUT: Record<SheetPurpose, string> = {
@@ -43,6 +52,7 @@ const ABOUT: Record<SheetPurpose, string> = {
   setup: "Runs the reviewed command. Closing stops it.",
   project: "Opens a shell in the reviewed project folder. Closing stops it.",
   update: "Runs the agent's own update command, the one Update runs. Closing stops it.",
+  customize: "This is the agent's own program, signed in as you. Closing stops it.",
 };
 
 const START: Record<SheetPurpose, string> = {
@@ -52,6 +62,7 @@ const START: Record<SheetPurpose, string> = {
   setup: "Start setup",
   project: "Start project terminal",
   update: "Start update",
+  customize: "Open",
 };
 
 const IDLE: Record<SheetPurpose, string> = {
@@ -61,6 +72,7 @@ const IDLE: Record<SheetPurpose, string> = {
   setup: "Review the command before starting.",
   project: "Review the folder and shell before starting.",
   update: "Ready to run the update.",
+  customize: "Ready to open.",
 };
 
 const STARTING: Record<SheetPurpose, string> = {
@@ -70,6 +82,7 @@ const STARTING: Record<SheetPurpose, string> = {
   setup: "Checking the reviewed setup…",
   project: "Checking the reviewed project folder…",
   update: "Starting the agent's update…",
+  customize: "Opening…",
 };
 
 const FINISHED: Record<SheetPurpose, string> = {
@@ -79,6 +92,7 @@ const FINISHED: Record<SheetPurpose, string> = {
   setup: "The setup command finished.",
   project: "The project shell finished.",
   update: "The update finished. Ghost checks the new version when you close this.",
+  customize: "Closed. New chats use what you changed.",
 };
 
 /** What the command is, where a sentence names the thing that ended. */
@@ -89,6 +103,7 @@ const NAMED: Record<SheetPurpose, string> = {
   setup: "setup command",
   project: "project shell",
   update: "update",
+  customize: "program",
 };
 
 /** Where the command stands, as the one line above the terminal. */
@@ -106,6 +121,7 @@ function statusText(purpose: SheetPurpose, state: SheetState, watching: boolean)
           ? "Finish signing in in your browser. Ghost notices by itself when you are done."
           : "Finish signing in in your browser, then follow what it says below.";
       if (purpose === "update") return "The update is running. Answer any prompt it asks below.";
+      if (purpose === "customize") return "Type a command below. Closing this window stops it.";
       return purpose === "setup"
         ? "The setup command is running."
         : purpose === "project"
@@ -500,7 +516,7 @@ export function TerminalSheet({
         ) : state.state !== "idle" ? (
           // Under way: nothing is left to start, and the one thing to do here is stop it.
           <button type="button" className="g-button" onClick={close}>
-            Cancel
+            {purpose === "customize" ? "Close" : "Cancel"}
           </button>
         ) : (
           <button

@@ -6,10 +6,11 @@ use crate::{
     state::{AppState, ProfileGeneration},
 };
 use ghost_core::{session::PreparedVendor, terminal::TerminalError};
-use ghost_protocol::config_vendor::{VendorRequest, VendorReview};
+use ghost_protocol::config_vendor::{VendorKind, VendorRequest, VendorReview};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 use tauri::{State, Webview};
 
@@ -176,6 +177,8 @@ pub async fn config_vendor_start(
     if !pending.page.is_current() || !pending.generation.is_current() || state.quit.is_quitting() {
         return Err(stale());
     }
+    let native = pending.prepared.review().request.kind == VendorKind::Native;
+    let limit = Duration::from_secs(u64::from(pending.prepared.review().timeout_seconds));
     let launch = profile.start_config_vendor(pending.prepared).await?;
     if !pending.page.is_current() || state.quit.is_quitting() {
         return Err(TerminalError::Closed.into());
@@ -185,6 +188,21 @@ pub async fn config_vendor_start(
         chats.registry.clone(),
         tauri::async_runtime::handle().inner().clone(),
     );
+    if native {
+        // The agent's own program stays open while the person works in it. The Library's lock is
+        // held only to start it: kept for its whole life, it made the Instructions page, which
+        // waits on the same lock, hang for as long as the program was open.
+        drop(mutation);
+        return Ok(ticket
+            .start_native(
+                spawner,
+                launch.spec,
+                size,
+                Box::new((profile, launch.guard)),
+                limit,
+            )
+            .await?);
+    }
     Ok(ticket
         .start_guarded(
             spawner,

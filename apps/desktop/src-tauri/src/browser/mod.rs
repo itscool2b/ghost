@@ -337,7 +337,7 @@ pub enum BrowserEvent {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BrowserError {
     #[error(
-        "Browser use is turned off. Turn it on in Settings > Plugins & MCP > Universal plugins."
+        "Browser use is turned off. Turn it on in Settings > Browser."
     )]
     Disabled,
     #[error("{0}")]
