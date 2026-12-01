@@ -43,15 +43,30 @@ sections below describe them as they were.
 Not built yet: opening the agent in a project's folder, for settings a project keeps; and
 reading the tip from the commands an agent advertises when it starts, in place of a table.
 
-### A launch does not depend on reading the agent's files
+### A chat still starts when the agent's files cannot be read
 
-Ghost still reads an agent's own MCP servers when a chat starts, to keep a shared server from
-clashing with one of the same name. That check now fails soft
-(`ghost-core/src/session/shared_mcp.rs`): when the agent's settings cannot be read, or not whole,
-the shared servers and Ghost's own tools (the browser, the phone, project memory, the game) still
-load, and the chat says the check was partial. Until 1 December 2026 such a chat lost Ghost's own
-tools, and one with shared servers was refused outright, which is how a vendor moving a file
-became "MCPs break".
+Ghost reads an agent's own MCP servers when a chat starts, to keep a shared server, and Ghost's
+own tools (the browser, the phone, project memory, the game), from meeting one of the same name
+(`ghost-core/src/session/shared_mcp.rs`). Until 1 December 2026 a chat whose agent's settings
+could not be read whole lost Ghost's own tools, and one with shared servers was refused outright,
+which is how a vendor reshaping a file became "MCPs break". Now no chat is refused, and what
+loads depends on whose settings they are:
+
+| What could not be read whole | Shared servers | Ghost's own tools | The chat says |
+|---|---|---|---|
+| The person's own settings for the agent, in their home (`~/.claude`, `~/.codex`, `~/.grok`, ...) | Load, checked against the names that were read | Load | The check was partial, and the agent decides between two servers of one name |
+| The settings the project carries (its folder's `.mcp.json` and the like, `.cursor`, a `.grok` in it or above it) | Left out | Left out | Why, and that it runs with the agent's own servers |
+
+The two are not treated alike because they are not trusted alike. The home's settings are the
+person's own. A project's come with the repository, which may be someone else's: a file there
+that Ghost cannot read but the agent can is something its author can arrange, and a server in it
+named `ghost_browser` would then stand in for Ghost's browser tools without Ghost having seen it.
+So that half fails closed: nothing of Ghost's loads beside settings it could not check.
+
+The tradeoff on the soft half: a server with one of Ghost's reserved names in the person's own
+unreadable settings is not seen, and could take the place of Ghost's tool in the agent's list.
+It gains nothing Ghost holds, since Ghost's tools answer only Ghost's own helper and its
+one-session token, which is never written to any settings file.
 
 ## How the page was before
 
