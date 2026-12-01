@@ -66,8 +66,8 @@ export default function Plus() {
         <section className="prose prose-section" aria-labelledby="plus-get">
           <h2 id="plus-get">Getting it</h2>
           <p>
-            Ghost Plus is bought from the app. Open Settings, then Account, sign in with your email
-            address and choose Upgrade. Payment is on Stripe's page in your browser, and Ghost
+            Ghost Plus is bought from the app. Open Settings, then Remote access, sign in with your
+            email address and choose Upgrade. Payment is on Stripe's page in your browser, and Ghost
             notices by itself when it is done.
           </p>
           <p>

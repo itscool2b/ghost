@@ -7,7 +7,7 @@ account, and somebody has to say what an account's limit is.
 
 This page is the site's half: accounts and the subscription, in the site's Worker
 (`apps/web-worker`). The relay's half (how connections are counted and paused) is "Plans" in
-[remote-sessions.md](remote-sessions.md). The app's half (signing in, Settings > Account) is not
+[remote-sessions.md](remote-sessions.md). The app's half (signing in, in Settings > Remote access) is not
 built yet.
 
 ## The pieces

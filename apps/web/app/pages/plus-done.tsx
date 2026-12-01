@@ -22,7 +22,7 @@ export default function PlusDone() {
           <h2 id="done-next">What happens now</h2>
           <ul>
             <li>
-              <strong>In Ghost.</strong> Settings, then Account, shows Ghost Plus and your new
+              <strong>In Ghost.</strong> Settings, then Remote access, shows Ghost Plus and your new
               limit. Connections that were paused work again.
             </li>
             <li>
