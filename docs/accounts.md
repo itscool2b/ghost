@@ -40,7 +40,9 @@ charge, emailed by Stripe and listed in the portal.
 - **Only the site says what an account's limit is**, in an entitlement signed with its Ed25519
   key for one account and one computer. The relay holds the public key only. An entitlement
   carries a version that rises whenever the plan it says is not the one said last, whether
-  Stripe said something new or time alone changed it, so an older entitlement loses.
+  Stripe said something new or time alone changed it, so an older entitlement loses. The rise is a
+  compare-and-swap against the state the plan was worked out from, so a plan from a state that
+  a webhook has just replaced is never signed under the newer version.
 - **Only Stripe changes a plan.** The webhook is believed only when signed with the endpoint's
   secret, no older than five minutes. Even then the event is a nudge: the site reads the
   customer's subscriptions from Stripe and keeps that, so events that are late, repeated, out of

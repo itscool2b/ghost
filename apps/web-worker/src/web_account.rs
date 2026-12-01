@@ -580,20 +580,51 @@ impl Accounts<'_> {
         {
             row = fresh;
         }
-        let (plan, limit) = account::plan(&row.billing(), self.now);
         // The version rises whenever the plan that is signed is not the one signed last: when
         // Stripe said something new, and also when time alone changed it (a week of grace after
         // a failed payment running out). An entitlement from before then is older, and loses.
-        let version = if row.plan == plan {
-            row.ver as i64
-        } else {
-            self.db
-                .prepare("UPDATE accounts SET plan = ?2, ver = ver + 1 WHERE id = ?1 RETURNING ver")
-                .bind(&[text(&row.id), text(plan)])?
+        //
+        // The rise is a compare-and-swap against the very state the plan was worked out from. A
+        // webhook that lands between the read and the write makes the write find nothing, and
+        // the plan is worked out again from what is kept now: a plan from a state that is gone
+        // can never be signed under a newer version than the state that replaced it.
+        let mut settled = None;
+        for _ in 0..3 {
+            let state = row.billing();
+            let (plan, limit) = account::plan(&state, self.now);
+            if row.plan == plan {
+                settled = Some((plan, limit, row.ver as i64));
+                break;
+            }
+            let raised = self
+                .db
+                .prepare(
+                    "UPDATE accounts SET plan = ?2, ver = ver + 1 \
+                     WHERE id = ?1 AND plan = ?3 AND ver = ?4 AND status = ?5 \
+                     AND past_due_since IS ?6 RETURNING ver",
+                )
+                .bind(&[
+                    text(&row.id),
+                    text(plan),
+                    text(&row.plan),
+                    int(row.ver as i64),
+                    text(&state.status),
+                    opt_int(state.past_due_since),
+                ])?
                 .first::<Value>(None)
                 .await?
-                .and_then(|kept| kept.get("ver").and_then(Value::as_i64))
-                .unwrap_or(row.ver as i64 + 1)
+                .and_then(|kept| kept.get("ver").and_then(Value::as_i64));
+            if let Some(version) = raised {
+                settled = Some((plan, limit, version));
+                break;
+            }
+            let Some(fresh) = self.by("id", &row.id).await? else {
+                return self.refuse(401, "Sign in first.");
+            };
+            row = fresh;
+        }
+        let Some((plan, limit, version)) = settled else {
+            return self.refuse(503, "The account changed while this was asked. Try again.");
         };
         let input = account::entitlement_input(&Claims {
             env: &env,
