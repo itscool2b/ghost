@@ -64,6 +64,8 @@ export interface UserItem {
   readonly text: string;
   /** Project memory Ghost attached to this message as reference context, when it attached any. */
   readonly memory?: MemoryContext;
+  /** The revision an earlier message of this chat already showed: nothing new to say here. */
+  readonly memoryRepeat?: boolean;
   /** The handoff this message carried to a new agent, before the person's words. */
   readonly handoff?: string;
   /** With `memory` or `handoff`: the whole saved message, which later pieces are appended to. */
@@ -404,15 +406,20 @@ class Draft {
         const previous = this.#get(key);
         const sent =
           (previous?.kind === "user" ? (previous.sent ?? previous.text) : "") + event.text;
-        const { text: words, memory } = splitMemoryContext(sent);
         // A message sent after a change of agent starts with the handoff the agent received.
-        const split = splitHandoff(words);
-        const text = split ? split.text : words;
+        // The handoff comes off first: one made before December 2026 quotes the memory attached
+        // to earlier prompts, and the memory attached to this message is the block after it.
+        const split = splitHandoff(sent);
+        const { text, memory } = splitMemoryContext(split ? split.text : sent);
+        // The same revision is attached again each time the agent's process starts. Once in a
+        // chat is worth a line; again is not, until the memory changes.
+        const repeat = memory !== null && this.#memoryBefore(key) === memory.revision;
         this.#place(key, seq, {
           kind: "user",
           key,
           text,
           ...(memory ? { memory } : {}),
+          ...(repeat ? { memoryRepeat: true } : {}),
           ...(split ? { handoff: split.handoff } : {}),
           // Without attached memory or a handoff the message is its own whole text.
           ...(memory || split ? { sent } : {}),
@@ -595,6 +602,26 @@ class Draft {
 
   #get(key: string): Item | undefined {
     return (this.#items ?? this.#baseItems).get(key);
+  }
+
+  /** The memory revision the nearest earlier message carried, among the messages loaded. */
+  #memoryBefore(key: string): string | null {
+    // A message already placed is judged against what came before it, not after.
+    let passed = !(this.#items ?? this.#baseItems).has(key);
+    for (let at = this.#segments.length - 1; at >= 0; at -= 1) {
+      const keys = this.#segments[at]?.itemKeys ?? [];
+      for (let index = keys.length - 1; index >= 0; index -= 1) {
+        const other = keys[index];
+        if (other === key) {
+          passed = true;
+          continue;
+        }
+        if (!passed || other === undefined) continue;
+        const item = this.#get(other);
+        if (item?.kind === "user" && item.memory) return item.memory.revision;
+      }
+    }
+    return null;
   }
 
   /** Sets an item; a new one joins the segment events land in now. */

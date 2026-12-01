@@ -61,26 +61,58 @@ try {
       );
       const calls = () => page.evaluate(() => window.workspaceRemovalFixture.calls());
       await page.goto(`${origin}/scripts/fixtures/workspace-removal.html?case=cancel`);
-      await page.getByRole("button", { name: "Remove from workspace", exact: true }).waitFor();
+      // The question is the title, what happens is said in lines, and Cancel sits beside the
+      // answer.
+      const dialog = page.getByRole("dialog", { name: "Remove Saved project?" });
+      await dialog.waitFor();
+      await dialog.getByRole("button", { name: "Remove project", exact: true }).waitFor();
       assert.deepEqual(await calls(), ["review:remove"]);
+      assert.deepEqual(await dialog.locator(".workspace-removal-facts > li").allTextContents(), [
+        "Saved project has 2 saved chats.",
+        "Files on disk are unchanged.",
+        "Saved chats will be hidden until this item is restored.",
+      ]);
+      assert.deepEqual(await dialog.locator("footer > button").allTextContents(), [
+        "Cancel",
+        "Remove project",
+      ]);
       await settled(page);
       assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
       await page.screenshot({ path: resolve(out, `${engine}-review.png`) });
-      await page.getByRole("button", { name: "Close", exact: true }).last().click();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.getByText("Dialog closed.", { exact: true }).waitFor();
       assert.deepEqual(await calls(), ["review:remove"]);
       await page.goto(`${origin}/scripts/fixtures/workspace-removal.html?case=stale`);
-      await page.getByRole("button", { name: "Remove from workspace", exact: true }).click();
+      await page.getByRole("button", { name: "Remove project", exact: true }).click();
       await page.getByRole("alert").waitFor();
       assert.equal(
-        await page.getByRole("button", { name: "Remove from workspace", exact: true }).count(),
+        await page.getByRole("alert").textContent(),
+        "The project or its chats changed. Review removal again.",
+      );
+      await page
+        .getByText("Nothing was changed. Close this and try again.", { exact: true })
+        .waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: "Remove project", exact: true }).count(),
         0,
       );
       assert.deepEqual(await calls(), ["review:remove", "apply"]);
       await page.goto(`${origin}/scripts/fixtures/workspace-removal.html?case=restore`);
-      const restore = page.getByRole("button", { name: "Review restore", exact: true });
-      await restore.first().waitFor();
+      // Each removed item is a row that says what it is and how many chats it holds; one that
+      // cannot come back yet says why and its button waits.
+      const rows = page.locator(".workspace-removal-list > li");
+      await rows.first().waitFor();
+      assert.deepEqual(await rows.locator("small").allTextContents(), [
+        "Project · 2 saved chats",
+        "Folder in Saved project · 1 saved chat",
+        "Restore this folder's project first.",
+      ]);
+      const restore = page.getByRole("button", { name: /^Restore /u });
       assert.equal(await restore.nth(1).isDisabled(), true);
+      await settled(page);
+      assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
       await restore.first().click();
+      await page.getByRole("dialog", { name: "Restore Saved project?" }).waitFor();
       assert.deepEqual(await calls(), ["list", "review:restore"]);
       await page.setViewportSize({ width: 390, height: 800 });
       assert.equal(
@@ -88,11 +120,20 @@ try {
         true,
       );
       await page.screenshot({ path: resolve(out, `${engine}-restore-mobile.png`) });
-      await page.getByRole("button", { name: "Restore saved item", exact: true }).click();
+      await page.getByRole("button", { name: "Restore", exact: true }).click();
       await page.getByText("Dialog closed.", { exact: true }).waitFor();
       assert.deepEqual(await calls(), ["list", "review:restore", "apply", "refresh"]);
+      // Nothing removed yet: the list says so and what it is for, in place of a bare line.
+      await page.goto(`${origin}/scripts/fixtures/workspace-removal.html?case=empty`);
+      const empty = page.getByTestId("removed-empty");
+      await empty.waitFor();
+      assert.equal(await empty.locator("strong").textContent(), "Nothing has been removed");
+      assert.equal(await page.locator(".workspace-removal-list").count(), 0);
+      await settled(page);
+      assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+      await page.screenshot({ path: resolve(out, `${engine}-empty.png`) });
       console.log(
-        `${engine}: review, cancel, one-use stale failure, restore and narrow dialog passed`,
+        `${engine}: review, cancel, one-use stale failure, restore, the empty list and narrow dialog passed`,
       );
     } finally {
       await browser.close();

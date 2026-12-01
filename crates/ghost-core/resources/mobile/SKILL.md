@@ -3,7 +3,7 @@ name: ghost-mobile
 description: Use the device beside the chat in Ghost (an Android emulator, an iPhone simulator on a Mac, or a phone the person chose) to install and start the app you are building, read its screen, tap, type and swipe, take screenshots and read its logs, with Ghost's session-scoped mobile tools.
 ---
 
-Ghost gives each Chat session in its app a device beside the chat, and the Mobile plugin (Settings > Plugins & MCP > Universal plugins) gives the session's agent the `ghost_mobile` MCP tools to use it. The person sees the device's screen, can use it themselves, and sees what you do on it.
+Ghost gives each Chat session in its app a device beside the chat, and the Mobile plugin (Settings > Mobile) gives the session's agent the `ghost_mobile` MCP tools to use it. The person sees the device's screen, can use it themselves, and sees what you do on it.
 
 Use it without being asked: whenever you build, run, fix, design or test a phone app (an Android or iOS project, React Native, Expo, Flutter, Capacitor, Ionic, Kotlin Multiplatform, or a site the person wants checked on a phone), start the device yourself, run the app on it and check your work there before you report. The person does not need to open the pane first: your first call opens it beside the chat. If Android is not set up yet, `mobile_start` opens the pane with its setup; ask the person to accept it there, then call `mobile_start` again.
 

@@ -1,5 +1,6 @@
 //! Explicit fresh installation recipes. This module only inspects executable/package metadata.
 //! It never opens npm configuration, credentials, agent state or a shell shim's contents.
+use crate::npm_entry::plain;
 use ghost_process::{EnvMap, find_exe, find_program};
 use ghost_protocol::setup_actions::AgentInstallReview;
 use sha2::{Digest, Sha256};
@@ -35,14 +36,20 @@ fn package(agent: &str) -> Result<(&'static str, &'static str), InstallError> {
     match agent {
         "claude" => Ok(("@anthropic-ai/claude-code", "2.1.310")),
         "codex" => Ok(("@openai/codex", "0.162.1")),
-        "pi" => Ok(("@earendil-works/pi-coding-agent", "1.0.2")),
+        // Pi 1.7.0 answers every command Ghost's Pi driver sends as 1.0.2 does, streams a text
+        // turn and a tool turn as the same events in the same order (two fields were added),
+        // and registers Ghost's session extension: recorded on 1 December 2026 against a
+        // scripted model, and checked again each day (docs/harness-watch.md).
+        "pi" => Ok(("@earendil-works/pi-coding-agent", "1.7.0")),
         // The official package (published by OpenCode's author). Its postinstall links the
         // platform binary, so scripts stay on like Claude's and Codex's.
         "opencode" => Ok(("opencode-ai", "1.19.4")),
         // xAI documents `npm install -g @xai-official/grok` for Grok Build; the package is
-        // published and signed by xAI's own npm account. 1.0.70 is its `latest` tag and the
-        // catalog's minimum. Scripts stay on as for the other vendor packages.
-        "grok" => Ok(("@xai-official/grok", "1.0.70")),
+        // published and signed by xAI's own npm account. 1.0.97 was its `latest` tag on
+        // 1 December 2026, and is the version the harness watch's contract was recorded with
+        // (docs/harness-watch.md); the catalog still accepts 1.0.70 and later. Scripts stay on
+        // as for the other vendor packages.
+        "grok" => Ok(("@xai-official/grok", "1.0.97")),
         // Guides only, each for a stated reason (docs/setup-actions.md): OpenCode 2 ships as
         // @opencode/cli, whose `opencode` command would collide with OpenCode 1's, and its
         // Windows install is a download; oh-my-pi runs on Bun, not Node; Cursor, Hermes and
@@ -67,12 +74,19 @@ pub fn prepare(agent: &str, env: &EnvMap) -> Result<InstallPlan, InstallError> {
 
 fn plan(agent: &str, node: &Path, npm: &Path, folder: &Path) -> Result<InstallPlan, InstallError> {
     let (package, version) = package(agent)?;
-    let program = std::fs::canonicalize(node).map_err(|_| InstallError::MissingNpm)?;
+    // Every path takes its plain spelling. `canonicalize` answers `\\?\C:\...` on Windows, and
+    // Node cannot start a main script spelled that way ("EISDIR: illegal operation on a
+    // directory, lstat 'C:'"), so the installation ended before npm ran at all.
+    let program = std::fs::canonicalize(node)
+        .map(plain)
+        .map_err(|_| InstallError::MissingNpm)?;
     if !program.is_file() {
         return Err(InstallError::MissingNpm);
     }
     let npm = npm_entry(npm).ok_or(InstallError::MissingNpm)?;
-    let folder = std::fs::canonicalize(folder).map_err(|_| InstallError::Home)?;
+    let folder = std::fs::canonicalize(folder)
+        .map(plain)
+        .map_err(|_| InstallError::Home)?;
     if !folder.is_dir() {
         return Err(InstallError::Home);
     }
@@ -156,6 +170,7 @@ fn npm_entry(npm: &Path) -> Option<PathBuf> {
     } else {
         std::fs::canonicalize(npm).ok()?
     };
+    let entry = plain(entry);
     if entry.file_name()? != "npm-cli.js" || entry.parent()?.file_name()? != "bin" {
         return None;
     }
@@ -195,10 +210,23 @@ mod tests {
                 "install",
                 "--global",
                 "--ignore-scripts",
-                "@earendil-works/pi-coding-agent@1.0.2"
+                "@earendil-works/pi-coding-agent@1.7.0"
             ]
         );
         assert!(first.review.arguments[0].ends_with("npm-cli.js"));
+        // Node cannot start from a verbatim path, and npm should not work in one.
+        for shown in [
+            &first.review.program,
+            &first.review.arguments[0],
+            &first.review.working_directory,
+        ] {
+            assert!(!shown.starts_with(r"\\?\"), "{shown}");
+        }
+        assert_eq!(first.program.to_str(), Some(first.review.program.as_str()));
+        assert_eq!(
+            first.folder.to_str(),
+            Some(first.review.working_directory.as_str())
+        );
         for agent in ["claude", "codex"] {
             assert!(plan(agent, &node, &shim, temp.path()).is_ok());
         }
@@ -210,7 +238,7 @@ mod tests {
         let grok = plan("grok", &node, &shim, temp.path()).unwrap();
         assert_eq!(
             &grok.review.arguments[1..],
-            &["install", "--global", "@xai-official/grok@1.0.70"]
+            &["install", "--global", "@xai-official/grok@1.0.97"]
         );
         assert_eq!(grok.review.package, "@xai-official/grok");
         for agent in ["opencode-v2", "omp", "cursor", "hermes", "antigravity"] {

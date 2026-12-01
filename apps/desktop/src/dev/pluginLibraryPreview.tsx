@@ -20,10 +20,9 @@ import type {
   PluginManagement,
 } from "../bindings";
 import { PluginLibraryScreen } from "../components/library/PluginLibraryScreen";
-import type { LibraryApi } from "../lib/library/api";
-import type { LibraryItem } from "../lib/library/bindings";
 import type { PluginsApi } from "../lib/plugins/api";
 import type { SharedMcpApi } from "../lib/sharedMcp";
+import type { TerminalTransport } from "../lib/terminal";
 import { syntheticVendor } from "./vendorFixture";
 
 declare global {
@@ -99,6 +98,37 @@ function recordedManagement(provider: "claude" | "codex" | "pi"): PluginManageme
         instructions: "Synthetic native route. No process is started.",
       },
     ],
+  };
+}
+
+/** A synthetic agent program for the previews: a banner and a prompt, then it waits. */
+function nativeTerminal(provider: string): TerminalTransport {
+  let shown = false;
+  let closed: (() => void) | null = null;
+  return {
+    reserve: async () => "native-terminal",
+    start: async () => "native-terminal",
+    read: () =>
+      new Promise((resolve) => {
+        if (!shown) {
+          shown = true;
+          resolve({
+            bytes: [
+              ...new TextEncoder().encode(
+                `\x1b[1m${provider}\x1b[0m (synthetic)\r\n\r\nType / for commands.\r\n\r\n> `,
+              ),
+            ],
+            done: false,
+            exit_code: null,
+            truncated: false,
+          });
+          return;
+        }
+        closed = () => resolve({ bytes: [], done: true, exit_code: null, truncated: false });
+      }),
+    write: async () => {},
+    resize: async () => {},
+    close: async () => closed?.(),
   };
 }
 
@@ -637,71 +667,6 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
       };
     },
   };
-  const item: LibraryItem = {
-    item: { source_id: "user:claude", kind: "skill", key: "review-changes" },
-    provider: "claude",
-    scope: "user",
-    label: "review-changes",
-    relative_path: "skills/review-changes/SKILL.md",
-    revision: "synthetic",
-    bytes: 120,
-    copy_blocked: null,
-  };
-  // Claude Code's own GitHub server: its token is in env, so it shares but does not copy.
-  const server: LibraryItem = {
-    item: { source_id: "user:claude", kind: "mcp_server", key: "github" },
-    provider: "claude",
-    scope: "user",
-    label: "github",
-    relative_path: ".claude.json",
-    revision: "synthetic-mcp",
-    bytes: 132,
-    copy_blocked:
-      "This server has authentication, environment, or vendor options that require manual setup. No values will be copied.",
-  };
-  const libraryApi: LibraryApi = {
-    snapshot: async () => ({
-      items: [item, server],
-      sources: ["claude", "codex", "pi"].map((provider) => ({
-        id: `user:${provider}`,
-        provider: provider as "claude",
-        scope: "user" as const,
-        available: true,
-        message: null,
-      })),
-      notices: [],
-    }),
-    history: async () => [],
-    preview: async (_folder, requested) =>
-      requested.key === "github"
-        ? {
-            item: server,
-            text: '{\n  "command": "npx",\n  "args": ["-y", "@modelcontextprotocol/server-github"],\n  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "(hidden)" }\n}',
-            files: [".claude.json"],
-            notices: [],
-          }
-        : {
-            item,
-            text: "# Review changes\n\nRead the surrounding code before suggesting a change.\n",
-            files: ["SKILL.md"],
-            notices: [],
-          },
-    prepare: async () => {
-      throw new Error("Synthetic fixture: copies are not prepared here.");
-    },
-    cancel: async () => {},
-    apply: async () => {
-      throw new Error("Synthetic fixture.");
-    },
-    rollback: async () => {
-      throw new Error("Synthetic fixture.");
-    },
-    share: async (_folder, shared) => {
-      const calls = (window as { libraryShares?: string[] }).libraryShares ?? [];
-      Object.assign(window, { libraryShares: [...calls, shared.key] });
-      return { revision: 1, servers: [] } as unknown as Awaited<ReturnType<LibraryApi["share"]>>;
-    },
-  };
   const initial =
     mode === "plugins-mcp"
       ? "shared"
@@ -726,9 +691,14 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
           <PluginLibraryScreen
             initialAgent={initial}
             api={api}
-            libraryApi={libraryApi}
             vendorApi={{
               ...syntheticVendor,
+              // An agent's own program stays open until the sheet closes: it prints its first
+              // lines and waits, as a real one waits for a command.
+              terminal: (review) =>
+                review.request.kind === "native"
+                  ? nativeTerminal(review.request.provider)
+                  : syntheticVendor.terminal(review),
               review: async (request) => {
                 const review = await syntheticVendor.review(request);
                 return request.kind === "native"
@@ -745,7 +715,6 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
             projects={projects}
             initialProjectId={delayedProjects ? null : fixtureProjects[0]?.id}
             activeChatId="synthetic-chat"
-            now={() => NOW}
             onBack={() => calls.push("back")}
             onAgents={() => calls.push("agents")}
           />

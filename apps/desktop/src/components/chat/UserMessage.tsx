@@ -2,9 +2,10 @@ import { ArrowRightLeft, BookOpen, ChevronRight, History, Pencil, Workflow } fro
 import { useCallback, useId, useMemo, useState } from "react";
 import type { ChatImageContext } from "../../bindings";
 import { parseHandoff } from "../../lib/chat/handoff";
-import type { MemoryContext } from "../../lib/chat/memoryContext";
+import { type MemoryContext, memoryParts } from "../../lib/chat/memoryContext";
 import { type ProjectEvent, projectEvent } from "../../lib/chat/projectEvent";
 import { steeringState, type UserItem } from "../../lib/chat/transcript";
+import { Answer } from "../Markdown";
 import { MessageImages } from "./ChatImages";
 import { CopyAction } from "./CopyAction";
 import { useDisclosure } from "./DisclosureMemory";
@@ -40,7 +41,9 @@ export function UserMessage({
     return (
       <div className="chat-user-wrap" data-testid="item" data-test-kind="project-event">
         <SentEvent itemKey={item.key} event={event} />
-        {item.memory ? <AttachedMemory itemKey={item.key} memory={item.memory} /> : null}
+        {item.memory && !item.memoryRepeat ? (
+          <AttachedMemory itemKey={item.key} memory={item.memory} />
+        ) : null}
       </div>
     );
   return (
@@ -92,7 +95,9 @@ export function UserMessage({
         </div>
       ) : null}
       {images ? <MessageImages context={images} /> : null}
-      {item.memory ? <AttachedMemory itemKey={item.key} memory={item.memory} /> : null}
+      {item.memory && !item.memoryRepeat ? (
+        <AttachedMemory itemKey={item.key} memory={item.memory} />
+      ) : null}
       {delivery ? (
         <div className="chat-steering-status" role="status" data-steering-state={delivery}>
           <span>
@@ -180,9 +185,15 @@ function SentEvent({ itemKey, event }: { readonly itemKey: string; readonly even
   );
 }
 
+/** Who saved a note last, as the note list names them. */
+const SAVED_BY: Readonly<Record<string, string>> = { agent: "an agent", bot: "a linked bot" };
+
 /**
- * The project memory Aura sent along with a message, folded to one quiet line under it. The
- * agent received all of it; the reader opens it only to check what that was.
+ * The project memory Ghost gave the agent with a message: one quiet line under it that says what
+ * that was ("7 notes"), shown the first time in a chat and again only when the memory changed.
+ * Opened, it reads as the project's memory does on its own page: the brief as text, the notes as
+ * named rows. It used to open on the block exactly as the agent received it, list syntax and all
+ * (owner, 1 December 2026: "instead of showing all project memory dump to the user").
  */
 function AttachedMemory({
   itemKey,
@@ -193,6 +204,12 @@ function AttachedMemory({
 }) {
   const [open, setOpen] = useDisclosure(itemKey, "memory", false);
   const body = useId();
+  const parts = useMemo(() => memoryParts(memory.markdown), [memory.markdown]);
+  const count = parts.noteCount
+    ? `${parts.noteCount} ${parts.noteCount === 1 ? "note" : "notes"}`
+    : parts.changed || parts.brief
+      ? null
+      : "empty";
   return (
     <div className="chat-user-memory" data-testid="prompt-memory">
       <button
@@ -200,23 +217,57 @@ function AttachedMemory({
         className="chat-user-memory-toggle"
         aria-expanded={open}
         aria-controls={body}
-        title="Sent to the agent with this message as reference"
+        title="What Ghost gave the agent with this message as background"
         onClick={() => setOpen(!open)}
       >
         <BookOpen size={14} aria-hidden="true" />
-        <span>Project memory</span>
+        <span>{parts.changed ? "Project memory changed" : "Project memory"}</span>
+        {count ? <span className="chat-user-memory-count">{count}</span> : null}
         <ChevronRight className="chat-disclosure" size={12} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="chat-user-memory-body" id={body}>
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a long memory scrolls by keyboard.
+        <div className="chat-user-memory-body" id={body} tabIndex={0}>
           <p className="chat-user-memory-note">
-            Sent to the agent with this message as reference.
+            {parts.changed
+              ? "Ghost told the agent which notes changed since your last message."
+              : "Ghost gave the agent this as background with your message."}
             {memory.editedBy ? ` ${memory.editedBy}` : ""}
           </p>
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long memory scrolls by keyboard. */}
-          <pre className="chat-user-memory-text" tabIndex={0}>
-            {memory.markdown}
-          </pre>
+          {parts.changed ? (
+            <ul className="chat-user-memory-changed">
+              {parts.changed.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+          ) : null}
+          {parts.brief ? (
+            <div className="chat-user-memory-brief" data-testid="prompt-memory-brief">
+              <Answer text={parts.brief} />
+            </div>
+          ) : parts.changed ? null : (
+            <p className="chat-user-memory-changed">The brief is empty.</p>
+          )}
+          {parts.notes.length > 0 ? (
+            <div className="chat-user-memory-notes">
+              <p className="chat-user-memory-note">
+                {parts.included.length > 0
+                  ? "Notes, sent whole to an agent that cannot read them itself:"
+                  : "Notes the agent reads when one fits the task:"}
+              </p>
+              <ul>
+                {parts.notes.map((note) => (
+                  <li key={note.name}>
+                    <span className="chat-user-memory-name">{note.name}</span>
+                    <span className="chat-user-memory-about">{note.about}</span>
+                    <span className="chat-user-memory-age">
+                      {note.age} · saved by {SAVED_BY[note.savedBy] ?? "you"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

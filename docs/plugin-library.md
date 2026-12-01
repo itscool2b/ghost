@@ -1,14 +1,99 @@
 # Plugins & MCP
 
 Customize, below Search and New chat, opens Settings on Plugins & MCP, which Settings also lists
-beside its other pages. MCP servers come first and are what the page opens on (owner, 10 November 2026), then one section per agent, each led by that agent's own MCP servers. Browser use, the universal plugin, has its own page: Settings > Browser. Each agent section shows
+beside its other pages. The page has two things: the MCP servers every agent shares, which it opens
+on (owner, 10 November 2026), and each agent.
+
+## An agent's own settings are changed in the agent's own program
+
+Owner, 1 December 2026: "the customize thing we got going on right it assumes the architecture of
+these agents dont change. plugins break, mcps break, the UI is a mess. ... we give a nice UI in
+customize, they pick the available harness, and in the terminal it starts up an instance where
+they can run the / command. every time they do so lets give them a tip obvious one".
+
+So an agent's page reads none of that agent's settings and has no forms of its own
+(`AgentCustomize.tsx`). It has the agent's name, one filled button, **Open <agent>**, and the tip:
+the commands to type, each as a key with what it does. Open starts the agent's own program in a
+terminal over the page, at once, with the same tip above the terminal, where it is in view at the
+moment it is needed. The person changes what they want with the agent's own commands and closes
+the window; a new chat uses the change, and an open one after a restart.
+
+- **The tip names only what was seen.** `apps/desktop/src/lib/plugins/customize.ts` lists a slash
+  command for an agent only once it was seen in that agent: Claude Code's `/mcp` and `/plugin`,
+  Codex's `/mcp`, Pi's `/mcp`. For every other agent the tip says to type `/` to see its
+  commands, and that the ones for MCP servers and plugins are usually `/mcp` and `/plugin` or
+  `/plugins`. A wrong command in a tip is worse than none.
+- **What runs** is the agent's own interactive program with no arguments (Hermes: `chat`), in the
+  home folder, signed in as the person, with the agent's ordinary settings folder
+  (`config_vendor`, kind `native`). It has two hours where a reviewed command has ten minutes,
+  and it does not hold the Library's lock while it is open, which used to make the Instructions
+  page wait for as long as it was.
+- **An agent that is not installed** says so and offers the Agents page. **An agent Ghost cannot
+  open here** (Antigravity, oh-my-pi) says so and still shows the tip.
+
+What this replaced, on this page: the per-agent sections that listed plugins, marketplaces,
+skills, commands, hooks and the agent's own MCP servers from its CLI listings and its files; the
+menus that installed, updated, removed, enabled and disabled them through reviewed commands;
+copying an item to another agent, with its history; and the harness update line, which the
+Agents page has. Their components (`VendorDialog.tsx`, `LibraryItems.tsx`) and the Rust behind
+them (`ghost-agents/src/plugins.rs`, `config_vendor.rs`, `ghost-config`) are still in the tree
+and no longer reached from here; they go in a later change, once nothing else calls them. The
+sections below describe them as they were.
+
+Not built yet: opening the agent in a project's folder, for settings a project keeps; and
+reading the tip from the commands an agent advertises when it starts, in place of a table.
+
+### A chat still starts when the agent's files cannot be read
+
+Ghost reads an agent's own MCP servers when a chat starts, to keep a shared server, and Ghost's
+own tools (the browser, the phone, project memory, the game), from meeting one of the same name
+(`ghost-core/src/session/shared_mcp.rs`). Until 1 December 2026 a chat whose agent's settings
+could not be read whole lost Ghost's own tools, and one with shared servers was refused outright,
+which is how a vendor reshaping a file became "MCPs break". Now no chat is refused, and what
+loads depends on whose settings they are:
+
+| What could not be read whole | Shared servers | Ghost's own tools | The chat says |
+|---|---|---|---|
+| The person's own settings for the agent, in their home (`~/.claude`, `~/.codex`, `~/.grok`, ...) | Load, checked against the names that were read | Load | The check was partial, and the agent decides between two servers of one name |
+| The settings the project carries (its folder's `.mcp.json` and the like, `.cursor`, a `.grok` in it or above it) | Left out | Left out | Why, and that it runs with the agent's own servers |
+
+**An agent that can say what it loads is asked as well.** Grok Build prints every MCP server it
+discovers for a folder (`grok --cwd <folder> inspect --json`, about a tenth of a second): its own,
+the project's, and since late November 2026 Cursor's and Claude Code's too, which Ghost's
+reading of `~/.grok` never saw. For a Grok chat those names join the ones Ghost read
+(`maintenance::own_servers`, names only). Three limits, on purpose:
+
+- The answer adds names and never takes a check away. It stands in for the person's own
+  settings; a project file Ghost could not read still keeps Ghost's tools out, whatever Grok
+  said.
+- The command runs in the home folder with the project as an argument, never inside the
+  project, so nothing in a repository can be found and run in its place.
+- A Grok installed through an npm shim on Windows is not asked (a shim hands its arguments to
+  `cmd.exe`); Ghost reads its files, as before.
+
+No other agent has such a command yet; the table above is for them.
+
+The two are not treated alike because they are not trusted alike. The home's settings are the
+person's own. A project's come with the repository, which may be someone else's: a file there
+that Ghost cannot read but the agent can is something its author can arrange, and a server in it
+named `ghost_browser` would then stand in for Ghost's browser tools without Ghost having seen it.
+So that half fails closed: nothing of Ghost's loads beside settings it could not check.
+
+The tradeoff on the soft half: a server with one of Ghost's reserved names in the person's own
+unreadable settings is not seen, and could take the place of Ghost's tool in the agent's list.
+It gains nothing Ghost holds, since Ghost's tools answer only Ghost's own helper and its
+one-session token, which is never written to any settings file.
+
+## How the page was before
+
+Browser use, the universal plugin, has its own page: Settings > Browser. Each agent section showed
 what that agent supports, read from the agent's own CLI where the CLI has a reviewed,
-machine-readable listing, and from the agent's files where it does not. It also shows the
-harness's update status. Every change runs the
-agent's own reviewed command in a terminal after the person reads it (see
+machine-readable listing, and from the agent's files where it does not. It also showed the
+harness's update status. Every change ran the
+agent's own reviewed command in a terminal after the person read it (see
 [vendor-integrations.md](vendor-integrations.md)). Instruction files (`CLAUDE.md`, `AGENTS.md`)
 left this surface for the separate Instructions surface. ghost-config keeps their inventory and copy
-code for its other callers, but the Plugin library does not list them. The complete customization behavior is described in [desktop-customization.md](desktop-customization.md).
+code for its other callers. The complete customization behavior is described in [desktop-customization.md](desktop-customization.md).
 
 Plugins stay with their agent. Shared MCP applies to every compatible agent, or the ones a server is for, in the selected scope.
 Everything here is this device's: nothing syncs between devices (Ghost's accounts and their sync

@@ -17,6 +17,7 @@ import type {
   AgentInstallation,
   AgentMaintenance,
 } from "../../bindings";
+import { authSignedIn } from "../../lib/agentAuth";
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion } from "../../lib/format";
@@ -125,6 +126,9 @@ export function ConnectionSetting({
  * guide, each for its reason in docs/setup-actions.md.
  */
 const ONE_CLICK = ["claude", "codex", "pi", "opencode", "grok"];
+
+/** Rust offers the reviewed npm installation on Windows and macOS; Linux keeps the guides. */
+const CAN_INSTALL = typeof navigator === "undefined" || !/\bLinux\b/u.test(navigator.userAgent);
 
 /** Where detection stands for one agent, as the row shows it. */
 export type AgentPhase = "checking" | "ready" | "signin" | "missing" | "broken";
@@ -387,7 +391,7 @@ export function AgentRow({
   /** How many of this agent's chats have a turn under way: an update waits for them. */
   readonly working?: number;
   /** Detects the agents again. A promise lets an update say what it changed once it settles. */
-  readonly onRefresh: () => void | Promise<void>;
+  readonly onRefresh: () => unknown;
   /** The Agents page: the details offer the Connection setting of an agent with several. */
   readonly onConnection?: (agentId: string, connection: string | null) => Promise<void>;
   /** Setup's roster: no date or menu on the row; the actions sit in the details. */
@@ -519,20 +523,27 @@ export function AgentRow({
       ? `Update once its ${working === 1 ? "working chat finishes" : `${working} working chats finish`}.`
       : null;
   const canSignIn = maintenance?.login_available === true;
-  const installable = agent.availability.state === "missing" && ONE_CLICK.includes(agent.id);
-  // One action at most, and only Install, Update or Sign in: a guide link is not an action here.
-  const primary: "install" | "update" | "signin" | null =
-    phase === "missing" || phase === "broken"
+  const installable =
+    CAN_INSTALL && agent.availability.state === "missing" && ONE_CLICK.includes(agent.id);
+  // One action at most, and never none for an agent that cannot run: a missing agent Ghost
+  // cannot install opens its guide, and a broken one opens the reason and the executable choice.
+  // Both were rows with nothing to press (owner, 1 December 2026).
+  const primary: "install" | "guide" | "why" | "update" | "signin" | null =
+    phase === "missing"
       ? installable
         ? "install"
-        : null
-      : phase === "checking"
-        ? null
-        : canUpdate && newer
-          ? "update"
-          : phase === "signin" && canSignIn
-            ? "signin"
-            : null;
+        : guide
+          ? "guide"
+          : null
+      : phase === "broken"
+        ? "why"
+        : phase === "checking"
+          ? null
+          : canUpdate && newer
+            ? "update"
+            : phase === "signin" && canSignIn
+              ? "signin"
+              : null;
   const disabled = busy !== null;
   const primaryButton =
     primary === "install" ? (
@@ -540,11 +551,32 @@ export function AgentRow({
         agentId={agent.id}
         agentName={agent.name}
         onRefresh={onRefresh}
+        availability={agent.availability}
         label="Install"
         ariaLabel={`Install ${agent.name}`}
         className="g-button g-button-outline g-button-28"
         onError={setError}
       />
+    ) : primary === "guide" ? (
+      <a
+        className="g-button g-button-outline g-button-28 agent-guide"
+        href={guide}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Guide to installing ${agent.name}`}
+      >
+        Guide <ArrowUpRight size={14} aria-hidden="true" />
+      </a>
+    ) : primary === "why" ? (
+      <button
+        type="button"
+        className="g-button g-button-outline g-button-28"
+        aria-label={`See why ${agent.name} cannot run`}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        See why
+      </button>
     ) : primary === "update" ? (
       <button
         type="button"
@@ -579,7 +611,7 @@ export function AgentRow({
   if (canUpdate && primary !== "update" && waits === null)
     actions.push({ label: "Update", onSelect: update });
   const links: MenuItem[] = [];
-  if (guide) links.push({ label: "Installation guide", href: guide });
+  if (guide && primary !== "guide") links.push({ label: "Installation guide", href: guide });
   if (agent.installation) {
     const path = agent.installation.launch_path;
     links.push({
@@ -793,6 +825,19 @@ export function AgentRow({
         <TerminalSheet
           agentId={agent.id}
           agentName={agent.name}
+          // Sign in was the request: the sheet does not ask a second time.
+          autoStart
+          // With a status command the sheet notices the sign-in itself and says so; without
+          // one it can only report how the command ended.
+          signedIn={
+            maintenance?.auth_status
+              ? () => authSignedIn(transport.agentAuthStatus(agent.id))
+              : undefined
+          }
+          onSignedIn={() => {
+            setAuth({ state: "credentials_present" });
+            setMessage(null);
+          }}
           onClose={() => {
             setSignIn(false);
             onRefresh();

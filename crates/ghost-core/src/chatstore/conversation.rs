@@ -165,8 +165,16 @@ pub(crate) fn execute(
             let has_more = turns.len() > 50;
             turns.truncate(50);
             for turn in &mut turns {
-                turn.prompt_preview =
-                    cut(&read_turn(conn, &chat_id, &turn.turn_id)?.prompt, 256).to_owned();
+                // The person's words: a short prompt would otherwise be followed here by the
+                // heading of the memory attached to it.
+                turn.prompt_preview = cut(
+                    crate::chatstore::memory::without_context(
+                        &read_turn(conn, &chat_id, &turn.turn_id)?.prompt,
+                    )
+                    .trim_end(),
+                    256,
+                )
+                .to_owned();
             }
             let before_ordinal = turns.last().map(|turn| turn.ordinal);
             Ok(ConversationReply::Turns(ConversationTurns {

@@ -1,3 +1,4 @@
+import { CopyButton } from "@ghost/ui/graphite";
 import { Component, type ReactNode } from "react";
 import { inTauri, windowReady } from "../lib/ipc";
 import { whenPainted } from "../lib/ready";
@@ -5,6 +6,14 @@ import { ErrorScreen } from "./ErrorScreen";
 
 interface State {
   readonly error: Error | null;
+}
+
+/** What to paste into a report: the error and where it was thrown, cut to a sane length. */
+export function errorReport(error: Error): string {
+  const text = error.stack?.includes(error.message)
+    ? error.stack
+    : `${error.name}: ${error.message}\n${error.stack ?? ""}`;
+  return text.trim().slice(0, 8000);
 }
 
 /**
@@ -37,6 +46,24 @@ export class ErrorBoundary extends Component<{ readonly children: ReactNode }, S
           message={this.state.error.message || "The interface failed to render."}
           dataDir={null}
           os=""
+          // The agents keep running in the app behind the window; only what draws them stopped.
+          note="Nothing was deleted, and your chats are saved. Reloading the window usually clears this. If it comes back, copy the error and report it."
+          actions={
+            <>
+              <button
+                type="button"
+                className="g-button g-button-primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload window
+              </button>
+              <CopyButton
+                text={errorReport(this.state.error)}
+                label="Copy the error"
+                caption="Copy error"
+              />
+            </>
+          }
         />
       );
     }

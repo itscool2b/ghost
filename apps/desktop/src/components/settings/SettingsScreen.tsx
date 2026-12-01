@@ -103,7 +103,7 @@ const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
 export interface CustomizeServices {
   readonly plugins?: Pick<
     ComponentProps<typeof PluginLibraryScreen>,
-    "api" | "libraryApi" | "vendorApi" | "mcpApi"
+    "api" | "vendorApi" | "mcpApi"
   >;
   readonly instructions?: ComponentProps<typeof InstructionsPanel>["api"];
   readonly memory?: ComponentProps<typeof ProjectMemoryPanel>["api"];
@@ -349,6 +349,9 @@ export function SettingsScreen({
     ["Find in chat", `${key} F`],
     ["Next or previous match", "Enter / Shift Enter"],
     ["Open context panel", `${key} J`],
+    ["Show or hide the browser", `${key} Shift B`],
+    ["Show or hide the device", `${key} Shift D`],
+    ["Show or hide the game", `${key} Shift G`],
     ["Show or hide the terminal", `${key} \``],
     ["New terminal", `${key} Shift \``],
     ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
@@ -357,6 +360,7 @@ export function SettingsScreen({
     ["Open settings", `${key} ,`],
     ["Send message", "Enter"],
     ["New line", "Shift Enter"],
+    ["Accept a plan", `${key} Enter`],
     ["Finish dictation", "Enter"],
     ["Cancel dictation", "Esc"],
     ["Interrupt agent", "Esc"],

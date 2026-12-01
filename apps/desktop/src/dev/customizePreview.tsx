@@ -76,16 +76,6 @@ export function createCustomizeFixture() {
         snapshot: async () => pluginFixture("plugins"),
         update: unsupported,
       },
-      libraryApi: {
-        snapshot: async () => ({ items: [], sources: [], notices: [] }),
-        history: async () => [],
-        preview: unsupported,
-        prepare: unsupported,
-        cancel: async () => {},
-        apply: unsupported,
-        rollback: unsupported,
-        share: unsupported,
-      },
       vendorApi: {
         capabilities: async () => [],
         review: unsupported,

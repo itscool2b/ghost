@@ -6,7 +6,7 @@ The project header's plus opens the existing new-chat flow with that project sel
 
 ## Session controls
 
-The composer separates access and workflow controls from the agent, model and effort picker. Model and effort choices come from the live connection. Switching agents uses the existing reviewed continuation flow. A native control's requested, effective and pending values are distinct; a saved option that disappears does not silently grant broader access.
+The composer separates access and workflow controls from the agent, model and effort picker. Model and effort choices come from the live connection. Switching agents is one step from the model menu (below); the reviewed continuation dialog stays for the rest (a fork, an edit, a fresh session, continuing here). A native control's requested, effective and pending values are distinct; a saved option that disappears does not silently grant broader access.
 
 Native Plan is separate from rendered plan progress. Codex uses its advertised collaboration mode, Claude uses native permission mode while remembering execution access, and ACP uses advertised native mode options. Connections without an advertised planning workflow explain that limitation. Leaving Plan through Ghost requires explicit implementation approval. Changes to live native access or workflow require an idle session without queued messages or pending requests.
 
@@ -18,11 +18,22 @@ These preferences live in additive versioned `controls_json` state per agent ses
 
 ## Plugins and shared MCP
 
-[Plugins & MCP](plugin-library.md) starts with Universal plugins, Ghost's own for every agent (Browser use: the browser beside the chat, Annotate and the agents' browser tools, with a switch and its own settings; and Mobile: the device beside the chat and the agents' device tools, under Settings > Mobile), then lists each agent's native inventory and reviewed management capabilities. It uses structured native commands where available and a reviewed terminal route for operations that have no structured interface. The renderer consumes backend capability descriptions rather than maintaining provider-specific command tables.
+[Plugins & MCP](plugin-library.md) holds the MCP servers every agent shares and, for each agent, the way into that agent's own program, where its own MCP servers and plugins are changed with its own commands (since 1 December 2026; until then the page listed each agent's native inventory and ran reviewed management commands itself). Ghost's own tools for every agent have pages of their own: Settings > Browser, Mobile and Game. It uses structured native commands where available and a reviewed terminal route for operations that have no structured interface. The renderer consumes backend capability descriptions rather than maintaining provider-specific command tables.
 
 Shared MCP definitions default to the selected project and can also apply across the profile. A project override replaces an all-projects definition with the same Ghost ID. Definitions use the profile writer and stay on this device. Local environment and header credentials are stored separately and never included in a portable export. OAuth sessions remain with the native agent. Importing a native definition is explicit and leaves the original file intact.
 
 Each new or resumed native generation receives a resolved snapshot. Codex receives thread configuration, Claude receives an additive session descriptor, qualified Pi receives a temporary extension, and ACP receives advertised MCP transports. Native names are checked for conflicts. Unsupported connections or transports report their limits. Restarting an idle session applies changed definitions without replacing native configuration. A direct connection test only verifies MCP initialization; it does not claim an agent session has connected.
+
+## Switching the chat's agent
+
+Choosing another agent in the model menu changes the chat's agent at once when nothing is under way (owner, 1 December 2026: "if im switching harnesses, make the switch UX and UI wayyy cleaner and better"). Until then it opened "Review continuation": read the handoff, press "Stop session to continue", wait, press "Switch to …". The steps Rust requires are unchanged, and Ghost takes them itself (`apps/desktop/src/lib/chat/switchAgent.ts`): an idle agent is stopped, which loses nothing, the handoff is prepared from what was said, and it is saved for the next message. Nothing is sent to any agent by switching.
+
+- **What it leaves.** One line above the message box: "Switched to Codex. Your next message brings it up to speed.", how much the handoff holds, **Preview**, which opens it in place, and **Undo**, which goes back to the agent the chat had. Undo is offered until something is sent.
+- **When the chat is busy** the switch asks first (`SwitchAgent.tsx`). While the agent works: **After this turn**, the filled answer, which switches as soon as the turn ends and can be cancelled from the line it leaves, or **Stop and switch**. While it waits for an answer: Stop and switch, or Cancel. With messages queued for the agent being left: send or remove them first, so nothing goes to the wrong agent.
+- **A failure** says why on the same line, with Try again.
+- **The menu.** An agent that cannot be chosen says why on its row ("Not installed", "Unavailable"), where it used to be only in a tooltip. A letter jumps to its agent (C Claude Code, X Codex, G Grok Build, U Cursor, P Pi, M oh-my-pi, O OpenCode, H Hermes, A Antigravity); G and M did nothing before, because the table named those two by brand and not by id.
+
+The order of the menu is the owner's (4 November 2026: "model and thinking mode then harnesses") and is unchanged.
 
 ## Project memory
 
@@ -47,6 +58,16 @@ What reaches every chat is what matters most to keep clean, and with notes that 
 Revisions are still kept, because Undo and that line need them; nothing lists them. Proposals are gone: the store's table and commands remain for data made before, and nothing creates or shows one.
 
 Memory is attached visibly as reference text to a real user message on the first native-generation turn and when it has changed since: the brief and the list again when someone else saved the brief, one line naming the notes when only notes changed, and nothing at all for what the chat's own agent saved, since it wrote that text a moment before. An agent without the memory tools (on another host, or started without them) is sent the notes' text with the brief, newest first, as far as they fit in 16 KiB, since nothing else could show them to it. Current user requests and instruction files take precedence. Ghost persists the exact admitted revision with the turn before sending it. Retry and edited continuation retain their original admitted memory bytes; a later edit does not silently rewrite historical context. No memory-only model turn or hidden system prompt is generated.
+
+### How the chat shows it
+
+The saved message is the person's words with the memory after them, because that is what the agent was sent and what an edit sends again. The chat reads the two apart (`apps/desktop/src/lib/chat/memoryContext.ts`) and shows the memory as one quiet line under the message, never inside it:
+
+- The line says what was attached: "Project memory · 7 notes", or "Project memory changed" after a change of notes only.
+- It shows the first time a chat carries a revision. The same revision goes along again each time the agent's process starts, and that says nothing new, so it shows no line until the memory changes.
+- Opened, the brief reads as the text it is (headings, lists) and the notes are rows: name, what it is for, how old and who saved it. The block's own syntax (`Notes (7): name, age, ...`, the bars and quotes of the list) is for the agent and is not shown. Until 1 December 2026 it opened on that block exactly as sent (owner: "instead of showing all project memory dump to the user when its passed to the agent, improve the UI for it").
+
+Places that quote what the person asked leave the memory out (`chatstore::memory::without_context` in Rust, `withoutMemory` in the window): a handoff to another agent, the history list's one-line previews, a chat's title when its first message was only an image, and "Prompt to send" in the edit and retry review, which says in one line that the memory goes along again. A handoff used to quote up to 2 KiB of memory under every turn, which spent its budget and, after a change of agent, made the next message show its raw text: the window split that message at the memory quoted inside the handoff instead of at its own. The handoff now comes off first.
 
 The app-owned service exposes four tools: `ghost_memory_read` (the brief and the list, or one note by name), `ghost_memory_write` (the brief), `ghost_memory_note_write` and `ghost_memory_note_delete` (one note, from the revision that was read; saving one leaves the brief and the other notes as they are). Every write answers only while the switch is on, and otherwise tells the agent that nothing was saved and to tell the user what it would have added. The server gives its standing rules when a client connects, so they stay in the agent's context for the session. A session started before proposals went may still ask for one, and is told they are gone. A loopback listener and random token bind access to the owning chat, project, profile and native generation. Stopping, failing or retiring the session revokes that grant. The bundled `ghost-project-memory` skill describes the tools, and the app's `--ghost-memory-helper` mode provides a stdio bridge without exposing database paths. The optional MCP helper is used only on compatible native connections. Remote or unsupported connections retain visible reference context and explain why edits cannot be delivered. Every committed change sends the window `auracode-project-memory-changed`, naming an agent's direct edit.
 

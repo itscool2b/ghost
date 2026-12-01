@@ -137,13 +137,17 @@ pub(crate) fn handoff(
         } else {
             format!("{}, {}", turn.agent_id, turn.status)
         };
+        // What the person asked, without the project memory Ghost attached to it: the next
+        // agent gets the memory itself, and quoting it under every turn spent the handoff's
+        // budget on it (2 KiB a turn) and showed it wherever the handoff is read.
+        let asked = crate::chatstore::memory::without_context(&turn.prompt);
         let entry = format!(
             "\nTurn {} ({label})\nUser:\n{}\nFinal answer:\n{}\n",
             turn.ordinal,
-            cut(&turn.prompt, 2048),
+            cut(asked, 2048),
             cut(&turn.answer, 2048)
         );
-        truncated |= turn.prompt.len() > 2048 || turn.answer.len() > 2048;
+        truncated |= asked.len() > 2048 || turn.answer.len() > 2048;
         if used + entry.len() > budget {
             truncated = true;
             break;
@@ -449,6 +453,31 @@ mod tests {
         assert!(display.starts_with("new instruction\n\n[Image:"));
         assert_eq!(&parts[1..], &original.parts[1..]);
         assert_eq!(editable(&original), Some(("user 1".into(), true)));
+    }
+
+    #[test]
+    fn a_handoff_quotes_what_the_person_asked_without_the_memory_attached_to_it() {
+        let memory = crate::chatstore::memory::visible_context(
+            &ghost_protocol::memory::ProjectMemory {
+                project_id: "p".into(),
+                revision: Some("r1".into()),
+                markdown: "# Brief\n".repeat(400),
+                updated_at: 0,
+                head: Some("r1".into()),
+                notes: Vec::new(),
+            },
+            None,
+            &[],
+            0,
+        );
+        let mut first = turn(1);
+        first.prompt.push_str(&memory);
+        let (context, truncated) = handoff(&[first, turn(2)], None, "/work", "", "");
+        assert!(context.contains("\nTurn 1 (codex)\nUser:\nuser 1\nFinal answer:\nanswer 1\n"));
+        assert!(!context.contains("Project memory ("));
+        assert!(!context.contains("# Brief"));
+        // The memory alone was longer than a turn's share: without it nothing is cut.
+        assert!(!truncated);
     }
 
     #[test]

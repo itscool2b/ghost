@@ -133,12 +133,30 @@ async function inspect(engine, launcher) {
       await row("Ship the release notes").click();
       assert.equal(await page.evaluate(() => document.body.dataset.openedChat), "chat-notes");
       const kept = await row("Fix the login flow").boundingBox();
+      // A row keeps its arrival mark for 700 ms. Reading it after the fact lost it on a slow
+      // machine (GitHub's Macs, 1 December 2026), so every row that is ever marked is noted as
+      // it happens, from before the database answers.
+      await page.evaluate(() => {
+        window.__arrived = new Set();
+        const note = () => {
+          for (const node of document.querySelectorAll(".chat-row-container[data-arrived]"))
+            window.__arrived.add(node.textContent ?? "");
+        };
+        new MutationObserver(note).observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-arrived"],
+        });
+        note();
+      });
       await page.waitForTimeout(400);
       assert.equal(await skeleton.count(), 0, "kept lists never show placeholders");
       // The database's answer: the deleted chat leaves, the new one rises in, the rest stay put.
       await row("Tidy the sidebar").waitFor();
       assert.equal(await row("A chat deleted since").count(), 0);
-      const arrived = await page.locator(".chat-row-container[data-arrived]").allTextContents();
+      await page.waitForFunction(() => window.__arrived.size > 0);
+      const arrived = await page.evaluate(() => [...window.__arrived]);
       assert.equal(arrived.length, 1, "only the new chat arrives");
       assert.match(arrived[0], /Tidy the sidebar/);
       assert.equal(await page.locator(".chat-projects[data-settled]").count(), 0);

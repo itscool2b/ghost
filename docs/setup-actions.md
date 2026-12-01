@@ -4,7 +4,7 @@
 
 The Agents and onboarding screens offer reviewed npm installation for missing Claude Code, Codex,
 Pi, OpenCode 1 and Grok Build on Windows and macOS. The versions match the catalog's acceptance
-pins: Claude 2.1.310, Codex 0.162.1, Pi 1.0.2, OpenCode 1.19.4 and Grok Build 1.0.70. These are
+pins: Claude 2.1.310, Codex 0.162.1, Pi 1.7.0, OpenCode 1.19.4 and Grok Build 1.0.97. These are
 integration pins, not a claim that the full current milestone or every platform has passed
 real-agent acceptance.
 
@@ -36,8 +36,49 @@ Install sources checked 2026-10-26 and 2026-10-27:
   the package that carries OpenCode 1.x (1.19.4).
 - [Grok Build enterprise setup](https://docs.x.ai/build/enterprise) documents
   `npm install -g @xai-official/grok` as xAI's npm distribution. The package is published and
-  signed by xAI's own npm account (`xai-security`); 1.0.70 is its `latest` tag and the catalog's
-  minimum. It needs Node 20 or newer.
+  signed by xAI's own npm account (`xai-security`); 1.0.97 was its `latest` tag on
+  1 December 2026, and the catalog still accepts 1.0.70 and later. It needs Node 20 or newer.
+
+### What npm leaves, and how Ghost starts it
+
+On Windows `npm install --global` puts only shell shims (`claude.cmd`, `codex.cmd`, `grok.cmd`)
+on `PATH`. Ghost never runs a shim. It reads the package's `package.json` beside it, as data, and
+starts the bin that names (`crates/ghost-agents/src/npm_entry.rs`):
+
+| Agent | Package bin | What runs |
+|---|---|---|
+| Claude Code | `bin/claude.exe` | the executable itself, for the native driver and the ACP adapter |
+| Codex | `bin/codex.js` | Node with that entry (native driver; the adapter still needs a `codex.exe`) |
+| Grok Build | `bin/grok`, a Node script with no extension | Node with that entry; the file's first line must name Node |
+| OpenCode | `bin/opencode.exe` | the executable itself |
+| Pi | `dist/bundle/cli.js` | Node with that entry |
+
+Until 1 December 2026 Claude Code and Codex were not looked up this way and Grok Build's
+extension-less entry was refused, so each read "Not installed" or "Unavailable" after npm had
+installed it.
+
+Every path in the reviewed command takes its plain spelling. Rust's `canonicalize` answers
+`\\?\C:\...` on Windows, and Node cannot start a main script spelled that way ("EISDIR: illegal
+operation on a directory, lstat 'C:'"): the installation ended before npm ran.
+
+### The real installation
+
+`crates/ghost-agents/tests/real_install.rs` runs the reviewed command for every one-click agent
+with an npm prefix, cache and home of its own, then asks detection for the agent and compares the
+version. It downloads the packages, so it is ignored by default and CI runs it on Windows and
+macOS (`ci.yml`, "Install each one-click agent for real and detect it"). Locally:
+`cargo test -p ghost-agents --test real_install -- --ignored`, with `GHOST_REAL_INSTALL=pi,grok`
+to run fewer. The fixture checks all passed while the Windows installation could not start; this
+is the check that would have said so.
+
+### After the installer ends
+
+The sheet does not trust npm's exit code. It detects the agents again and says what it found:
+the agent and its version, or that the installer finished and why Ghost still cannot start the
+agent, or the exit code of an installer that stopped. Its filled answer is Done, or Try again
+after a failure (a new review and a new terminal), with Close beside it. A row whose agent Ghost
+cannot install shows its guide, and a row whose agent is broken shows See why, which opens the
+reason and the choice of executable.
 
 The other catalog agents keep their official guides, for these reasons:
 
@@ -75,8 +116,9 @@ also documents the shorter `agent` alias. This adds discovery support, not autom
 ### Sign in
 
 Sign in runs the agent's own documented login command for the detected executable, in the
-owned terminal sheet, after its separate Start. Ghost never opens credential files, and the
-vendor's flow (a browser, a device code or a key prompt) happens in that visible terminal:
+owned terminal sheet. Pressing Sign in is the request, so the sheet starts the command without a
+second Start (1 December 2026). Ghost never opens credential files, and the agent's flow (a
+browser, a device code or a key prompt) happens in that visible terminal:
 
 - Claude Code `claude auth login`, Codex `codex login`;
 - Cursor `cursor-agent login` ([authentication](https://cursor.com/docs/cli/reference/authentication),
@@ -90,8 +132,41 @@ Ghost offers no Sign in for them and says nothing it cannot run. Status checks (
 stay limited to Claude Code and Codex, whose status commands report a coarse state without
 account data.
 
-Add account, for Claude Code's added accounts, runs `claude setup-token` the same way: the same
-owned sheet and separate Start. It prints a token the person pastes into the dialog, which goes to
+#### The sheet finishes by itself
+
+A sign-in command can outlive the sign-in: Claude Code opens the browser and then waits at "Paste
+code here if prompted", so a sheet that waited for the command to end looked stuck while the
+person was already signed in (owner, 1 December 2026). Where the agent has a status command the
+sheet now asks it every two seconds while the sign-in runs (`apps/desktop/src/lib/signInWatch.ts`):
+
+- The first answer, taken as the command starts, is what the sign-in began from.
+- When the answer turns to signed in, the sheet stops the command, says "You are signed in to
+  <agent>." and puts the keyboard on Done.
+- An answer that already said signed in at the start (expired credentials still count as present)
+  proves nothing by repeating itself. Then the sign-in's own words on the screen ("Login
+  successful", "Logged in as") are needed as well. Those words alone never finish the sheet: the
+  status command is the authority.
+- A command that ends by itself is checked the same way before the sheet calls it a success: a
+  clean exit with the agent still signed out reads "The sign-in ended, but <agent> is still signed
+  out." and offers Try again, a second sign-in in the same sheet.
+
+An agent with no status command gets the sheet as before, judged by the command's exit code.
+
+#### Where signed out shows
+
+- **Setup and the Agents page**: the row says "Needs sign-in" and Sign in is its one action.
+- **New chat**: choosing an agent asks its status command at once. A signed-out agent says so
+  under the message box with Sign in on the same line, before a first message can fail.
+- **A chat**: the card says the agent needs a sign-in, with Sign in as its one filled answer and
+  Retry beside it. When the sheet closes on a sign-in that worked, the chat carries on by itself
+  and sends what was held: nobody is asked to press Retry. The agent's own commands stay under
+  "Sign in from a terminal instead", and show at once for an agent whose sign-in Ghost cannot open.
+
+The sheet reports how its command ended to whoever opened it (`onClose(outcome)`), by a check where
+there is one and by the exit code otherwise, so a caller never carries on from a guess.
+
+Add account, for Claude Code's added accounts, runs `claude setup-token` in the same owned sheet,
+after its separate Start. It prints a token the person pastes into the dialog, which goes to
 secure storage. [Agent accounts](agent-accounts.md) has the rest.
 
 Fresh Node/npm installation and vendor authentication are separate user actions. Development tests

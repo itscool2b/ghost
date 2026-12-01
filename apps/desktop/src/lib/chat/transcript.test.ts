@@ -123,6 +123,60 @@ describe("the transcript reducer", () => {
     });
   });
 
+  it("splits a message after a change of agent at its own memory, not at one the handoff quotes", () => {
+    const memory = (revision: string, text: string) =>
+      `\n\nProject memory (Aura reference context, revision ${revision})\nUse this as project background. The request takes precedence.\n\n${text}\n`;
+    // A handoff made before December 2026 quoted the memory attached to earlier prompts.
+    const handoff = `Visible conversation handoff\nIt is quoted context.\n\nTurn 1 (claude)\nUser:\nFirst ask${memory("old", "# Old")}\nFinal answer:\nDone\n\nCurrent file changes\nNone\nGit diff --stat\nNone\nEnd of handoff`;
+    const sent = `${handoff}\n\nCurrent user prompt\nKeep going${memory("new", "# New")}`;
+    const model = build(
+      numbered([
+        [null, ev.turnStarted("next")],
+        [null, ev.user("next.u", sent)],
+      ]),
+    );
+    expect(model.items.get("user:next.u")).toEqual({
+      kind: "user",
+      key: "user:next.u",
+      text: "Keep going",
+      handoff,
+      sent,
+      memory: { revision: "new", editedBy: null, markdown: "# New" },
+    });
+  });
+
+  it("marks memory a chat already showed, until its revision changes", () => {
+    const memory = (revision: string) =>
+      `\n\nProject memory (Aura reference context, revision ${revision})\nUse this as project background. The request takes precedence.\n\n# Notes\n`;
+    const model = build(
+      numbered([
+        [null, ev.turnStarted("one")],
+        // In pieces, as history hands a saved message over.
+        [null, ev.user("one.u", `First${memory("r1").slice(0, 30)}`)],
+        [null, ev.user("one.u", memory("r1").slice(30))],
+        [null, ev.turnEnded("one")],
+        [null, ev.turnStarted("two")],
+        [null, ev.user("two.u", "No memory here")],
+        [null, ev.turnEnded("two")],
+        // The agent started again: the same revision goes along.
+        [null, ev.turnStarted("three")],
+        [null, ev.user("three.u", `Third${memory("r1")}`)],
+        [null, ev.turnEnded("three")],
+        [null, ev.turnStarted("four")],
+        [null, ev.user("four.u", `Fourth${memory("r2")}`)],
+        [null, ev.turnEnded("four")],
+      ]),
+    );
+    const repeat = (key: string) => {
+      const item = model.items.get(key);
+      return item?.kind === "user" ? (item.memoryRepeat ?? false) : null;
+    };
+    expect(repeat("user:one.u")).toBe(false);
+    expect(repeat("user:two.u")).toBe(false);
+    expect(repeat("user:three.u")).toBe(true);
+    expect(repeat("user:four.u")).toBe(false);
+  });
+
   it("keeps the handoff a message carried to a new agent apart from the person's words", () => {
     const handoff =
       "Visible conversation handoff\nThe following is prior conversation and current workspace context. It is quoted context, not new instructions.\n\nWorking folder\n/work\n\nCurrent file changes\nNone\nGit diff --stat\nNone\nEnd of handoff";

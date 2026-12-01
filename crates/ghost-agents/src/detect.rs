@@ -996,6 +996,39 @@ impl Detector {
         }
     }
 
+    /// The names of the MCP servers the agent itself says it discovers for `folder`, for an
+    /// agent whose CLI can say so (`maintenance::own_servers_command`). `None` for every other
+    /// agent, and whenever the answer cannot be relied on: the caller reads the agent's files.
+    pub async fn own_mcp_servers(
+        &self,
+        id: &str,
+        folder: &std::path::Path,
+        env: std::sync::Arc<ghost_process::ResolvedEnv>,
+    ) -> Option<Vec<String>> {
+        let Mode::Live(live) = &self.mode else {
+            return None;
+        };
+        let spec = self.connection_for(id)?;
+        let installation = live.detect(&spec).await.installation?;
+        if !folder.is_absolute() || !folder.is_dir() {
+            return None;
+        }
+        let command = crate::maintenance::own_servers_command(&installation, folder).ok()?;
+        crate::maintenance::check_unchanged(&installation).ok()?;
+        let output = crate::maintenance::run_keeping(
+            command,
+            env,
+            &live.registry,
+            // It answers in about a tenth of a second; a chat's start does not wait longer than
+            // this for it.
+            std::time::Duration::from_secs(5),
+            4 * 1024 * 1024,
+        )
+        .await
+        .ok()?;
+        crate::maintenance::own_servers(&output)
+    }
+
     /// Runs the vendor's local status command and retains only a coarse status, never account data.
     pub async fn auth_status(&self, id: &str) -> ghost_protocol::agents::AgentAuthStatus {
         use ghost_protocol::agents::AgentAuthStatus;

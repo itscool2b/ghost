@@ -1516,19 +1516,20 @@ async function inspect(engine, launcher) {
     await memory.focus();
     await page.keyboard.press("Enter");
     assert.equal(await memory.getAttribute("aria-expanded"), "true");
-    const sentMemory = page.locator(".chat-user-memory-text");
-    assert.match(await sentMemory.textContent(), /^# Sidebar project\n\n- Remembered fact 1:/);
+    // Opened, the brief reads as the text it is: a heading and a list, never its Markdown source.
+    const sentMemory = page.locator(".chat-user-memory-body");
+    const brief = page.getByTestId("prompt-memory-brief");
+    assert.equal(await brief.getByRole("heading", { name: "Sidebar project" }).count(), 1);
+    assert.equal(await brief.getByRole("listitem").count(), 40);
+    assert.doesNotMatch(await brief.textContent(), /# Sidebar project|^- Remembered/mu);
+    assert.match(await brief.textContent(), /Remembered fact 40: the sidebar keeps its width\.$/);
     assert.match(
-      await sentMemory.textContent(),
-      /Remembered fact 40: the sidebar keeps its width\.$/,
-    );
-    assert.match(
-      await page.locator(".chat-user-memory-note").textContent(),
+      await page.locator(".chat-user-memory-note").first().textContent(),
       /Last edited by an agent in the chat "Tighten the header"\.$/,
     );
     assert.ok(
       await sentMemory.evaluate((node) => node.scrollHeight > node.clientHeight),
-      "a long memory did not scroll inside its own well",
+      "a long memory did not scroll inside its own card",
     );
     assert.ok(
       await page
@@ -1539,6 +1540,115 @@ async function inspect(engine, launcher) {
     await page.keyboard.press("Enter");
     assert.equal(await memory.getAttribute("aria-expanded"), "false");
     assert.equal(await sentMemory.count(), 0);
+
+    // A project with notes: the line says how many, the notes read as rows, a revision the chat
+    // already showed says nothing the second time, and a change of notes is a line of its own.
+    await page.goto(`${url}/?preview=memory-notes`);
+    const lines = page.getByTestId("prompt-memory");
+    await lines.first().waitFor();
+    assert.deepEqual(
+      await lines.locator("button").allTextContents(),
+      ["Project memory3 notes", "Project memory changed"],
+      "three messages carried memory: the repeat of a revision shows no line",
+    );
+    for (const text of await page.getByTestId("prompt-text").allTextContents())
+      assert.doesNotMatch(text, /Project memory|Notes \(/u, "a message showed its attached memory");
+    await lines.first().locator("button").click();
+    const notes = lines.first().locator(".chat-user-memory-notes li");
+    assert.equal(await notes.count(), 3);
+    assert.deepEqual(await notes.locator(".chat-user-memory-name").allTextContents(), [
+      "release-steps",
+      "sidebar-widths",
+      "flaky-checks",
+    ]);
+    assert.equal(
+      await notes.nth(1).locator(".chat-user-memory-age").textContent(),
+      "8 days old · saved by you",
+    );
+    // The list's own syntax (the bars, the quotes, "Notes (3):") is never shown.
+    assert.doesNotMatch(
+      await lines.first().locator(".chat-user-memory-body").textContent(),
+      /\| agent \||Notes \(3\)|Brief:/u,
+    );
+    await lines.nth(1).locator("button").click();
+    assert.deepEqual(await lines.nth(1).locator(".chat-user-memory-changed li").allTextContents(), [
+      "flaky-checks (saved by an agent)",
+      "old-plan (deleted by the user)",
+    ]);
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".chat-user-memory").analyze()).violations,
+      [],
+      "the opened project memory",
+    );
+    // Switching the chat's agent is one step when nothing is under way: choose it in the model
+    // menu and it is done, with one line that says so and offers Preview and Undo. No review
+    // dialog, no "Stop session to continue" (owner, 1 December 2026).
+    await page.goto(`${url}/?preview=settled&agents=lineup`);
+    await page.locator('[data-test-phase="live"]').waitFor();
+    await page.keyboard.press("Control+.");
+    const agentRows = page.locator(".chat-agent-choices > button");
+    await agentRows.first().waitFor();
+    // A letter jumps to its agent: X is Codex, P is Pi.
+    await page.keyboard.press("p");
+    assert.match(
+      await page.evaluate(() => document.activeElement?.textContent ?? ""),
+      /^Pi/u,
+      "P did not jump to Pi in the agent list",
+    );
+    await page.keyboard.press("x");
+    assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ""), /^Codex/u);
+    await page.keyboard.press("Enter");
+    const pending = page.getByTestId("pending-handoff");
+    await pending.waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0, "an idle switch asked a question");
+    assert.equal(
+      await pending.locator(".chat-handoff-text").textContent(),
+      "Switched to Codex. Your next message brings it up to speed.",
+    );
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".chat-dock").analyze()).violations,
+      [],
+      "the line a switch leaves above the message box",
+    );
+    // Preview opens what the next agent is handed, in place; Undo goes back to the agent it had.
+    const previewHandoff = pending.getByRole("button", { name: "Preview", exact: true });
+    await previewHandoff.click();
+    assert.equal(await pending.locator(".chat-handoff-body").count(), 1);
+    await pending.getByRole("button", { name: "Hide", exact: true }).click();
+    assert.equal(await pending.locator(".chat-handoff-body").count(), 0);
+    await pending.getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .getByText("Next message includes a handoff to Claude Code", { exact: true })
+      .waitFor();
+    assert.equal(await pending.getByRole("button", { name: "Undo" }).count(), 0);
+
+    // While the agent works the switch asks first, and "After this turn" is its filled answer.
+    await page.goto(`${url}/?preview=thinking&agents=lineup`);
+    await page.locator('[data-test-phase="live"]').waitFor();
+    await page.keyboard.press("Control+.");
+    await agentRows.filter({ hasText: "Codex" }).click();
+    const ask = page.getByRole("dialog", { name: "Switch to Codex?" });
+    await ask.waitFor();
+    assert.match(
+      await ask.getByTestId("switch-agent-reason").textContent(),
+      /^Claude Code is still working\./u,
+    );
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.textContent),
+      "After this turn",
+      "the dialog did not open on its filled answer",
+    );
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).include("dialog").analyze()).violations, []);
+    await ask.getByRole("button", { name: "After this turn", exact: true }).click();
+    await ask.waitFor({ state: "hidden" });
+    const later = page.getByTestId("switch-later");
+    assert.match(await later.textContent(), /^Codex takes over when this turn ends\./u);
+    assert.equal(await pending.count(), 0, "the switch happened while the turn still ran");
+    await later.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal(await later.count(), 0);
 
     await page.goto(`${url}/?preview=long-output`);
     const output = page.getByTestId("terminal-output");

@@ -98,7 +98,7 @@ struct Request {
 }
 
 /// What an agent reads when the person turned Game off.
-pub(crate) const TURNED_OFF: &str = "Game is turned off in Ghost (Settings > Plugins & MCP > Universal plugins > Game). Ask the person to turn it on, or work without it.";
+pub(crate) const TURNED_OFF: &str = "Game is turned off in Ghost (Settings > Game). Ask the person to turn it on, or work without it.";
 
 impl GameGrant {
     /// Listens for the session's helper. `folder` is where the session runs: the only folder its

@@ -51,16 +51,28 @@ export function AutonomyGlyph({ autonomy }: { readonly autonomy: Autonomy }) {
   );
 }
 
-const AGENT_KEYS: Readonly<Record<string, string>> = {
+/**
+ * The letter that jumps to an agent in the open menu, by the agent's id. Grok Build's id is
+ * `grok` and oh-my-pi's is `omp`; this table named them by their brand until December 2026, so
+ * G and M did nothing.
+ */
+export const AGENT_KEYS: Readonly<Record<string, string>> = {
   claude: "c",
   codex: "x",
-  "grok-build": "g",
+  grok: "g",
   cursor: "u",
   pi: "p",
-  "oh-my-pi": "m",
+  omp: "m",
   opencode: "o",
   hermes: "h",
   antigravity: "a",
+};
+
+/** Why an agent cannot be switched to, in two words for its row. */
+const NOT_READY: Readonly<Record<string, string>> = {
+  missing: "Not installed",
+  broken: "Unavailable",
+  checking: "Looking…",
 };
 
 /**
@@ -458,8 +470,15 @@ export function Pickers({
                         <span className="picker-choice-copy">
                           <strong>{entry.name}</strong>
                         </span>
-                        {/* The version or the reason it can't run, for readers; a tooltip shows it. */}
-                        <span className="sr-only">{detail}</span>
+                        {/* An agent that can't run says why on its row; a ready one's version is
+                            for readers and the tooltip. */}
+                        {ready ? (
+                          <span className="sr-only">{detail}</span>
+                        ) : (
+                          <small className="chat-agent-state">
+                            {NOT_READY[availability.state] ?? detail}
+                          </small>
+                        )}
                         {entry.id === agent?.id ? <Check size={14} aria-label="Selected" /> : null}
                       </button>
                     );

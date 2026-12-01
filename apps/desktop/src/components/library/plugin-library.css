@@ -577,3 +577,99 @@
 .plugins-history .browser-history {
   background-color: transparent;
 }
+
+/*
+ * One agent in Customize (AgentCustomize.tsx): its mark and name, the one filled answer that
+ * opens its own program, and the commands to type there in a flat card. Nothing of the agent's
+ * settings is read or drawn here.
+ */
+.customize-agent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-16);
+  max-width: 640px;
+}
+
+.customize-head {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-12);
+}
+
+.customize-mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.customize-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.customize-title > h2 {
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-heading);
+  line-height: var(--g-leading-heading);
+  font-weight: var(--g-weight-medium);
+}
+
+.customize-title > p {
+  margin: 0;
+  color: var(--g-fg-2);
+}
+
+.customize-head > .g-button {
+  flex: none;
+}
+
+/* The commands: each a key and what it does, on one line. In the sheet it sits above the terminal. */
+.customize-tip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  padding: var(--g-space-12) var(--g-space-16);
+  border-radius: var(--g-radius-14);
+  background-color: var(--ui-card-flat);
+}
+
+.customize-tip > dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  margin: 0;
+}
+
+.customize-tip > dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--g-space-12);
+}
+
+.customize-tip dt {
+  flex: none;
+}
+
+.customize-tip dd {
+  margin: 0;
+  color: var(--g-fg-1);
+}
+
+.customize-tip > p {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.customize-note {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* Above the terminal the tip keeps its card and loses the page's width limit. */
+.terminal-sheet > .customize-tip {
+  margin-bottom: var(--g-space-12);
+}

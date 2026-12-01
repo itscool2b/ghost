@@ -2251,6 +2251,14 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
+/* Why the project cannot be created yet: one quiet line above the answers. */
+.project-needs {
+  margin: 0;
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  text-align: right;
+}
+
 /* Removing this project, and the worktrees it left behind: a quiet block under the fields. */
 .project-removal {
   display: flex;
@@ -2331,6 +2339,14 @@ details.setup-install-review[open] > summary::before {
 
 .conversation-notice p {
   margin: 0;
+}
+
+/* Under "Prompt to send": the memory that goes along, as a line instead of its text. */
+.conversation-memory {
+  margin: var(--g-space-8) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 .conversation-notice .g-button {

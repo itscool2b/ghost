@@ -17,6 +17,20 @@
  * it signs with.
  */
 import { DurableObject } from "cloudflare:workers";
+import {
+  Account,
+  type Claim,
+  type Entitlement,
+  enforcing,
+  graceMs,
+  type PlanEnv,
+  pausedText,
+  plansOn,
+  SIGNED_OUT_TEXT,
+  SOCKETS_PER_SLOT,
+  slotsOf,
+  verifyEntitlement,
+} from "./plan";
 import TOOLS from "./tools.json";
 import FIRST_TOOLS from "./tools-first.json";
 
@@ -118,7 +132,9 @@ const READ_INSTRUCTIONS =
 const CURRENT_TOOLS = 2;
 const LATEST_TOOLS = 3;
 
-export interface Env {
+export { Account };
+
+export interface Env extends PlanEnv {
   readonly ROOMS: DurableObjectNamespace<Room>;
   /** The one object that signs notifications for Apple (`Apns`). */
   readonly APNS?: DurableObjectNamespace<Apns>;
@@ -346,6 +362,10 @@ export default {
         first_tools: FIRST.chat.length,
         first_full_tools: FIRST.full.length,
         push: pushes(env),
+        // Whether connections are counted against an account's plan, and whether a computer
+        // needs an account to connect at all (src/plan.ts).
+        plans: plansOn(env),
+        enforcing: enforcing(env),
       });
     if (!hostId || !HOST_ID.test(hostId)) return notFound();
     const origin = request.headers.get("Origin");
@@ -355,6 +375,13 @@ export default {
       const key = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
       const own = await hostIdOf(key);
       if (own === null || !same(own, hostId)) return json(401, { error: "unauthorized" });
+      // Once an account is required, a computer that shows no good entitlement is turned away
+      // here, before any room wakes: a copy of the app from before accounts retries for ever.
+      if (
+        enforcing(env) &&
+        !(await verifyEntitlement(env, request.headers.get("Ghost-Plan") ?? "", hostId))
+      )
+        return json(426, { error: "account_required" });
     } else if (kind === "client") {
       if (!isUpgrade(request)) return json(400, { error: "invalid_request" });
       // An exact match against the few origins this deployment names, never a pattern.
@@ -406,6 +433,12 @@ type Attachment =
        * `k<cid>` after each `o<cid>`. Absent for a browser.
        */
       readonly native?: true;
+      /**
+       * The connection this socket belongs to, as the desktop named it when it accepted the
+       * socket (`a<cid> <slot>`): a paired device, or a pairing link being opened. Counted
+       * against the account's plan (src/plan.ts). Absent on a computer that is not counted.
+       */
+      readonly slot?: string;
     };
 type ClientAttachment = Extract<Attachment, { role: "client" }>;
 
@@ -446,6 +479,20 @@ async function sha256(text: string): Promise<string> {
   return base64url(new Uint8Array(digest));
 }
 
+/** A slot a socket can belong to: a paired device, or a pairing link being opened. */
+const SOCKET_SLOT = /^[dp]:[A-Za-z0-9_-]{1,64}$/;
+/** A computer's tag in an account (`roomTag`). */
+const ROOM_TAG = /^[A-Za-z0-9_-]{22}$/;
+
+/** What a room knows of its account: the entitlement it was last shown, and what it is granted. */
+interface Planned {
+  readonly entitlement: Entitlement;
+  /** The slots this computer is served, as the account last granted them. */
+  readonly allowed: readonly string[];
+  /** The computer's whole list as it last sent it, to claim again when its plan changes. */
+  readonly listed: readonly string[];
+}
+
 /** Whether the desktop's current socket accepted a browser, or still may within its grace time. */
 function accepted(is: ClientAttachment): boolean {
   return is.proven && (is.until === undefined || is.until > Date.now());
@@ -482,6 +529,10 @@ export class Room extends DurableObject<Env> {
    * sleeps between bursts is still held to its limits.
    */
   #sent?: Promise<Sent>;
+  /** The desktop's frame being handled, and those waiting behind it (`webSocketMessage`). */
+  #frames: Promise<void> = Promise.resolve();
+  /** The room's entitlement and granted slots, read from storage once (`#planned`). */
+  #plan?: Promise<Planned | null>;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -530,10 +581,21 @@ export class Room extends DurableObject<Env> {
    * The desktop's socket. The Worker already checked that its key is the one this room's id is
    * made from; here the room only notes that it has an owner.
    */
-  async #acceptHost(_request: Request): Promise<Response> {
+  async #acceptHost(request: Request): Promise<Response> {
     if ((await this.ctx.storage.get("host")) === undefined)
       await this.ctx.storage.put("host", true);
     await this.ctx.storage.deleteAlarm();
+    // The computer's entitlement, when it sends one: from then on its connections are counted.
+    const [, hostId = ""] = new URL(request.url).pathname.slice(PREFIX.length).split("/");
+    if (plansOn(this.env)) {
+      await this.ctx.storage.put("id", hostId);
+      const shown = await verifyEntitlement(
+        this.env,
+        request.headers.get("Ghost-Plan") ?? "",
+        hostId,
+      );
+      if (shown) await this.#entitled(shown);
+    }
 
     const earlier = this.ctx.getWebSockets("host");
     // Browsers that still had a session with the desktop start over; a socket that went silent
@@ -546,9 +608,15 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ["host"]);
     pair[1].serializeAttachment({ role: "host", since: Date.now() } satisfies Attachment);
-    // This relay sends notifications. A desktop sends `p` only on a socket that heard so, since
-    // an older relay ends the host socket on a frame it does not know.
-    if (pushes(this.env)) pair[1].send('f{"push":1}');
+    // What this relay does beyond forwarding: it sends notifications (`push`), it counts
+    // connections against an account's plan (`plan`). A desktop sends `p`, `e` and `s` only on
+    // a socket that heard so, since an older relay ends the host socket on a frame it does not
+    // know.
+    const does = {
+      ...(pushes(this.env) ? { push: 1 } : {}),
+      ...(plansOn(this.env) ? { plan: 1 } : {}),
+    };
+    if (Object.keys(does).length > 0) pair[1].send(`f${JSON.stringify(does)}`);
     for (const socket of earlier) end(socket, 4000, "replaced");
     // The new socket knows none of the open browsers: each starts its session again.
     for (const client of this.#clients()) {
@@ -614,7 +682,15 @@ export class Room extends DurableObject<Env> {
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
     if (typeof message !== "string") return socket.close(1003, "text only");
     const attachment = socket.deserializeAttachment() as Attachment;
-    if (attachment.role === "host") return this.#fromHost(socket, message);
+    if (attachment.role === "host") {
+      // The desktop's frames are taken one at a time, in the order they came. Checking an
+      // entitlement and claiming slots both wait on something, and a frame that followed (the
+      // list after its entitlement, a socket accepted for a slot just listed) must find their
+      // result, not what was there before.
+      const run = this.#frames.then(() => this.#fromHost(socket, message));
+      this.#frames = run.catch(() => {});
+      return run;
+    }
     if (message.length > CLIENT_MESSAGE_BYTES) return socket.close(1009, "too large");
     if (!message.startsWith("m")) return socket.close(1008, "unexpected");
     if (!accepted(attachment)) {
@@ -634,7 +710,169 @@ export class Room extends DurableObject<Env> {
    * out, and its owner's mark.
    */
   override async alarm() {
-    if (this.#host() === null) await this.ctx.storage.deleteAll();
+    if (this.#host() !== null) return;
+    // What this computer held in its account is free for the account's other computers.
+    const planned = await this.#planned();
+    if (planned && this.env.ACCOUNTS)
+      try {
+        await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName(planned.entitlement.aid)).release(
+          planned.entitlement.rid,
+        );
+      } catch {
+        // The account is unreachable: its own record of this computer simply stays.
+      }
+    this.#plan = undefined;
+    await this.ctx.storage.deleteAll();
+  }
+
+  /** What the room knows of its account, or `null` when it was never shown an entitlement. */
+  #planned(): Promise<Planned | null> {
+    this.#plan ??= plansOn(this.env)
+      ? this.ctx.storage
+          .get<Planned>("plan")
+          .then((stored) => stored ?? null)
+          .catch(() => null)
+      : Promise.resolve(null);
+    return this.#plan;
+  }
+
+  /**
+   * How this computer is treated now: `off` and `legacy` as before plans existed (no keys, or a
+   * computer that shows no entitlement while none is required yet), `counted` against its
+   * account, or `signed_out` once an account is required and it has none that still counts.
+   */
+  async #mode(): Promise<"off" | "legacy" | "counted" | "signed_out"> {
+    if (!plansOn(this.env)) return "off";
+    const planned = await this.#planned();
+    if (planned && Date.now() <= planned.entitlement.exp * 1000 + graceMs(this.env))
+      return "counted";
+    return enforcing(this.env) ? "signed_out" : "legacy";
+  }
+
+  /** Whether `slot` is served now, and what a link is told when it is not. */
+  async #serves(slot: string): Promise<{ ok: true } | { ok: false; text: string }> {
+    const mode = await this.#mode();
+    if (mode === "off" || mode === "legacy") return { ok: true };
+    if (mode === "signed_out") return { ok: false, text: SIGNED_OUT_TEXT };
+    const planned = await this.#planned();
+    if (planned?.allowed.includes(slot)) return { ok: true };
+    return { ok: false, text: pausedText(planned?.entitlement.limit ?? 0) };
+  }
+
+  /**
+   * An entitlement the computer showed, already checked. The room keeps it, and when the plan
+   * behind it changed (or the account did) claims the computer's list again by itself: a copy
+   * that never sends its list again must not keep what an old plan granted.
+   */
+  async #entitled(shown: Entitlement): Promise<Claim | null> {
+    const before = await this.#planned();
+    const moved = before !== null && before.entitlement.aid !== shown.aid;
+    if (moved && this.env.ACCOUNTS)
+      try {
+        await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName(before.entitlement.aid)).release(
+          before.entitlement.rid,
+        );
+      } catch {
+        // The account it left is unreachable: its record of this computer stays until it claims.
+      }
+    const changed =
+      before === null ||
+      moved ||
+      before.entitlement.ver !== shown.ver ||
+      before.entitlement.limit !== shown.limit;
+    const next: Planned = {
+      entitlement: shown,
+      allowed: before === null || moved ? [] : before.allowed,
+      listed: before === null || moved ? [] : before.listed,
+    };
+    this.#plan = Promise.resolve(next);
+    await this.ctx.storage.put("plan", next);
+    return changed && next.listed.length > 0 ? this.#claim(next.listed, []) : null;
+  }
+
+  /**
+   * Claims the computer's whole list of slots from its account, keeps what was granted, and
+   * ends the sockets of devices that are now over the limit. `null` when the room has no
+   * entitlement to claim with.
+   */
+  async #claim(
+    listed: readonly string[],
+    free: readonly string[],
+    renamed: ReadonlyMap<string, string> = new Map(),
+  ): Promise<Claim | null> {
+    const planned = await this.#planned();
+    if (!planned || !this.env.ACCOUNTS) return null;
+    const { entitlement } = planned;
+    let claim: Claim;
+    try {
+      claim = await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName(entitlement.aid)).claim({
+        rid: entitlement.rid,
+        slots: [...listed],
+        limit: entitlement.limit,
+        ver: entitlement.ver,
+        now: Date.now(),
+        free: [...free],
+      });
+    } catch {
+      // The account is unreachable: what it last granted stands, and nothing new is added.
+      const allowed = listed.filter((slot) => planned.allowed.includes(slot));
+      claim = {
+        limit: entitlement.limit,
+        used: allowed.length,
+        allowed,
+        over: listed.filter((slot) => !allowed.includes(slot)),
+        others: [],
+        stale: false,
+      };
+    }
+    const next: Planned = { entitlement, allowed: claim.allowed, listed: [...listed] };
+    this.#plan = Promise.resolve(next);
+    await this.ctx.storage.put("plan", next);
+    // A device that lost its slot is told so by its socket ending, not by silence.
+    const host = this.#host();
+    for (const client of this.#clients()) {
+      let is = client.deserializeAttachment() as ClientAttachment;
+      // A pairing link that was opened is a device now: the socket it was opened on goes with it.
+      const becomes = is.slot === undefined ? undefined : renamed.get(is.slot);
+      if (becomes !== undefined) {
+        is = { ...is, slot: becomes };
+        client.serializeAttachment(is satisfies Attachment);
+      }
+      if (is.slot === undefined || claim.allowed.includes(is.slot)) continue;
+      end(client, 4005, "paused", "paused");
+      host?.send(`c${is.cid}`);
+    }
+    return claim;
+  }
+
+  /** The computer's list of slots (`s`), claimed and answered with how it fared. */
+  async #slots(socket: WebSocket, body: unknown) {
+    const said = (body ?? {}) as { slots?: unknown; free?: unknown; was?: unknown };
+    // `was`: a slot that has a new name in this list, old to new. Only a pairing link becoming
+    // the device it paired: the slot is the same one, so its open socket is not ended.
+    const renamed = new Map<string, string>();
+    if (said.was !== null && typeof said.was === "object" && !Array.isArray(said.was))
+      for (const [old, now] of Object.entries(said.was).slice(0, 16))
+        if (/^p:/.test(old) && SOCKET_SLOT.test(old) && typeof now === "string" && /^d:/.test(now))
+          if (SOCKET_SLOT.test(now)) renamed.set(old, now);
+    const free = Array.isArray(said.free)
+      ? said.free
+          .filter((rid): rid is string => typeof rid === "string" && ROOM_TAG.test(rid))
+          .slice(0, 8)
+      : [];
+    const claim = await this.#claim(slotsOf(said.slots), free, renamed);
+    const planned = await this.#planned();
+    try {
+      socket.send(
+        `s${JSON.stringify(
+          claim && planned
+            ? { plan: planned.entitlement.plan, exp: planned.entitlement.exp, ...claim }
+            : { error: "no_entitlement" },
+        )}`,
+      );
+    } catch {
+      // The desktop's socket closed.
+    }
   }
 
   #allowed(cid: string): boolean {
@@ -664,20 +902,48 @@ export class Room extends DurableObject<Env> {
       } else if (kind === "a") {
         // The desktop opened a sealed message from this browser: it holds a key.
         const is = client.deserializeAttachment() as ClientAttachment;
-        if (is.proven && is.until === undefined) return;
+        // On a counted computer the desktop also names the connection the socket belongs to
+        // (`a<cid> d:<device>`), and says it again when a pairing link became a device. The
+        // socket is served only for a slot the account granted.
+        const named = message.slice(1 + CID_LENGTH).trim();
+        const slot = SOCKET_SLOT.test(named) ? named : undefined;
+        const mode = await this.#mode();
+        const counted = mode === "counted" || mode === "signed_out";
+        if (counted && !(slot !== undefined && (await this.#serves(slot)).ok)) {
+          end(client, 4005, "paused", mode === "signed_out" ? "signed_out" : "paused");
+          socket.send(`c${cid}`);
+          return;
+        }
+        if (is.proven && is.until === undefined && is.slot === (counted ? slot : is.slot)) return;
         const proven = this.#clients().filter(
           (other) =>
             other !== client && accepted(other.deserializeAttachment() as ClientAttachment),
         ).length;
-        if (proven >= MAX_PROVEN) {
+        if (!accepted(is) && proven >= MAX_PROVEN) {
           end(client, 4003, "too many");
           socket.send(`c${cid}`);
-        } else {
-          client.serializeAttachment({
-            ...is,
-            proven: true,
-            until: undefined,
-          } satisfies Attachment);
+          return;
+        }
+        client.serializeAttachment({
+          ...is,
+          proven: true,
+          until: undefined,
+          ...(counted && slot !== undefined ? { slot } : {}),
+        } satisfies Attachment);
+        if (counted && slot !== undefined) {
+          // One device, a couple of sockets: two tabs, or a page that reloaded over its old
+          // self. A copy of the app that hands one device's key to many phones gets no more.
+          const sharing = this.#clients()
+            .map((other) => ({
+              socket: other,
+              is: other.deserializeAttachment() as ClientAttachment,
+            }))
+            .filter((entry) => entry.is.slot === slot && accepted(entry.is))
+            .sort((a, b) => a.is.since - b.is.since);
+          for (const oldest of sharing.slice(0, Math.max(0, sharing.length - SOCKETS_PER_SLOT))) {
+            end(oldest.socket, 4006, "replaced", "replaced");
+            socket.send(`c${oldest.is.cid}`);
+          }
         }
       } else if (kind === "m") {
         client.send(`m${message.slice(2 + CID_LENGTH)}`);
@@ -687,6 +953,19 @@ export class Room extends DurableObject<Env> {
       return;
     }
     if (kind === "p") return this.#notify(socket, message.slice(1));
+    if (kind === "e") {
+      // A newer entitlement, on the open socket: the computer asks the website for one every
+      // half hour. One that does not check out changes nothing.
+      const hostId = (await this.ctx.storage.get<string>("id")) ?? "";
+      const shown = await verifyEntitlement(this.env, message.slice(1), hostId);
+      if (!shown) {
+        socket.send('s{"error":"entitlement"}');
+        return;
+      }
+      const claim = await this.#entitled(shown);
+      if (claim) socket.send(`s${JSON.stringify({ plan: shown.plan, exp: shown.exp, ...claim })}`);
+      return;
+    }
     let body: unknown;
     try {
       body = JSON.parse(message.slice(1));
@@ -694,6 +973,7 @@ export class Room extends DurableObject<Env> {
       return socket.close(1008, "unexpected");
     }
     if (kind === "l") return this.#saveBots(body);
+    if (kind === "s") return this.#slots(socket, body);
     if (kind === "b") {
       const reply = body as { rid?: unknown; text?: unknown; error?: unknown; image?: unknown };
       if (typeof reply.rid !== "string") return;
@@ -897,6 +1177,8 @@ export class Room extends DurableObject<Env> {
           ? 2
           : 1);
     const set = setFor(version);
+    // A link over its account's plan still says what it is, and is told why nothing is done.
+    const serves = await this.#serves(`b:${id}`);
     const replies: unknown[] = [];
     for (const message of messages) {
       const reply = await this.#rpc(
@@ -905,6 +1187,7 @@ export class Room extends DurableObject<Env> {
         token,
         reading ? readOnly(set.chat) : wide ? set.full : set.chat,
         reading ? READ_INSTRUCTIONS : set.instructions,
+        serves.ok ? null : serves.text,
       );
       if (reply !== null) replies.push(reply);
     }
@@ -919,6 +1202,8 @@ export class Room extends DurableObject<Env> {
     token: string,
     tools: readonly Listed[],
     instructions: string,
+    /** Why this link's calls are not done: over its account's plan, or the account signed out. */
+    paused: string | null = null,
   ): Promise<unknown> {
     if (message === null || typeof message !== "object" || message.jsonrpc !== "2.0")
       return rpcError(null, -32600, "Invalid request");
@@ -962,6 +1247,9 @@ export class Room extends DurableObject<Env> {
           return rpcError(id, -32602, "Unknown tool");
         if (args === null || typeof args !== "object" || Array.isArray(args))
           return rpcError(id, -32602, "Tool arguments must be an object");
+        // Nothing reaches the computer for a paused link.
+        if (paused !== null)
+          return rpcResult(id, { content: [{ type: "text", text: paused }], isError: true });
         const reply = await this.#call({ bot, token, tool: name, args }, cancelKey(bot, id));
         // Only look shows a picture, and only a full-control link is listed look.
         const shown = name === "look" ? reply.image : undefined;
@@ -999,6 +1287,9 @@ export class Room extends DurableObject<Env> {
     const text = await request.text();
     if (text.length > HOOK_BODY_BYTES) return json(413, { error: "too_large" });
     if (!text.trim()) return json(400, { ok: false, text: "Nothing was sent." });
+    // An address over its account's plan starts nothing: 409, as when the computer refuses.
+    const serves = await this.#serves(`b:${id}`);
+    if (!serves.ok) return json(409, { ok: false, text: serves.text });
     if (!this.#host()) {
       const seen = await this.ctx.storage.get<number>("seen");
       return json(503, { ok: false, text: offline(seen) });
@@ -1052,11 +1343,14 @@ export class Room extends DurableObject<Env> {
  * Ends a socket from this side. The last message says so in words, because a peer can see the
  * closing code late or not at all.
  */
-function end(socket: WebSocket, code: number, reason: string) {
+function end(socket: WebSocket, code: number, reason: string, notice?: string) {
   try {
     const attachment = socket.deserializeAttachment() as Attachment | null;
     if (attachment?.role === "client")
       socket.serializeAttachment({ ...attachment, told: true } satisfies Attachment);
+    // Why, for a page or the app that knows the word (`npaused`, `nsigned_out`,
+    // `nreplaced`). An older one takes no notice of a frame it does not know.
+    if (notice !== undefined) socket.send(`n${notice}`);
     socket.send("x");
     socket.close(code, reason);
   } catch {

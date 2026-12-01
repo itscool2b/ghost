@@ -12,7 +12,7 @@ export interface AgentUpdateActions {
   maintenance(agentId: string): Promise<AgentMaintenance>;
   update(agentId: string): Promise<void>;
   /** Detects every agent again, so a finished update shows its new version. */
-  refresh(): Promise<void>;
+  refresh(): Promise<unknown>;
   /** Settings > Agents, where every agent's update and installation details are. */
   openAgents?: () => void;
   /**

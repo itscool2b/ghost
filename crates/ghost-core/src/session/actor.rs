@@ -2816,7 +2816,9 @@ impl ChatActor {
             tagged,
         );
         if self.chat.title.is_none() {
-            let title = first_line(&prompt.text);
+            // From the person's words: a message that was only an image has none, and its
+            // first line would be the heading of the project memory attached to it.
+            let title = first_line(crate::chatstore::memory::without_context(&prompt.text));
             if !title.is_empty() {
                 self.set_title(title, TitleSource::FirstLine);
             }
@@ -7969,7 +7971,7 @@ async fn prepare(
     let account = start_account(accounts, &spec, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
     let (mcp_servers, memory_mcp_available, mcp_notice) =
-        super::shared_mcp::prepare_launch(&context, &env, &spec, &agent_host)
+        super::shared_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector)
             .await
             .map_err(|message| StartFailure {
                 kind: ErrorKind::AgentUnavailable,

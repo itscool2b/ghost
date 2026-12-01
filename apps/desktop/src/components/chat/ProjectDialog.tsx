@@ -2,6 +2,7 @@ import { FolderOpen, Plus } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type {
   AgentEntry,
+  ConfigChoice,
   ManagedWorktree,
   ProjectSummary,
   WorkspaceRemovalTarget,
@@ -9,10 +10,12 @@ import type {
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { inTauri } from "../../lib/ipc";
+import { generalApi } from "../../lib/setup";
 import type { CloneApi } from "../../lib/setup-actions/api";
 import type { WorkspaceStore } from "../../lib/workspace";
 import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../../lib/worktreeRecovery";
 import { Select } from "../Select";
+import { defaultModelChoices } from "../settings/GeneralPanel";
 import { CloneProject } from "../setup/CloneProject";
 import { FolderResolver } from "../setup/FolderResolver";
 import { projectName } from "./ChatList";
@@ -30,11 +33,20 @@ const COLORS = [
   { value: "#8c9c88", tone: "sage", name: "Sage" },
   { value: "#a88e80", tone: "clay", name: "Clay" },
 ] as const;
+/** The line under a project's default agent and model. */
+export function defaultsNote(agentName: string, listed: boolean): string {
+  if (!agentName) return "New chats in this project ask which agent to use.";
+  return listed
+    ? `New chats in this project start with ${agentName} on this model.`
+    : `${agentName} lists its models once one of its chats has run. Until then, type a model's ID here, or leave it empty for ${agentName}'s default.`;
+}
+
 export function ProjectDialog({
   project,
   store,
   transport,
   agents,
+  models = generalApi.models,
   onClose,
   profileId,
   onLocated,
@@ -49,6 +61,8 @@ export function ProjectDialog({
   readonly store: WorkspaceStore;
   readonly transport: Transport;
   readonly agents: readonly AgentEntry[] | null;
+  /** The models an agent has listed, for the default model. Rejects when it has listed none. */
+  readonly models?: (agentId: string) => Promise<ConfigChoice[]>;
   readonly onClose: () => void;
   readonly profileId?: string;
   readonly onLocated?: () => Promise<void>;
@@ -63,6 +77,27 @@ export function ProjectDialog({
   const [color, setColor] = useState<string | null>(project?.color ?? COLORS[0].value);
   const [agent, setAgent] = useState(project?.default_agent ?? "");
   const [model, setModel] = useState(project?.default_model ?? "");
+  // What the chosen agent has listed. An agent lists its models once one of its chats has run,
+  // so an empty list is ordinary: the model is then typed, as it always could be.
+  const [listed, setListed] = useState<readonly ConfigChoice[]>([]);
+  useEffect(() => {
+    let live = true;
+    setListed([]);
+    if (agent)
+      models(agent).then(
+        (value) => {
+          if (live) setListed(value);
+        },
+        () => {
+          // Not listed yet.
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [models, agent]);
+  const modelChoices = listed.length > 0 ? defaultModelChoices(listed, model || null) : [];
+  const agentName = (agents ?? []).find((item) => item.id === agent)?.name ?? "";
   const [localError, setLocalError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   // This dialog's own save; another screen's change never disables it.
@@ -313,21 +348,44 @@ export function ProjectDialog({
               ))}
             </Select>
           </label>
-          <label className="ui-field">
-            Default model ID
-            <input
-              className="g-input"
-              value={model}
-              disabled={!agent}
-              maxLength={256}
-              spellCheck={false}
-              onChange={(event) => setModel(event.currentTarget.value)}
-              aria-describedby="project-default-model-help"
-            />
-          </label>
+          {/* The model is asked once there is an agent to ask it of: from its list when it has
+              listed its models, typed when it has not. */}
+          {agent && modelChoices.length > 0 ? (
+            <label className="ui-field">
+              Default model
+              <Select
+                className="g-select"
+                data-testid="project-default-model"
+                value={model}
+                onChange={(event) => setModel(event.currentTarget.value)}
+                aria-describedby="project-default-model-help"
+              >
+                <option value="">The agent's default</option>
+                {modelChoices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
+          {agent && modelChoices.length === 0 ? (
+            <label className="ui-field">
+              Default model
+              <input
+                className="g-input"
+                data-testid="project-default-model"
+                value={model}
+                maxLength={256}
+                spellCheck={false}
+                placeholder="The agent's default"
+                onChange={(event) => setModel(event.currentTarget.value)}
+                aria-describedby="project-default-model-help"
+              />
+            </label>
+          ) : null}
           <small id="project-default-model-help" className="ui-muted">
-            Leave blank for the agent's default. A specific model ID is checked when a new chat
-            starts.
+            {defaultsNote(agentName, modelChoices.length > 0)}
           </small>
         </div>
         {(localError ?? state.error) ? (
@@ -358,6 +416,12 @@ export function ProjectDialog({
               Remove project…
             </button>
           </section>
+        ) : null}
+        {/* Why Create is not there yet, said once, in place of a dead button with no reason. */}
+        {!project && !folder && name.trim() ? (
+          <p className="project-needs ui-muted" data-testid="project-needs">
+            Choose a folder or clone a repository to create the project.
+          </p>
         ) : null}
         <footer className="project-dialog-foot">
           {/* What was removed before lives beside the way out, apart from the two answers. */}

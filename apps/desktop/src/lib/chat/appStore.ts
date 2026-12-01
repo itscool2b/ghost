@@ -7,6 +7,7 @@ import type {
   EnvStatus,
   StorageStatus,
 } from "../../bindings";
+import { authSignedIn } from "../agentAuth";
 import { errorMessage } from "../errors";
 import type { NewChatContext } from "./newChatContext";
 import type { Transport } from "./transport";
@@ -124,7 +125,7 @@ export class AppStore {
   /** Every chat list reload gets a number; `#reloading` is the newest one while it is on its way. */
   #reloads = 0;
   #reloading: number | null = null;
-  #refreshing: Promise<void> | null = null;
+  #refreshing: Promise<boolean> | null = null;
   /** Status updates that arrived while `#reloading` was on its way, newest last. */
   #missed: ChatStatusUpdate[] = [];
 
@@ -307,8 +308,12 @@ export class AppStore {
     );
   }
 
-  /** "Refresh agents": the env again and every probe (15 s at most). */
-  refreshAgents(): Promise<void> {
+  /**
+   * "Refresh agents": the env again and every probe (15 s at most). Answers whether it could:
+   * `false` leaves the list as it was, and a caller that waited for a change must say so rather
+   * than read the old list as the answer.
+   */
+  refreshAgents(): Promise<boolean> {
     // A second caller waits for the refresh under way: an update that just finished needs its
     // result, and returning at once left its row on the old version.
     this.#refreshing ??= (async () => {
@@ -316,8 +321,10 @@ export class AppStore {
       try {
         const agents = await this.#transport.agentsRefresh();
         this.#set({ ...this.#state, agents, agentsRefreshing: false });
+        return true;
       } catch {
         this.#set({ ...this.#state, agentsRefreshing: false });
+        return false;
       } finally {
         this.#refreshing = null;
       }
@@ -439,8 +446,12 @@ export class NewChatDraft {
     void this.#transport
       .agentMaintenance(agentId)
       .then((maintenance) => {
-        if (selection === this.#selection)
-          this.#set({ ...this.#state, maintenance, maintenanceBusy: null });
+        if (selection !== this.#selection) return;
+        this.#set({ ...this.#state, maintenance, maintenanceBusy: null });
+        // Whether the agent is signed in is asked at once, as the Agents page does: a signed-out
+        // agent says so before the first message fails, not after (owner, 1 December 2026).
+        // The agent's own status command: no prompt, nothing spent.
+        if (maintenance.auth_status) void this.checkAuth();
       })
       .catch((error) => {
         if (selection === this.#selection)
@@ -464,6 +475,13 @@ export class NewChatDraft {
       if (selection === this.#selection)
         this.#set({ ...this.#state, maintenanceError: errorMessage(error), maintenanceBusy: null });
     }
+  }
+
+  /** The chosen agent's own status check, for a sign-in sheet to watch. */
+  signedIn(): Promise<boolean | null> {
+    const { agentId, maintenance } = this.#state;
+    if (agentId === null || !maintenance?.auth_status) return Promise.resolve(null);
+    return authSignedIn(this.#transport.agentAuthStatus(agentId));
   }
 
   async updateAgent(): Promise<boolean> {
