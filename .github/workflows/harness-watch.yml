@@ -80,7 +80,7 @@ jobs:
             echo "version: ${version:-unknown}"
             echo "outcome: ${outcome:-none}"
             echo
-            head -c 12000 "$evidence/contract.txt" 2>/dev/null | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+            head -c 12000 "$evidence/contract.txt" 2>/dev/null | tr -d '\000-\010\013-\037' | sed -E 's/~{3,}/~~/g'
           } >"$result/result.txt"
           {
             echo '~~~~'
@@ -144,7 +144,7 @@ jobs:
               echo "### $agent"
               echo
               echo '~~~~'
-              head -c 14000 "$file" | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+              head -c 14000 "$file" | tr -d '\000-\010\013-\037' | sed -E 's/~{3,}/~~/g'
               echo '~~~~'
               echo
             done

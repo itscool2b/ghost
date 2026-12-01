@@ -51,7 +51,8 @@ read-only and one evidence folder, with no runner environment, no secret and no 
 (the same split as the Hermes watch, for the same reason: code that runs on a runner itself can
 write that branch's build caches, which release builds restore). The job that writes the issue
 runs nothing from the agent, and treats what the watch left as text: it only ever appears inside
-a code block, cut to a limit, with control characters removed.
+a code block, cut to a limit, with control characters removed and every run of three or more
+tildes cut to two, so nothing in it can close the block.
 
 ## Grok Build, as recorded on 1 December 2026 (1.0.97)
 
