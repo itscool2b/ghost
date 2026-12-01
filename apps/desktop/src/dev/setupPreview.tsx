@@ -410,6 +410,15 @@ Object.assign(window, {
   },
 });
 
+/** Codex has listed its models, as an agent does once a chat of it has run; the others have not. */
+const projectModels = (agentId: string) =>
+  agentId === "codex"
+    ? Promise.resolve([
+        { value: "gpt-5.5-codex", name: "GPT-5.5 Codex", description: null, group: null },
+        { value: "gpt-5.5", name: "GPT-5.5", description: null, group: null },
+      ])
+    : Promise.reject(new Error("not listed"));
+
 function Preview() {
   const demo = useRef(false);
   const [view, setView] = useState(
@@ -428,6 +437,7 @@ function Preview() {
           store={workspace}
           transport={transport}
           agents={agents}
+          models={projectModels}
           cloneApi={clone.api}
           onClose={() => setView("done")}
         />
@@ -441,6 +451,7 @@ function Preview() {
           store={workspace}
           transport={transport}
           agents={agents}
+          models={projectModels}
           recoveryApi={recovery}
           onInstructions={() => {}}
           onClose={() => setView("done")}

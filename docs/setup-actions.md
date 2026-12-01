@@ -4,7 +4,7 @@
 
 The Agents and onboarding screens offer reviewed npm installation for missing Claude Code, Codex,
 Pi, OpenCode 1 and Grok Build on Windows and macOS. The versions match the catalog's acceptance
-pins: Claude 2.1.310, Codex 0.162.1, Pi 1.0.2, OpenCode 1.19.4 and Grok Build 1.0.70. These are
+pins: Claude 2.1.310, Codex 0.162.1, Pi 1.0.2, OpenCode 1.19.4 and Grok Build 1.0.97. These are
 integration pins, not a claim that the full current milestone or every platform has passed
 real-agent acceptance.
 
@@ -36,8 +36,8 @@ Install sources checked 2026-10-26 and 2026-10-27:
   the package that carries OpenCode 1.x (1.19.4).
 - [Grok Build enterprise setup](https://docs.x.ai/build/enterprise) documents
   `npm install -g @xai-official/grok` as xAI's npm distribution. The package is published and
-  signed by xAI's own npm account (`xai-security`); 1.0.70 is its `latest` tag and the catalog's
-  minimum. It needs Node 20 or newer.
+  signed by xAI's own npm account (`xai-security`); 1.0.97 was its `latest` tag on
+  1 December 2026, and the catalog still accepts 1.0.70 and later. It needs Node 20 or newer.
 
 ### What npm leaves, and how Ghost starts it
 

@@ -2251,6 +2251,14 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
+/* Why the project cannot be created yet: one quiet line above the answers. */
+.project-needs {
+  margin: 0;
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  text-align: right;
+}
+
 /* Removing this project, and the worktrees it left behind: a quiet block under the fields. */
 .project-removal {
   display: flex;

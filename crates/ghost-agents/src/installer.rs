@@ -41,9 +41,11 @@ fn package(agent: &str) -> Result<(&'static str, &'static str), InstallError> {
         // platform binary, so scripts stay on like Claude's and Codex's.
         "opencode" => Ok(("opencode-ai", "1.19.4")),
         // xAI documents `npm install -g @xai-official/grok` for Grok Build; the package is
-        // published and signed by xAI's own npm account. 1.0.70 is its `latest` tag and the
-        // catalog's minimum. Scripts stay on as for the other vendor packages.
-        "grok" => Ok(("@xai-official/grok", "1.0.70")),
+        // published and signed by xAI's own npm account. 1.0.97 was its `latest` tag on
+        // 1 December 2026, and is the version the harness watch's contract was recorded with
+        // (docs/harness-watch.md); the catalog still accepts 1.0.70 and later. Scripts stay on
+        // as for the other vendor packages.
+        "grok" => Ok(("@xai-official/grok", "1.0.97")),
         // Guides only, each for a stated reason (docs/setup-actions.md): OpenCode 2 ships as
         // @opencode/cli, whose `opencode` command would collide with OpenCode 1's, and its
         // Windows install is a download; oh-my-pi runs on Bun, not Node; Cursor, Hermes and
@@ -232,7 +234,7 @@ mod tests {
         let grok = plan("grok", &node, &shim, temp.path()).unwrap();
         assert_eq!(
             &grok.review.arguments[1..],
-            &["install", "--global", "@xai-official/grok@1.0.70"]
+            &["install", "--global", "@xai-official/grok@1.0.97"]
         );
         assert_eq!(grok.review.package, "@xai-official/grok");
         for agent in ["opencode-v2", "omp", "cursor", "hermes", "antigravity"] {
