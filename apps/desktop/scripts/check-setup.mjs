@@ -430,6 +430,65 @@ try {
         `${engine}: the first launch's dissolve played again after a reload`,
       );
       await intro.close();
+      // A project's defaults. No agent chosen: no model is asked for, and the line says what new
+      // chats do. An agent that has listed its models offers them by name; one that has not
+      // takes a typed ID and says why (owner, 1 December 2026: "when creating a project we need
+      // polished UI"; the field used to be a bare "Default model ID" box).
+      await page.goto(`${url}/?preview=new-project`);
+      const project = page.getByRole("dialog", { name: "New project" });
+      await project.waitFor();
+      assert.equal(await project.getByTestId("project-default-model").count(), 0);
+      await project
+        .getByText("New chats in this project ask which agent to use.", { exact: true })
+        .waitFor();
+      // Create says why it is not there yet, once there is a name and no folder.
+      assert.equal(await project.getByTestId("project-needs").count(), 0);
+      await project.getByRole("textbox", { name: "Project name" }).fill("Orbit");
+      assert.equal(
+        await project.getByTestId("project-needs").textContent(),
+        "Choose a folder or clone a repository to create the project.",
+      );
+      assert.equal(
+        await project.getByRole("button", { name: "Create project", exact: true }).isDisabled(),
+        true,
+      );
+      await choose(project.getByLabel("Default agent"), { label: "Codex" });
+      const listedModel = project.getByTestId("project-default-model");
+      await listedModel.waitFor();
+      assert.equal(await listedModel.getAttribute("role"), "combobox");
+      assert.deepEqual(await labels(listedModel), [
+        "The agent's default",
+        "GPT-5.5 Codex",
+        "GPT-5.5",
+      ]);
+      await choose(listedModel, "gpt-5.5");
+      assert.equal(await chosen(listedModel), "gpt-5.5");
+      await project
+        .getByText("New chats in this project start with Codex on this model.", { exact: true })
+        .waitFor();
+      await choose(project.getByLabel("Default agent"), { label: "Claude Code" });
+      await project
+        .getByText(
+          "Claude Code lists its models once one of its chats has run. Until then, type a model's ID here, or leave it empty for Claude Code's default.",
+          { exact: true },
+        )
+        .waitFor();
+      // Changing the agent forgets the other agent's model.
+      const typedModel = project.getByTestId("project-default-model");
+      assert.equal(await typedModel.evaluate((node) => node.tagName), "INPUT");
+      assert.equal(await typedModel.inputValue(), "");
+      await settled(page);
+      assert.deepEqual(
+        (await new AxeBuilder({ page }).analyze()).violations,
+        [],
+        `${engine} new project accessibility`,
+      );
+      // A saved model the agent no longer lists is kept in the list, not dropped.
+      await page.goto(`${url}/?preview=project-settings`);
+      const saved = page.getByRole("dialog", { name: "Project settings" });
+      await saved.getByTestId("project-default-model").waitFor();
+      assert.equal(await chosen(saved.getByTestId("project-default-model")), "gpt-5.5-codex");
+      assert.equal(await saved.getByTestId("project-needs").count(), 0);
       assert.deepEqual(errors, [], `${engine} page errors`);
       console.log(
         `${engine}: setup persistence, restart/skip, storage retry without duplicate project, retired-step resume, centred layout, clone by keyboard into a first project, Agents menu keyboard, one row per agent with its Connection setting, local demo, passive detection and accessibility passed`,
