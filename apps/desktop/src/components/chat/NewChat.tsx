@@ -32,9 +32,11 @@ import { errorMessage } from "../../lib/errors";
 import { blockersFromChats, type FolderBusyApi, folderBusyApi } from "../../lib/folderBusy";
 import { agentVersion, builtInPath } from "../../lib/format";
 import { sameFolder } from "../../lib/gitWorkspace";
+import type { TerminalTransport } from "../../lib/terminal";
 import { EMPTY_WORKSPACE, type WorkspaceStore } from "../../lib/workspace";
 import { type WorktreeChatApi, worktreeChatApi } from "../../lib/worktreeChat";
 import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../../lib/worktreeRecovery";
+import { TerminalSheet } from "../TerminalSheet";
 import { projectName } from "./ChatList";
 import { FolderBusy } from "./FolderBusy";
 import { closePopover, Popover } from "./Popover";
@@ -98,7 +100,7 @@ export function authStatusText(status: AgentAuthStatus): string {
     case "credentials_present":
       return "The agent reports local sign-in credentials. Access is confirmed by the agent when it runs.";
     case "sign_in_required":
-      return "Sign in using the agent's own terminal login command.";
+      return "Signed out.";
     case "unknown":
       return status.reason;
     case "unsupported":
@@ -186,6 +188,7 @@ export function NewChat({
   worktreeApi = worktreeChatApi,
   recoveryApi = worktreeRecoveryApi,
   folderBusy = folderBusyApi,
+  loginTransport,
 }: {
   readonly agents: readonly AgentEntry[] | null;
   readonly refreshing: boolean;
@@ -197,6 +200,8 @@ export function NewChat({
   readonly recoveryApi?: WorktreeRecoveryApi;
   /** Stops the chats working in the chosen folder ("Stop these chats"). */
   readonly folderBusy?: Pick<FolderBusyApi, "stop">;
+  /** The terminal an agent's sign-in runs in; previews give a synthetic one. */
+  readonly loginTransport?: TerminalTransport;
 }) {
   const state = useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot);
   const organization = useSyncExternalStore(
@@ -453,6 +458,10 @@ export function NewChat({
       : agent.id === state.agentId && state.auth?.state === "sign_in_required"
         ? "sign-in"
         : "ready";
+  const [signIn, setSignIn] = useState(false);
+  // Signed out, and Ghost can open the agent's own sign-in: one press, here.
+  const signedOut = selected !== null && state.auth?.state === "sign_in_required";
+  const canSignIn = signedOut && state.maintenance?.login_available === true;
   const note = selected ? downloadNote(selected) : null;
   const ready = selected ? readyLine(selected) : null;
   // A worktree chat never shares the project folder, so only Local waits on its running chats.
@@ -908,7 +917,19 @@ export function NewChat({
                       {state.maintenance?.auth_status ||
                       state.maintenance?.update_unavailable === null ? (
                         <div className="new-chat-actions">
-                          {state.maintenance?.auth_status ? (
+                          {canSignIn ? (
+                            <button
+                              type="button"
+                              className="g-button g-button-outline g-button-28"
+                              disabled={state.maintenanceBusy !== null}
+                              onClick={(event) => {
+                                closePopover(event.currentTarget);
+                                setSignIn(true);
+                              }}
+                            >
+                              Sign in
+                            </button>
+                          ) : state.maintenance?.auth_status ? (
                             <button
                               type="button"
                               className="g-button g-button-outline g-button-28"
@@ -1059,6 +1080,23 @@ export function NewChat({
             </label>
           </FolderBusy>
         ) : null}
+        {signedOut && selected ? (
+          <p className="new-chat-note new-chat-signed-out" role="status">
+            <span>
+              {selected.name} is signed out
+              {canSignIn ? "." : ". Sign in with its own command in a terminal."}
+            </span>
+            {canSignIn ? (
+              <button
+                type="button"
+                className="g-button g-button-outline g-button-24"
+                onClick={() => setSignIn(true)}
+              >
+                Sign in
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         {note !== null ? <p className="new-chat-note">{note}</p> : null}
         {(previewError ?? createError ?? organization.error) ? (
           <p role="alert" className="new-chat-error">
@@ -1071,6 +1109,20 @@ export function NewChat({
           </p>
         ) : null}
       </div>
+      {signIn && selected ? (
+        <TerminalSheet
+          agentId={selected.id}
+          agentName={selected.name}
+          transport={loginTransport}
+          // Sign in was the request: the sheet does not ask a second time.
+          autoStart
+          signedIn={() => draft.signedIn()}
+          onClose={() => {
+            setSignIn(false);
+            void draft.checkAuth();
+          }}
+        />
+      ) : null}
     </form>
   );
 }

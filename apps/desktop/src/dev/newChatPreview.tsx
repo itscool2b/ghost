@@ -4,11 +4,12 @@
  * `agents=loading` holds the search and `agents=one` shows only the demo agent. Codex reports a
  * missing sign-in when its sign-in is checked. No process, network or native call runs.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentEntry, AgentInstallation, ManagedWorktree } from "../bindings";
 import { NewChat } from "../components/chat/NewChat";
 import { NewChatDraft } from "../lib/chat/appStore";
 import { FakeTransport } from "../lib/chat/testing";
+import type { TerminalTransport } from "../lib/terminal";
 import { worktreeRecoveryApi } from "../lib/worktreeRecovery";
 import { FIXTURE_FOLDER, type NewChatScenario, newChatFixture } from "./newChatWorktreeFixture";
 
@@ -128,6 +129,41 @@ export function NewChatPreview({
 }) {
   const [stage, setStage] = useState(scenario ? 2 : 0);
   const [refreshing, setRefreshing] = useState(false);
+  // Codex starts signed out; its synthetic sign-in waits at a prompt while the "browser" finishes.
+  const signedIn = useRef(false);
+  const loginTransport = useMemo<TerminalTransport>(() => {
+    let prompted = false;
+    return {
+      reserve: async () => "fixture-sign-in",
+      start: async (id) => {
+        prompted = false;
+        setTimeout(() => {
+          signedIn.current = true;
+        }, 1500);
+        return id;
+      },
+      read: async () => {
+        const first = !prompted;
+        prompted = true;
+        if (!first) await new Promise((done) => setTimeout(done, 200));
+        return {
+          bytes: first
+            ? Array.from(
+                new TextEncoder().encode(
+                  "Opening your browser to sign in…\r\nPaste code here if prompted > ",
+                ),
+              )
+            : [],
+          done: false,
+          exit_code: null,
+          truncated: false,
+        };
+      },
+      write: async () => {},
+      resize: async () => {},
+      close: async () => {},
+    };
+  }, []);
   useEffect(() => {
     if (mode !== null || scenario) return;
     const timers = [setTimeout(() => setStage(1), 900), setTimeout(() => setStage(2), 2400)];
@@ -142,11 +178,13 @@ export function NewChatPreview({
           pickFolder: async () => FIXTURE_FOLDER,
           agentMaintenance: async (id) => ({
             auth_status: true,
-            login_available: false,
+            login_available: id === "codex",
             update_unavailable: id === "claude" ? null : "Updates come from Homebrew.",
           }),
           agentAuthStatus: async (id) =>
-            id === "codex" ? { state: "sign_in_required" } : { state: "credentials_present" },
+            id === "codex" && !signedIn.current
+              ? { state: "sign_in_required" }
+              : { state: "credentials_present" },
         }),
         projectContext
           ? {
@@ -190,6 +228,7 @@ export function NewChatPreview({
       workspace={fixture?.workspace}
       worktreeApi={fixture?.api}
       recoveryApi={recoveryApi}
+      loginTransport={loginTransport}
     />
   );
 }

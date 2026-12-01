@@ -116,8 +116,9 @@ also documents the shorter `agent` alias. This adds discovery support, not autom
 ### Sign in
 
 Sign in runs the agent's own documented login command for the detected executable, in the
-owned terminal sheet, after its separate Start. Ghost never opens credential files, and the
-vendor's flow (a browser, a device code or a key prompt) happens in that visible terminal:
+owned terminal sheet. Pressing Sign in is the request, so the sheet starts the command without a
+second Start (1 December 2026). Ghost never opens credential files, and the agent's flow (a
+browser, a device code or a key prompt) happens in that visible terminal:
 
 - Claude Code `claude auth login`, Codex `codex login`;
 - Cursor `cursor-agent login` ([authentication](https://cursor.com/docs/cli/reference/authentication),
@@ -131,8 +132,41 @@ Ghost offers no Sign in for them and says nothing it cannot run. Status checks (
 stay limited to Claude Code and Codex, whose status commands report a coarse state without
 account data.
 
-Add account, for Claude Code's added accounts, runs `claude setup-token` the same way: the same
-owned sheet and separate Start. It prints a token the person pastes into the dialog, which goes to
+#### The sheet finishes by itself
+
+A sign-in command can outlive the sign-in: Claude Code opens the browser and then waits at "Paste
+code here if prompted", so a sheet that waited for the command to end looked stuck while the
+person was already signed in (owner, 1 December 2026). Where the agent has a status command the
+sheet now asks it every two seconds while the sign-in runs (`apps/desktop/src/lib/signInWatch.ts`):
+
+- The first answer, taken as the command starts, is what the sign-in began from.
+- When the answer turns to signed in, the sheet stops the command, says "You are signed in to
+  <agent>." and puts the keyboard on Done.
+- An answer that already said signed in at the start (expired credentials still count as present)
+  proves nothing by repeating itself. Then the sign-in's own words on the screen ("Login
+  successful", "Logged in as") are needed as well. Those words alone never finish the sheet: the
+  status command is the authority.
+- A command that ends by itself is checked the same way before the sheet calls it a success: a
+  clean exit with the agent still signed out reads "The sign-in ended, but <agent> is still signed
+  out." and offers Try again, a second sign-in in the same sheet.
+
+An agent with no status command gets the sheet as before, judged by the command's exit code.
+
+#### Where signed out shows
+
+- **Setup and the Agents page**: the row says "Needs sign-in" and Sign in is its one action.
+- **New chat**: choosing an agent asks its status command at once. A signed-out agent says so
+  under the message box with Sign in on the same line, before a first message can fail.
+- **A chat**: the card says the agent needs a sign-in, with Sign in as its one filled answer and
+  Retry beside it. When the sheet closes on a sign-in that worked, the chat carries on by itself
+  and sends what was held: nobody is asked to press Retry. The agent's own commands stay under
+  "Sign in from a terminal instead", and show at once for an agent whose sign-in Ghost cannot open.
+
+The sheet reports how its command ended to whoever opened it (`onClose(outcome)`), by a check where
+there is one and by the exit code otherwise, so a caller never carries on from a guess.
+
+Add account, for Claude Code's added accounts, runs `claude setup-token` in the same owned sheet,
+after its separate Start. It prints a token the person pastes into the dialog, which goes to
 secure storage. [Agent accounts](agent-accounts.md) has the rest.
 
 Fresh Node/npm installation and vendor authentication are separate user actions. Development tests

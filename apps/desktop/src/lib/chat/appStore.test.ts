@@ -461,7 +461,7 @@ describe("choosing an agent", () => {
 });
 
 describe("the New chat draft", () => {
-  it("runs auth and updates only after explicit actions, and refuses unsupported updates", async () => {
+  it("checks sign-in by itself, updates only when asked, and refuses unsupported updates", async () => {
     const fake = new FakeTransport({
       agentMaintenance: () =>
         Promise.resolve({ auth_status: true, login_available: true, update_unavailable: null }),
@@ -470,9 +470,10 @@ describe("the New chat draft", () => {
     const draft = new NewChatDraft(fake);
     draft.chooseAgent("claude");
     await settled();
-    expect(fake.methods()).toEqual(["agentMaintenance"]);
-    await draft.checkAuth();
+    // The agent's own status command runs once it is chosen: nothing else does.
+    expect(fake.methods()).toEqual(["agentMaintenance", "agentAuthStatus"]);
     expect(draft.getSnapshot().auth).toEqual({ state: "credentials_present" });
+    expect(await draft.signedIn()).toBe(true);
     expect(await draft.updateAgent()).toBe(true);
     expect(fake.callsOf("agentUpdate")).toEqual([["claude"]]);
     fake.handlers.agentMaintenance = () =>
@@ -488,25 +489,32 @@ describe("the New chat draft", () => {
   });
 
   it("does not show a delayed auth response on another agent", async () => {
-    let finish: ((value: { state: "sign_in_required" }) => void) | undefined;
+    // Each agent's own check answers when the test says so.
+    const finish = new Map<string, (value: { state: "sign_in_required" }) => void>();
     const fake = new FakeTransport({
       agentMaintenance: () =>
         Promise.resolve({ auth_status: true, login_available: true, update_unavailable: null }),
-      agentAuthStatus: () =>
+      agentAuthStatus: (id) =>
         new Promise((resolve) => {
-          finish = resolve;
+          finish.set(id, resolve);
         }),
     });
     const draft = new NewChatDraft(fake);
     draft.chooseAgent("claude");
     await settled();
-    const pending = draft.checkAuth();
+    // Claude's check, started by choosing it, is still out when Codex is chosen.
+    expect(draft.getSnapshot().maintenanceBusy).toBe("auth");
     draft.chooseAgent("codex");
-    finish?.({ state: "sign_in_required" });
-    await pending;
+    await settled();
+    finish.get("claude")?.({ state: "sign_in_required" });
     await settled();
     expect(draft.getSnapshot().agentId).toBe("codex");
+    // Claude's late answer says nothing about Codex, whose own check is still out.
     expect(draft.getSnapshot().auth).toBeNull();
+    expect(draft.getSnapshot().maintenanceBusy).toBe("auth");
+    finish.get("codex")?.({ state: "sign_in_required" });
+    await settled();
+    expect(draft.getSnapshot().auth).toEqual({ state: "sign_in_required" });
     expect(draft.getSnapshot().maintenanceBusy).toBeNull();
   });
   it("picker_cancel: cancelling the folder picker changes nothing", async () => {

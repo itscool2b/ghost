@@ -540,6 +540,24 @@
   color: var(--g-fg-2);
 }
 
+/* The chosen agent is signed out: one volt dot, the sentence, and Sign in on its line. */
+.new-chat-signed-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8);
+  color: var(--g-fg-1);
+}
+
+.new-chat-signed-out::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background-color: var(--g-volt);
+  border-radius: var(--g-radius-pill);
+}
+
 .new-chat-error {
   color: var(--g-red);
 }

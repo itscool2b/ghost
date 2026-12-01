@@ -11,9 +11,17 @@ import type { TerminalTransport } from "../lib/terminal";
 
 const calls: string[] = [];
 let resolveDelayed: ((value: AgentMaintenance) => void) | undefined;
+let prompted = false;
 let exitCode = 0;
+// ?status: the agent has a status command, as Claude Code and Codex do. ?waits: its sign-in never
+// ends by itself (it sits at "Paste code here"), and the status turns to signed in a moment
+// after it starts, as it does when the browser finishes.
+const query = new URLSearchParams(location.search);
+const checkable = query.has("status");
+const waits = query.has("waits");
+let signedIn = false;
 const maintenance = (available: boolean): AgentMaintenance => ({
-  auth_status: false,
+  auth_status: checkable && available,
   login_available: available,
   update_unavailable: null,
 });
@@ -27,6 +35,12 @@ const transport = {
       });
     return maintenance(id === "claude");
   },
+  async agentAuthStatus(id: string) {
+    calls.push(`status:${id}`);
+    return signedIn
+      ? ({ state: "credentials_present" } as const)
+      : ({ state: "sign_in_required" } as const);
+  },
 };
 const loginTransport: TerminalTransport = {
   async reserve() {
@@ -35,12 +49,33 @@ const loginTransport: TerminalTransport = {
   },
   async start(id, agentId) {
     calls.push(`start:${agentId}`);
+    prompted = false;
+    if (waits) setTimeout(() => (signedIn = true), 600);
+    else if (checkable) signedIn = exitCode === 0 && !query.has("refused");
     return id;
   },
   async read() {
     calls.push("read");
+    if (waits) {
+      // Claude Code's sign-in: one prompt, then nothing, however long the browser takes.
+      const first = !prompted;
+      prompted = true;
+      if (!first) await new Promise((done) => setTimeout(done, 200));
+      return {
+        bytes: first
+          ? Array.from(
+              new TextEncoder().encode(
+                "Opening your browser to sign in…\r\nPaste code here if prompted > ",
+              ),
+            )
+          : [],
+        done: false,
+        exit_code: null,
+        truncated: false,
+      };
+    }
     return {
-      bytes: Array.from(new TextEncoder().encode("Synthetic vendor sign-in finished.\r\n")),
+      bytes: Array.from(new TextEncoder().encode("Synthetic sign-in finished.\r\n")),
       done: true,
       exit_code: exitCode,
       truncated: false,
@@ -93,9 +128,7 @@ function Fixture() {
           agentName={agentId === "claude" ? "Claude Code" : agentId}
           auth={{
             message: "The agent needs you to sign in.",
-            commands: [
-              { label: "Vendor sign-in", argv: ["vendor-display-only", "login"], env: [] },
-            ],
+            commands: [{ label: "Sign in", argv: ["vendor-display-only", "login"], env: [] }],
           }}
           transport={transport}
           loginTransport={loginTransport}
