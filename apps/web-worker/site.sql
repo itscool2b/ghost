@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   email TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
   stripe_customer TEXT UNIQUE,
+  -- The plan the last entitlement said, so the version below rises when the next one differs.
+  plan TEXT NOT NULL DEFAULT 'free',
   -- Stripe's word for the subscription that decides the plan, or 'none'.
   status TEXT NOT NULL DEFAULT 'none',
   billing_interval TEXT,
@@ -48,7 +50,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   cancel_at INTEGER,
   -- When a payment first failed, while Stripe retries: the limit holds a week from here.
   past_due_since INTEGER,
-  -- Raised whenever the kept state changes; an entitlement carries it.
+  -- Raised whenever the plan an entitlement says changes; an entitlement carries it.
   ver INTEGER NOT NULL DEFAULT 1,
   synced_at INTEGER
 ) WITHOUT ROWID;

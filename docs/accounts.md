@@ -30,12 +30,17 @@ charge, emailed by Stripe and listed in the portal.
   the app. It lasts ten minutes and five wrong tries; an address is sent three an hour; each
   network address may make sixty account requests a minute. Asking for a code says nothing about
   whether the address has an account, because signing up and signing in are the same step.
+  Both counts are kept in the statement that acts on them: a try is spent in the same statement
+  that hands back the codes to compare with, and a code is kept only by the statement that
+  counts the hour's codes, so requests that arrive together get no extra tries or codes.
 - **The app holds a session**, a random token sent as `Authorization: Bearer`, kept on the site
   only as its SHA-256, for ninety days. No cookie, no page: a request with an `Origin` is refused.
 - **Codes are kept as HMACs** under a secret only the Worker has, keyed by an HMAC of the
   address. A copy of the code table holds no address and no code.
 - **Only the site says what an account's limit is**, in an entitlement signed with its Ed25519
-  key for one account and one computer. The relay holds the public key only.
+  key for one account and one computer. The relay holds the public key only. An entitlement
+  carries a version that rises whenever the plan it says is not the one said last, whether
+  Stripe said something new or time alone changed it, so an older entitlement loses.
 - **Only Stripe changes a plan.** The webhook is believed only when signed with the endpoint's
   secret, no older than five minutes. Even then the event is a nudge: the site reads the
   customer's subscriptions from Stripe and keeps that, so events that are late, repeated, out of

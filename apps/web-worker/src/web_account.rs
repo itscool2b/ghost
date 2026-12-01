@@ -92,6 +92,8 @@ struct AccountRow {
     id: String,
     email: String,
     stripe_customer: Option<String>,
+    /// The plan the account's last entitlement said.
+    plan: String,
     status: String,
     billing_interval: Option<String>,
     period_end: Option<f64>,
@@ -112,8 +114,8 @@ impl AccountRow {
     }
 }
 
-const ACCOUNT_COLUMNS: &str = "id, email, stripe_customer, status, billing_interval, period_end, \
-     cancel_at, past_due_since, ver, synced_at";
+const ACCOUNT_COLUMNS: &str = "id, email, stripe_customer, plan, status, billing_interval, \
+     period_end, cancel_at, past_due_since, ver, synced_at";
 
 struct Accounts<'a> {
     db: D1Database,
@@ -278,37 +280,35 @@ impl Accounts<'_> {
             .bind(&[int(self.now - 60 * 60)])?
             .run()
             .await?;
-        let sent = self
-            .db
-            .prepare("SELECT COUNT(*) AS n FROM account_codes WHERE email_key = ?1")
-            .bind(&[text(&key)])?
-            .first::<Value>(None)
-            .await?
-            .and_then(|row| row.get("n").and_then(Value::as_i64))
-            .unwrap_or(0);
-        if sent >= account::CODES_AN_HOUR {
-            return self.refuse(
-                429,
-                "That address was sent three codes this hour. Use the newest one, or try again later.",
-            );
-        }
         let Some(code) = account::code(&random::<32>()?) else {
             return self.refuse(503, "A code could not be made. Try again.");
         };
         let hash = account::code_hash(pepper.as_bytes(), &email, &code);
-        self.db
+        // The count and the new code are one statement: requests that arrive together cannot
+        // each see room for one more.
+        let kept = self
+            .db
             .prepare(
                 "INSERT INTO account_codes (email_key, code_hash, created_at, expires_at, tries) \
-                 VALUES (?1, ?2, ?3, ?4, 0)",
+                 SELECT ?1, ?2, ?3, ?4, 0 \
+                 WHERE (SELECT COUNT(*) FROM account_codes WHERE email_key = ?1) < ?5 \
+                 RETURNING id",
             )
             .bind(&[
                 text(&key),
                 text(&hash),
                 int(self.now),
                 int(self.now + account::CODE_SECONDS),
+                int(account::CODES_AN_HOUR),
             ])?
-            .run()
+            .first::<Value>(None)
             .await?;
+        if kept.is_none() {
+            return self.refuse(
+                429,
+                "That address was sent three codes this hour. Use the newest one, or try again later.",
+            );
+        }
         if !self.mail(&mail_key, &email, &code).await {
             // A code nobody received is not one of the hour's three.
             self.db
@@ -359,15 +359,19 @@ impl Accounts<'_> {
             .is_ok_and(|response| (200..300).contains(&response.status_code()))
     }
 
-    /// Whether `typed` is a code this address was sent and can still use. A wrong one counts
-    /// against every code the address has out; a right one uses them all up.
+    /// Whether `typed` is a code this address was sent and can still use. Every try, right or
+    /// wrong, counts against every code the address has out; a right one uses them all up.
     async fn code_passes(&self, pepper: &[u8], email: &str, typed: &str) -> Result<bool> {
         let key = account::email_key(pepper, email);
+        // The try is spent first, in the statement that hands back the codes to compare with:
+        // however many requests arrive together, only as many as there are tries left get any
+        // code to be compared against.
         let rows = self
             .db
             .prepare(
-                "SELECT code_hash FROM account_codes \
-                 WHERE email_key = ?1 AND expires_at > ?2 AND tries < ?3",
+                "UPDATE account_codes SET tries = tries + 1 \
+                 WHERE email_key = ?1 AND expires_at > ?2 AND tries < ?3 \
+                 RETURNING code_hash",
             )
             .bind(&[text(&key), int(self.now), int(account::CODE_TRIES)])?
             .all()
@@ -378,20 +382,15 @@ impl Accounts<'_> {
             .filter_map(|row| row.get("code_hash").and_then(Value::as_str))
             .map(str::to_owned)
             .collect();
-        if account::code_matches(&kept, pepper, email, typed) {
-            self.db
-                .prepare("DELETE FROM account_codes WHERE email_key = ?1")
-                .bind(&[text(&key)])?
-                .run()
-                .await?;
-            return Ok(true);
+        if !account::code_matches(&kept, pepper, email, typed) {
+            return Ok(false);
         }
         self.db
-            .prepare("UPDATE account_codes SET tries = tries + 1 WHERE email_key = ?1")
+            .prepare("DELETE FROM account_codes WHERE email_key = ?1")
             .bind(&[text(&key)])?
             .run()
             .await?;
-        Ok(false)
+        Ok(true)
     }
 
     /// Signs in with the code: the account is made if the address has none, and a session opens.
@@ -582,6 +581,20 @@ impl Accounts<'_> {
             row = fresh;
         }
         let (plan, limit) = account::plan(&row.billing(), self.now);
+        // The version rises whenever the plan that is signed is not the one signed last: when
+        // Stripe said something new, and also when time alone changed it (a week of grace after
+        // a failed payment running out). An entitlement from before then is older, and loses.
+        let version = if row.plan == plan {
+            row.ver as i64
+        } else {
+            self.db
+                .prepare("UPDATE accounts SET plan = ?2, ver = ver + 1 WHERE id = ?1 RETURNING ver")
+                .bind(&[text(&row.id), text(plan)])?
+                .first::<Value>(None)
+                .await?
+                .and_then(|kept| kept.get("ver").and_then(Value::as_i64))
+                .unwrap_or(row.ver as i64 + 1)
+        };
         let input = account::entitlement_input(&Claims {
             env: &env,
             key_id: &key_id,
@@ -589,7 +602,7 @@ impl Accounts<'_> {
             computer: tag,
             plan,
             limit,
-            version: row.ver as i64,
+            version,
             now: self.now,
         });
         let signature = sign(&key, input.as_bytes()).await?;
@@ -696,16 +709,11 @@ impl Accounts<'_> {
             }
             read = self.subscription(customer).await?;
         }
-        let before = row.billing();
-        let after = billing::kept(&before, &read, self.now);
-        // The version rises whenever what is kept changes, so an entitlement signed before the
-        // change loses to one signed after it.
-        let changed = before != after || row.billing_interval != read.interval;
+        let after = billing::kept(&row.billing(), &read, self.now);
         self.db
             .prepare(
                 "UPDATE accounts SET status = ?2, billing_interval = ?3, period_end = ?4, \
-                 cancel_at = ?5, past_due_since = ?6, synced_at = ?7, ver = ver + ?8 \
-                 WHERE id = ?1",
+                 cancel_at = ?5, past_due_since = ?6, synced_at = ?7 WHERE id = ?1",
             )
             .bind(&[
                 text(&row.id),
@@ -715,7 +723,6 @@ impl Accounts<'_> {
                 opt_int(after.cancel_at),
                 opt_int(after.past_due_since),
                 int(self.now),
-                int(i64::from(changed)),
             ])
             .map_err(|_| ())?
             .run()

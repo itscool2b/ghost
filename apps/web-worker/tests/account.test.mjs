@@ -345,6 +345,25 @@ test("the code signs in once; wrong ones run out; three an hour", async () => {
     assert.equal((await call("verify", { body: { email: tried, code: miss } })).status, 401);
   assert.equal((await call("verify", { body: { email: tried, code: right } })).status, 401);
 
+  // Tries are counted before anything is compared, so arriving together buys no extra ones:
+  // of twelve requests at once, all with the right code, at most five are compared at all.
+  const rush = "rush@example.com";
+  assert.equal((await call("start", { body: { email: rush } })).status, 200);
+  const rushed = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      call("verify", { body: { email: rush, code: codeFor(rush) } }),
+    ),
+  );
+  const opened = rushed.filter((one) => one.status === 200).length;
+  assert.ok(opened >= 1 && opened <= 5, `${opened} of 12 at once signed in`);
+  // Codes asked for together cannot each find room for one more: three are sent, not six.
+  const flood = "flood@example.com";
+  const asked = await Promise.all(
+    Array.from({ length: 6 }, () => call("start", { body: { email: flood } })),
+  );
+  assert.equal(asked.filter((one) => one.status === 200).length, 3);
+  assert.equal(asked.filter((one) => one.status === 429).length, 3);
+
   // An address is sent three codes an hour, and a code the mail service did not take is not
   // one of them.
   const many = "many@example.com";
@@ -554,10 +573,30 @@ test("only a signed webhook changes a plan, and Stripe's own list decides what i
   const failing = await (await call("me", { token })).json();
   assert.deepEqual([failing.plan, failing.billing.status], ["plus", "past_due"]);
   assert.ok(Math.abs(failing.billing.graceEnds - (now() + 7 * 86400)) < 120);
+  // A week later Stripe has said nothing new, and the limit drops by time alone. The next
+  // entitlement says so with a higher version, so the one signed during the week is older.
+  const during = claims(
+    (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
+  );
+  assert.deepEqual([during.plan, during.ver], ["plus", said.ver]);
+  await site
+    .prepare("UPDATE accounts SET past_due_since = ?2 WHERE id = ?1")
+    .bind(account.id, now() - 7 * 86400 - 60)
+    .run();
+  const lapsed = claims(
+    (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
+  );
+  assert.deepEqual([lapsed.plan, lapsed.limit], ["free", 3]);
+  assert.ok(lapsed.ver > during.ver, "the version rose though Stripe said nothing");
   // Paid again.
   stripe.subscriptions.set(customer, [subscription(customer, "active")]);
   await webhook(event("invoice.paid", { id: "in_3", customer }));
   assert.deepEqual(await plan(), ["plus", 25, "active"]);
+  const repaid = claims(
+    (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
+  );
+  assert.deepEqual([repaid.plan, repaid.limit], ["plus", 25]);
+  assert.ok(repaid.ver > lapsed.ver);
 
   // Stripe cannot be reached while a webhook is handled: Stripe is asked to send it again, and
   // the retry is acted on.
@@ -590,7 +629,7 @@ test("only a signed webhook changes a plan, and Stripe's own list decides what i
     (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
   );
   assert.deepEqual([after.plan, after.limit], ["free", 3]);
-  assert.ok(after.ver > said.ver, "an entitlement from before the change is older");
+  assert.ok(after.ver > repaid.ver, "an entitlement from before the change is older");
   // A part refund leaves a plan alone; a full one ends it.
   stripe.subscriptions.set(customer, [subscription(customer, "active")]);
   await webhook(event("charge.refunded", { id: "ch_1", customer, refunded: false }));
