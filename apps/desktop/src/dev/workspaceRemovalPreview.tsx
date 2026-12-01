@@ -13,6 +13,7 @@ const scenario = new URLSearchParams(location.search).get("case");
 const api: WorkspaceRemovalApi = {
   list: async () => {
     calls.push("list");
+    if (scenario === "empty") return [];
     return [
       {
         target: { kind: "project", id: "project" },
@@ -62,7 +63,11 @@ function Fixture() {
       <h1>Workspace removal fixture</h1>
       {open ? (
         <WorkspaceRemovalDialog
-          target={scenario === "restore" ? null : { kind: "project", id: "project" }}
+          target={
+            scenario === "restore" || scenario === "empty"
+              ? null
+              : { kind: "project", id: "project" }
+          }
           api={api}
           onClose={() => setOpen(false)}
           onChanged={async () => {
