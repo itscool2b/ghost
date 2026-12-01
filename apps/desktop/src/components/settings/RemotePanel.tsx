@@ -25,6 +25,7 @@ import {
   remoteApi,
 } from "../../lib/remote";
 import { Modal } from "../chat/Modal";
+import { Select } from "../Select";
 import { Row, State, Switch } from "./SettingsRow";
 import "./remote.css";
 
@@ -750,7 +751,7 @@ export function AutomationDialog({
           </label>
           <label className="settings-field" htmlFor={`${fields}-project`}>
             <span>Project</span>
-            <select
+            <Select
               id={`${fields}-project`}
               className="g-select"
               value={project}
@@ -761,7 +762,7 @@ export function AutomationDialog({
                   {choice.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="settings-field" htmlFor={`${fields}-instruction`}>
             <span>What its agent does with what is sent</span>

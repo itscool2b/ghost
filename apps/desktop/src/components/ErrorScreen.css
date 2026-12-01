@@ -53,6 +53,14 @@
   user-select: text;
 }
 
+/* What can be done from here: the answer first, then the quiet one. */
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8);
+}
+
 .error-well {
   overflow: hidden;
   border-radius: var(--g-radius-14);

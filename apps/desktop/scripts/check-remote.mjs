@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import { choose } from "./choose.mjs";
 
 const settled = (page) =>
   page.waitForFunction(() =>
@@ -439,7 +440,7 @@ export async function checkRemote(browser, url, out, engine) {
     await page.getByRole("button", { name: "New automation", exact: true }).click();
     const making = page.getByRole("dialog", { name: "New automation" });
     await making.getByRole("textbox", { name: "Name" }).fill("New issues");
-    await making.getByRole("combobox", { name: "Project" }).selectOption("project-api");
+    await choose(making.getByRole("combobox", { name: "Project" }), "project-api");
     const create = making.getByRole("button", { name: "Create automation" });
     assert.equal(await create.isDisabled(), true, "nothing to do yet");
     await making
