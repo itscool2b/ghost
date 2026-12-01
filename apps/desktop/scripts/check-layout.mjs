@@ -2,7 +2,7 @@
  * The layout probe: walks every ?preview= mode in
  * Chromium and WebKit at two window sizes, plus the chat shell's floating layers opened as a person
  * opens them ("settled#picker": the picker, the palette, the chat menu, the Changes panel, a
- * typed message) and other screens' states ("plugins#plugin-menu", an agent's opened details),
+ * typed message) and other screens' states ("plugins#customize-open", an agent's opened details),
  * and checks visual correctness, with optional grid diagnostics:
  *
  * 1. Horizontal overflow: the page scrolls sideways, or a visible box reaches past the window.
@@ -120,15 +120,16 @@ export const MODES = [
   "git-missing",
   "chat-options",
   "chat-options#busy-folder",
-  // The Plugin library, one agent at a time: live listings, an agent without a plugin system, an
-  // update with the reread after a version change, a failed CLI listing, a row menu open and an
-  // item's preview.
+  // Customize, one agent at a time: an agent with its commands named, one without a plugin
+  // system, one with an update, one whose listing failed (none of which the page reads any
+  // more, so they must look alike), another agent chosen, and the agent's own program open in
+  // its terminal over the page.
   "plugins",
   "plugins-pi",
   "plugins-update",
   "plugins-failed",
-  "plugins#plugin-menu",
-  "plugins#plugin-item",
+  "plugins#customize-agent",
+  "plugins#customize-open",
   "steering#queued",
   "steering#queue-edit",
   // A message typed during a turn: Steer beside the Queue disc, or, for an agent without
@@ -246,32 +247,6 @@ async function openAgent(page, name) {
 /** Centres the opened row in the page's scroller, so every probe sees the whole of it. */
 const showRow = (row) => row.evaluate((node) => node.scrollIntoView({ block: "center" }));
 
-/** Resolves after two painted frames: every scroll event of an earlier scroll has arrived. */
-const frames = (page) =>
-  page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-
-/**
- * Opens a Plugin library row's menu as a person does: the row is brought into view and its scroll
- * has settled, then the click. Waits for the open state itself (the trigger expanded, the menu
- * shown, its first item holding focus) rather than for time to pass.
- */
-async function openRowMenu(page, name) {
-  const trigger = page.getByRole("button", { name, exact: true });
-  await trigger.scrollIntoViewIfNeeded();
-  await frames(page);
-  await trigger.click();
-  await page.getByRole("button", { name, exact: true, expanded: true }).waitFor();
-  await page.getByRole("menu", { name }).waitFor();
-  const first = await page
-    .getByRole("menu", { name })
-    .getByRole("menuitem")
-    .first()
-    .elementHandle();
-  await page.waitForFunction((item) => document.activeElement === item, first);
-}
-
 /** How each "<mode>#<view>" opens its layer before the probes run. */
 const OPENERS = {
   request: async (page) => {
@@ -331,15 +306,19 @@ const OPENERS = {
     await choose(page.getByLabel("Default agent"), "codex");
     await page.getByLabel("Default model").waitFor();
   },
-  "plugin-menu": (page) => openRowMenu(page, "tools actions"),
-  "plugin-item": async (page) => {
-    // The menu opens with its first item focused; Enter picks it without scrolling the page.
-    await openRowMenu(page, "review-changes actions");
-    await page.waitForFunction(
-      () => document.activeElement?.textContent?.trim() === "Preview and copy…",
-    );
-    await page.keyboard.press("Enter");
-    await page.getByLabel("Copy destination").waitFor();
+  "customize-agent": async (page) => {
+    await page
+      .getByRole("navigation", { name: "Agents" })
+      .getByRole("button", { name: "Grok Build", exact: true })
+      .click();
+    await page
+      .getByTestId("customize-agent")
+      .getByRole("heading", { name: "Grok Build", exact: true })
+      .waitFor();
+  },
+  "customize-open": async (page) => {
+    await page.getByRole("button", { name: "Open Claude Code", exact: true }).click();
+    await page.getByRole("dialog", { name: "Claude Code", exact: true }).waitFor();
   },
   queued: (page) => queueTwo(page),
   "queue-edit": async (page) => {
