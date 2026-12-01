@@ -336,9 +336,7 @@ pub enum BrowserEvent {
 /// Why a browser call failed, in words for a person or an agent.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BrowserError {
-    #[error(
-        "Browser use is turned off. Turn it on in Settings > Browser."
-    )]
+    #[error("Browser use is turned off. Turn it on in Settings > Browser.")]
     Disabled,
     #[error("{0}")]
     Unavailable(String),
