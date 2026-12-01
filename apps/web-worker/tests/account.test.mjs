@@ -260,8 +260,23 @@ test("accounts answer nothing until they are turned on, and nowhere but the site
       const answer = await call(path, { body: { email: "a@example.com" }, on: off });
       assert.equal(answer.status, 404, path);
     }
+    // Nor does a site that sells nothing have a page about a plan.
+    for (const path of ["/plus", "/plus/", "/plus/index.html", "/plus/done", "/plus/done/"]) {
+      const answer = await off.dispatchFetch(SITE + path);
+      assert.equal(answer.status, 404, path);
+      assert.equal(await answer.text(), "Not found\n", path);
+    }
   } finally {
     await off.dispose();
+  }
+  // With accounts on, the pages Stripe's Checkout comes back to are there.
+  for (const [path, words] of [
+    ["/plus", /Ghost Plus/],
+    ["/plus/done", /Your payment went through/],
+  ]) {
+    const page = await runtime.dispatchFetch(SITE + path);
+    assert.equal(page.status, 200, path);
+    assert.match(await page.text(), words, path);
   }
   const elsewhere = await call("start", {
     body: { email: "a@example.com" },

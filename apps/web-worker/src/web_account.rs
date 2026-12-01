@@ -131,6 +131,13 @@ struct Answered {
     body: Value,
 }
 
+/// Whether this Worker has accounts at all: its `ACCOUNTS` variable is `on`. Everything about
+/// them, the calls here and the Ghost Plus pages, answers 404 where it is not.
+pub fn on(env: &Env) -> bool {
+    env.var("ACCOUNTS")
+        .is_ok_and(|value| value.to_string() == "on")
+}
+
 /// `/api/account/v1/*`. Answers only at the site and its preview, only with accounts turned on.
 pub async fn account(
     mut request: Request,
@@ -142,10 +149,7 @@ pub async fn account(
     let Some(site) = admin::site(host) else {
         return refusal(404, "Not found", common);
     };
-    let on = env
-        .var("ACCOUNTS")
-        .is_ok_and(|value| value.to_string() == "on");
-    let (true, Ok(db)) = (on, env.d1("SITE")) else {
+    let (true, Ok(db)) = (on(env), env.d1("SITE")) else {
         return refusal(404, "Not found", common);
     };
     let accounts = Accounts {
