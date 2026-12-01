@@ -9,7 +9,7 @@
     "apps/desktop/scripts/dictation-models.mjs": "8aff636d42cecc93aea323bb5fe8c1bf25e70e5fe6ddad52dd6f28f4e808218c",
     "apps/desktop/src-tauri/Cargo.toml": "5e52cc5d6281afb144740ac34fb42f7c3a3525349e3139b1f923ad73bfe6c94f",
     "apps/ios/package.json": "39e6b92528ee30d092e968cc4b87061fa65900095311d3cc56a535325366b718",
-    "apps/relay/package.json": "d245a1f42e59210498075c6a9c9fa52f0eec0f3042b6ed7b20266decd88a0942",
+    "apps/relay/package.json": "3abbf96a3c7ed27d46c90030530dd055fc3c4fc09c5ffbadc162e5a1f3187dea",
     "apps/web-worker/Cargo.toml": "82f1d525bf98ef6b4bc867d38785fc61edfde32ff2f09e8d198ca7c4cbf204b9",
     "apps/web-worker/package.json": "7b6f61f890d4ec469780072ae4e3dbe1d5e4d79f8c771201796fc9f608b7e6a0",
     "apps/web/package.json": "6c75f929d1bcac13211701a3b137145b9066594fc0ad2dcf3e1b5fd0cb3e72aa",
