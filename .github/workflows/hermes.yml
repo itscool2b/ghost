@@ -177,7 +177,7 @@ jobs:
           node .github/scripts/hermes-report.mjs collect --evidence "$evidence" --os linux --channel "$CHANNEL" --outcomes "$outcomes" || status=$?
           {
             echo '~~~~'
-            head -c 20000 "$evidence/result.md" | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+            head -c 20000 "$evidence/result.md" | tr -d '\000-\010\013-\037' | sed -E 's/~{3,}/~~/g'
             echo '~~~~'
           } >>"$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/hermes-result"

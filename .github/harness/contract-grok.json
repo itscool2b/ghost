@@ -1,0 +1,23 @@
+{
+  "agent": "grok",
+  "recordedWith": "1.0.97",
+  "facts": [
+    "capability: _meta.x.ai/capabilities.toolOverrides.x_keyword_search",
+    "capability: _meta.x.ai/capabilities.toolOverrides.x_semantic_search",
+    "capability: _meta.x.ai/fs_notify",
+    "capability: _meta.x.ai/hooks.blockingEvents[]",
+    "capability: _meta.x.ai/hooks.decisions[]",
+    "capability: _meta.x.ai/hooks.stopSignals[]",
+    "capability: auth",
+    "capability: loadSession",
+    "capability: mcpCapabilities.http",
+    "capability: mcpCapabilities.sse",
+    "capability: promptCapabilities.embeddedContext",
+    "capability: promptCapabilities.image",
+    "capability: sessionCapabilities.close",
+    "capability: sessionCapabilities.list",
+    "capability: sessionCapabilities.resume",
+    "protocol: 1",
+    "sign-in: grok.com (agent)"
+  ]
+}
