@@ -1,14 +1,37 @@
-import type { LoginStart, RemoteStatus } from "../bindings";
+import type { LoginStart, RemotePlan, RemoteStatus } from "../bindings";
 import type { RemoteApi } from "../lib/remote";
 
 /**
  * Remote access for development previews: nothing connects anywhere. `?remote=on` starts with it
  * on, a paired phone's browser, Ghost for iPhone with notifications on and a linked bot;
  * `window.remoteFixture` plays the other side (a device opening the pairing link, the relay going
- * away or not sending notifications).
+ * away or not sending notifications). `?plan=` makes its relay one that counts connections
+ * against a Ghost account (docs/accounts.md): `room` with a place free, `full` with none, `over`
+ * with the first device paused, `unsigned` before anyone signed in.
  */
 export function remoteFixture(): RemoteApi {
   const on = new URLSearchParams(location.search).get("remote") === "on";
+  const counted = new URLSearchParams(location.search).get("plan");
+  const settled = (used: number, paused: string[]): RemotePlan => ({
+    required: false,
+    signed_in: true,
+    settled: true,
+    name: "free",
+    limit: 3,
+    used,
+    paused,
+    pairing_paused: false,
+  });
+  const plan: RemotePlan | null =
+    counted === "room"
+      ? settled(2, [])
+      : counted === "full"
+        ? settled(3, [])
+        : counted === "over"
+          ? settled(4, ["device-phone"])
+          : counted === "unsigned"
+            ? { ...settled(0, []), signed_in: false, settled: false }
+            : null;
   const calls: string[] = [];
   const listeners = new Set<(status: RemoteStatus) => void>();
   let status: RemoteStatus = {
@@ -63,6 +86,7 @@ export function remoteFixture(): RemoteApi {
       : [],
     pairing_expires_at: null,
     keep_awake: false,
+    plan,
     automations: on
       ? [
           {
@@ -114,6 +138,8 @@ export function remoteFixture(): RemoteApi {
           ],
         }),
       offline: (reason: string) => publish({ ...status, link: { state: "offline", reason } }),
+      /** What the relay says of the plan now. */
+      counts: (next: RemotePlan | null) => publish({ ...status, plan: next }),
       /** Whether the relay says it sends notifications. */
       relayPushes: (on: boolean) => publish({ ...status, notifications: on }),
       /** How long the next pairing link opens for. */

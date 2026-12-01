@@ -55,6 +55,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<ghost_protocol::coordinator::CoordinatorChanged>()
         // The payload of `auracode-remote-changed` (remote::REMOTE_CHANGED).
         .typ::<ghost_protocol::remote::RemoteStatus>()
+        // The payload of `ghost-account-changed` (ghost_account::ACCOUNT_CHANGED).
+        .typ::<crate::ghost_account::AccountStatus>()
         // The payload of `auracode-browser` (browser::EVENT).
         .typ::<crate::browser::BrowserEvent>()
         // The payload of `ghost-mobile` (mobile::EVENT).
@@ -298,6 +300,14 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             crate::git_commands::git_commit_apply,
             crate::git_commands::git_push_preview,
             crate::git_commands::git_push_apply,
+            crate::ghost_account::account_status,
+            crate::ghost_account::account_start,
+            crate::ghost_account::account_verify,
+            crate::ghost_account::account_sign_out,
+            crate::ghost_account::account_checkout,
+            crate::ghost_account::account_portal,
+            crate::ghost_account::account_forget,
+            crate::ghost_account::account_delete,
             crate::remote::remote_status,
             crate::remote::remote_set_enabled,
             crate::remote::remote_set_keep_awake,

@@ -43,6 +43,7 @@ import { revealDataDir } from "../../lib/ipc";
 import { COPYRIGHT, OPERATOR, PRIVACY_URL, TERMS_URL } from "../../lib/legal";
 import type { MobileStore } from "../../lib/mobile";
 import { type ProfileApi, profileApi } from "../../lib/profiles";
+import type { AccountApi } from "../../lib/account";
 import { type RemoteApi, remoteApi } from "../../lib/remote";
 import { type GeneralApi, generalApi, type SetupApi, setupApi } from "../../lib/setup";
 import { type SpeechApi, speechApi } from "../../lib/speech";
@@ -159,6 +160,7 @@ export function SettingsScreen({
   dictation = dictationApi,
   speech = speechApi,
   remote = remoteApi,
+  account,
   profiles = profileApi,
   reveal = revealDataDir,
   initialPage = "general",
@@ -191,6 +193,8 @@ export function SettingsScreen({
   /** Reading aloud, for the Voice page; previews pass a synthetic one. */
   readonly speech?: SpeechApi;
   readonly remote?: RemoteApi;
+  /** The Ghost account, shown on Remote access; the app's own when not given. */
+  readonly account?: AccountApi;
   /** The data folder's profiles, for Data & privacy's list; previews pass a synthetic one. */
   readonly profiles?: ProfileApi;
   readonly reveal?: () => Promise<void>;
@@ -593,7 +597,7 @@ export function SettingsScreen({
             />,
           )}
           {pane("experiments", <ExperimentsPage prefs={prefs} />)}
-          {pane("remote", <RemotePanel api={remote} />)}
+          {pane("remote", <RemotePanel api={remote} account={account} />)}
           {pane(
             "privacy",
             <>

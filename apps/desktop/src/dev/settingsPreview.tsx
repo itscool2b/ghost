@@ -24,6 +24,7 @@ import { speechPlayer } from "../lib/speech";
 import type { UpdatesApi } from "../lib/updates";
 import { createCustomizeFixture } from "./customizePreview";
 import { oneProfile } from "./profilesFixture";
+import { accountFixture } from "./accountFixture";
 import { remoteFixture } from "./remoteFixture";
 import { speechFixture } from "./speechFixture";
 
@@ -347,6 +348,7 @@ Object.assign(window, {
 });
 
 const remote = remoteFixture();
+const account = accountFixture();
 // Voice's read aloud: a built-in model that makes no sound (speechFixture.ts).
 window.speechFixture = speechFixture();
 speechPlayer.use(window.speechFixture.api);
@@ -383,6 +385,7 @@ function Preview() {
       dictation={dictation}
       speech={window.speechFixture?.api}
       remote={remote}
+      account={account}
       workspace={customize.workspace}
       projectId={target.type === "global" ? null : "fixture-project"}
       activeChatId={target.type === "chat" ? target.chat_id : undefined}

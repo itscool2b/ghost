@@ -242,7 +242,7 @@ fn shrink(bytes: &[u8]) -> Result<Vec<u8>, String> {
 /// development build may name a relay on this machine. The site was auracode.si until
 /// 19 November 2026: the relay still answers there for copies from before the move
 /// (docs/remote-sessions.md), and a copy from after it never goes there.
-fn origins() -> (String, String) {
+pub(crate) fn origins() -> (String, String) {
     if cfg!(debug_assertions)
         && let (Ok(relay), Ok(site)) = (
             std::env::var("GHOST_REMOTE_RELAY"),
@@ -360,7 +360,7 @@ pub(crate) fn shutdown(app: &tauri::AppHandle) {
     }
 }
 
-fn service(app: &tauri::AppHandle) -> Result<Service, AppError> {
+pub(crate) fn service(app: &tauri::AppHandle) -> Result<Service, AppError> {
     if let Some(service) = app.try_state::<Service>() {
         return Ok(service.inner().clone());
     }

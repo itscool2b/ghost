@@ -49,6 +49,7 @@ pub mod instructions_commands;
 pub mod integrity;
 pub mod launch;
 pub mod launch_cache;
+pub mod ghost_account;
 pub mod legal_check;
 pub mod login_start;
 pub mod memory_commands;
@@ -175,6 +176,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Updates::default())
         .manage(legal_check::Published::default())
+        .manage(ghost_account::Account::default())
         .on_page_load(on_page_load)
         .invoke_handler(commands.invoke_handler())
         .setup(move |app| {
@@ -273,6 +275,8 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
     game::setup(app.handle());
     native_shell::setup(app.handle());
     remote::setup(app.handle(), &rt);
+    // After remote access: the entitlement kept from last time goes to its relay.
+    ghost_account::setup(app.handle());
     general_preferences::refresh(app.handle());
     // After the saved preferences: the first check waits a while, and honours the switch.
     if smoke.is_none() {

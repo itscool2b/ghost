@@ -288,3 +288,45 @@ textarea.remote-secret {
   align-items: center;
   gap: var(--g-space-4);
 }
+
+/* The Ghost account, at the top of the page: one field and its action, the width of a form. */
+.remote-account-form {
+  display: grid;
+  gap: var(--g-space-12);
+  max-width: 360px;
+  margin-top: var(--g-space-12);
+}
+
+.remote-account-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+}
+
+/* Six digits read as digits: evenly wide, a little apart. */
+.remote-account-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+/* An action inside a sentence: the sentence's own type, underlined, ink under the hand. */
+.remote-account-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.remote-account-link:hover {
+  color: var(--g-fg-1);
+}
+
+.remote-account-link:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+  border-radius: var(--g-radius-4);
+}

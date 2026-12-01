@@ -671,15 +671,17 @@ The owner's decision of 1 December 2026: the relay is what Ghost charges for. Us
 Ghost account, every account holds three connections for free, and more takes a subscription.
 This section is the relay's half, which is built and **off**: nothing below happens until the
 owner sets `PLAN_KEYS`, and no computer is turned away until `ENFORCE_FROM`. The account, the
-subscription and the app's half are in
-[the plan](superpowers/plans/2026-12-01-owner-requests.md) (M9) and are not built yet.
+subscription and the app's half are in [accounts.md](accounts.md); the desktop's side of what
+follows is `crates/ghost-remote/src/plan.rs`.
 
 **What is counted.** A connection is a paired browser or iPhone, a bot link, or an automation's
 address. Each is a *slot*, named by the computer that holds it: `d:<device id>`, `b:<link id>`,
 and `p:<pairing id>` for a pairing link that has not been opened yet. The limit is how many an
 account holds at once, over every computer signed in to it. Removing a connection frees its slot
-at once. A link Hermes or OpenClaw uses on the same computer through the door never reaches the
-relay and is not counted.
+at once. A computer lists the connections of the workspace that is open, the ones the relay can
+be asked for. Every bot link is one of them, also a link Hermes or OpenClaw uses only through
+the door on the same computer: the desktop tells the relay of every link, so each is counted. A
+link the relay never hears of is not built.
 
 **Who decides.**
 
