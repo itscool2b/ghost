@@ -720,6 +720,7 @@ mod tests {
     #[test]
     fn only_an_agent_seen_to_answer_is_asked_for_its_servers() {
         let installation = |provider: &str, host: AgentHost| AgentInstallation {
+            agent_id: provider.into(),
             provider: provider.into(),
             host,
             ..installation(InstallChannel::Npm {
