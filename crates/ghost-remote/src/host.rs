@@ -19,7 +19,7 @@ use ghost_protocol::{
     EventBatch,
     remote::{
         RemoteBot, RemoteBotCallback, RemoteBotLink, RemoteDevice, RemoteLink, RemotePairing,
-        RemoteStatus, RemoteTold,
+        RemotePlan, RemoteStatus, RemoteTold,
     },
     session::{ChatStatusUpdate, HistoryPage},
 };
@@ -117,6 +117,9 @@ enum Control {
     Refresh,
     /// Another profile was opened: every followed chat is gone.
     Reset,
+    /// The entitlement or the pairing link changed: a relay that counts hears of it. Nothing
+    /// else is looked at, so what a browser is told keeps its order.
+    Plan,
     /// Sweep now, as if this much later than now (tests: staged photos and waiting
     /// notifications expiring).
     Sweep(Duration),
@@ -151,6 +154,8 @@ struct Shared {
     /// Wakes the call-back's watch when a device turns notifications on, rather than at its next
     /// look.
     tell_wake: tokio::sync::Notify,
+    /// The account's entitlement and what a counting relay last said ([`crate::plan`]).
+    plan: Mutex<crate::plan::State>,
     config: Config,
 }
 
@@ -197,6 +202,7 @@ impl Service {
             staged: Arc::new(AtomicUsize::new(0)),
             push: Mutex::new(notify::State::default()),
             tell_wake: tokio::sync::Notify::new(),
+            plan: Mutex::new(crate::plan::State::default()),
             config,
         });
         let (control, receiver) = unbounded_channel();
@@ -302,7 +308,36 @@ impl Service {
             pairing_expires_at: registry.pairing(now()).map(|pairing| pairing.expires_at),
             keep_awake: registry.keep_awake(),
             notifications: notify::relays(&self.shared),
+            plan: plan_status(&self.shared, &mut registry),
         }
+    }
+
+    /// The entitlement the website signed for this computer's account, or none once nobody is
+    /// signed in. A connected relay that counts is shown it at once, and the next connection
+    /// carries it. The app asks the website for a new one before each runs out.
+    pub fn set_entitlement(&self, entitlement: Option<String>) {
+        {
+            let mut plan = lock(&self.shared.plan);
+            if plan.entitlement == entitlement {
+                return;
+            }
+            if entitlement.is_none() {
+                plan.report = None;
+            }
+            plan.entitlement = entitlement;
+        }
+        self.listed();
+    }
+
+    /// Tells a relay that counts of a change to what it counts, and Settings.
+    fn listed(&self) {
+        let _ = self.control.send(Control::Plan);
+        (self.shared.config.changed)();
+    }
+
+    /// The name the website knows this computer by ([`crate::plan::room_tag`]).
+    pub fn room_tag(&self) -> String {
+        crate::plan::room_tag(lock(&self.shared.registry).host_id())
     }
 
     /// Sends Ghost for iPhone `id` a test notification now, as its Settings' button and the
@@ -351,7 +386,8 @@ impl Service {
             crypto::encode(&pairing.key)
         );
         drop(registry);
-        (self.shared.config.changed)();
+        // A counting relay hears of the link before anything can open it.
+        self.listed();
         Ok(RemotePairing {
             url,
             expires_at: pairing.expires_at,
@@ -360,7 +396,7 @@ impl Service {
 
     pub fn cancel_pairing(&self) {
         lock(&self.shared.registry).cancel_pairing();
-        (self.shared.config.changed)();
+        self.listed();
     }
 
     pub fn remove_device(&self, id: &str) -> Result<(), RegistryError> {
@@ -1480,12 +1516,25 @@ async fn run(shared: Arc<Shared>, mut control: UnboundedReceiver<Control>) {
                 registry.host_key().to_owned(),
             )
         };
-        let reason = match relay::connect(&shared.config.relay, &id, &key).await {
+        let entitlement = lock(&shared.plan).entitlement.clone();
+        let connected =
+            relay::connect(&shared.config.relay, &id, &key, entitlement.as_deref()).await;
+        {
+            let mut plan = lock(&shared.plan);
+            plan.required = matches!(&connected, Err(reason) if reason == relay::ACCOUNT_REQUIRED);
+        }
+        let reason = match connected {
             Ok(socket) => {
                 failures = 0;
                 set_link(&shared, RemoteLink::Online);
-                let ended = serve(&shared, socket, &mut control).await;
+                let ended = serve(&shared, socket, entitlement, &mut control).await;
                 lock(&shared.connected).clear();
+                {
+                    // What a relay said holds for its socket only.
+                    let mut plan = lock(&shared.plan);
+                    plan.counted = false;
+                    plan.report = None;
+                }
                 match ended {
                     Ended::Shutdown => return,
                     Ended::Disabled => continue,
@@ -1520,6 +1569,52 @@ fn set_link(shared: &Shared, link: RemoteLink) {
     }
 }
 
+/// What Settings shows of the plan: nothing where no relay counts or asks, otherwise what the
+/// relay said, with the paused connections by the ids their rows have.
+fn plan_status(shared: &Shared, registry: &mut Registry) -> Option<RemotePlan> {
+    let plan = lock(&shared.plan);
+    if !plan.counted && !plan.required {
+        return None;
+    }
+    let signed_in = plan.entitlement.is_some();
+    let Some(report) = plan.report.as_ref().filter(|_| signed_in) else {
+        return Some(RemotePlan {
+            required: plan.required,
+            signed_in,
+            ..RemotePlan::default()
+        });
+    };
+    let mut paused: Vec<String> = registry
+        .devices()
+        .iter()
+        .filter(|device| report.over.contains(&crate::plan::device_slot(&device.id)))
+        .map(|device| device.id.clone())
+        .chain(
+            registry
+                .bots()
+                .iter()
+                .filter(|bot| report.over.contains(&crate::plan::bot_slot(&bot.id)))
+                .map(|bot| bot.id.clone()),
+        )
+        .collect();
+    paused.sort();
+    let pairing_paused = registry.pairing(now()).is_some_and(|pairing| {
+        report
+            .over
+            .contains(&crate::plan::pairing_slot(&pairing.id))
+    });
+    Some(RemotePlan {
+        required: plan.required,
+        signed_in,
+        settled: true,
+        name: report.plan.clone(),
+        limit: report.limit,
+        used: report.used,
+        paused,
+        pairing_paused,
+    })
+}
+
 fn owner(cid: &str) -> String {
     format!("{WATCHER}:{cid}")
 }
@@ -1537,6 +1632,7 @@ fn cid_of(owner: &str) -> Option<&str> {
 async fn serve(
     shared: &Arc<Shared>,
     socket: relay::Socket,
+    shown: Option<String>,
     control: &mut UnboundedReceiver<Control>,
 ) -> Ended {
     let (mut sink, mut stream) = socket.split();
@@ -1551,6 +1647,10 @@ async fn serve(
         connections: HashMap::new(),
         links: bot_links(shared),
         outbox: Vec::new(),
+        shown,
+        listed: None,
+        listing: 0,
+        accepting: Vec::new(),
     };
     let mut ping = tokio::time::interval(PING_EVERY);
     let mut sweep = tokio::time::interval(SWEEP_EVERY);
@@ -1616,6 +1716,10 @@ async fn serve(
                     ended
                 }
                 Some(Control::Refresh) => state.refresh(),
+                Some(Control::Plan) => {
+                    state.plan();
+                    None
+                }
                 Some(Control::Sweep(later)) => {
                     state.sweep_at(std::time::Instant::now() + later);
                     None
@@ -1646,6 +1750,16 @@ async fn serve(
     backend.release(WATCHER);
     let _ = sink.close().await;
     ended
+}
+
+/// The connection a session belongs to, as a relay that counts names it: its device, or the
+/// pairing link it was opened with.
+fn slot_of(session: &Session) -> Option<String> {
+    session
+        .device
+        .as_deref()
+        .map(crate::plan::device_slot)
+        .or_else(|| session.pairing.as_deref().map(crate::plan::pairing_slot))
 }
 
 /// Merges frames that follow each other for the same browser and chat into one, in order: the
@@ -1700,6 +1814,16 @@ struct Serving {
     /// The bot links as the relay last heard them.
     links: String,
     outbox: Vec<String>,
+    /// The entitlement this socket's relay was last shown: in the request that opened it, or
+    /// in an `e` since.
+    shown: Option<String>,
+    /// The list of connections as this socket's relay last heard it (`s`), once it has.
+    listed: Option<String>,
+    /// Lists sent that the relay has not answered yet.
+    listing: usize,
+    /// Sockets accepted for a connection the relay has not been told of yet: each is named to
+    /// the relay once it answered every list sent so far, never before.
+    accepting: Vec<String>,
 }
 
 impl Serving {
@@ -1784,24 +1908,41 @@ impl Serving {
             FromRelay::Features(body) => {
                 let waited = notify::features(&self.shared, body);
                 self.outbox.extend(waited);
+                // It counts connections: it is shown this computer's list from here on.
+                lock(&self.shared.plan).counted = crate::plan::relay_counts(body);
+                self.plan();
                 (self.shared.config.changed)();
             }
             FromRelay::Pushed(body) => notify::answered(&self.shared, body),
+            // How the list fared. Sockets that waited for it are named to the relay now.
+            FromRelay::Plan(body) => {
+                if let Some(read) = crate::plan::report(body) {
+                    lock(&self.shared.plan).report = read.ok();
+                    (self.shared.config.changed)();
+                }
+                self.listing = self.listing.saturating_sub(1);
+                if self.listing == 0 {
+                    self.outbox.append(&mut self.accepting);
+                }
+            }
             FromRelay::Message { cid, payload } => {
                 let Some(connection) = self.connections.get_mut(cid) else {
                     self.outbox.push(format!("c{cid}"));
                     return None;
                 };
                 connection.heard = Instant::now();
-                match receive(
+                let before = connection.session.as_ref().and_then(slot_of);
+                let received = receive(
                     &self.shared,
                     &self.backend,
                     &self.out,
                     cid,
                     connection,
                     payload,
-                ) {
-                    Received::Send(frames) => self.outbox.extend(frames),
+                );
+                let after = connection.session.as_ref().and_then(slot_of);
+                match received {
+                    Received::Send(frames) => self.accept(cid, frames, before, after),
                     Received::Refuse(last) => {
                         self.outbox.extend(last);
                         self.drop_connection(cid);
@@ -2199,7 +2340,88 @@ impl Serving {
             self.links = links;
         }
         self.end_removed_devices();
+        self.plan();
         None
+    }
+
+    /// Shows a relay that counts the newest entitlement and this computer's list, when either
+    /// is not what it last heard. Nothing is sent to a relay that does not count, or while
+    /// nobody is signed in: the relay has nothing to count against then.
+    fn plan(&mut self) {
+        self.plan_with(None);
+    }
+
+    fn plan_with(&mut self, was: Option<(&str, &str)>) {
+        let entitlement = {
+            let plan = lock(&self.shared.plan);
+            if !plan.counted {
+                return;
+            }
+            plan.entitlement.clone()
+        };
+        let Some(entitlement) = entitlement else {
+            return;
+        };
+        if self.shown.as_deref() != Some(entitlement.as_str()) {
+            self.outbox.push(format!("e{entitlement}"));
+            self.shown = Some(entitlement);
+        }
+        let slots = crate::plan::slots(&mut lock(&self.shared.registry), now());
+        let frame = crate::plan::slots_frame(&slots, None);
+        if was.is_some() || self.listed.as_deref() != Some(frame.as_str()) {
+            self.outbox.push(crate::plan::slots_frame(&slots, was));
+            self.listed = Some(frame);
+            self.listing += 1;
+        }
+    }
+
+    /// Whether sockets are named to this relay: it counts, and it was shown an entitlement.
+    fn counted(&self) -> bool {
+        self.shown.is_some() && lock(&self.shared.plan).counted
+    }
+
+    /// Writes what a browser's message led to. For a relay that counts, the frame that accepts
+    /// the socket (`a<cid>`) also names the connection it belongs to, and a pairing link that
+    /// just became a device is told as the same connection under its new name: the list first,
+    /// then the socket, once the relay answered for that list.
+    fn accept(
+        &mut self,
+        cid: &str,
+        frames: Vec<String>,
+        before: Option<String>,
+        after: Option<String>,
+    ) {
+        if !self.counted() {
+            self.outbox.extend(frames);
+            return;
+        }
+        let bare = format!("a{cid}");
+        let paired = match (&before, &after) {
+            (Some(old), Some(new)) if old != new => Some((old.as_str(), new.as_str())),
+            _ => None,
+        };
+        let mut accepted = false;
+        for frame in frames {
+            if frame == bare {
+                accepted = true;
+            } else {
+                self.outbox.push(frame);
+            }
+        }
+        let Some(slot) = after.as_deref() else {
+            // No connection to name: the relay ends a socket accepted without one.
+            if accepted {
+                self.outbox.push(bare);
+            }
+            return;
+        };
+        let named = format!("{bare} {slot}");
+        if let Some(was) = paired {
+            self.plan_with(Some(was));
+            self.accepting.push(named);
+        } else if accepted {
+            self.outbox.push(named);
+        }
     }
 
     /// Ends every session whose device is no longer paired.
