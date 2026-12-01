@@ -88,8 +88,7 @@ export default function Plus() {
           </p>
           <p>
             Over the limit, the extra connections are paused, never deleted, and they work again
-            when there is room. An assistant on the same computer as Ghost does not go through the
-            relay and is not counted.
+            when there is room.
           </p>
         </section>
       </div>
