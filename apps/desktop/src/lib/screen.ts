@@ -40,15 +40,41 @@ export type ScreenState =
   /** This system's webview cannot decode the video. */
   | { readonly kind: "unsupported" };
 
+/** What a player did with its stream, for a check that measures it (`ScreenPlayer.counts`). */
+export interface ScreenCounts {
+  /** Frames the decoder gave back, or pictures that were decoded. */
+  readonly decoded: number;
+  /** Frames painted on the canvas. */
+  readonly drawn: number;
+  /** Decoded frames a newer one replaced before the window painted. */
+  readonly skipped: number;
+  /** Times the pane was told the screen's state: once a change, never once a frame. */
+  readonly told: number;
+}
+
 /**
- * Draws a device's video on a canvas. Packets go in as they arrive; frames come out on the canvas
- * as soon as they are decoded. A configuration packet starts the decoder again, and the key frame
- * after it carries the configuration in front of it, as Annex B decoding needs. An iPhone's screen
- * arrives as whole pictures instead, which every web view can draw.
+ * Draws a device's video on a canvas. Packets go in as they arrive. A configuration packet starts
+ * the decoder again, and the key frame after it carries the configuration in front of it, as
+ * Annex B decoding needs. An iPhone's screen arrives as whole pictures instead, which every web
+ * view can draw.
+ *
+ * Decoded frames are painted once per frame of the window, the newest one: a stream at 60 a
+ * second into a window that paints fewer (a busy page, a slow machine) used to paint every frame
+ * in turn, each later than the last, which is what "laggy" was (owner, 1 December 2026). And the
+ * pane is told the screen's state when it changes, where it used to be told on every frame and
+ * rendered again each time.
  */
 export class ScreenPlayer {
   readonly #canvas: HTMLCanvasElement;
   readonly #onState: (state: ScreenState) => void;
+  /** The canvas's context, asked for once, without alpha: a screen is opaque. */
+  #context: CanvasRenderingContext2D | null | undefined;
+  /** The newest decoded frame, waiting for the window's next paint. */
+  #latest: VideoFrame | null = null;
+  #painting = 0;
+  /** What the pane was last told, so it is told again only when that changes. */
+  #said = "";
+  #counts = { decoded: 0, drawn: 0, skipped: 0, told: 0 };
   #decoder: VideoDecoder | null = null;
   #config: Uint8Array | null = null;
   #configured = false;
@@ -61,7 +87,35 @@ export class ScreenPlayer {
   constructor(canvas: HTMLCanvasElement, onState: (state: ScreenState) => void) {
     this.#canvas = canvas;
     this.#onState = onState;
-    onState({ kind: "waiting" });
+    this.#say({ kind: "waiting" });
+  }
+
+  /** How the stream has gone so far. */
+  counts(): ScreenCounts {
+    return { ...this.#counts };
+  }
+
+  /** Tells the pane the screen's state, once per change. */
+  #say(state: ScreenState): void {
+    const key = state.kind === "live" ? `live ${state.width} ${state.height}` : state.kind;
+    if (key === this.#said) return;
+    this.#said = key;
+    this.#counts.told += 1;
+    this.#onState(state);
+  }
+
+  #paintOn(): CanvasRenderingContext2D | null {
+    if (this.#context === undefined)
+      this.#context = this.#canvas.getContext("2d", { alpha: false });
+    return this.#context;
+  }
+
+  /** Sets the canvas to the picture's size, which clears it, only when the size changed. */
+  #fit(width: number, height: number): void {
+    if (this.#canvas.width !== width || this.#canvas.height !== height) {
+      this.#canvas.width = width;
+      this.#canvas.height = height;
+    }
   }
 
   /** The video's size now, in its own pixels: what a touch's coordinates are measured in. */
@@ -78,7 +132,7 @@ export class ScreenPlayer {
       return;
     }
     if (kind === PACKET_ENDED) {
-      this.#onState({ kind: "ended" });
+      this.#say({ kind: "ended" });
       return;
     }
     if (kind === PACKET_PICTURE) {
@@ -87,7 +141,7 @@ export class ScreenPlayer {
     }
     // The rest is H.264, which needs the web view's video decoder.
     if (typeof VideoDecoder === "undefined") {
-      if (kind === PACKET_CONFIG || kind === PACKET_KEY) this.#onState({ kind: "unsupported" });
+      if (kind === PACKET_CONFIG || kind === PACKET_KEY) this.#say({ kind: "unsupported" });
       return;
     }
     if (kind === PACKET_CONFIG) {
@@ -131,32 +185,49 @@ export class ScreenPlayer {
     try {
       decoder.configure({ codec, optimizeForLatency: true });
     } catch {
-      this.#onState({ kind: "unsupported" });
+      this.#say({ kind: "unsupported" });
       return false;
     }
     this.#decoder = decoder;
     return true;
   }
 
+  /** A decoded frame: it waits for the window's next paint, in place of any still waiting. */
   #draw(frame: VideoFrame): void {
     if (this.#closed) {
       frame.close();
       return;
     }
-    const { displayWidth: width, displayHeight: height } = frame;
-    if (this.#canvas.width !== width || this.#canvas.height !== height) {
-      this.#canvas.width = width;
-      this.#canvas.height = height;
+    this.#counts.decoded += 1;
+    if (this.#latest) {
+      this.#latest.close();
+      this.#counts.skipped += 1;
     }
-    this.#canvas.getContext("2d")?.drawImage(frame, 0, 0, width, height);
-    frame.close();
-    this.#onState({ kind: "live", width, height });
+    this.#latest = frame;
+    if (this.#painting !== 0) return;
+    this.#painting = requestAnimationFrame(() => {
+      this.#painting = 0;
+      const newest = this.#latest;
+      this.#latest = null;
+      if (!newest) return;
+      if (this.#closed) {
+        newest.close();
+        return;
+      }
+      const { displayWidth: width, displayHeight: height } = newest;
+      this.#fit(width, height);
+      this.#paintOn()?.drawImage(newest, 0, 0, width, height);
+      newest.close();
+      this.#counts.drawn += 1;
+      this.#say({ kind: "live", width, height });
+    });
   }
 
   /** Draws one JPEG. Pictures can come faster than a slow machine draws them: only the newest
    * one waits, and the rest are dropped. */
   #picture(jpeg: Uint8Array): void {
     if (this.#drawing) {
+      if (this.#waiting) this.#counts.skipped += 1;
       this.#waiting = jpeg;
       return;
     }
@@ -169,14 +240,13 @@ export class ScreenPlayer {
             return;
           }
           const { width, height } = bitmap;
-          if (this.#canvas.width !== width || this.#canvas.height !== height) {
-            this.#canvas.width = width;
-            this.#canvas.height = height;
-          }
-          this.#canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height);
+          this.#fit(width, height);
+          this.#paintOn()?.drawImage(bitmap, 0, 0, width, height);
           bitmap.close();
+          this.#counts.decoded += 1;
+          this.#counts.drawn += 1;
           this.#size = { width, height };
-          this.#onState({ kind: "live", width, height });
+          this.#say({ kind: "live", width, height });
         },
         () => {
           // A picture that would not decode: the next one replaces it.
@@ -192,6 +262,10 @@ export class ScreenPlayer {
 
   close(): void {
     this.#closed = true;
+    if (this.#painting !== 0) cancelAnimationFrame(this.#painting);
+    this.#painting = 0;
+    this.#latest?.close();
+    this.#latest = null;
     if (this.#decoder && this.#decoder.state !== "closed") this.#decoder.close();
     this.#decoder = null;
   }
