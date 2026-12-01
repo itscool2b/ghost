@@ -124,7 +124,7 @@ export class AppStore {
   /** Every chat list reload gets a number; `#reloading` is the newest one while it is on its way. */
   #reloads = 0;
   #reloading: number | null = null;
-  #refreshing: Promise<void> | null = null;
+  #refreshing: Promise<boolean> | null = null;
   /** Status updates that arrived while `#reloading` was on its way, newest last. */
   #missed: ChatStatusUpdate[] = [];
 
@@ -307,8 +307,12 @@ export class AppStore {
     );
   }
 
-  /** "Refresh agents": the env again and every probe (15 s at most). */
-  refreshAgents(): Promise<void> {
+  /**
+   * "Refresh agents": the env again and every probe (15 s at most). Answers whether it could:
+   * `false` leaves the list as it was, and a caller that waited for a change must say so rather
+   * than read the old list as the answer.
+   */
+  refreshAgents(): Promise<boolean> {
     // A second caller waits for the refresh under way: an update that just finished needs its
     // result, and returning at once left its row on the old version.
     this.#refreshing ??= (async () => {
@@ -316,8 +320,10 @@ export class AppStore {
       try {
         const agents = await this.#transport.agentsRefresh();
         this.#set({ ...this.#state, agents, agentsRefreshing: false });
+        return true;
       } catch {
         this.#set({ ...this.#state, agentsRefreshing: false });
+        return false;
       } finally {
         this.#refreshing = null;
       }

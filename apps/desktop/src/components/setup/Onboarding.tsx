@@ -564,7 +564,7 @@ export function Onboarding({
                   <AgentRoster
                     agents={roster}
                     transport={transport}
-                    onRefresh={() => void app.refreshAgents()}
+                    onRefresh={() => app.refreshAgents()}
                   />
                   <div className="setup-inline">
                     {installed === 0 && agentsState.agents !== null && looking === 0 ? (

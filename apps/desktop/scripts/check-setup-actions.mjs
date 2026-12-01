@@ -98,6 +98,65 @@ try {
         .getByText("The installer changed. Review the installation again.", { exact: true })
         .waitFor();
       assert.deepEqual(await calls(), ["review", "reserve", "start", "close"]);
+      // After the installer ends the sheet says what detection found, not npm's exit code, and
+      // its filled answer closes it or tries again. npm exiting cleanly while the agent still read
+      // "Not installed" was the setup failure of December 2026.
+      const finish = async (ends) => {
+        await page.goto(`${url}?ends=${ends}`);
+        await page.getByRole("button", { name: "Review installation" }).click();
+        await page.getByRole("button", { name: "Start installation" }).click();
+        await page.locator(".terminal-sheet[data-outcome]").waitFor();
+        await settled(page);
+        return page.locator(".terminal-sheet");
+      };
+      let sheet = await finish("ready");
+      assert.equal(await sheet.getAttribute("data-outcome"), "passed");
+      await page.getByText("Pi 1.0.2 is ready. Sign in is next.", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Try again" }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Start installation" }).count(), 0);
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      assert.equal(await done.evaluate((button) => button === document.activeElement), true);
+      assert.deepEqual(
+        (await new AxeBuilder({ page }).analyze()).violations,
+        [],
+        `${engine} finished installation accessibility`,
+      );
+      await page.screenshot({ path: resolve(out, `${engine}-install-ready.png`) });
+      await done.click();
+      await sheet.waitFor({ state: "detached" });
+      // The check already detected the agents: closing does not detect a second time.
+      assert.equal((await calls()).filter((call) => call === "refresh").length, 1);
+      sheet = await finish("undetected");
+      assert.equal(await sheet.getAttribute("data-outcome"), "failed");
+      await page
+        .getByText(
+          "The installer finished, but Ghost cannot start Pi: The shell shim has no supported package bin.",
+          { exact: true },
+        )
+        .waitFor();
+      await page.screenshot({ path: resolve(out, `${engine}-install-undetected.png`) });
+      sheet = await finish("unchecked");
+      assert.equal(await sheet.getAttribute("data-outcome"), "failed");
+      await page
+        .getByText("The installer finished, but Ghost could not check for Pi just now.", {
+          exact: false,
+        })
+        .waitFor();
+      sheet = await finish("failed");
+      assert.equal(await sheet.getAttribute("data-outcome"), "failed");
+      await page
+        .getByText("The installation stopped with code 243. Its last lines below say why.", {
+          exact: true,
+        })
+        .waitFor();
+      await page.getByRole("button", { name: "Close", exact: true }).waitFor();
+      await page.screenshot({ path: resolve(out, `${engine}-install-failed.png`) });
+      // Try again is a new review and a new terminal, in the same place.
+      const reviews = (await calls()).filter((call) => call === "review").length;
+      await page.getByRole("button", { name: "Try again", exact: true }).click();
+      await page.getByRole("button", { name: "Start installation" }).waitFor();
+      assert.equal((await calls()).filter((call) => call === "review").length, reviews + 1);
+      assert.equal(await page.locator(".terminal-sheet").getAttribute("data-state"), "idle");
       // Clone: the form shows Rust's exact command before anything runs; Clone starts it, Cancel
       // stops it and removes the unfinished folder, and a failure keeps Git's own last lines.
       const command =

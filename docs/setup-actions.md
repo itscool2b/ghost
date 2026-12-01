@@ -39,6 +39,47 @@ Install sources checked 2026-10-26 and 2026-10-27:
   signed by xAI's own npm account (`xai-security`); 1.0.70 is its `latest` tag and the catalog's
   minimum. It needs Node 20 or newer.
 
+### What npm leaves, and how Ghost starts it
+
+On Windows `npm install --global` puts only shell shims (`claude.cmd`, `codex.cmd`, `grok.cmd`)
+on `PATH`. Ghost never runs a shim. It reads the package's `package.json` beside it, as data, and
+starts the bin that names (`crates/ghost-agents/src/npm_entry.rs`):
+
+| Agent | Package bin | What runs |
+|---|---|---|
+| Claude Code | `bin/claude.exe` | the executable itself, for the native driver and the ACP adapter |
+| Codex | `bin/codex.js` | Node with that entry (native driver; the adapter still needs a `codex.exe`) |
+| Grok Build | `bin/grok`, a Node script with no extension | Node with that entry; the file's first line must name Node |
+| OpenCode | `bin/opencode.exe` | the executable itself |
+| Pi | `dist/bundle/cli.js` | Node with that entry |
+
+Until 1 December 2026 Claude Code and Codex were not looked up this way and Grok Build's
+extension-less entry was refused, so each read "Not installed" or "Unavailable" after npm had
+installed it.
+
+Every path in the reviewed command takes its plain spelling. Rust's `canonicalize` answers
+`\\?\C:\...` on Windows, and Node cannot start a main script spelled that way ("EISDIR: illegal
+operation on a directory, lstat 'C:'"): the installation ended before npm ran.
+
+### The real installation
+
+`crates/ghost-agents/tests/real_install.rs` runs the reviewed command for every one-click agent
+with an npm prefix, cache and home of its own, then asks detection for the agent and compares the
+version. It downloads the packages, so it is ignored by default and CI runs it on Windows and
+macOS (`ci.yml`, "Install each one-click agent for real and detect it"). Locally:
+`cargo test -p ghost-agents --test real_install -- --ignored`, with `GHOST_REAL_INSTALL=pi,grok`
+to run fewer. The fixture checks all passed while the Windows installation could not start; this
+is the check that would have said so.
+
+### After the installer ends
+
+The sheet does not trust npm's exit code. It detects the agents again and says what it found:
+the agent and its version, or that the installer finished and why Ghost still cannot start the
+agent, or the exit code of an installer that stopped. Its filled answer is Done, or Try again
+after a failure (a new review and a new terminal), with Close beside it. A row whose agent Ghost
+cannot install shows its guide, and a row whose agent is broken shows See why, which opens the
+reason and the choice of executable.
+
 The other catalog agents keep their official guides, for these reasons:
 
 - **Cursor**: the [CLI installation](https://cursor.com/docs/cli/installation) is a script

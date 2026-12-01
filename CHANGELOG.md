@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-01
+
+- Installing an agent from Ghost works on Windows. Install in setup and on the Agents page stopped at once with an error on every Windows computer, before anything was downloaded. That is fixed. Ghost also finds Claude Code, Codex and Grok Build after installing them this way, where they used to stay "Not installed". When the installer ends, Ghost now tells you whether the agent is ready, and lets you try again if it is not. An agent Ghost cannot install has a Guide button, and one that cannot run has See why. ([#252](https://github.com/itscool2b/ghost/pull/252))
+
 ## 2026-11-30
 
 - New versions of the Terms of Service and Privacy Policy reach you without an app update. When one is published on the website, Ghost shows its notice with both links, just as it does when an update brings one. ([#248](https://github.com/itscool2b/ghost/pull/248))
