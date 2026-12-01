@@ -1,7 +1,8 @@
 /**
  * Plugins & MCP in Chromium and WebKit, on synthetic fixtures (?preview=plugins, plugins-update,
- * plugins-failed, plugins-pi). No agent, CLI or vendor command runs, and no real configuration is
- * read. Every view's axe audit must be clean.
+ * plugins-failed, plugins-pi). The page opens each agent's own program for its own settings and
+ * draws none of them. No agent, CLI or vendor command runs, and no real configuration is read.
+ * Every view's axe audit must be clean.
  * Usage: node scripts/check-plugin-library.mjs [--server URL]
  */
 import assert from "node:assert/strict";
@@ -30,188 +31,128 @@ async function audit(page, what) {
 }
 
 const calls = (page) => page.evaluate(() => window.pluginsFixture.calls);
+const AGENTS = [
+  "Claude Code",
+  "Codex",
+  "Pi",
+  "OpenCode",
+  "Hermes",
+  "Grok Build",
+  "Cursor",
+  "Antigravity",
+  "oh-my-pi",
+];
 
-async function checkProgressive(page, engine) {
+/** Every agent is there to choose as soon as it is known: nothing waits on reading its settings. */
+async function checkProgressive(page) {
   await page.goto(`${url}/?preview=plugins-progressive`);
   const agents = page.getByRole("navigation", { name: "Agents" });
-  for (const name of [
-    "Claude Code",
-    "Codex",
-    "Pi",
-    "OpenCode",
-    "Hermes",
-    "Grok Build",
-    "Cursor",
-    "Antigravity",
-    "oh-my-pi",
-  ])
-    await agents.getByRole("button", { name, exact: true }).waitFor();
-  await page
-    .getByText("Reading the agent listing. Cached and file entries are available.")
-    .first()
-    .waitFor();
-  await page.getByRole("button", { name: "review-changes actions" }).waitFor();
-  assert.equal(await page.getByText("Reading what your agents use…").count(), 0);
-  await agents.getByRole("button", { name: "Pi", exact: true }).click();
-  await page.getByText("Checking installation…", { exact: false }).waitFor();
-  await page.evaluate(() => window.pluginsFixture.finishProvider("codex"));
-  await agents.getByRole("button", { name: "Codex", exact: true }).click();
-  await page.locator('h3[title="From codex mcp list --json"]').first().waitFor();
+  for (const name of AGENTS) await agents.getByRole("button", { name, exact: true }).waitFor();
   await agents.getByRole("button", { name: "Claude Code", exact: true }).click();
-  await page
-    .getByText("Reading the agent listing. Cached and file entries are available.")
-    .first()
-    .waitFor();
-  await audit(page, `${engine} progressively loaded Plugins & MCP`);
-  await page.evaluate(() => window.pluginsFixture.finishProvider("claude"));
-  await page.locator('h3[title="From claude plugin list --json --available"]').first().waitFor();
-  await page.evaluate(() => window.pluginsFixture.unmount());
-  await page.evaluate(() => {
-    window.pluginsFixture.finishProvider("pi");
-    window.pluginsFixture.finish();
-  });
-  assert.equal(await page.getByRole("heading", { name: "Plugins & MCP", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Open Claude Code", exact: true }).waitFor();
+  assert.equal(await page.getByText("Looking for your agents…").count(), 0);
 }
 
 async function checkLibrary(page, engine) {
-  await checkProgressive(page, engine);
+  await checkProgressive(page);
   await page.goto(`${url}/?preview=plugins`);
   await page.getByRole("heading", { name: "Plugins & MCP", exact: true }).waitFor();
-  // The page says what it is in one line, and keeps how listings were read off its face.
   await page
-    .getByText("What each agent has installed, and the MCP servers your agents share.")
+    .getByText("The MCP servers your agents share, and each agent's own settings.", { exact: true })
     .waitFor();
-  assert.equal(await page.getByText("From claude plugin list", { exact: false }).count(), 0);
   const agents = page.getByRole("navigation", { name: "Agents" });
-  for (const name of [
-    "Claude Code",
-    "Codex",
-    "Pi",
-    "OpenCode",
-    "Hermes",
-    "Grok Build",
-    "Cursor",
-    "Antigravity",
-    "oh-my-pi",
+  // An agent: its own program one press away, and the commands to type there. None of what the
+  // page used to read from the agent's files and listings is drawn.
+  await agents.getByRole("button", { name: "Claude Code", exact: true }).click();
+  const claude = page.getByTestId("customize-agent");
+  await claude.getByRole("heading", { name: "Claude Code", exact: true }).waitFor();
+  const tip = claude.getByTestId("customize-tip");
+  assert.deepEqual(await tip.locator("kbd").allTextContents(), ["/mcp", "/plugin"]);
+  assert.deepEqual(await tip.locator("dd").allTextContents(), [
+    "to add, change or remove MCP servers",
+    "to install, update or remove plugins",
+  ]);
+  for (const gone of [
+    "Available from your marketplaces",
+    "Add marketplace",
+    "Refresh listings",
+    "Copy history",
+    "review-changes",
   ])
-    await agents.getByRole("button", { name, exact: true }).waitFor();
-  await page.locator('h3[title="From claude plugin list --json --available"]').first().waitFor();
-  assert.equal(await page.getByText("Instructions", { exact: true }).count(), 0);
-  // Opening reads the cache (StrictMode mounts twice in development); only Refresh reruns the CLIs.
-  assert.ok((await calls(page)).every((call) => call === "snapshot:false"));
-  await audit(page, `${engine} Plugins & MCP`);
-  await page.screenshot({ path: resolve(out, `${engine}-plugins.png`) });
-  // A row's menu opens the agent's own reviewed command, filled in; nothing runs yet.
-  await page.getByRole("button", { name: "tools actions" }).click();
-  await page.getByRole("menuitem", { name: "Disable…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Manage integrations" });
-  await dialog.waitFor();
-  assert.equal(await dialog.getByLabel("Plugin and marketplace").inputValue(), "tools@team");
-  assert.match(
-    await dialog.locator(".vendor-intro").textContent(),
-    /reviewed command\. You review the exact command before it runs\.$/,
-  );
-  await audit(page, `${engine} vendor dialog from a row`);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("dialog").waitFor({ state: "detached" });
-  // A row below the fold: the click first scrolls it into view, and that scroll's event, which
-  // arrives after the menu opened, leaves the menu open. A scroll that moves the row closes it.
-  await page.getByRole("button", { name: "review-changes actions" }).click();
-  const rowMenu = page.getByRole("menu", { name: "review-changes actions" });
-  await rowMenu.waitFor();
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  assert.equal(await rowMenu.count(), 1, `${engine}: the menu closed on the click's own scroll`);
-  await page.locator(".plugins-main").evaluate((node) => node.scrollBy(0, -120));
-  await rowMenu.waitFor({ state: "detached" });
-  // An agent's own MCP server shares with every agent, through Shared MCP, after a review that
-  // says what is shared and what stays on this device; a copy to one agent stays blocked.
-  await page.getByRole("button", { name: "github actions" }).click();
-  await page.getByRole("menuitem", { name: "Preview and copy…" }).click();
-  const detail = page.getByRole("dialog", { name: "github" });
-  await detail.getByText("No values will be copied.", { exact: false }).waitFor();
-  await detail.getByRole("button", { name: "Share with every agent", exact: true }).click();
-  const share = page.getByRole("dialog", { name: "Share with every agent" });
-  await share
-    .getByText("Their values stay on this device as local credentials", { exact: false })
-    .waitFor();
-  await share.getByText("Antigravity and oh-my-pi", { exact: false }).waitFor();
-  await audit(page, `${engine} share an MCP server with every agent`);
-  await share.getByRole("button", { name: "Share", exact: true }).click();
-  await page.getByText("Shared github with every agent.", { exact: false }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.libraryShares), ["github"]);
-  // Available plugins are searched, then installed through the same review.
-  await page.getByLabel("Find an available Claude Code plugin").fill("security");
-  await page.getByRole("button", { name: "Install security-review" }).click();
+    assert.equal(await page.getByText(gone, { exact: false }).count(), 0, gone);
+  assert.equal(await claude.locator(".g-button-primary").count(), 1);
+  await audit(page, `${engine} an agent in Customize`);
+  await page.screenshot({ path: resolve(out, `${engine}-customize-claude.png`) });
+
+  // Open: the agent's own program starts at once in a terminal, with the same commands above it.
+  const before = (await calls(page)).length;
+  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Claude Code", exact: true });
+  await sheet.waitFor();
+  await page.locator('dialog[data-state="running"]').waitFor();
+  assert.equal(await sheet.getByRole("button", { name: /^(Open|Start)/ }).count(), 0);
+  assert.deepEqual(await sheet.getByTestId("customize-tip").locator("kbd").allTextContents(), [
+    "/mcp",
+    "/plugin",
+  ]);
+  await sheet.getByText("Type a command below. Closing this window stops it.").waitFor();
+  // What the keyboard types goes to the program.
   assert.equal(
-    await page.getByLabel("Plugin and marketplace").inputValue(),
-    "security-review@anthropic-plugin-directory",
+    await page.evaluate(
+      () => document.activeElement?.closest(".terminal-sheet__viewport") !== null,
+    ),
+    true,
+    "the terminal did not take the keyboard",
   );
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  // Codex: one feature's CLI listing failed and says so. No agent has a switch: plugins are
-  // listed and changed on this device only.
-  await agents.getByRole("button", { name: "Codex", exact: true }).click();
-  await page.getByText("marketplace cache is corrupt", { exact: false }).waitFor();
-  assert.equal(await page.getByRole("switch").count(), 0);
-  await agents.getByRole("button", { name: "Pi", exact: true }).click();
-  await page.getByText("Pi has no plugin marketplace.", { exact: false }).waitFor();
-  await agents.getByRole("button", { name: "OpenCode", exact: true }).click();
-  await page.getByText("OpenCode loads npm plugins", { exact: false }).waitFor();
-  assert.equal(await page.getByRole("switch").count(), 0);
-  // Grok Build lists its plugins and marketplaces, and adds a marketplace where its list is.
-  await agents.getByRole("button", { name: "Grok Build", exact: true }).click();
-  await page.getByText("xai-org/plugin-marketplace", { exact: false }).waitFor();
-  // An available Grok plugin installs in Grok: its CLI installs from sources, not names.
-  assert.equal(await page.getByRole("button", { name: "Install vercel", exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Install vercel in Grok" }).waitFor();
-  await page.locator('h3[title*="grok plugin marketplace list --json"]').first().waitFor();
-  await page.getByRole("button", { name: "Add marketplace", exact: true }).click();
-  const source = page.getByRole("textbox", { name: "Marketplace source" });
-  await source.waitFor();
-  assert.equal(
-    await source.getAttribute("placeholder"),
-    "owner/repository, an https Git address or a local folder",
-  );
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await audit(page, `${engine} Grok plugins and marketplaces`);
-  await page.screenshot({ path: resolve(out, `${engine}-plugins-grok.png`) });
-  // Hermes: its plugins, and its skill sources (taps) with their own Add.
+  await audit(page, `${engine} an agent's own program`);
+  await page.screenshot({ path: resolve(out, `${engine}-customize-open.png`) });
+  // Opening it read nothing of the agent's again.
+  assert.deepEqual((await calls(page)).slice(before), []);
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await sheet.waitFor({ state: "detached" });
+  await claude.getByText("Claude Code closed. New chats use what you changed.").waitFor();
+
+  // An agent whose commands were not checked gets no command named for it, only how to find them.
   await agents.getByRole("button", { name: "Hermes", exact: true }).click();
-  await page.getByText("browser-firecrawl", { exact: true }).waitFor();
-  await page.getByText("team/skills", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Add skill source", exact: true }).click();
-  await page.getByRole("textbox", { name: "Skill source (GitHub repository)" }).waitFor();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  // Cursor still has no qualified interface, and says so.
-  await agents.getByRole("button", { name: "Cursor", exact: true }).click();
-  await page
-    .getByText("no qualified structured plugin-management interface", { exact: false })
+  const hermes = page.getByTestId("customize-agent");
+  await hermes.getByRole("heading", { name: "Hermes", exact: true }).waitFor();
+  assert.equal(await hermes.locator("kbd").count(), 0);
+  await hermes
+    .getByText(
+      "Type / in Hermes to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
+      { exact: true },
+    )
     .waitFor();
-  assert.equal(await page.getByRole("button", { name: "Add marketplace", exact: true }).count(), 0);
-  await agents.getByRole("button", { name: "Hermes", exact: true }).click();
-  await page.getByRole("button", { name: "Hermes actions" }).click();
-  await page.getByRole("menuitem", { name: "Open native customization" }).click();
-  await page.getByRole("dialog", { name: "Manage integrations" }).waitFor();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await audit(page, `${engine} reviewed native inventory and customization route`);
-  await page.screenshot({ path: resolve(out, `${engine}-plugins-hermes.png`) });
+
+  // Every agent has a page, and each says one of three things: open it, it is not installed, or
+  // Ghost cannot open it here.
+  for (const name of AGENTS) {
+    await agents.getByRole("button", { name, exact: true }).click();
+    const view = page.getByTestId("customize-agent");
+    await view.getByRole("heading", { name, exact: true }).waitFor();
+    const opens = await view.getByRole("button", { name: `Open ${name}`, exact: true }).count();
+    const missing = await view.getByText(`${name} is not installed on this computer.`).count();
+    const cannot = await view
+      .getByText(`Ghost cannot open ${name} here yet.`, { exact: false })
+      .count();
+    assert.equal(opens + missing + cannot, 1, `${name}: ${opens} ${missing} ${cannot}`);
+    if (missing) {
+      await view.getByRole("button", { name: "Open Agents", exact: true }).click();
+      assert.ok((await calls(page)).includes("agents"), `${name}: Open Agents`);
+    }
+  }
+  await audit(page, `${engine} the last agent`);
+
+  // The shared servers are still here, and Refresh reads the agents again.
+  await agents.getByRole("button", { name: "MCP servers" }).click();
   await page.getByRole("button", { name: "Refresh Plugins & MCP" }).click();
   await page.waitForFunction(() => window.pluginsFixture.calls.includes("snapshot:true"));
 
-  await page.goto(`${url}/?preview=plugins-update`);
-  await page.getByText("Claude Code 2.1.314 is available.", { exact: false }).waitFor();
-  await page.getByText("so its plugins were read again", { exact: false }).waitFor();
-  await audit(page, `${engine} update available`);
-  await page.screenshot({ path: resolve(out, `${engine}-plugins-update.png`) });
-  await page.getByRole("button", { name: "Update Claude Code to 2.1.314" }).click();
-  await page.getByText("Up to date on 2.1.314.").waitFor();
-  assert.ok((await calls(page)).includes("update:claude"));
-
-  for (const mode of ["plugins-failed", "plugins-pi"]) {
+  // A listing that failed, or an update that waits, no longer shows on this page: the page draws
+  // no listing, and updates are the Agents page's.
+  for (const mode of ["plugins-failed", "plugins-pi", "plugins-update"]) {
     await page.goto(`${url}/?preview=${mode}`);
     await page.getByRole("heading", { name: "Plugins & MCP", exact: true }).waitFor();
-    await page.locator(".plugins-agent").waitFor();
     await audit(page, `${engine} ${mode}`);
     await page.screenshot({ path: resolve(out, `${engine}-${mode}.png`) });
   }
@@ -267,7 +208,7 @@ try {
       await checkLibrary(page, engine);
       assert.deepEqual(errors, []);
       console.log(
-        `${engine}: per-agent sections, CLI and file sources, update alert and failed listing passed with clean axe audits`,
+        `${engine}: each agent's own program with its commands, agents that cannot be opened, and the shared servers passed with clean axe audits`,
       );
     } finally {
       await browser.close();

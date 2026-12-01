@@ -2,111 +2,74 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AgentPlugins } from "../../bindings";
 import { pluginFixture } from "../../dev/pluginLibraryPreview";
-import { AgentSection } from "./PluginLibraryScreen";
+import { syntheticVendor } from "../../dev/vendorFixture";
+import { AgentCustomize } from "./AgentCustomize";
 
-const NOW = Date.UTC(2026, 9, 28, 12, 0);
-const noop = () => {};
-
-function section(mode: string, agentId: string, override: Partial<AgentPlugins> = {}) {
+function page(mode: string, agentId: string, override: Partial<AgentPlugins> = {}) {
   const agent = pluginFixture(mode).agents.find((entry) => entry.agent_id === agentId);
   if (!agent) throw new Error(agentId);
   return renderToStaticMarkup(
-    <AgentSection
-      agent={{ ...agent, ...override }}
-      busy={null}
-      now={() => NOW}
-      onUpdate={noop}
-      onVendor={noop}
-      onOpen={noop}
-      onHistory={noop}
-      onRefresh={noop}
-    />,
+    <AgentCustomize agent={{ ...agent, ...override }} api={syntheticVendor} onAgents={() => {}} />,
   );
 }
 
-describe("Plugin library", () => {
-  it("lists Grok's plugins and marketplaces and adds a marketplace where its list is", () => {
-    const html = section("live", "grok");
-    expect(html).toContain("xAI Official");
-    expect(html).toContain("xai-org/plugin-marketplace");
-    expect(html).toContain("Available from your marketplaces");
-    expect(html).toContain('data-testid="add-marketplace"');
-    expect(html).toMatch(/Add marketplace<\/button>/);
+describe("An agent in Customize", () => {
+  it("opens the agent's own program and says which commands to type there", () => {
+    const html = page("plugins", "claude");
+    expect(html).toMatch(/Open Claude Code<\/button>/);
+    expect(html).toContain("Its MCP servers and plugins are changed in Claude Code itself.");
+    // The commands, as keys, each with what it does.
+    expect(html).toContain('<kbd class="g-keycap">/mcp</kbd>');
+    expect(html).toContain("to add, change or remove MCP servers");
+    expect(html).toContain('<kbd class="g-keycap">/plugin</kbd>');
+    expect(html).toContain("to install, update or remove plugins");
+    expect(html).toContain("Type / in Claude Code to see the rest of its commands.");
+    // One filled answer.
+    expect(html.match(/g-button-primary/g)).toHaveLength(1);
   });
 
-  it("calls Hermes taps skill sources and adds one there", () => {
-    const html = section("live", "hermes");
-    expect(html).toContain("Skill sources");
-    expect(html).toContain("team/skills");
-    expect(html).toMatch(/Add skill source<\/button>/);
-    expect(html).toContain("browser-firecrawl");
+  it("names no command it has not seen in the agent, and says how to find them", () => {
+    const html = page("live", "hermes");
+    expect(html).toMatch(/Open Hermes<\/button>/);
+    expect(html).not.toContain("<kbd");
+    expect(html).toContain(
+      "Type / in Hermes to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
+    );
+    // Grok Build's one command is the one it advertises.
+    const grok = page("live", "grok");
+    expect(grok).toContain('<kbd class="g-keycap">/plugins</kbd>');
+    expect(grok).not.toContain("/mcp");
   });
 
-  it("offers no Add where the agent cannot add a marketplace", () => {
-    expect(section("live", "cursor")).not.toContain('data-testid="add-marketplace"');
-  });
-
-  it("keeps an initial checking section distinct from an uninstalled agent", () => {
-    const html = section("plugins", "claude", {
-      installed: false,
-      updated_at: null,
-      harness: { state: "checking" },
-    });
-    expect(html).toContain("Checking installation…");
-    expect(html).not.toContain("Not installed here");
-  });
-
-  it("shows one agent's own features, where they came from and when", () => {
-    const html = section("plugins", "claude");
-    for (const text of [
-      "Claude Code",
-      "Plugins",
-      "Marketplaces",
-      "Slash commands",
-      "Subagents",
-      "Hooks",
-      "From claude plugin list --json --available",
-      "Updated 4 minutes ago",
-      "Up to date on 2.1.312.",
-      "Showing 3 of 3599.",
-      "Add plugin",
-    ])
-      expect(html).toContain(text);
-    expect(html).not.toContain("Instructions");
-    expect(html).not.toContain("AGENTS.md");
-    // One primary action per page.
-    expect(html.match(/g-button-primary/g)?.length).toBe(1);
-  });
-
-  it("alerts calmly about an update and the reread that followed a version change", () => {
-    const html = section("plugins-update", "claude");
-    expect(html).toContain("Claude Code 2.1.314 is available. This device has 2.1.312.");
-    expect(html).toContain("Update Claude Code to 2.1.314");
-    expect(html).toContain("so its plugins were read again");
-  });
-
-  it("says plainly when the CLI listing failed and shows what the files declare", () => {
-    const html = section("plugins-failed", "codex");
-    expect(html).toContain("marketplace cache is corrupt. Showing the last available entries.");
-    expect(html).toContain("data-failed");
-    expect(html).toContain("tools");
-    expect(html).toContain("Keeps 1 field on this device");
-    expect(html).not.toContain("TOKEN=");
-  });
-
-  it("says when an agent has no plugin system and what it supports instead", () => {
-    const html = section("plugins-pi", "pi");
-    expect(html).toContain("Pi has no plugin marketplace.");
-    expect(html).toContain("Packages");
-    expect(html).toContain("Prompt templates");
-    expect(html).toContain("Add package");
-  });
-
-  it("offers no switch to sync an agent's plugins between devices", () => {
-    for (const agent of ["claude", "codex", "opencode"]) {
-      const html = section("plugins", agent);
-      expect(html).not.toContain('role="switch"');
-      expect(html).not.toContain("across devices");
+  it("shows none of the agent's settings: no listings, no forms, no file paths", () => {
+    for (const agent of ["claude", "codex", "pi"]) {
+      const html = page("plugins", agent);
+      for (const gone of [
+        "Available from your marketplaces",
+        "Add marketplace",
+        "Preview and copy",
+        "Refresh listings",
+        "Copy history",
+        ".claude",
+        "config.toml",
+        "settings.json",
+      ])
+        expect(html, `${agent}: ${gone}`).not.toContain(gone);
     }
+  });
+
+  it("sends an agent that is not installed to the Agents page, with nothing to open", () => {
+    const html = page("plugins", "claude", { installed: false });
+    expect(html).toContain("Claude Code is not installed on this computer.");
+    expect(html).toMatch(/Open Agents<\/button>/);
+    expect(html).not.toContain("Open Claude Code");
+    expect(html).not.toContain('data-testid="customize-tip"');
+  });
+
+  it("says so where Ghost cannot open the agent's program, and still gives the tip", () => {
+    const html = page("plugins", "claude", { management: null });
+    expect(html).not.toContain("Open Claude Code");
+    expect(html).toContain("Ghost cannot open Claude Code here yet.");
+    expect(html).toContain('data-testid="customize-tip"');
   });
 });

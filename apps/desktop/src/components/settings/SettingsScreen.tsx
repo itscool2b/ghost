@@ -103,7 +103,7 @@ const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
 export interface CustomizeServices {
   readonly plugins?: Pick<
     ComponentProps<typeof PluginLibraryScreen>,
-    "api" | "libraryApi" | "vendorApi" | "mcpApi"
+    "api" | "vendorApi" | "mcpApi"
   >;
   readonly instructions?: ComponentProps<typeof InstructionsPanel>["api"];
   readonly memory?: ComponentProps<typeof ProjectMemoryPanel>["api"];

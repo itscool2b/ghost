@@ -31,7 +31,7 @@ pub const IDLE: Duration = Duration::from_secs(600);
 /// How long a starting game has to connect. A project's first start imports its assets.
 const START_PATIENCE: Duration = Duration::from_secs(120);
 /// What a tool is told when the person has turned Game off.
-pub const TURNED_OFF: &str = "Game is turned off in Ghost (Settings > Plugins & MCP > Universal plugins > Game). Ask the person to turn it on, or work without it.";
+pub const TURNED_OFF: &str = "Game is turned off in Ghost (Settings > Game). Ask the person to turn it on, or work without it.";
 
 pub struct Config {
     /// Ghost's folder for games: Godot when it is fetched, and Ghost's own scripts.

@@ -908,7 +908,7 @@ export function BrowserPanel({
             <Globe size={22} aria-hidden="true" />
             <p>
               {status?.unavailable ??
-                "Browser use is turned off. Turn it on in Settings > Plugins & MCP > Universal plugins."}
+                "Browser use is turned off. Turn it on in Settings > Browser."}
             </p>
           </div>
         ) : !tab ? null : !tab.url ? (
