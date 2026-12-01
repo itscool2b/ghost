@@ -343,7 +343,7 @@ test("the code signs in once; wrong ones run out; three an hour", async () => {
   const signed = await answer.json();
   assert.equal(signed.account.email, email);
   assert.match(signed.account.id, /^[A-Za-z0-9_-]{22}$/);
-  assert.deepEqual([signed.plan, signed.limit, signed.billing.status], ["free", 3, "none"]);
+  assert.deepEqual([signed.plan, signed.limit, signed.billing.status], ["free", 2, "none"]);
   // Used up: the same code opens nothing again.
   assert.equal((await call("verify", { body: { email, code } })).status, 401);
   // The session is kept as a hash.
@@ -431,7 +431,7 @@ test("an entitlement is what the relay checks, for up to five computers", async 
   const answer = await call("entitlement", { token, body: { computer: COMPUTER, name: "Desk" } });
   assert.equal(answer.status, 200);
   const body = await answer.json();
-  assert.deepEqual([body.plan, body.limit], ["free", 3]);
+  assert.deepEqual([body.plan, body.limit], ["free", 2]);
   const said = claims(body.entitlement);
   assert.deepEqual(
     { ...said, iat: 0, exp: 0 },
@@ -441,7 +441,7 @@ test("an entitlement is what the relay checks, for up to five computers", async 
       aid: account.id,
       rid: COMPUTER,
       plan: "free",
-      limit: 3,
+      limit: 2,
       ver: 1,
       iat: 0,
       exp: 0,
@@ -550,7 +550,7 @@ test("only a signed webhook changes a plan, and Stripe's own list decides what i
     body: body.replace("sub_1", "sub_2"),
   });
   assert.equal(altered.status, 400);
-  assert.deepEqual(await plan(), ["free", 3, "none"], "nothing unsigned changed anything");
+  assert.deepEqual(await plan(), ["free", 2, "none"], "nothing unsigned changed anything");
 
   // Stripe's: the customer's subscriptions are read, and the plan is what they say.
   const taken = await webhook(created);
@@ -601,7 +601,7 @@ test("only a signed webhook changes a plan, and Stripe's own list decides what i
   const lapsed = claims(
     (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
   );
-  assert.deepEqual([lapsed.plan, lapsed.limit], ["free", 3]);
+  assert.deepEqual([lapsed.plan, lapsed.limit], ["free", 2]);
   assert.ok(lapsed.ver > during.ver, "the version rose though Stripe said nothing");
   // Paid again.
   stripe.subscriptions.set(customer, [subscription(customer, "active")]);
@@ -639,18 +639,18 @@ test("only a signed webhook changes a plan, and Stripe's own list decides what i
     ),
     "the subscription was cancelled at Stripe",
   );
-  assert.deepEqual(await plan(), ["free", 3, "canceled"]);
+  assert.deepEqual(await plan(), ["free", 2, "canceled"]);
   const after = claims(
     (await (await call("entitlement", { token, body: { computer: COMPUTER } })).json()).entitlement,
   );
-  assert.deepEqual([after.plan, after.limit], ["free", 3]);
+  assert.deepEqual([after.plan, after.limit], ["free", 2]);
   assert.ok(after.ver > repaid.ver, "an entitlement from before the change is older");
   // A part refund leaves a plan alone; a full one ends it.
   stripe.subscriptions.set(customer, [subscription(customer, "active")]);
   await webhook(event("charge.refunded", { id: "ch_1", customer, refunded: false }));
   assert.deepEqual(await plan(), ["plus", 25, "active"]);
   await webhook(event("charge.refunded", { id: "ch_1", customer, refunded: true }));
-  assert.deepEqual(await plan(), ["free", 3, "canceled"]);
+  assert.deepEqual(await plan(), ["free", 2, "canceled"]);
 });
 
 test("deleting an account takes a fresh code, ends the subscription and removes every row", async () => {

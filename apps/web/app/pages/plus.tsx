@@ -10,7 +10,7 @@ const PLANS = [
     price: "$0",
     per: "for good",
     rows: [
-      ["Connections", "3 at once"],
+      ["Connections", "2 at once"],
       ["Computers", "Up to 5"],
       ["The app", "All of it"],
     ],
@@ -39,7 +39,7 @@ export default function Plus() {
       wide
       title="Ghost Plus."
       tone="More remote connections."
-      lead="Ghost is free and stays free. Remote access through Ghost's relay comes with 3 connections, and Ghost Plus raises that to 25."
+      lead="Ghost is free and stays free. Remote access through Ghost's relay comes with 2 connections, and Ghost Plus raises that to 25."
     >
       <div className="download-grid">
         {PLANS.map((plan) => (

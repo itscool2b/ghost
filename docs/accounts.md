@@ -1,9 +1,19 @@
 # Accounts and Ghost Plus
 
-Ghost needs no account. Remote access does (owner, 1 December 2026): everyone gets 3 connections
+Ghost needs no account. Remote access will (owner, 1 December 2026): everyone gets 2 connections
 through the relay, and more than that is a subscription, Ghost Plus, at 25 connections for $5 a
 month or $48 a year. An account exists for that one thing: the relay counts connections per
 account, and somebody has to say what an account's limit is.
+
+**It is not turned on, on purpose** (owner, later on 1 December 2026: "put a pin in the paywall
+... offer free tunnels but say by later jan early feb it wont be available will need to pay for
+more than 2 connections"). Until late January or early February 2027 remote access is free for
+everyone, with no account: production keeps `ACCOUNTS` off on the site, no `PLAN_KEYS` on the
+relay and no `ENFORCE_FROM`, so nothing below runs there. What people are told meanwhile is one
+sentence, in the app's Settings > Remote access and in the site's questions: from late January
+or early February 2027, more than 2 connections at once will need a paid plan. Everything on
+this page is built and tested on the preview, and waits. The free number was 3 for a few hours
+that day and is 2.
 
 This page is the site's half: accounts and the subscription, in the site's Worker
 (`apps/web-worker`). The relay's half (how connections are counted and paused) is "Plans" in

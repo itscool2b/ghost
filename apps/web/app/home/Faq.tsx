@@ -9,7 +9,12 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Is Ghost free?",
     answer:
-      "Yes. The desktop app is free and there is no paid tier. There is no Ghost account and nothing to sign up for.",
+      "Yes. The desktop app is free and stays free. There is no Ghost account and nothing to sign up for.",
+  },
+  {
+    question: "Is remote access free?",
+    answer:
+      "For now, yes: reaching your computer from a phone or an assistant through Ghost's relay costs nothing. From late January or early February 2027, more than 2 connections at once will need a paid plan. Two stay free, and so does everything else in Ghost.",
   },
   {
     question: "Which agents does it run?",

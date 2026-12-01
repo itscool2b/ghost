@@ -200,7 +200,7 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
 test("the Ghost Plus pages say what the plan is and are linked from no other page", async () => {
   const plus = await readFile(new URL("plus/index.html", root), "utf8");
   // The numbers the site's Worker enforces (apps/web-worker/src/account.rs).
-  assert.match(plus, /3 at once/);
+  assert.match(plus, /2 at once/);
   assert.match(plus, /25 at once/);
   assert.match(plus, /\$5/);
   assert.match(plus, /\$48 a year/);
@@ -231,6 +231,13 @@ test("the site is for a local app: no account pages, and no page offers one", as
   const home = await readFile(new URL("index.html", root), "utf8");
   assert.match(home, /free/);
   assert.match(home, /There is no Ghost account/);
+  // What will cost something is said before it does (owner, 1 December 2026): remote access is
+  // free for now, and when and past how many connections that ends.
+  assert.match(home, /Is remote access free\?/);
+  assert.match(
+    home,
+    /From late January or early February 2027, more than 2 connections at once will need a paid plan\./,
+  );
   const privacy = await readFile(new URL("privacy/index.html", root), "utf8");
   assert.match(privacy, /There is no Ghost account, no sign-in, and no payment/);
   assert.match(privacy, /BASH\.AI LLC/);
