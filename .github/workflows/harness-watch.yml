@@ -1,0 +1,168 @@
+# The harness watch (docs/harness-watch.md). The agents Ghost drives ship new builds every few
+# days, and a renamed option or a dropped capability used to be found by a person whose chat
+# stopped working. Every day this installs the newest release of each watched agent on GitHub's
+# machines and asks its ACP server what it advertises, with no account and no model, so nothing is
+# spent. When that differs from the committed contract, the run goes red and one issue says what
+# changed. Hermes has a deeper watch of its own (hermes.yml).
+#
+# Two jobs, split on purpose, as in the Hermes watch:
+#   watch   runs the agent, inside a container. The agent and its installer are upstream code,
+#           and code that runs on a runner itself can write that branch's build caches, which
+#           release builds restore. The container sees the repository (read-only) and one
+#           evidence folder; the job has no secret and no right to write anything.
+#   report  writes the issue. It runs nothing from the agent and treats what the watch left as
+#           text.
+name: Harness watch
+
+on:
+  schedule:
+    - cron: "10 9 * * *"
+  workflow_dispatch:
+    inputs:
+      report:
+        description: Open or update the issue when something drifted
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: watch (${{ matrix.agent }})
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [grok]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      AGENT: ${{ matrix.agent }}
+      # node:24-bookworm, by digest: a tag can be moved.
+      IMAGE: node@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the agent in a container
+        timeout-minutes: 15
+        run: |
+          evidence="$RUNNER_TEMP/harness-watch"
+          mkdir -p "$evidence"
+          # No runner environment, no Docker socket, no host network: only these two mounts.
+          docker run --rm --init --pids-limit 4096 \
+            --env AGENT --env HOST_UID="$(id -u)" \
+            --volume "$GITHUB_WORKSPACE:/work:ro" \
+            --volume "$evidence:/evidence" \
+            "$IMAGE" bash /work/.github/scripts/harness-watch.sh
+      - name: Say what drifted
+        id: said
+        if: ${{ !cancelled() }}
+        run: |
+          evidence="$RUNNER_TEMP/harness-watch"
+          # What the container left is data, never followed: no link in it may point at this runner.
+          find "$evidence" -type l -delete
+          outcome=$(head -c 40 "$evidence/outcome.txt" 2>/dev/null | tr -cd 'a-z-')
+          version=$(head -c 120 "$evidence/version.txt" 2>/dev/null | tr -cd 'A-Za-z0-9 ._()[]-')
+          result="$RUNNER_TEMP/harness-result"
+          mkdir -p "$result"
+          {
+            echo "agent: $AGENT"
+            echo "version: ${version:-unknown}"
+            echo "outcome: ${outcome:-none}"
+            echo
+            head -c 12000 "$evidence/contract.txt" 2>/dev/null | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+          } >"$result/result.txt"
+          {
+            echo '~~~~'
+            cat "$result/result.txt"
+            echo '~~~~'
+          } >>"$GITHUB_STEP_SUMMARY"
+          echo "outcome=${outcome:-none}" >>"$GITHUB_OUTPUT"
+          [ "$outcome" = same ]
+      - name: Keep the result for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-result-${{ matrix.agent }}
+          path: ${{ runner.temp }}/harness-result
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-evidence-${{ matrix.agent }}
+          path: ${{ runner.temp }}/harness-watch
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: report
+    needs: [watch]
+    if: ${{ always() && needs.watch.result == 'failure' && (github.event_name == 'schedule' || inputs.report) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Fetch every result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: harness-result-*
+          path: ${{ runner.temp }}/results
+      - name: Write the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          results="$RUNNER_TEMP/results"
+          find "$results" -type l -delete
+          body="$RUNNER_TEMP/body.md"
+          drifted=""
+          # Everything a result holds is untrusted text: it only ever appears inside a code block,
+          # cut to a limit, and the title names agents from this workflow's own list.
+          {
+            echo "The harness watch found an agent that no longer advertises what Ghost recorded. See docs/harness-watch.md for what to do."
+            echo
+            for file in "$results"/harness-result-*/result.txt; do
+              [ -f "$file" ] || continue
+              agent=$(basename "$(dirname "$file")" | sed 's/^harness-result-//' | tr -cd 'a-z0-9-')
+              if grep -qx "outcome: same" "$file"; then continue; fi
+              drifted="$drifted $agent"
+              echo "### $agent"
+              echo
+              echo '~~~~'
+              head -c 14000 "$file" | tr -d '\000-\010\013-\037' | sed 's/~~~~/~~~/g'
+              echo '~~~~'
+              echo
+            done
+            echo "Run: $RUN_URL"
+          } >"$body"
+          if [ -z "$drifted" ]; then
+            echo "Nothing drifted: the watch failed for another reason. Read its log."
+            exit 0
+          fi
+          # The same drift on the next day's build adds nothing; a changed one adds a comment.
+          fingerprint=$(grep -hE '^(agent|outcome):|^  (gone|new) ' "$results"/harness-result-*/result.txt | sha256sum | cut -c1-16)
+          echo "<!-- harness-watch:$fingerprint -->" >>"$body"
+          gh label create harness-watch --description "An agent changed under Ghost (the daily watch)" --color 6e7781 --force
+          number=$(gh issue list --label harness-watch --state open --author "app/github-actions" --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh issue create --title "Harness watch:$drifted changed what it advertises" --body-file "$body" --label harness-watch
+          elif gh issue view "$number" --json body,comments --jq '[.body, (.comments[].body)] | join("\n")' | grep -q "harness-watch:$fingerprint"; then
+            echo "Issue #$number already says this."
+          else
+            gh issue comment "$number" --body-file "$body"
+          fi
