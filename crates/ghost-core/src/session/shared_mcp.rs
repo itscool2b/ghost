@@ -177,10 +177,9 @@ pub(super) async fn prepare_launch(
     );
     let variables = env.vars.clone();
     let folder = context.chat.folder.clone();
-    // An agent that can say which servers it discovers is asked, and its answer is the whole
-    // list: its own settings, the project's, and whatever else it has come to read (Grok Build
-    // reads Cursor's and Claude Code's too). Reading its files is for an agent that cannot say,
-    // and for an answer that could not be relied on.
+    // An agent that can say which servers it discovers is asked as well: its own settings, the
+    // project's, and whatever else it has come to read (Grok Build reads Cursor's and Claude
+    // Code's too, which Ghost's reading of its files never saw).
     let asked = if *host == ghost_protocol::agents::AgentHost::Native {
         detector
             .own_mcp_servers(spec.id, &folder, std::sync::Arc::new(env.clone()))
@@ -188,20 +187,14 @@ pub(super) async fn prepare_launch(
     } else {
         None
     };
-    let own = match asked {
-        Some(names) => OwnServers {
-            names,
-            user: true,
-            project: true,
-        },
-        None => tokio::task::spawn_blocking(move || {
-            own_servers(&provider, compatible, roots.sources, &folder, &variables)
-        })
-        .await
-        // An inventory that could not be made at all read nothing of either half, so it is
-        // treated as the stricter of the two.
-        .unwrap_or_default(),
-    };
+    let read = tokio::task::spawn_blocking(move || {
+        own_servers(&provider, compatible, roots.sources, &folder, &variables)
+    })
+    .await
+    // An inventory that could not be made at all read nothing of either half, so it is treated
+    // as the stricter of the two.
+    .unwrap_or_default();
+    let own = with_answer(read, asked);
     let project_unread = compatible && !own.project;
     let user_partial = compatible && !own.user;
     // Ghost's own tools (project memory, the browser, the device) carry reserved names, so they join every
@@ -277,6 +270,30 @@ pub(super) async fn prepare_launch(
     }
 }
 
+/// What Ghost read of an agent's files, joined with what the agent itself said it loads.
+///
+/// The agent's answer adds names; it never takes away a check. Its names join the ones Ghost
+/// read, and it stands in for the person's own settings, which are the person's to trust. It
+/// does not stand in for the project's: a project file Ghost could not read still keeps Ghost's
+/// tools out, whatever the agent said, because the agent's word about a repository's files is
+/// that repository's word at one remove.
+fn with_answer(read: OwnServers, asked: Option<Vec<String>>) -> OwnServers {
+    let Some(asked) = asked else {
+        return read;
+    };
+    let mut names = read.names;
+    for name in asked {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    OwnServers {
+        names,
+        user: true,
+        project: read.project,
+    }
+}
+
 /// Why shared servers stay out of a chat whose project carries settings Ghost could not read.
 const PROJECT_UNREAD: &str = "Ghost could not read the MCP settings this project carries for the agent, so it could not rule out a server of the same name";
 
@@ -297,7 +314,29 @@ fn left_out_because(native: bool, headless: bool, compatible: bool) -> Option<&'
 
 #[cfg(test)]
 mod launch_tests {
-    use super::{OwnServers, left_out_because, own_servers};
+    use super::{OwnServers, left_out_because, own_servers, with_answer};
+
+    #[test]
+    fn an_agents_answer_adds_names_and_never_takes_a_check_away() {
+        let read = |user, project| OwnServers {
+            names: vec!["docs".into()],
+            user,
+            project,
+        };
+        // No answer: what Ghost read stands as it is.
+        assert_eq!(with_answer(read(false, true), None), read(false, true));
+        // An answer adds its names once, and covers the person's own settings.
+        let joined = with_answer(
+            read(false, true),
+            Some(vec!["docs".into(), "ghost_browser".into()]),
+        );
+        assert_eq!(joined.names, ["docs", "ghost_browser"]);
+        assert!(joined.user && joined.project);
+        // It does not cover a project file Ghost could not read.
+        let closed = with_answer(read(true, false), Some(vec!["other".into()]));
+        assert!(closed.user && !closed.project);
+        assert_eq!(closed.names, ["docs", "other"]);
+    }
 
     #[test]
     fn only_compatible_native_full_connections_take_shared_servers() {

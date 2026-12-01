@@ -6,8 +6,10 @@
  * the architecture of these agents dont change. plugins break, mcps break, the UI is a mess").
  * It now opens the agent's own program and says which command to type there. A command is listed
  * here only once it was seen in that agent: Claude Code's and Codex's in what they advertise
- * (crates/ghost-drivers/tests/fixtures/acp), Pi's in its own MCP panel. For the rest the tip
- * names what such commands are usually called and how to find this agent's.
+ * (crates/ghost-drivers/tests/fixtures/acp), Pi's in its own MCP panel, Grok Build's in what
+ * 1.0.97 advertises (docs/harness-watch.md; it has no command for MCP servers, which it manages
+ * with `grok mcp` outside a session). For the rest the tip names what such commands are usually
+ * called and how to find this agent's.
  */
 export interface SlashTip {
   readonly command: string;
@@ -22,6 +24,7 @@ const TIPS: Readonly<Record<string, readonly SlashTip[]>> = {
   ],
   codex: [{ command: "/mcp", does: "see its MCP servers and reconnect them" }],
   pi: [{ command: "/mcp", does: "add, change or remove MCP servers" }],
+  grok: [{ command: "/plugins", does: "list, add, trust or remove plugins" }],
 };
 
 /** The commands known for an agent, by its id. Empty when none was seen in it yet. */

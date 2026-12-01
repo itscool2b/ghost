@@ -83,11 +83,31 @@ pub fn auth_command(
 /// where each comes from: its own settings, the project's, Cursor's, Claude Code's and plugins'.
 /// Asking the agent is the only list that stays right when the agent starts reading a new place,
 /// as Grok Build did when it took in Cursor's settings (docs/harness-watch.md).
+///
+/// The folder is an argument (`--cwd`), never the command's working directory: the command
+/// runs in the home folder, like every maintenance command, so nothing in a repository can be
+/// found and run in its place. And an installation that starts through a shell shim on Windows
+/// is not asked at all, since a shim hands its arguments to `cmd.exe`.
 pub fn own_servers_command(
     installation: &AgentInstallation,
+    folder: &std::path::Path,
 ) -> Result<MaintenanceCommand, MaintenanceError> {
+    if cfg!(windows) && crate::npm_entry::is_shim(std::path::Path::new(&installation.launch_path)) {
+        return Err(MaintenanceError::Unsupported);
+    }
+    if !folder.is_absolute() {
+        return Err(MaintenanceError::Unsupported);
+    }
     match native(installation)? {
-        "grok" => Ok(vendor(installation, &["inspect", "--json"])),
+        "grok" => Ok(MaintenanceCommand {
+            program: installation.launch_path.clone().into(),
+            args: vec![
+                "--cwd".into(),
+                folder.as_os_str().to_owned(),
+                "inspect".into(),
+                "--json".into(),
+            ],
+        }),
         _ => Err(MaintenanceError::Unsupported),
     }
 }
@@ -430,16 +450,16 @@ pub(crate) async fn run(
     registry: &LeftoverRegistry,
     timeout: Duration,
 ) -> Result<HelperOutput, MaintenanceError> {
-    run_in(command, env, registry, timeout, None, 64 * 1024).await
+    run_keeping(command, env, registry, timeout, 64 * 1024).await
 }
 
-/// [`run`] in `folder` (the home folder when `None`), keeping up to `max_stdout` bytes of output.
-pub(crate) async fn run_in(
+/// [`run`], keeping up to `max_stdout` bytes of output. Like it, the command runs in the home
+/// folder and never in a project's.
+pub(crate) async fn run_keeping(
     command: MaintenanceCommand,
     env: Arc<ResolvedEnv>,
     registry: &LeftoverRegistry,
     timeout: Duration,
-    folder: Option<PathBuf>,
     max_stdout: usize,
 ) -> Result<HelperOutput, MaintenanceError> {
     let home = env
@@ -457,7 +477,7 @@ pub(crate) async fn run_in(
         HelperSpec {
             program: command.program,
             args: command.args,
-            cwd: folder.unwrap_or(home),
+            cwd: home,
             env: HelperEnv::Resolved(env),
             set: Vec::new(),
             new_session: false,
@@ -706,16 +726,43 @@ mod tests {
                 package: "synthetic".into(),
             })
         };
-        let grok = own_servers_command(&installation("grok", AgentHost::Native)).unwrap();
-        assert_eq!(grok.args, ["inspect", "--json"]);
+        let folder = tempfile::tempdir().unwrap();
+        let grok =
+            own_servers_command(&installation("grok", AgentHost::Native), folder.path()).unwrap();
+        // The folder is an argument: the command itself never runs inside a project.
+        assert_eq!(
+            grok.args,
+            [
+                std::ffi::OsString::from("--cwd"),
+                folder.path().as_os_str().to_owned(),
+                "inspect".into(),
+                "--json".into(),
+            ]
+        );
         for provider in [
             "claude", "codex", "cursor", "pi", "opencode", "hermes", "omp",
         ] {
             assert!(
-                own_servers_command(&installation(provider, AgentHost::Native)).is_err(),
+                own_servers_command(&installation(provider, AgentHost::Native), folder.path())
+                    .is_err(),
                 "{provider}"
             );
         }
+        // A folder that is not a whole path is not passed on.
+        assert!(
+            own_servers_command(
+                &installation("grok", AgentHost::Native),
+                std::path::Path::new("relative")
+            )
+            .is_err()
+        );
+        // On Windows a shell shim is never asked: it would hand the folder to cmd.exe.
+        let mut shim = installation("grok", AgentHost::Native);
+        shim.launch_path = "C:\\Users\\a\\AppData\\Roaming\\npm\\grok.cmd".into();
+        assert_eq!(
+            own_servers_command(&shim, folder.path()).is_err(),
+            cfg!(windows)
+        );
     }
 
     #[test]

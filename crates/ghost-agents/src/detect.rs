@@ -1010,19 +1010,18 @@ impl Detector {
         };
         let spec = self.connection_for(id)?;
         let installation = live.detect(&spec).await.installation?;
-        let command = crate::maintenance::own_servers_command(&installation).ok()?;
-        crate::maintenance::check_unchanged(&installation).ok()?;
         if !folder.is_absolute() || !folder.is_dir() {
             return None;
         }
-        let output = crate::maintenance::run_in(
+        let command = crate::maintenance::own_servers_command(&installation, folder).ok()?;
+        crate::maintenance::check_unchanged(&installation).ok()?;
+        let output = crate::maintenance::run_keeping(
             command,
             env,
             &live.registry,
             // It answers in about a tenth of a second; a chat's start does not wait longer than
             // this for it.
             std::time::Duration::from_secs(5),
-            Some(folder.to_path_buf()),
             4 * 1024 * 1024,
         )
         .await

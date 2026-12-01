@@ -29,12 +29,16 @@ describe("An agent in Customize", () => {
   });
 
   it("names no command it has not seen in the agent, and says how to find them", () => {
-    const html = page("live", "grok");
-    expect(html).toMatch(/Open Grok Build<\/button>/);
+    const html = page("live", "hermes");
+    expect(html).toMatch(/Open Hermes<\/button>/);
     expect(html).not.toContain("<kbd");
     expect(html).toContain(
-      "Type / in Grok Build to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
+      "Type / in Hermes to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
     );
+    // Grok Build's one command is the one it advertises.
+    const grok = page("live", "grok");
+    expect(grok).toContain('<kbd class="g-keycap">/plugins</kbd>');
+    expect(grok).not.toContain("/mcp");
   });
 
   it("shows none of the agent's settings: no listings, no forms, no file paths", () => {

@@ -113,13 +113,13 @@ async function checkLibrary(page, engine) {
   await claude.getByText("Claude Code closed. New chats use what you changed.").waitFor();
 
   // An agent whose commands were not checked gets no command named for it, only how to find them.
-  await agents.getByRole("button", { name: "Grok Build", exact: true }).click();
-  const grok = page.getByTestId("customize-agent");
-  await grok.getByRole("heading", { name: "Grok Build", exact: true }).waitFor();
-  assert.equal(await grok.locator("kbd").count(), 0);
-  await grok
+  await agents.getByRole("button", { name: "Hermes", exact: true }).click();
+  const hermes = page.getByTestId("customize-agent");
+  await hermes.getByRole("heading", { name: "Hermes", exact: true }).waitFor();
+  assert.equal(await hermes.locator("kbd").count(), 0);
+  await hermes
     .getByText(
-      "Type / in Grok Build to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
+      "Type / in Hermes to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
       { exact: true },
     )
     .waitFor();
