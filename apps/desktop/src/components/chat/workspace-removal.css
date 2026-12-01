@@ -27,7 +27,7 @@
 }
 
 .workspace-removal-facts > li:first-child {
-  color: var(--g-fg);
+  color: var(--g-fg-1);
 }
 
 .workspace-removal-folders > summary {
