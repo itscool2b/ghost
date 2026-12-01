@@ -2,19 +2,42 @@
 
 The agents Ghost drives ship new builds every few days. A renamed option or a dropped capability
 used to be found by a person whose chat stopped working. The harness watch finds it first: every
-day it installs the newest release of each watched agent on GitHub's machines, asks the agent's
-ACP server what it advertises, and compares that with a contract committed here. When they
-differ, the run goes red and one issue (label `harness-watch`) says what is gone and what is new.
+day it installs the newest release of each watched agent on GitHub's machines and compares what
+the agent does with a contract committed here. When they differ, the run goes red and one issue
+(label `harness-watch`) says what is gone and what is new.
 
-Hermes has a deeper watch of its own, with a scripted model ([hermes.md](hermes.md)). This one
-is for agents whose model cannot be faked: it holds **no account and no key for any agent** and
-sends **no prompt**, so it costs nothing and cannot leak anything.
+Hermes has a deeper watch of its own ([hermes.md](hermes.md)). This one holds **no account and
+no key for any agent** and reaches no real model, so it costs nothing and cannot leak anything.
 
-| Agent | Installed from | Asked with | Contract |
+| Agent | Installed from | What is watched | Contract |
 |---|---|---|---|
-| Grok Build | `@xai-official/grok@latest` (npm) | `grok --no-auto-update agent --no-leader stdio` | `.github/harness/contract-grok.json` |
+| Grok Build | `@xai-official/grok@latest` (npm) | What its ACP server advertises (`initialize` only: its model cannot be replaced, so no turn runs) | `.github/harness/contract-grok.json` |
+| Pi | `@earendil-works/pi-coding-agent@latest` (npm, without install scripts, as Ghost installs it) | The RPC commands Ghost sends, a text turn and a turn that writes a file, against the scripted model; and that Ghost's session extension registers | `.github/harness/contract-pi.json` |
 
-## What it checks, and what it cannot
+## Pi: two whole turns for nothing
+
+Pi takes any OpenAI-compatible endpoint as a provider of its own, so `pi-contract.mjs` starts the
+scripted model the Hermes watch uses (`fake-model.mjs`) on the same machine, writes a
+`models.json` naming it into an agent folder made for the run (`PI_CODING_AGENT_DIR`), and starts
+Pi in RPC mode with no session file. It then sends what Ghost's Pi driver sends
+(`crates/ghost-drivers/src/pi`): `get_state`, `get_available_models`,
+`get_available_thinking_levels`, `get_commands`, `get_session_stats`, `clear_queue`,
+`set_model`, `set_thinking_level`, `prompt` twice and `abort`. The facts are which commands
+answered, the keys of each reply, each event's keys, the order of the events that make a turn,
+that the tool turn really wrote its file, that Ghost's extension registered, and that Pi still
+has the `/mcp` command Customize names for it.
+
+Run it by hand against any Pi (nothing of your own Pi is read or written):
+
+```sh
+node .github/scripts/pi-contract.mjs --entry <path to pi's dist/bundle/cli.js>   --extension crates/ghost-drivers/src/pi/shared-mcp.ts --against .github/harness/contract-pi.json
+```
+
+Recorded on 1 December 2026 with Pi 1.7.0. Pi 1.0.2, the version Ghost was built against, differs
+from it by two added fields only (`agent_settled.aborted`, `tool_execution_end.durationMs`): the
+same commands answer with the same keys, and both turns stream the same events in the same order.
+
+## Grok Build: what it checks, and what it cannot
 
 `acp-probe.mjs` starts the agent's ACP server and sends `initialize`. The reply names the
 protocol version, the agent's capabilities and its sign-in methods; `acp-contract.mjs` turns

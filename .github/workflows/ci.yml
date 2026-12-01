@@ -333,7 +333,7 @@ jobs:
       - name: Test the CI scripts
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
-          node --test .github/scripts/acceptance-gates.test.mjs .github/scripts/webdriver-smoke.test.mjs .github/scripts/release-plan.test.mjs .github/scripts/remote-check.test.mjs .github/scripts/fake-model.test.mjs .github/scripts/acp-contract.test.mjs .github/scripts/acp-probe.test.mjs .github/scripts/hermes-commands.test.mjs .github/scripts/hermes-report.test.mjs
+          node --test .github/scripts/acceptance-gates.test.mjs .github/scripts/webdriver-smoke.test.mjs .github/scripts/release-plan.test.mjs .github/scripts/remote-check.test.mjs .github/scripts/fake-model.test.mjs .github/scripts/acp-contract.test.mjs .github/scripts/acp-probe.test.mjs .github/scripts/pi-contract.test.mjs .github/scripts/hermes-commands.test.mjs .github/scripts/hermes-report.test.mjs
           bash .github/scripts/test.sh
           bash .github/scripts/test-export-bindings.sh
   layout:

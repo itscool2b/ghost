@@ -1,9 +1,11 @@
 # The harness watch (docs/harness-watch.md). The agents Ghost drives ship new builds every few
 # days, and a renamed option or a dropped capability used to be found by a person whose chat
 # stopped working. Every day this installs the newest release of each watched agent on GitHub's
-# machines and asks its ACP server what it advertises, with no account and no model, so nothing is
-# spent. When that differs from the committed contract, the run goes red and one issue says what
-# changed. Hermes has a deeper watch of its own (hermes.yml).
+# machines and compares what it does with a committed contract: Grok Build is asked what its ACP
+# server advertises, and Pi runs two whole turns against a scripted model on the same machine.
+# No account, no key and no real model, so nothing is spent. When an agent differs from its
+# contract, the run goes red and one issue says what changed. Hermes has a deeper watch of its
+# own (hermes.yml).
 #
 # Two jobs, split on purpose, as in the Hermes watch:
 #   watch   runs the agent, inside a container. The agent and its installer are upstream code,
@@ -41,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        agent: [grok]
+        agent: [grok, pi]
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     env:
