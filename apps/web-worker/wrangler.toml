@@ -5,6 +5,12 @@
 # from each address, counted by Cloudflare (src/web.rs). One secret, ADMIN_LOGIN, is the owner's
 # username with the salted SHA-256 of their password (src/admin.rs, docs/admin.md); it is set per
 # Worker with `wrangler secret put`, never here. No Assets, R2, email or other API bindings.
+#
+# Ghost accounts and Ghost Plus (src/web_account.rs, docs/accounts.md) answer only where the
+# variable ACCOUNTS is "on": the preview has it, production does not until the owner says so, and
+# turning it on is a change to this file. They use SITE, a second rate limit, ACCOUNT_LIMIT (sixty
+# account requests a minute from each address), the variables PLAN_ENV and MAIL_FROM, and five
+# secrets: ACCOUNT_PEPPER, PLAN_SIGNING_KEY, MAIL_KEY, STRIPE_KEY and STRIPE_WEBHOOK_SECRET.
 name = "ghost-web-local"
 main = "build/index.js"
 compatibility_date = "2026-10-26"
@@ -33,6 +39,11 @@ name = "ADMIN_LIMIT"
 namespace_id = "4100"
 simple = { limit = 60, period = 60 }
 
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "4110"
+simple = { limit = 60, period = 60 }
+
 [env.production]
 name = "ghost-web"
 account_id = "5feb14f2fe605875bcf1472f348cb7ed"
@@ -46,6 +57,11 @@ routes = [
   { pattern = "o7.codes/*", zone_name = "o7.codes" },
   { pattern = "auracode.si/*", zone_name = "auracode.si" },
 ]
+
+[env.production.vars]
+ACCOUNTS = "off"
+PLAN_ENV = "production"
+MAIL_FROM = "Ghost <account@onghost.dev>"
 
 [[env.production.d1_databases]]
 binding = "COUNTS"
@@ -62,11 +78,21 @@ name = "ADMIN_LIMIT"
 namespace_id = "4101"
 simple = { limit = 60, period = 60 }
 
+[[env.production.ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "4111"
+simple = { limit = 60, period = 60 }
+
 [env.preview]
 name = "ghost-web-preview"
 account_id = "5feb14f2fe605875bcf1472f348cb7ed"
 # preview.onghost.dev is a custom domain: Cloudflare keeps its DNS record and certificate.
 routes = [{ pattern = "preview.onghost.dev", custom_domain = true }]
+
+[env.preview.vars]
+ACCOUNTS = "on"
+PLAN_ENV = "preview"
+MAIL_FROM = "Ghost preview <account@onghost.dev>"
 
 [[env.preview.d1_databases]]
 binding = "COUNTS"
@@ -81,4 +107,9 @@ database_id = "0eece870-cd23-454d-b6f7-a087fae5d7d5"
 [[env.preview.ratelimits]]
 name = "ADMIN_LIMIT"
 namespace_id = "4102"
+simple = { limit = 60, period = 60 }
+
+[[env.preview.ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "4112"
 simple = { limit = 60, period = 60 }

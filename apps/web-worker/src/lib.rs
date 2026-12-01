@@ -1,15 +1,21 @@
 //! Static website responses, and the site's two counters (`count`): downloads at `/get/…` and
 //! copies that ran at `/api/count`. The Terms of Service and the Privacy Policy as last published
 //! (`legal`), their version at `/api/legal`, and the owner's admin page's API at `/api/admin/*`
-//! (`admin`, `stats`, glued to the platform in `web`). The remote relay is a separate Worker on
-//! the more-specific `/api/remote/*` route.
+//! (`admin`, `stats`, glued to the platform in `web`). Ghost accounts and the Ghost Plus
+//! subscription at `/api/account/v1/*` (`account`, `billing`, glued in `web_account`), off until
+//! the Worker's `ACCOUNTS` variable is `on`. The remote relay is a separate Worker on the
+//! more-specific `/api/remote/*` route.
 
+pub mod account;
 pub mod admin;
+pub mod billing;
 pub mod count;
 pub mod legal;
 pub mod stats;
 #[cfg(target_arch = "wasm32")]
 mod web;
+#[cfg(target_arch = "wasm32")]
+mod web_account;
 
 /// The site's address.
 pub const SITE: &str = "https://onghost.dev";
@@ -344,6 +350,9 @@ mod edge {
         }
         if !former && (path == "/api/admin" || path.starts_with("/api/admin/")) {
             return crate::web::admin(request, &env, &host, &path, COMMON).await;
+        }
+        if !former && path.starts_with("/api/account/") {
+            return crate::web_account::account(request, &env, &host, &path, COMMON).await;
         }
         let conditional = request.headers().get("If-None-Match")?;
         // A document the owner has edited since the site was built serves as last published.
