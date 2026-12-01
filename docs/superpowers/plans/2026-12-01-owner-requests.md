@@ -9,18 +9,34 @@ is below as approved; what has merged is in the log that follows.
 
 | Milestone | Status |
 |---|---|
-| M1. Setup installs that work | First pull request open: the installer's paths, npm installs of Claude Code, Codex and Grok Build detected on Windows, the sheet says what was installed, rows with nothing to press get an action, and a real install runs in CI. Ghost's own Node is the next one. |
-| M2. Grok Build and Cursor, unified | Not started |
-| M3. Sign-in that explains itself | First pull request open: the sheet finishes by itself when the agent's status says signed in, a chat carries on after a sign-in, New chat says an agent is signed out with Sign in beside it. Still to do: status commands for more agents than Claude Code and Codex, and Pi reporting a missing sign-in. |
-| M4. Switching agents, and project memory in chat | Not started |
-| M5. Pi, maxed out | Not started |
-| M6. Customize around each harness's own CLI | Not started |
-| M7. A smooth Device pane | Not started |
-| M8. The small neglected surfaces | Not started |
-| M9. Accounts, the 3-connection limit, and Ghost Plus | Not started |
+| M1. Setup installs that work | **#253.** The installer's paths, npm installs of Claude Code, Codex and Grok Build detected on Windows, the sheet says what was installed, rows with nothing to press got Guide and See why, and a test that really installs each agent on GitHub's Windows and macOS machines. **Not built:** Ghost downloading Node for a computer that has none (pins and layout are in "Found while building"). |
+| M2. Grok Build and Cursor | **#255, #260, #261.** The plan's premise was wrong (see below): there is no unified 2.x. What is real is built: a Grok chat asks Grok which MCP servers it loads, since it now takes Cursor's and Claude Code's; Customize names `/plugins` for it; the install pin is 1.0.97; a daily watch with no account compares what its ACP server advertises. **Not built:** a sign-in status for Grok (its ACP `initialize` offers `cached_token` only when signed in, but it exits when its input closes, so the check needs a held-open pipe), and driver fixtures recorded from a real session. |
+| M3. Sign-in that explains itself | **#254.** The sheet finishes by itself when the agent's status says signed in, a chat carries on after a sign-in, New chat says an agent is signed out. **Not built:** status for agents other than Claude Code and Codex. |
+| M4. Switching agents, and project memory in chat | **#256, #257.** Memory is one line under a message, opened as text and a list, and no longer leaks into handoffs, previews and titles. Switching is one step with Undo, and asks only when the agent is working. **Not built:** an agent pill of its own, switching from Terminal view, and moving memory out of the stored message text (it is still parsed back out). |
+| M5. Pi | **#260, #263.** Install pin moved to 1.7.0 on evidence (same commands, same events for a text turn and a tool turn, Ghost's extension registers), and the daily watch runs two whole turns of the newest Pi against the scripted model for nothing. **Not built:** approvals and plan mode (Pi is still Full auto only), `pi auth`, `pi update`, and the unused RPC features (compact, follow-up, session names, the editor dialog). |
+| M6. Customize around each harness's own CLI | **#255.** Each agent's page opens its own program in a terminal with the command to type; the per-agent forms are gone from the page; a chat keeps Ghost's tools when the person's own agent settings cannot be read, and leaves them out when a project's cannot. **Not built:** opening an agent in a project's folder, tips read from the commands an agent advertises at start, deleting the unused forms and their Rust. |
+| M7. A smooth Device pane | **#258.** The emulator draws on the graphics card with a fallback, the pane paints the newest frame once per frame of the window, the video is 1280 at 6 Mbit/s. **Not built or measured:** frames a second before and after, backpressure with a fresh key frame, input changes, anything for the iPhone simulator beyond the painting. |
+| M8. The small neglected surfaces | **#261, #262.** The project dialog's default model and Create reason, the removal dialog and the removed list, the window failure screen, four unlisted shortcuts, the last native select. **Not built:** the rest of the audit (the command palette's rows, the chat row menu, the export and debug bundle dialogs, Clear data, Profiles, the sidebar's empty state) and the stricter style lint. |
+| M9. Accounts, the 3-connection limit, and Ghost Plus | **#259**, the relay half only, off until keys are set: entitlements, the account's slots, paused links. **Not built:** the site's account API (email code, tables, entitlement signing, payment webhooks), the desktop's account client and Settings > Account, the pricing page, the Terms and Privacy text, the rollout. Waits on the owner: a payment account, and approval of the legal text. |
 
 ### Found while building
 
+- **M2, 1 December: the premise was wrong.** The plan said Grok Build 2.0 "unified" had merged
+  Cursor's CLI. It has not: npm's newest Grok Build is 1.0.97 (1.0.98 on the alpha channel), and
+  `cursor-agent` is still its own program. What changed is that Grok Build's installer now also
+  puts an `agent` command beside `grok` (the same program, Cursor's command name), it has a
+  `worker` command for Cursor's cloud agents, and it reads Cursor's and Claude Code's MCP servers,
+  skills and hooks. Its ACP session has no modes and needs no `authenticate` call when a token
+  is cached. All of this was read from the installed program (docs/harness-watch.md).
+- **M7.** The owner's emulator log said `OpenGL ES Translator (Google SwiftShader)` on a computer
+  with a GeForce RTX: with no window and no `-gpu` argument the emulator picks its software
+  renderer. Started read-only with `-gpu host` it said `NVIDIA GeForce RTX 5080`.
+- **M5.** Pi takes any OpenAI-compatible endpoint as a provider, so a whole Pi turn can be run
+  against `.github/scripts/fake-model.mjs` for nothing. That is how 1.7.0 was compared with 1.0.2.
+- **Three security reviews of this work were right**, and changed it: a project's unread MCP
+  settings must keep failing closed; a vendor program is never run with a repository as its
+  working folder (the folder is passed as an argument); an agent's own answer adds names to a
+  check and never removes one.
 - **M1, 1 December.** Reproduced on Windows 11 with Node 24.15: `node "\\?\C:\Program
   Files\nodejs\node_modules\npm\bin\npm-cli.js" --version` ends with "EISDIR: illegal operation on
   a directory, lstat 'C:'", and the same file under its plain spelling prints npm's version. So
