@@ -5,6 +5,11 @@
 # Its one secret is Apple's push key, APNS_KEY, which is not in this file: the owner sets it with
 # `wrangler secret put APNS_KEY --env <env>`, and APNS_KEY_ID and APNS_TEAM_ID below. Push is off
 # while any of the three is empty.
+# Plans (src/plan.ts): one more Durable Object, Account, keeps which connections each Ghost account
+# is granted. It is off until PLAN_KEYS is set, with `wrangler secret put PLAN_KEYS --env <env>`
+# (the website's public signing keys: nothing secret, but kept out of this file so a key can be
+# replaced without a deploy). ENFORCE_FROM, a date, is when a computer needs an account to connect
+# at all; leave it unset until the new Terms have been posted for thirty days.
 # Default bindings are local-only. Production requires explicit --env production.
 name = "ghost-relay-local"
 main = "src/index.ts"
@@ -27,6 +32,10 @@ class_name = "Room"
 name = "APNS"
 class_name = "Apns"
 
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -34,6 +43,10 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Apns"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Account"]
 
 [observability]
 enabled = false
@@ -53,6 +66,7 @@ routes = [
 ]
 
 [env.production.vars]
+PLAN_ENV = "production"
 APP_ORIGIN = "https://onghost.dev"
 FORMER_ORIGINS = "https://o7.codes https://auracode.si"
 APNS_TOPIC = "dev.onghost.mobile"
@@ -67,6 +81,10 @@ class_name = "Room"
 name = "APNS"
 class_name = "Apns"
 
+[[env.production.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -75,12 +93,17 @@ new_sqlite_classes = ["Room"]
 tag = "v2"
 new_sqlite_classes = ["Apns"]
 
+[[env.production.migrations]]
+tag = "v3"
+new_sqlite_classes = ["Account"]
+
 [env.preview]
 name = "ghost-relay-preview"
 account_id = "5feb14f2fe605875bcf1472f348cb7ed"
 routes = [{ pattern = "preview.onghost.dev/api/remote/*", zone_name = "onghost.dev" }]
 
 [env.preview.vars]
+PLAN_ENV = "preview"
 APP_ORIGIN = "https://preview.onghost.dev"
 APNS_TOPIC = "dev.onghost.mobile"
 APNS_KEY_ID = ""
@@ -94,6 +117,10 @@ class_name = "Room"
 name = "APNS"
 class_name = "Apns"
 
+[[env.preview.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
 [[env.preview.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -101,3 +128,7 @@ new_sqlite_classes = ["Room"]
 [[env.preview.migrations]]
 tag = "v2"
 new_sqlite_classes = ["Apns"]
+
+[[env.preview.migrations]]
+tag = "v3"
+new_sqlite_classes = ["Account"]

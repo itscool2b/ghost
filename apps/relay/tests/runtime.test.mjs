@@ -267,6 +267,9 @@ test("reports health and hides everything else", async () => {
     first_tools: 8,
     first_full_tools: 21,
     push: false,
+    // Without the website's signing keys no connection is counted (tests/plan.test.mjs).
+    plans: false,
+    enforcing: false,
   });
   assert.equal(health.headers.get("cache-control"), "no-store");
   for (const path of ["", "nothing", "host", "host/short", `other/${id(16)}`])
