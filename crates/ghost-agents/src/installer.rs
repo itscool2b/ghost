@@ -36,7 +36,11 @@ fn package(agent: &str) -> Result<(&'static str, &'static str), InstallError> {
     match agent {
         "claude" => Ok(("@anthropic-ai/claude-code", "2.1.310")),
         "codex" => Ok(("@openai/codex", "0.162.1")),
-        "pi" => Ok(("@earendil-works/pi-coding-agent", "1.0.2")),
+        // Pi 1.7.0 answers every command Ghost's Pi driver sends as 1.0.2 does, streams a text
+        // turn and a tool turn as the same events in the same order (two fields were added),
+        // and registers Ghost's session extension: recorded on 1 December 2026 against a
+        // scripted model, and checked again each day (docs/harness-watch.md).
+        "pi" => Ok(("@earendil-works/pi-coding-agent", "1.7.0")),
         // The official package (published by OpenCode's author). Its postinstall links the
         // platform binary, so scripts stay on like Claude's and Codex's.
         "opencode" => Ok(("opencode-ai", "1.19.4")),
@@ -206,7 +210,7 @@ mod tests {
                 "install",
                 "--global",
                 "--ignore-scripts",
-                "@earendil-works/pi-coding-agent@1.0.2"
+                "@earendil-works/pi-coding-agent@1.7.0"
             ]
         );
         assert!(first.review.arguments[0].ends_with("npm-cli.js"));

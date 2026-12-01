@@ -428,7 +428,7 @@ fn build_catalog() -> Vec<AgentSpec> {
             startup_timeout: START_TIMEOUT,
             turns_survive_process: false,
             daemons: Vec::new(),
-            last_verified: "Pi 1.0.2 protocol (real-agent acceptance pending)",
+            last_verified: "Pi 1.7.0 commands and two turns on a scripted model; 1.0.2 protocol",
         },
         AgentSpec {
             id: "mock",

@@ -4,7 +4,7 @@
 
 The Agents and onboarding screens offer reviewed npm installation for missing Claude Code, Codex,
 Pi, OpenCode 1 and Grok Build on Windows and macOS. The versions match the catalog's acceptance
-pins: Claude 2.1.310, Codex 0.162.1, Pi 1.0.2, OpenCode 1.19.4 and Grok Build 1.0.97. These are
+pins: Claude 2.1.310, Codex 0.162.1, Pi 1.7.0, OpenCode 1.19.4 and Grok Build 1.0.97. These are
 integration pins, not a claim that the full current milestone or every platform has passed
 real-agent acceptance.
 
