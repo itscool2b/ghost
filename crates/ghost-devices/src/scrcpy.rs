@@ -50,10 +50,16 @@ pub struct Options {
 }
 
 impl Default for Options {
+    /// 1280 on the longer side at 6 Mbit/s: a phone of 1080 by 2400 comes as 576 by 1280. The
+    /// pane shows a phone about 700 to 1,000 points tall, so that is one video pixel to a screen
+    /// pixel on an ordinary display and a little under on a dense one. Until December 2026 it
+    /// was 1600 at 8 Mbit/s: over half again as many pixels for the phone to encode, which an
+    /// emulator does on its own few processor cores, and for the window to decode and paint.
+    /// Touches and the agents' tools are scaled from the video's real size, so they follow.
     fn default() -> Self {
         Options {
-            max_size: 1600,
-            bit_rate: 8_000_000,
+            max_size: 1280,
+            bit_rate: 6_000_000,
             max_fps: 60,
         }
     }

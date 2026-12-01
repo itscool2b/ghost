@@ -1094,6 +1094,33 @@ impl Viewer {
     }
 }
 
+/// Why an emulator did not start, and whether starting it without the graphics card may help.
+enum StartFailed {
+    /// It ended on the graphics card, for no cause Ghost knows.
+    Graphics(Error),
+    Other(Error),
+}
+
+impl StartFailed {
+    fn into_error(self) -> Error {
+        match self {
+            StartFailed::Graphics(error) | StartFailed::Other(error) => error,
+        }
+    }
+}
+
+impl From<Error> for StartFailed {
+    fn from(error: Error) -> Self {
+        StartFailed::Other(error)
+    }
+}
+
+impl From<std::io::Error> for StartFailed {
+    fn from(error: std::io::Error) -> Self {
+        StartFailed::Other(error.into())
+    }
+}
+
 struct State {
     installed: Installed,
     acceleration: Option<Acceleration>,
@@ -2370,7 +2397,39 @@ impl Manager {
         started
     }
 
+    /// Starts the slot's emulator on the computer's graphics card where that can be asked for,
+    /// and once more without it when the card did not get it going (`emulator::Graphics`).
     async fn start_emulator(&self, index: usize, deadline: Instant) -> Result<String, Error> {
+        let home = self.inner.config.android().join("emulator-home");
+        let graphics = emulator::graphics(&home, |name| std::env::var_os(name));
+        match self.start_emulator_with(index, deadline, graphics).await {
+            Err(StartFailed::Graphics(_)) => {
+                // The card did not start it. Say so for the next starts, end what is left of it
+                // and start it the way every emulator started until December 2026.
+                emulator::note_software(&home);
+                let ended = {
+                    let mut state = lock(&self.inner.state);
+                    let slot = state.slots.get_mut(index).ok_or(Error::DeviceGone)?;
+                    slot.port = None;
+                    slot.emulator.take()
+                };
+                if let Some(ended) = ended {
+                    ended.kill().await;
+                }
+                self.start_emulator_with(index, deadline, emulator::Graphics::Software)
+                    .await
+                    .map_err(StartFailed::into_error)
+            }
+            other => other.map_err(StartFailed::into_error),
+        }
+    }
+
+    async fn start_emulator_with(
+        &self,
+        index: usize,
+        deadline: Instant,
+        graphics: emulator::Graphics,
+    ) -> Result<String, StartFailed> {
         let config = &self.inner.config;
         let serial = {
             let mut state = lock(&self.inner.state);
@@ -2419,6 +2478,7 @@ impl Manager {
                     .android()
                     .join("logs")
                     .join(format!("{}.log", slot.name)),
+                graphics,
             };
             let emulator = emulator::start(&launch)?;
             let serial = emulator.serial.clone();
@@ -2434,10 +2494,21 @@ impl Manager {
                 let slot = state.slots.get_mut(index).ok_or(Error::DeviceGone)?;
                 match slot.emulator.as_mut() {
                     // Someone stopped it while it started.
-                    None => return Err(Error::Cancelled),
+                    None => return Err(Error::Cancelled.into()),
                     Some(emulator) => {
                         if emulator.ended() {
-                            return Err(Error::Device(emulator.failure()));
+                            let error = Error::Device(emulator.failure());
+                            // It ended on the graphics card for no cause Ghost knows: the card
+                            // is the first thing to take away.
+                            return Err(
+                                if graphics == emulator::Graphics::Card
+                                    && !emulator.failure_is_known()
+                                {
+                                    StartFailed::Graphics(error)
+                                } else {
+                                    StartFailed::Other(error)
+                                },
+                            );
                         }
                     }
                 }
@@ -2453,10 +2524,21 @@ impl Manager {
                 return Ok(serial);
             }
             if Instant::now() >= deadline {
+                if graphics == emulator::Graphics::Card {
+                    // Out of time, with nothing left to try again in: the next start goes
+                    // without the card, which is how it started before.
+                    emulator::note_software(&config.android().join("emulator-home"));
+                    return Err(Error::Device(
+                        "The emulator did not finish starting. Start it again: Ghost will draw it without the graphics card this time."
+                            .into(),
+                    )
+                    .into());
+                }
                 return Err(Error::Device(
                     "The emulator did not finish starting. It may need more memory or disk space."
                         .into(),
-                ));
+                )
+                .into());
             }
             tokio::time::sleep(Duration::from_millis(750)).await;
         }

@@ -231,8 +231,23 @@ describe("the video", () => {
       packet.set(data, 9);
       return packet;
     };
+    /** The window's paints, run by hand: what was asked for with requestAnimationFrame. */
+    let paints = new Map<number, () => void>();
+    let asked = 0;
+    const paint = () => {
+      const due = [...paints.values()];
+      paints = new Map();
+      for (const one of due) one();
+    };
     const install = () => {
       decoders = [];
+      paints = new Map();
+      vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+        asked += 1;
+        paints.set(asked, run);
+        return asked;
+      });
+      vi.stubGlobal("cancelAnimationFrame", (id: number) => paints.delete(id));
       vi.stubGlobal("VideoDecoder", FakeDecoder);
       vi.stubGlobal(
         "EncodedVideoChunk",
@@ -315,8 +330,10 @@ describe("the video", () => {
       expect(decoder?.chunks[1]).toMatchObject({ type: "delta", timestamp: 40 });
       expect([...(decoder?.chunks[1]?.data ?? [])]).toEqual([7]);
 
-      // A decoded picture sizes the canvas and marks the screen live.
+      // A decoded picture sizes the canvas and marks the screen live, at the window's next paint.
       decoder?.init.output({ displayWidth: 720, displayHeight: 1600, close: () => {} });
+      expect(element.width).toBe(0);
+      paint();
       expect(element.width).toBe(720);
       expect(element.height).toBe(1600);
       expect(states.at(-1)).toEqual({ kind: "live", width: 720, height: 1600 });
@@ -339,6 +356,69 @@ describe("the video", () => {
       player.close();
       player.push(frame(3, 80, [3]));
       expect(decoders).toHaveLength(2);
+    });
+
+    it("paints the newest frame once a paint, and tells the pane only what changed", () => {
+      install();
+      const states: ScreenState[] = [];
+      const drawn: unknown[] = [];
+      const element = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: (picture: unknown) => drawn.push(picture) }),
+      } as unknown as HTMLCanvasElement;
+      const player = new ScreenPlayer(element, (state) => states.push(state));
+      player.push(Uint8Array.from([2, ...CONFIG]));
+      player.push(frame(3, 10, [1]));
+      const decoder = decoders[0];
+      const closed: number[] = [];
+      const decoded = (id: number, width = 576, height = 1280) => {
+        const picture = {
+          id,
+          displayWidth: width,
+          displayHeight: height,
+          close: () => closed.push(id),
+        };
+        decoder?.init.output(picture);
+        return picture;
+      };
+
+      // Five frames arrive before the window paints: one paint is asked for, and it draws the
+      // last. The four it replaced were let go at once, not drawn late.
+      for (const id of [1, 2, 3, 4]) decoded(id);
+      const fifth = decoded(5);
+      expect(paints.size).toBe(1);
+      expect(closed).toEqual([1, 2, 3, 4]);
+      expect(drawn).toEqual([]);
+      paint();
+      expect(drawn).toEqual([fifth]);
+      expect(closed).toEqual([1, 2, 3, 4, 5]);
+      expect(player.counts()).toEqual({ decoded: 5, drawn: 1, skipped: 4, told: 2 });
+
+      // A hundred more frames of the same size: a hundred paints, and the pane hears nothing,
+      // where it used to be told, and to render again, on every one.
+      for (let id = 6; id < 106; id += 1) {
+        decoded(id);
+        paint();
+      }
+      expect(drawn).toHaveLength(101);
+      expect(states).toEqual([{ kind: "waiting" }, { kind: "live", width: 576, height: 1280 }]);
+      expect(player.counts().told).toBe(2);
+
+      // The device turns: the size is new, so the pane is told once.
+      decoded(200, 1280, 576);
+      paint();
+      expect(states.at(-1)).toEqual({ kind: "live", width: 1280, height: 576 });
+      expect(element.width).toBe(1280);
+      expect(player.counts().told).toBe(3);
+
+      // Closing lets go of a frame that was still waiting, and its paint never runs.
+      decoded(300);
+      expect(paints.size).toBe(1);
+      player.close();
+      expect(paints.size).toBe(0);
+      expect(closed.at(-1)).toBe(300);
+      expect(drawn).toHaveLength(102);
     });
 
     it("ignores packets that are too short or of no known kind", () => {

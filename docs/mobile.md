@@ -99,6 +99,44 @@ app over a loopback listener with a random per-session token, and the session's 
 (`crates/ghost-core/src/mobile_service.rs`). Terminal chats and agents on another host get no device
 tools.
 
+### Why it is smooth, and what made it laggy
+
+Owner, 1 December 2026: "the simulators. they r super laggy. make the UX smoother when mobile
+developing." Three causes were found, the first by far the largest.
+
+1. **The emulator drew in software.** Ghost starts the emulator with no window of its own, and
+   an emulator in that state picks its software renderer (SwiftShader) when it is left to choose,
+   whatever graphics card the computer has. Every frame of the phone, and every app's drawing on
+   it, was worked out on the processor. On the owner's computer the emulator's log said
+   `OpenGL ES Translator (Google SwiftShader)` with a GeForce RTX in the machine; started with
+   `-gpu host` the same emulator said `OpenGL ES Translator (NVIDIA GeForce RTX 5080/PCIe/SSE2)`
+   (run by hand, 1 December 2026, emulator 37.3.10; the pane itself was not timed).
+   So Ghost now asks for the graphics card (`emulator::Graphics::Card`), and takes it away when
+   it does not work:
+   - an emulator that ends while starting on the card, for no cause Ghost knows (a full disk, no
+     hypervisor, the same device twice), is started again at once without it;
+   - one that runs out of time on the card says to start it again, and that start goes without it;
+   - either way a note in the emulator's home (`graphics-software`) keeps the next starts off
+     the card for 30 days, after which it is tried again, since a new driver may have fixed it;
+   - Linux with no display (`DISPLAY`, `WAYLAND_DISPLAY`) never asks, as there is no card;
+   - `GHOST_EMULATOR_GPU=software` or `host` decides, for a computer where all of that is wrong.
+
+   Without the card the command is exactly what it was before, so nothing that worked stops
+   working. The emulator's log (`<data folder>/devices/android/logs/<device>.log`) says what
+   draws: look for `Graphics Adapter`.
+2. **Every frame was painted, in turn, and the pane rendered again for each.** A stream at 60 a
+   second into a window that painted fewer drew each frame later than the last. `ScreenPlayer`
+   (`apps/desktop/src/lib/screen.ts`, shared with the Game pane) now paints once per frame of
+   the window, the newest decoded frame, and lets go of the ones it replaced; and it tells the
+   pane the screen's state when it changes, where it used to on every frame.
+   `ScreenPlayer.counts()` says how many frames were decoded, painted and skipped.
+3. **The video was larger than the pane shows.** It is 1280 pixels on the longer side at 6
+   Mbit/s now (it was 1600 at 8): about a third fewer pixels for the phone to encode, which an
+   emulator does on its own processor cores, and for the window to decode.
+
+Not changed: an iPhone simulator's pictures (at most 12 a second, as AXe gives them) gain only
+the second point. Not measured: frames a second in the pane before and after, on any computer.
+
 ### Where things are
 
 - `<data folder>/devices/android/sdk`: what Ghost fetched. An SDK the person already has

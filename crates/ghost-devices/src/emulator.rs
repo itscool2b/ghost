@@ -1,6 +1,7 @@
 //! The Android emulator's life: started with no window of its own, watched until it has booted,
 //! and stopped so that it saves its state for a quick start next time.
 
+use std::ffi::OsString;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -16,6 +17,73 @@ use crate::adb::Adb;
 const FIRST_PORT: u16 = 5580;
 const LAST_PORT: u16 = 5598;
 
+/// What draws the emulator's screen.
+///
+/// An emulator with no window of its own picks its software renderer (SwiftShader) when it is
+/// left to choose, whatever graphics card the computer has: the phone's whole screen, and every
+/// app's drawing on it, is then worked out on the processor, beside the emulator's own cores and
+/// the video's encoder. That was most of "the simulators are super laggy" (owner, 1 December
+/// 2026; on their computer the log named SwiftShader with a GeForce RTX in the machine). So Ghost
+/// asks for the computer's graphics card, and falls back when that does not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Graphics {
+    /// The computer's graphics card (`-gpu host`).
+    Card,
+    /// The emulator's own choice, which with no window is its software renderer. This is what
+    /// every start was until December 2026, and it runs anywhere.
+    Software,
+}
+
+/// The file in the emulator's home that says the graphics card did not start an emulator here,
+/// holding when (seconds since 1970).
+const SOFTWARE_NOTE: &str = "graphics-software";
+/// How long that note is believed. After it, the card is tried again: a new driver or a new
+/// emulator may have fixed what failed.
+const SOFTWARE_NOTE_LASTS: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// What should draw an emulator started now.
+///
+/// - `GHOST_EMULATOR_GPU` set to `software` or `host` decides, for a computer where the choice
+///   below is wrong.
+/// - The card did not start an emulator here in the last 30 days: software.
+/// - Linux with no display (a server, a container): software, since there is no card to ask.
+/// - Otherwise the card.
+pub fn graphics(emulator_home: &Path, variable: impl Fn(&str) -> Option<OsString>) -> Graphics {
+    match variable("GHOST_EMULATOR_GPU")
+        .and_then(|value| value.into_string().ok())
+        .as_deref()
+    {
+        Some("software") => return Graphics::Software,
+        Some("host") => return Graphics::Card,
+        _ => {}
+    }
+    let noted = std::fs::read_to_string(emulator_home.join(SOFTWARE_NOTE))
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_secs())
+        .unwrap_or(0);
+    if noted.is_some_and(|at| now.saturating_sub(at) < SOFTWARE_NOTE_LASTS.as_secs()) {
+        return Graphics::Software;
+    }
+    let display = |name: &str| variable(name).is_some_and(|value| !value.is_empty());
+    if cfg!(target_os = "linux") && !display("DISPLAY") && !display("WAYLAND_DISPLAY") {
+        return Graphics::Software;
+    }
+    Graphics::Card
+}
+
+/// Notes that the graphics card did not start an emulator here, so the next starts do not try it.
+pub fn note_software(emulator_home: &Path) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_secs())
+        .unwrap_or(0);
+    let _ = std::fs::create_dir_all(emulator_home);
+    let _ = std::fs::write(emulator_home.join(SOFTWARE_NOTE), now.to_string());
+}
+
 /// How to start one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
@@ -29,6 +97,28 @@ pub struct Launch {
     pub port: u16,
     /// A file for what the emulator prints.
     pub log: PathBuf,
+    pub graphics: Graphics,
+}
+
+/// The emulator's arguments for `launch`, whose name was checked.
+fn arguments(name: &str, launch: &Launch) -> Vec<OsString> {
+    let mut arguments: Vec<OsString> = [
+        "-avd",
+        name,
+        "-no-window",
+        "-no-audio",
+        "-no-boot-anim",
+        "-no-metrics",
+        "-port",
+    ]
+    .into_iter()
+    .map(OsString::from)
+    .collect();
+    arguments.push(launch.port.to_string().into());
+    if launch.graphics == Graphics::Card {
+        arguments.extend(["-gpu", "host"].map(OsString::from));
+    }
+    arguments
 }
 
 /// A running emulator. Dropping it ends the process and everything it started (the virtual
@@ -38,6 +128,8 @@ pub struct Emulator {
     child: Box<dyn ChildWrapper>,
     pub port: u16,
     pub serial: String,
+    /// What this one was started to draw with.
+    pub graphics: Graphics,
     log: PathBuf,
 }
 
@@ -66,14 +158,7 @@ pub fn start(launch: &Launch) -> Result<Emulator, Error> {
     let log = std::fs::File::create(&launch.log)?;
     let mut command = crate::command(&crate::sdk::emulator_in(&launch.sdk_root));
     command
-        .arg("-avd")
-        .arg(name)
-        .arg("-no-window")
-        .arg("-no-audio")
-        .arg("-no-boot-anim")
-        .arg("-no-metrics")
-        .arg("-port")
-        .arg(launch.port.to_string())
+        .args(arguments(name, launch))
         .env("ANDROID_SDK_ROOT", &launch.sdk_root)
         .env("ANDROID_HOME", &launch.sdk_root)
         .env("ANDROID_AVD_HOME", &launch.avd_home)
@@ -99,6 +184,7 @@ pub fn start(launch: &Launch) -> Result<Emulator, Error> {
         child,
         port: launch.port,
         serial: serial(launch.port),
+        graphics: launch.graphics,
         log: launch.log.clone(),
     })
 }
@@ -118,6 +204,20 @@ impl Emulator {
     pub fn failure(&self) -> String {
         let log = std::fs::read(&self.log).unwrap_or_default();
         explain(&String::from_utf8_lossy(&log))
+    }
+
+    /// Whether what it printed names a cause Ghost knows, which the graphics card is never one
+    /// of: a full disk, no hypervisor, the same device running twice.
+    pub fn failure_is_known(&self) -> bool {
+        let log = std::fs::read(&self.log).unwrap_or_default();
+        known(&String::from_utf8_lossy(&log).to_ascii_lowercase()).is_some()
+    }
+
+    /// What the emulator says draws its screen ("NVIDIA GeForce ...", "Google SwiftShader"), once
+    /// it has said so.
+    pub fn drawn_by(&self) -> Option<String> {
+        let log = std::fs::read(&self.log).unwrap_or_default();
+        drawn_by(&String::from_utf8_lossy(&log))
     }
 
     /// Stops the emulator: asked first, so it saves its state, then killed if it does not go.
@@ -159,10 +259,20 @@ pub async fn booted(adb: &Adb, serial: &str) -> bool {
     matches!(&asked, Ok(output) if output.text() == "1")
 }
 
-/// The emulator's last words, turned into what the person can do about it.
-fn explain(log: &str) -> String {
-    let lower = log.to_ascii_lowercase();
-    let known = if lower.contains("not enough disk space") || lower.contains("not enough space") {
+/// What the emulator's log says draws its screen: the text in brackets after the translator's
+/// name, as in `Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)`.
+fn drawn_by(log: &str) -> Option<String> {
+    let line = log
+        .lines()
+        .find(|line| line.contains("Graphics Adapter") && line.contains("Translator ("))?;
+    let inside = line.split_once("Translator (")?.1.trim_end();
+    let inside = inside.strip_suffix(')').unwrap_or(inside);
+    Some(inside.chars().take(120).collect())
+}
+
+/// A cause Ghost knows in the emulator's log (given in lower case), as what to do about it.
+fn known(lower: &str) -> Option<&'static str> {
+    if lower.contains("not enough disk space") || lower.contains("not enough space") {
         Some("The disk is too full for the emulator.")
     } else if lower
         .lines()
@@ -181,8 +291,12 @@ fn explain(log: &str) -> String {
         Some("The device's Android image is missing. Set the device up again.")
     } else {
         None
-    };
-    if let Some(known) = known {
+    }
+}
+
+/// The emulator's last words, turned into what the person can do about it.
+fn explain(log: &str) -> String {
+    if let Some(known) = known(&log.to_ascii_lowercase()) {
         return known.to_owned();
     }
     let last = log
@@ -271,8 +385,125 @@ mod tests {
             name: "-wipe-data".into(),
             port: 5580,
             log: folder.path().join("log.txt"),
+            graphics: Graphics::Card,
         };
         assert!(matches!(start(&launch), Err(Error::Refused(_))));
         assert!(!folder.path().join("log.txt").exists());
+    }
+
+    #[test]
+    fn the_graphics_card_is_asked_for_and_software_is_the_emulators_own_choice() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut launch = Launch {
+            sdk_root: folder.path().to_owned(),
+            avd_home: folder.path().to_owned(),
+            emulator_home: folder.path().join("home"),
+            name: "ghost_phone_1".into(),
+            port: 5582,
+            log: folder.path().join("log.txt"),
+            graphics: Graphics::Card,
+        };
+        let line = |launch: &Launch| {
+            arguments("ghost_phone_1", launch)
+                .iter()
+                .map(|argument| argument.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(
+            line(&launch),
+            "-avd ghost_phone_1 -no-window -no-audio -no-boot-anim -no-metrics -port 5582 -gpu host"
+        );
+        // Software passes no mode at all: exactly the command every start was before.
+        launch.graphics = Graphics::Software;
+        assert_eq!(
+            line(&launch),
+            "-avd ghost_phone_1 -no-window -no-audio -no-boot-anim -no-metrics -port 5582"
+        );
+    }
+
+    #[test]
+    fn the_card_is_the_choice_unless_it_failed_here_or_there_is_none() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = folder.path().join("home");
+        let with = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| OsString::from(value))
+            }
+        };
+        let shown = with(&[("DISPLAY", ":0")]);
+        assert_eq!(graphics(&home, shown), Graphics::Card);
+        // A Linux computer with no display has no card to ask; elsewhere there always is one.
+        let expected = if cfg!(target_os = "linux") {
+            Graphics::Software
+        } else {
+            Graphics::Card
+        };
+        assert_eq!(graphics(&home, with(&[])), expected);
+        assert_eq!(graphics(&home, with(&[("DISPLAY", "")])), expected);
+        assert_eq!(
+            graphics(&home, with(&[("WAYLAND_DISPLAY", "wayland-0")])),
+            Graphics::Card
+        );
+
+        // The card failed here: software from then on, and the variable still decides.
+        note_software(&home);
+        assert_eq!(graphics(&home, shown), Graphics::Software);
+        assert_eq!(
+            graphics(
+                &home,
+                with(&[("DISPLAY", ":0"), ("GHOST_EMULATOR_GPU", "host")])
+            ),
+            Graphics::Card
+        );
+        // A note older than thirty days is not believed: the card gets another go.
+        std::fs::write(home.join(SOFTWARE_NOTE), "1000").unwrap();
+        assert_eq!(graphics(&home, shown), Graphics::Card);
+        // Nor one that is not a time.
+        std::fs::write(home.join(SOFTWARE_NOTE), "yes").unwrap();
+        assert_eq!(graphics(&home, shown), Graphics::Card);
+        std::fs::remove_file(home.join(SOFTWARE_NOTE)).unwrap();
+        assert_eq!(
+            graphics(
+                &home,
+                with(&[("DISPLAY", ":0"), ("GHOST_EMULATOR_GPU", "software")])
+            ),
+            Graphics::Software
+        );
+        // Any other value is ignored.
+        assert_eq!(
+            graphics(
+                &home,
+                with(&[("DISPLAY", ":0"), ("GHOST_EMULATOR_GPU", "fast")])
+            ),
+            Graphics::Card
+        );
+    }
+
+    #[test]
+    fn the_log_says_what_draws_and_which_failures_are_known() {
+        // The two lines the emulator printed on one computer, without and with the card.
+        assert_eq!(
+            drawn_by(
+                "INFO         | Graphics Adapter Vendor Google (Google Inc.)\nINFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)\n"
+            )
+            .as_deref(),
+            Some("Google SwiftShader")
+        );
+        assert_eq!(
+            drawn_by(
+                "INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 5080/PCIe/SSE2)"
+            )
+            .as_deref(),
+            Some("NVIDIA GeForce RTX 5080/PCIe/SSE2")
+        );
+        assert_eq!(drawn_by("INFO | boot"), None);
+        // A known cause is not the card's doing, so it is not tried again without it.
+        assert!(known("error | not enough disk space to run avd").is_some());
+        assert!(known("fatal | could not initialize emulated framebuffer").is_none());
+        assert!(known("").is_none());
     }
 }
