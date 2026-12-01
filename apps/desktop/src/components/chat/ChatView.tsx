@@ -1,4 +1,3 @@
-import { AgentMark } from "@ghost/ui/graphite";
 import {
   type CSSProperties,
   useCallback,
@@ -29,6 +28,7 @@ import { takeFirstMessage } from "../../lib/chat/firstMessage";
 import { errorActions, minutesLabel } from "../../lib/chat/present";
 import { queueWaitView } from "../../lib/chat/queueWait";
 import { useReviewComments } from "../../lib/chat/review";
+import { stepText, switchAgent, switchWhen } from "../../lib/chat/switchAgent";
 import { newestTurnKey, shownTasks, taskDisplay, tasksByToolCall } from "../../lib/chat/tasks";
 import { hasProcess, hasTurns, lastErrorKey } from "../../lib/chat/transcript";
 import type { Transport } from "../../lib/chat/transport";
@@ -63,7 +63,6 @@ import { Composer } from "./Composer";
 import { ConversationDialog, type ConversationIntent } from "./ConversationDialog";
 import { DebugBundleDialog } from "./DebugBundleDialog";
 import { GitDialog } from "./GitDialog";
-import { HandoffCount, HandoffView } from "./HandoffView";
 import { Header } from "./Header";
 import { PermissionCard } from "./PermissionCard";
 import { Pickers } from "./Pickers";
@@ -73,6 +72,7 @@ import { QuestionCard } from "./QuestionCard";
 import { QueueList } from "./QueueList";
 import { RecreateWorktreeDialog } from "./RecreateWorktreeDialog";
 import { RolePicker } from "./RolePicker";
+import { PendingHandoffBanner, SwitchAgentDialog } from "./SwitchAgent";
 import { TaskPanel } from "./TaskPanel";
 import { TerminalChat } from "./TerminalChat";
 import { TerminalPanel } from "./TerminalPanel";
@@ -999,6 +999,82 @@ export function ChatView({
     },
     [roles, chatAgentId, chatAgentName, agents, store, applyRole, conversation, chatId, onOpenChat],
   );
+  /**
+   * Changing the chat's agent from the model menu. With nothing under way it happens at once:
+   * the idle agent is stopped, the handoff is prepared and saved for the next message, and the
+   * line above the message box says so with Undo. Otherwise the person is asked first.
+   */
+  const [switching, setSwitching] = useState<{
+    to: string;
+    text: string;
+    error: string | null;
+  } | null>(null);
+  const [askSwitch, setAskSwitch] = useState<string | null>(null);
+  // "After this turn": the agent to switch to once nothing is under way.
+  const [switchLater, setSwitchLater] = useState<string | null>(null);
+  // The agent the chat had before a switch made here, for Undo, until something is sent.
+  const [switchedFrom, setSwitchedFrom] = useState<string | null>(null);
+  const nameOf = useCallback(
+    (id: string) => agents?.find((entry) => entry.id === id)?.name ?? id,
+    [agents],
+  );
+  const runSwitch = useCallback(
+    async (agentId: string, undo = false) => {
+      if (!conversation) return;
+      const from = store.getSnapshot().chat?.agent_id ?? null;
+      const names = [from === null ? "the agent" : nameOf(from), nameOf(agentId)] as const;
+      setAskSwitch(null);
+      setSwitchLater(null);
+      setSwitching({ to: agentId, text: stepText("saving", ...names), error: null });
+      try {
+        const { result } = await switchAgent({
+          api: conversation,
+          chatId,
+          agentId,
+          status: () => store.getSnapshot().session?.status ?? "stopped",
+          stop: () => store.stop(),
+          onStep: (step) =>
+            setSwitching({ to: agentId, text: stepText(step, ...names), error: null }),
+        });
+        if (result.chat_id === chatId) {
+          await store.reattach();
+          setHandoffRevision((value) => value + 1);
+        }
+        onOpenChat?.(result.chat_id);
+        setSwitchedFrom(undo ? null : from);
+        setSwitching(null);
+      } catch (failure) {
+        setSwitching({ to: agentId, text: "", error: errorMessage(failure) });
+      }
+    },
+    [conversation, store, nameOf, chatId, onOpenChat],
+  );
+  const queued = state.queue.length;
+  const waitingRequests = pendingRequests.length;
+  const chooseAgent = useCallback(
+    (agentId: string) => {
+      if (switchWhen(status, queued, waitingRequests) === "now") void runSwitch(agentId);
+      else setAskSwitch(agentId);
+    },
+    [status, queued, waitingRequests, runSwitch],
+  );
+  // "After this turn" runs as soon as nothing is under way, and is dropped if the chat's agent
+  // became that one some other way.
+  useEffect(() => {
+    if (switchLater === null || switching !== null) return;
+    if (chatAgentId === switchLater) setSwitchLater(null);
+    else if (switchWhen(status, queued, waitingRequests) === "now") void runSwitch(switchLater);
+  }, [switchLater, switching, chatAgentId, status, queued, waitingRequests, runSwitch]);
+  // The question answers itself when the turn ends while it is still open.
+  useEffect(() => {
+    if (askSwitch !== null && switchWhen(status, queued, waitingRequests) === "now")
+      void runSwitch(askSwitch);
+  }, [askSwitch, status, queued, waitingRequests, runSwitch]);
+  // Undo is for a switch nothing has been sent after: a turn under way ends the offer.
+  useEffect(() => {
+    if (status === "running") setSwitchedFrom(null);
+  }, [status]);
+  const askWhen = switchWhen(status, queued, waitingRequests);
   const planBuild = useMemo(
     () => (offerLabel === null ? undefined : { label: offerLabel, run: buildPlan }),
     [offerLabel, buildPlan],
@@ -1103,11 +1179,7 @@ export function ChatView({
       <Pickers
         compact
         agents={agents}
-        onChooseAgent={
-          transport.conversation
-            ? (agent_id) => setContinuation({ type: "switch_agent", agent_id })
-            : undefined
-        }
+        onChooseAgent={transport.conversation ? chooseAgent : undefined}
         agent={agent}
         lists={state.lists}
         autonomy={autonomy}
@@ -1125,6 +1197,7 @@ export function ChatView({
     [
       agents,
       transport.conversation,
+      chooseAgent,
       agent,
       state.lists,
       autonomy,
@@ -1145,11 +1218,7 @@ export function ChatView({
     () => (
       <Pickers
         agents={agents}
-        onChooseAgent={
-          transport.conversation
-            ? (agent_id) => setContinuation({ type: "switch_agent", agent_id })
-            : undefined
-        }
+        onChooseAgent={transport.conversation ? chooseAgent : undefined}
         agent={agent}
         lists={state.lists}
         autonomy={autonomy}
@@ -1189,6 +1258,7 @@ export function ChatView({
       onManageAccounts,
       agents,
       transport.conversation,
+      chooseAgent,
       transport.setControl,
       agent,
       state.lists,
@@ -1531,32 +1601,64 @@ export function ChatView({
                         </button>
                       </div>
                     ) : null}
-                    {handoff ? (
-                      <details className="chat-handoff">
-                        <summary>
-                          {/* The words name the agent; its mark only shows whose turn comes next. */}
-                          <span className="chat-handoff-mark" aria-hidden="true">
-                            <AgentMark agent={handoff.agent_id} size={16} />
-                          </span>
-                          <span className="chat-handoff-text">
-                            Next message includes a handoff to{" "}
-                            {agents?.find((agent) => agent.id === handoff.agent_id)?.name ??
-                              handoff.agent_id}
-                          </span>
-                          <HandoffCount text={handoff.handoff} />
-                          <span className="chat-handoff-preview">Preview</span>
-                        </summary>
-                        <div className="chat-handoff-body">
-                          <HandoffView
-                            text={handoff.handoff}
-                            emptyText={
-                              handoff.uses_native_fork
-                                ? "Continue from the saved native fork. No extra context will be added."
-                                : "No extra context will be added."
-                            }
-                          />
-                        </div>
-                      </details>
+                    {switchLater !== null && switching === null ? (
+                      <p className="conversation-notice" role="status" data-testid="switch-later">
+                        {nameOf(switchLater)} takes over when this turn ends.
+                        <button
+                          type="button"
+                          className="g-button g-button-ghost g-button-24"
+                          onClick={() => setSwitchLater(null)}
+                        >
+                          Cancel
+                        </button>
+                      </p>
+                    ) : null}
+                    {switching ? (
+                      <p
+                        className="conversation-notice"
+                        role={switching.error ? "alert" : "status"}
+                        data-testid="switch-progress"
+                      >
+                        {switching.error
+                          ? `Could not switch to ${nameOf(switching.to)}: ${switching.error}`
+                          : switching.text}
+                        {switching.error ? (
+                          <>
+                            <button
+                              type="button"
+                              className="g-button g-button-ghost g-button-24"
+                              onClick={() => {
+                                const to = switching.to;
+                                setSwitching(null);
+                                void runSwitch(to);
+                              }}
+                            >
+                              Try again
+                            </button>
+                            <button
+                              type="button"
+                              className="g-button g-button-ghost g-button-24"
+                              onClick={() => setSwitching(null)}
+                            >
+                              Dismiss
+                            </button>
+                          </>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {handoff && switching === null ? (
+                      <PendingHandoffBanner
+                        handoff={handoff}
+                        name={nameOf(handoff.agent_id)}
+                        switched={switchedFrom !== null && switchedFrom !== handoff.agent_id}
+                        onUndo={
+                          switchedFrom !== null &&
+                          switchedFrom !== handoff.agent_id &&
+                          switchWhen(status, queued, waitingRequests) === "now"
+                            ? () => void runSwitch(switchedFrom, true)
+                            : undefined
+                        }
+                      />
                     ) : null}
                     {handoffError ? (
                       <p className="conversation-notice" role="alert">
@@ -1870,6 +1972,20 @@ export function ChatView({
               />
             ) : null}
           </div>
+          {askSwitch !== null && chatAgentId && askWhen !== "now" ? (
+            <SwitchAgentDialog
+              from={nameOf(chatAgentId)}
+              to={nameOf(askSwitch)}
+              when={askWhen}
+              queued={queued}
+              onLater={() => {
+                setSwitchLater(askSwitch);
+                setAskSwitch(null);
+              }}
+              onStopAndSwitch={() => void runSwitch(askSwitch)}
+              onClose={() => setAskSwitch(null)}
+            />
+          ) : null}
           {continuation && transport.conversation ? (
             <ConversationDialog
               chatId={chatId}

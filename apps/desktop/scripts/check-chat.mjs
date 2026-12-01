@@ -1581,6 +1581,74 @@ async function inspect(engine, launcher) {
       [],
       "the opened project memory",
     );
+    // Switching the chat's agent is one step when nothing is under way: choose it in the model
+    // menu and it is done, with one line that says so and offers Preview and Undo. No review
+    // dialog, no "Stop session to continue" (owner, 1 December 2026).
+    await page.goto(`${url}/?preview=settled&agents=lineup`);
+    await page.locator('[data-test-phase="live"]').waitFor();
+    await page.keyboard.press("Control+.");
+    const agentRows = page.locator(".chat-agent-choices > button");
+    await agentRows.first().waitFor();
+    // A letter jumps to its agent: X is Codex, P is Pi.
+    await page.keyboard.press("p");
+    assert.match(
+      await page.evaluate(() => document.activeElement?.textContent ?? ""),
+      /^Pi/u,
+      "P did not jump to Pi in the agent list",
+    );
+    await page.keyboard.press("x");
+    assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ""), /^Codex/u);
+    await page.keyboard.press("Enter");
+    const pending = page.getByTestId("pending-handoff");
+    await pending.waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0, "an idle switch asked a question");
+    assert.equal(
+      await pending.locator(".chat-handoff-text").textContent(),
+      "Switched to Codex. Your next message brings it up to speed.",
+    );
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".chat-dock").analyze()).violations,
+      [],
+      "the line a switch leaves above the message box",
+    );
+    // Preview opens what the next agent is handed, in place; Undo goes back to the agent it had.
+    const previewHandoff = pending.getByRole("button", { name: "Preview", exact: true });
+    await previewHandoff.click();
+    assert.equal(await pending.locator(".chat-handoff-body").count(), 1);
+    await pending.getByRole("button", { name: "Hide", exact: true }).click();
+    assert.equal(await pending.locator(".chat-handoff-body").count(), 0);
+    await pending.getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .getByText("Next message includes a handoff to Claude Code", { exact: true })
+      .waitFor();
+    assert.equal(await pending.getByRole("button", { name: "Undo" }).count(), 0);
+
+    // While the agent works the switch asks first, and "After this turn" is its filled answer.
+    await page.goto(`${url}/?preview=thinking&agents=lineup`);
+    await page.locator('[data-test-phase="live"]').waitFor();
+    await page.keyboard.press("Control+.");
+    await agentRows.filter({ hasText: "Codex" }).click();
+    const ask = page.getByRole("dialog", { name: "Switch to Codex?" });
+    await ask.waitFor();
+    assert.match(
+      await ask.getByTestId("switch-agent-reason").textContent(),
+      /^Claude Code is still working\./u,
+    );
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.textContent),
+      "After this turn",
+      "the dialog did not open on its filled answer",
+    );
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).include("dialog").analyze()).violations, []);
+    await ask.getByRole("button", { name: "After this turn", exact: true }).click();
+    await ask.waitFor({ state: "hidden" });
+    const later = page.getByTestId("switch-later");
+    assert.match(await later.textContent(), /^Codex takes over when this turn ends\./u);
+    assert.equal(await pending.count(), 0, "the switch happened while the turn still ran");
+    await later.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal(await later.count(), 0);
 
     await page.goto(`${url}/?preview=long-output`);
     const output = page.getByTestId("terminal-output");
