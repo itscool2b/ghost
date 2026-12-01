@@ -32,6 +32,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { AppInfo, InstructionsTarget } from "../../bindings";
+import type { AccountApi } from "../../lib/account";
 import type { BrowserStore } from "../../lib/browser";
 import type { AppStore } from "../../lib/chat/appStore";
 import type { Transport } from "../../lib/chat/transport";
@@ -43,7 +44,6 @@ import { revealDataDir } from "../../lib/ipc";
 import { COPYRIGHT, OPERATOR, PRIVACY_URL, TERMS_URL } from "../../lib/legal";
 import type { MobileStore } from "../../lib/mobile";
 import { type ProfileApi, profileApi } from "../../lib/profiles";
-import type { AccountApi } from "../../lib/account";
 import { type RemoteApi, remoteApi } from "../../lib/remote";
 import { type GeneralApi, generalApi, type SetupApi, setupApi } from "../../lib/setup";
 import { type SpeechApi, speechApi } from "../../lib/speech";

@@ -289,18 +289,38 @@ textarea.remote-secret {
   gap: var(--g-space-4);
 }
 
-/* The Ghost account, at the top of the page: one field and its action, the width of a form. */
+/*
+ * The Ghost account's sign-in: a quiet label, then the field with its one action on the field's
+ * line, the width of a form.
+ */
 .remote-account-form {
   display: grid;
-  gap: var(--g-space-12);
-  max-width: 360px;
+  justify-items: start;
+  gap: var(--g-space-6);
+  max-width: 420px;
   margin-top: var(--g-space-12);
 }
 
-.remote-account-actions {
+.remote-account-label {
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.remote-account-line {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
+  width: 100%;
+}
+
+.remote-account-line > .g-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.remote-account-line > .g-button {
+  flex: none;
 }
 
 /* Six digits read as digits: evenly wide, a little apart. */

@@ -523,7 +523,7 @@ async function checkAccount(page, url, out, name) {
   const code = page.getByTestId("account-code");
   await code.waitFor();
   await page.waitForFunction(() => document.activeElement?.dataset.testid === "account-code");
-  await page.getByText("mailed to person@example.com").waitFor();
+  await page.getByText("The 6 digit code mailed to person@example.com").waitFor();
   // A wrong code is refused in the site's words, and the step stays.
   await code.fill("000000");
   await page.getByTestId("account-submit").click();

@@ -22,9 +22,9 @@ import type { DictationApi } from "../lib/dictation";
 import { DEFAULT_GENERAL, type GeneralApi, type SetupApi } from "../lib/setup";
 import { speechPlayer } from "../lib/speech";
 import type { UpdatesApi } from "../lib/updates";
+import { accountFixture } from "./accountFixture";
 import { createCustomizeFixture } from "./customizePreview";
 import { oneProfile } from "./profilesFixture";
-import { accountFixture } from "./accountFixture";
 import { remoteFixture } from "./remoteFixture";
 import { speechFixture } from "./speechFixture";
 

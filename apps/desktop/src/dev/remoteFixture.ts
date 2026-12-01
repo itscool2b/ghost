@@ -7,7 +7,7 @@ import type { RemoteApi } from "../lib/remote";
  * `window.remoteFixture` plays the other side (a device opening the pairing link, the relay going
  * away or not sending notifications). `?plan=` makes its relay one that counts connections
  * against a Ghost account (docs/accounts.md): `room` with a place free, `full` with none, `over`
- * with the first device paused, `unsigned` before anyone signed in.
+ * with the plan full and the first device paused, `unsigned` before anyone signed in.
  */
 export function remoteFixture(): RemoteApi {
   const on = new URLSearchParams(location.search).get("remote") === "on";
@@ -28,7 +28,7 @@ export function remoteFixture(): RemoteApi {
       : counted === "full"
         ? settled(3, [])
         : counted === "over"
-          ? settled(4, ["device-phone"])
+          ? settled(3, ["device-phone"])
           : counted === "unsigned"
             ? { ...settled(0, []), signed_in: false, settled: false }
             : null;

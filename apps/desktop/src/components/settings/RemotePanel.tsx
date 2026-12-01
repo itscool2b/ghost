@@ -185,14 +185,15 @@ export function RemotePanel({
   const plan = status?.plan ?? null;
   /** The relay paused this connection: it is over the plan's limit. */
   const paused = (id: string) => plan?.settled === true && plan.paused.includes(id);
-  // Why no new connection can be made now, where the relay counts them: nobody is signed in,
-  // or the plan is full. The relay would pause it anyway; this says so before it is made.
+  // Why no new connection can be made now, where the site has accounts: nobody is signed in,
+  // or the relay said the plan is full. The relay would pause it anyway; this says so before
+  // it is made. What is already paired or linked is never touched here.
   const blocked =
-    who?.available !== true || plan === null
+    who?.available !== true
       ? null
       : !who.signed_in
         ? "Sign in to your Ghost account to pair a device, link a bot or make an automation."
-        : plan.settled && plan.used >= plan.limit
+        : plan?.settled === true && plan.used >= plan.limit
           ? `All ${plan.limit} connections of your plan are in use. Remove one${who.plan === "plus" ? "" : ", or upgrade"} to add another.`
           : null;
   const anyPaused =
@@ -221,20 +222,6 @@ export function RemotePanel({
       {error ? (
         <p className="settings-error" role="alert">
           {error}
-        </p>
-      ) : null}
-      {who?.available ? (
-        <RemoteAccount api={account} status={who} plan={plan} onChange={setWho} />
-      ) : null}
-      {blocked ? (
-        <p className="settings-lead" role="status" data-testid="remote-blocked">
-          {blocked}
-        </p>
-      ) : null}
-      {anyPaused ? (
-        <p className="settings-lead" role="status" data-testid="remote-paused">
-          Paused connections are over your plan's limit. Nothing was deleted: they work again when
-          there is room.
         </p>
       ) : null}
       <div className="settings-group">
@@ -284,6 +271,22 @@ export function RemotePanel({
           />
         </Row>
       </div>
+
+      {who?.available ? (
+        <RemoteAccount api={account} status={who} plan={plan} onChange={setWho}>
+          {blocked ? (
+            <p className="settings-lead" role="status" data-testid="remote-blocked">
+              {blocked}
+            </p>
+          ) : null}
+          {anyPaused ? (
+            <p className="settings-lead" role="status" data-testid="remote-paused">
+              Paused connections are over your plan's limit. Nothing was deleted: they work again
+              when there is room.
+            </p>
+          ) : null}
+        </RemoteAccount>
+      ) : null}
 
       <section className="settings-section" aria-labelledby="settings-remote-devices">
         <div className="settings-heading" data-setting="Pair a device">

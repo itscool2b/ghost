@@ -1,5 +1,5 @@
 import { Monitor, UserRound } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { AccountStatus, RemotePlan } from "../../bindings";
 import { type AccountApi, accountDay, billingLine, PLUS_PRICE, planName } from "../../lib/account";
 import { Modal } from "../chat/Modal";
@@ -25,12 +25,15 @@ export function RemoteAccount({
   status,
   plan,
   onChange,
+  children,
 }: {
   readonly api: AccountApi;
   readonly status: AccountStatus;
   /** How the relay counted this computer's connections, when it counts. */
   readonly plan: RemotePlan | null;
   readonly onChange: (status: AccountStatus) => void;
+  /** What the page says under the account: why nothing new can be made, what is paused. */
+  readonly children?: ReactNode;
 }) {
   return (
     <section className="settings-section" aria-labelledby="settings-remote-account">
@@ -42,6 +45,7 @@ export function RemoteAccount({
       ) : (
         <SignIn api={api} required={plan?.required === true} onChange={onChange} />
       )}
+      {children}
     </section>
   );
 }
@@ -98,11 +102,13 @@ function SignIn({
           else void act(async () => onChange(await api.verify(sent, code)));
         }}
       >
-        {sent === null ? (
-          <label className="settings-field" htmlFor={`${fields}-email`}>
-            <span>Email address</span>
+        <label className="remote-account-label" htmlFor={`${fields}-field`}>
+          {sent === null ? "Email address" : `The 6 digit code mailed to ${sent}`}
+        </label>
+        <div className="remote-account-line">
+          {sent === null ? (
             <input
-              id={`${fields}-email`}
+              id={`${fields}-field`}
               className="g-input"
               type="email"
               autoComplete="email"
@@ -114,12 +120,9 @@ function SignIn({
               data-testid="account-email"
               onChange={(event) => setEmail(event.currentTarget.value)}
             />
-          </label>
-        ) : (
-          <label className="settings-field" htmlFor={`${fields}-code`}>
-            <span>The 6 digit code mailed to {sent}</span>
+          ) : (
             <input
-              id={`${fields}-code`}
+              id={`${fields}-field`}
               ref={codeField}
               className="g-input remote-account-code"
               inputMode="numeric"
@@ -132,32 +135,30 @@ function SignIn({
               data-testid="account-code"
               onChange={(event) => setCode(event.currentTarget.value)}
             />
-          </label>
-        )}
-        <div className="remote-account-actions">
+          )}
           <button
-            className="g-button g-button-outline g-button-28"
+            className="g-button g-button-outline"
             type="submit"
             disabled={busy}
             data-testid="account-submit"
           >
             {sent === null ? "Send code" : "Sign in"}
           </button>
-          {sent !== null ? (
-            <button
-              className="g-button g-button-ghost g-button-28"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setSent(null);
-                setCode("");
-                setError(null);
-              }}
-            >
-              Use another address
-            </button>
-          ) : null}
         </div>
+        {sent !== null ? (
+          <button
+            className="g-button g-button-ghost g-button-28"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setSent(null);
+              setCode("");
+              setError(null);
+            }}
+          >
+            Use another address
+          </button>
+        ) : null}
       </form>
       {sent !== null && !error ? (
         <p className="settings-lead" role="status">
@@ -363,8 +364,8 @@ export function UpgradeDialog({
   return (
     <Modal title="Ghost Plus" onClose={onClose}>
       <p className="remote-note">
-        {status.plus_limit} connections at once, where a free account has {status.free_limit}.
-        Ghost itself stays free.
+        {status.plus_limit} connections at once, where a free account has {status.free_limit}. Ghost
+        itself stays free.
       </p>
       <p className="remote-note">
         {PLUS_PRICE.month}, or {PLUS_PRICE.year}. You pay on Stripe's page in your browser. It

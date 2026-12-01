@@ -22,8 +22,6 @@ const NONE: AccountStatus = {
   problem: null,
 };
 
-const DAY = 86_400;
-
 function signedIn(plan: "free" | "plus"): AccountStatus {
   const now = Math.floor(Date.now() / 1000);
   return {

@@ -554,6 +554,31 @@ export const commands = {
 	/**  Reviews a fast-forward push of the chat folder's branch. */
 	gitPushPreview: (chatId: string) => typedError<PushPreview, AppError>(__TAURI_INVOKE("git_push_preview", { chatId })),
 	gitPushApply: (chatId: string, token: string) => typedError<PushResult, AppError>(__TAURI_INVOKE("git_push_apply", { chatId, token })),
+	/**
+	 *  How the account stands, asked of the site now. Settings > Remote access asks when it opens
+	 *  and when the window comes back to the front.
+	 */
+	accountStatus: () => typedError<AccountStatus, AppError>(__TAURI_INVOKE("account_status")),
+	/**  Mails a sign-in code to `email`. Signing up and signing in are the same step. */
+	accountStart: (email: string) => typedError<null, AppError>(__TAURI_INVOKE("account_start", { email })),
+	/**
+	 *  Signs in with the code that was mailed. The session goes to the system's secure storage and
+	 *  nowhere else.
+	 */
+	accountVerify: (email: string, code: string) => typedError<AccountStatus, AppError>(__TAURI_INVOKE("account_verify", { email, code })),
+	/**  Signs out: the session ends at the site and is forgotten here. */
+	accountSignOut: () => typedError<AccountStatus, AppError>(__TAURI_INVOKE("account_sign_out")),
+	/**  Opens Stripe's Checkout for Ghost Plus in the browser. */
+	accountCheckout: (interval: string) => typedError<null, AppError>(__TAURI_INVOKE("account_checkout", { interval })),
+	/**  Opens Stripe's portal in the browser: invoices, the card, cancelling. */
+	accountPortal: () => typedError<null, AppError>(__TAURI_INVOKE("account_portal")),
+	/**  Takes a computer off the account, freeing its place among the account's five. */
+	accountForget: (computer: string) => typedError<AccountStatus, AppError>(__TAURI_INVOKE("account_forget", { computer })),
+	/**
+	 *  Deletes the account, which takes a fresh code mailed with `account_start`. The site ends
+	 *  any subscription first; here the session is forgotten.
+	 */
+	accountDelete: (code: string) => typedError<AccountStatus, AppError>(__TAURI_INVOKE("account_delete", { code })),
 	remoteStatus: () => typedError<RemoteStatus, AppError>(__TAURI_INVOKE("remote_status")),
 	/**
 	 *  Turns remote access on or off. Off closes the connection at once; paired devices and bot
@@ -888,6 +913,56 @@ export type AcceptMemoryProposal = {
 	project_id: string,
 	proposal_id: string,
 	expected_revision: string | null,
+};
+
+/**  The subscription, as the site keeps it. Times are seconds since 1970. */
+export type AccountBilling = {
+	/**  Stripe's word for the subscription, or `none`. */
+	status: string,
+	/**  `month` or `year`. */
+	interval: string | null,
+	period_end: number | null,
+	/**  When the plan ends because it was cancelled. */
+	cancel_at: number | null,
+	/**  A payment failed: when the limit drops if none goes through. */
+	grace_ends: number | null,
+	/**  There is something for Stripe's portal to show. */
+	can_manage: boolean,
+};
+
+export type AccountComputer = {
+	/**  The tag the site knows it by; what `account_forget` takes. */
+	id: string,
+	name: string,
+	/**  Seconds since 1970. */
+	last_seen: number,
+	/**  It is this computer. */
+	this: boolean,
+};
+
+/**  What Settings shows of the account. */
+export type AccountStatus = {
+	/**
+	 *  The site has accounts. False where it has none (it answers 404), and before it was
+	 *  asked: Settings shows nothing about accounts then.
+	 */
+	available: boolean,
+	signed_in: boolean,
+	email: string,
+	/**  `free` or `plus`. */
+	plan: string,
+	/**  How many connections the account may hold at once. */
+	limit: number,
+	free_limit: number,
+	plus_limit: number,
+	billing: AccountBilling,
+	computers: AccountComputer[],
+	max_computers: number,
+	/**
+	 *  Why this computer has no entitlement though someone is signed in, in the site's words:
+	 *  the account already has its five computers, for one.
+	 */
+	problem: string | null,
 };
 
 /**
@@ -4198,6 +4273,35 @@ export type RemotePairing = {
 	expires_at: number,
 };
 
+/**
+ *  The relay counts connections against a Ghost account's plan
+ *  (`docs/remote-sessions.md`, "Plans"). What it said; the computer decides none of it.
+ */
+export type RemotePlan = {
+	/**  The relay turned this computer away because it showed no account that counts. */
+	required: boolean,
+	/**  The app holds an entitlement for this computer: someone is signed in. */
+	signed_in: boolean,
+	/**
+	 *  The relay answered for the list as it stands. False while it has not yet, and while
+	 *  nobody is signed in: `name`, `limit`, `used` and `paused` say nothing then.
+	 */
+	settled: boolean,
+	/**  `free` or `plus`; empty for a plan this build has no name for. */
+	name: string,
+	/**  How many connections the account may hold at once. */
+	limit: number,
+	/**  How many it holds, over every computer signed in to it. */
+	used: number,
+	/**
+	 *  The connections of this computer the relay does not serve, over the limit: a device's,
+	 *  a bot link's or an automation's id.
+	 */
+	paused: string[],
+	/**  The pairing link that is open has no place: it would open nothing. */
+	pairing_paused: boolean,
+};
+
 export type RemoteStatus = {
 	/**  The person turned remote access on. Nothing connects anywhere while it is off. */
 	enabled: boolean,
@@ -4223,6 +4327,11 @@ export type RemoteStatus = {
 	 *  it is not connected.
 	 */
 	notifications?: boolean,
+	/**
+	 *  How this computer's connections stand against a Ghost account's plan. Absent where the
+	 *  relay it is connected to counts nothing, and where a relay has never asked for an account.
+	 */
+	plan?: RemotePlan | null,
 };
 
 export type RemoteTold = {

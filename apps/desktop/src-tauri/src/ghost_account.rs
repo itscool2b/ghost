@@ -40,6 +40,9 @@ const MAX_ANSWER: usize = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(15);
 /// An entitlement is good for an hour. A new one is asked for at half that.
 const REFRESH: Duration = Duration::from_secs(30 * 60);
+/// How long "this site has no accounts" is believed before it is asked again. Settings asks
+/// whenever its page comes to the front; a site without accounts hears of that a few times a day.
+const NONE_FOR: Duration = Duration::from_secs(6 * 60 * 60);
 /// A session token is 43 base64url characters; an entitlement a few hundred.
 const MAX_KEPT: usize = 1500;
 
@@ -103,6 +106,8 @@ struct Inner {
     entitled: Option<(String, u32, Instant)>,
     /// The loop that renews the entitlement is running.
     renewing: bool,
+    /// When the site last said it has no accounts.
+    none_at: Option<Instant>,
 }
 
 fn lock(account: &Account) -> std::sync::MutexGuard<'_, Inner> {
@@ -116,7 +121,12 @@ fn failed(message: impl Into<String>) -> AppError {
 /// The site's summary of an account (`me`, `verify`), read for Settings. Anything missing reads
 /// as nothing; a plan this build does not know reads as free, which is the least.
 fn summary(said: &Value, this: &str) -> AccountStatus {
-    let number = |value: &Value| value.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+    let number = |value: &Value| {
+        value
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(0)
+    };
     let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     let billing = &said["billing"];
     AccountStatus {
@@ -265,11 +275,18 @@ impl Site {
         if bytes.len() > MAX_ANSWER {
             return Err(failed("The site's answer was too large."));
         }
-        Ok((status, serde_json::from_slice(&bytes).unwrap_or(Value::Null)))
+        Ok((
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        ))
     }
 
     fn entry(&self, what: &str) -> Option<TokenEntry> {
-        TokenEntry::new(&format!("ghost-account:{what}:{}:{}", self.origin, self.tag)).ok()
+        TokenEntry::new(&format!(
+            "ghost-account:{what}:{}:{}",
+            self.origin, self.tag
+        ))
+        .ok()
     }
 
     /// What is kept under `what` (`session` or `entitlement`), off the async threads.
@@ -360,7 +377,10 @@ async fn entitle(app: &tauri::AppHandle, site: &Site, token: &str) -> Result<(),
     if let Some(account) = app.try_state::<Account>() {
         lock(&account).entitled = Some((
             body["plan"].as_str().unwrap_or_default().to_owned(),
-            body["limit"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
+            body["limit"]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0),
             Instant::now(),
         ));
     }
@@ -370,9 +390,12 @@ async fn entitle(app: &tauri::AppHandle, site: &Site, token: &str) -> Result<(),
 /// Whether the entitlement in force still says what the account now says, and is fresh.
 fn entitled(app: &tauri::AppHandle, status: &AccountStatus) -> bool {
     app.try_state::<Account>().is_some_and(|account| {
-        lock(&account).entitled.as_ref().is_some_and(|(plan, limit, at)| {
-            *plan == status.plan && *limit == status.limit && at.elapsed() < REFRESH
-        })
+        lock(&account)
+            .entitled
+            .as_ref()
+            .is_some_and(|(plan, limit, at)| {
+                *plan == status.plan && *limit == status.limit && at.elapsed() < REFRESH
+            })
     })
 }
 
@@ -381,9 +404,23 @@ fn entitled(app: &tauri::AppHandle, status: &AccountStatus) -> bool {
 async fn refresh(app: &tauri::AppHandle) -> Result<AccountStatus, AppError> {
     let site = Site::of(app)?;
     let token = site.kept("session").await;
+    let account = app.try_state::<Account>();
+    // A site that just said it has no accounts is not asked again for a while.
+    if token.is_none()
+        && account.as_ref().is_some_and(|account| {
+            lock(account)
+                .none_at
+                .is_some_and(|at| at.elapsed() < NONE_FOR)
+        })
+    {
+        return Ok(settle(app, AccountStatus::default()));
+    }
     let (status, body) = site
         .call(reqwest::Method::GET, "me", token.as_deref(), None)
         .await?;
+    if let Some(account) = &account {
+        lock(account).none_at = (status == 404).then(Instant::now);
+    }
     let status = match (status, token) {
         // The site has no accounts: nothing is shown, and what is kept waits.
         (404, _) => AccountStatus::default(),
@@ -468,7 +505,9 @@ pub async fn account_status(app: tauri::AppHandle) -> Result<AccountStatus, AppE
     match refresh(&app).await {
         Ok(status) => Ok(status),
         // Unreachable: what was last known stands, so a signed-in account does not flicker out.
-        Err(error) => match app.try_state::<Account>().map(|account| lock(&account).status.clone())
+        Err(error) => match app
+            .try_state::<Account>()
+            .map(|account| lock(&account).status.clone())
         {
             Some(known) if known.available => Ok(known),
             _ => Err(error),
@@ -483,7 +522,12 @@ pub async fn account_start(app: tauri::AppHandle, email: String) -> Result<(), A
     let site = Site::of(&app)?;
     let email = email_typed(&email)?;
     let (status, body) = site
-        .call(reqwest::Method::POST, "start", None, Some(json!({ "email": email })))
+        .call(
+            reqwest::Method::POST,
+            "start",
+            None,
+            Some(json!({ "email": email })),
+        )
         .await?;
     if status == 200 {
         Ok(())
@@ -511,16 +555,21 @@ pub async fn account_verify(
             Some(json!({ "email": email, "code": code })),
         )
         .await?;
-    let token = body["token"]
-        .as_str()
-        .filter(|token| status == 200 && token.len() <= 128 && token.bytes().all(|b| b.is_ascii_graphic()));
+    let token = body["token"].as_str().filter(|token| {
+        status == 200 && token.len() <= 128 && token.bytes().all(|b| b.is_ascii_graphic())
+    });
     let Some(token) = token else {
         return Err(refusal(status, &body));
     };
     if !site.keep("session", Some(token.to_owned())).await {
         // Without a place to keep it there is no staying signed in: end the session again.
         let _ = site
-            .call(reqwest::Method::POST, "signout", Some(token), Some(json!({})))
+            .call(
+                reqwest::Method::POST,
+                "signout",
+                Some(token),
+                Some(json!({})),
+            )
             .await;
         return Err(failed(
             "This computer's secure storage could not keep the sign-in. Nothing was saved.",
@@ -542,7 +591,12 @@ pub async fn account_sign_out(app: tauri::AppHandle) -> Result<AccountStatus, Ap
     if let Some(token) = site.kept("session").await {
         // Best effort: forgotten here whether or not the site heard.
         let _ = site
-            .call(reqwest::Method::POST, "signout", Some(&token), Some(json!({})))
+            .call(
+                reqwest::Method::POST,
+                "signout",
+                Some(&token),
+                Some(json!({})),
+            )
             .await;
     }
     forget(&app, &site).await;
@@ -576,7 +630,9 @@ async fn stripe(app: &tauri::AppHandle, interval: Option<&str>) -> Result<(), Ap
         return Err(refusal(status, &body));
     };
     if !stripe_page(url) {
-        return Err(failed("The site answered with a page that is not Stripe's. Nothing was opened."));
+        return Err(failed(
+            "The site answered with a page that is not Stripe's. Nothing was opened.",
+        ));
     }
     app.opener()
         .open_url(url, None::<&str>)
@@ -609,8 +665,14 @@ pub async fn account_forget(
         .kept("session")
         .await
         .ok_or_else(|| failed("Sign in first."))?;
-    if computer.len() != 22 || !computer.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
-        return Err(AppError::invalid_argument("That is not a computer of this account."));
+    if computer.len() != 22
+        || !computer
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(AppError::invalid_argument(
+            "That is not a computer of this account.",
+        ));
     }
     let (status, body) = site
         .call(
@@ -630,7 +692,10 @@ pub async fn account_forget(
 /// any subscription first; here the session is forgotten.
 #[tauri::command]
 #[specta::specta]
-pub async fn account_delete(app: tauri::AppHandle, code: String) -> Result<AccountStatus, AppError> {
+pub async fn account_delete(
+    app: tauri::AppHandle,
+    code: String,
+) -> Result<AccountStatus, AppError> {
     let site = Site::of(&app)?;
     let token = site
         .kept("session")
@@ -679,8 +744,14 @@ mod tests {
         });
         let read = summary(&said, "bbbbbbbbbbbbbbbbbbbbbb");
         assert!(read.available && read.signed_in);
-        assert_eq!((read.email.as_str(), read.plan.as_str(), read.limit), ("person@example.com", "plus", 25));
-        assert_eq!((read.free_limit, read.plus_limit, read.max_computers), (3, 25, 5));
+        assert_eq!(
+            (read.email.as_str(), read.plan.as_str(), read.limit),
+            ("person@example.com", "plus", 25)
+        );
+        assert_eq!(
+            (read.free_limit, read.plus_limit, read.max_computers),
+            (3, 25, 5)
+        );
         assert_eq!(read.billing.interval.as_deref(), Some("month"));
         assert_eq!(read.billing.period_end, Some(1_798_842_324));
         assert!(read.billing.can_manage && read.billing.cancel_at.is_none());
@@ -689,7 +760,10 @@ mod tests {
 
         // A plan this build does not know is the free one, never more; a limit is the site's
         // number or nothing.
-        let odd = summary(&json!({ "plan": "gold", "limit": "many", "billing": { "interval": "decade" } }), "x");
+        let odd = summary(
+            &json!({ "plan": "gold", "limit": "many", "billing": { "interval": "decade" } }),
+            "x",
+        );
         assert_eq!((odd.plan.as_str(), odd.limit), ("free", 0));
         assert_eq!(odd.billing.interval, None);
         assert!(odd.computers.is_empty());
@@ -722,7 +796,10 @@ mod tests {
 
     #[test]
     fn what_is_typed_is_checked_before_it_is_sent() {
-        assert_eq!(email_typed("  person@example.com ").expect("email"), "person@example.com");
+        assert_eq!(
+            email_typed("  person@example.com ").expect("email"),
+            "person@example.com"
+        );
         assert!(email_typed("person").is_err());
         assert!(email_typed(&format!("{}@example.com", "a".repeat(260))).is_err());
         assert_eq!(code_typed("123 456").expect("code"), "123456");
@@ -733,9 +810,15 @@ mod tests {
 
     #[test]
     fn a_refusal_is_the_sites_sentence_or_a_plain_one() {
-        let said = refusal(429, &json!({ "error": "That address was sent three codes this hour." }));
+        let said = refusal(
+            429,
+            &json!({ "error": "That address was sent three codes this hour." }),
+        );
         assert_eq!(said.message, "That address was sent three codes this hour.");
-        assert_eq!(refusal(502, &Value::Null).message, "The site answered 502. Try again.");
+        assert_eq!(
+            refusal(502, &Value::Null).message,
+            "The site answered 502. Try again."
+        );
         // Nothing with control characters, and nothing long, is shown as the site's word.
         assert_eq!(
             refusal(400, &json!({ "error": "bad\u{1b}[31m" })).message,
