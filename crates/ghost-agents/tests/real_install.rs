@@ -21,14 +21,14 @@ const ONE_CLICK: [&str; 5] = ["claude", "codex", "pi", "opencode", "grok"];
 
 /// The runner's environment, with a home, an npm prefix and a `PATH` of this run's own: no agent
 /// the machine already has, and no executable override, can answer for the installation.
-fn environment(root: &Path) -> (EnvMap, PathBuf) {
+fn environment(root: &Path) -> Result<(EnvMap, PathBuf), String> {
     let mut vars = ghost_process::process_env();
-    let node = ghost_process::find_exe("node", &vars).expect("Node.js on PATH");
+    let node = ghost_process::find_exe("node", &vars).ok_or("Node.js is not on PATH")?;
     let home = root.join("home");
     let prefix = root.join("prefix");
     let cache = root.join("cache");
     for folder in [&home, &prefix, &cache] {
-        std::fs::create_dir_all(folder).expect("a folder");
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     }
     // Where npm links a global package's commands.
     let commands = if cfg!(windows) {
@@ -38,13 +38,13 @@ fn environment(root: &Path) -> (EnvMap, PathBuf) {
     };
     let mut path = vec![
         commands.clone(),
-        node.parent().expect("Node's folder").to_owned(),
+        node.parent().ok_or("Node has no folder")?.to_owned(),
     ];
     if cfg!(windows) {
         let system = vars
             .get(&EnvKey::from("SystemRoot"))
             .map(PathBuf::from)
-            .expect("SystemRoot");
+            .ok_or("SystemRoot is not set")?;
         path.push(system.join("System32"));
         path.push(system);
     } else {
@@ -52,7 +52,7 @@ fn environment(root: &Path) -> (EnvMap, PathBuf) {
     }
     vars.insert(
         EnvKey::from("PATH"),
-        std::env::join_paths(path).expect("PATH"),
+        std::env::join_paths(path).map_err(|error| error.to_string())?,
     );
     for name in ["HOME", "USERPROFILE"] {
         vars.insert(EnvKey::from(name), home.clone().into_os_string());
@@ -76,7 +76,7 @@ fn environment(root: &Path) -> (EnvMap, PathBuf) {
     ] {
         vars.remove(&EnvKey::from(name));
     }
-    (vars, commands)
+    Ok((vars, commands))
 }
 
 #[tokio::test]
@@ -95,7 +95,7 @@ async fn every_one_click_agent_installs_and_is_then_detected() {
         .collect();
     assert!(!agents.is_empty(), "GHOST_REAL_INSTALL names no agent");
     let root = tempfile::tempdir().expect("tempdir");
-    let (vars, commands) = environment(root.path());
+    let (vars, commands) = environment(root.path()).expect("this run's environment");
     let mut failures = Vec::new();
     for agent in agents {
         if let Err(reason) = install_and_detect(agent, &vars, &commands, root.path()).await {
