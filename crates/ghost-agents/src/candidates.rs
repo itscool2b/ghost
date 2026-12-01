@@ -70,17 +70,20 @@ pub(crate) fn paths(spec: &AgentSpec, env: &EnvMap, windows: bool) -> (Vec<Candi
             }
         }
     }
-    // Native transports cannot execute Windows shell shims. Show the first shim as a broken
-    // candidate only when no executable exists, preserving their established fallback behavior.
+    // Native transports cannot execute Windows shell shims. When no executable exists, show the
+    // first shim: as the npm package it stands for when that is one Ghost can start, else as a
+    // broken candidate.
     if result.is_empty() && windows && direct {
         for dir in directories(env, true).into_iter().take(MAX_DIRS) {
             for extension in ["cmd", "bat", "ps1"] {
                 let path = dir.join(format!("{program}.{extension}"));
                 if path.is_file() {
-                    result.push(Candidate {
-                        path,
-                        source: "Unsupported shell shim",
-                    });
+                    let source = if crate::npm_entry::entry(spec.id, &path).is_some() {
+                        "npm package"
+                    } else {
+                        "Unsupported shell shim"
+                    };
+                    result.push(Candidate { path, source });
                     break;
                 }
             }

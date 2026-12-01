@@ -69,7 +69,9 @@ export async function checkProjectTools(page, url, out, engine) {
       exact: true,
     })
     .waitFor();
-  assert.equal(await start.isDisabled(), true);
+  // A command that could not start leaves nothing to start: the sheet's answer closes it.
+  assert.equal(await start.count(), 0);
+  await page.getByRole("button", { name: "Close", exact: true }).waitFor();
   await page.goto(`${url}/?preview=project-tools&missing`);
   await page.getByText("No supported native shell was found.", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: /^Open in / }).count(), 0);

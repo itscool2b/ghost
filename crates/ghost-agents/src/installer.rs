@@ -1,5 +1,6 @@
 //! Explicit fresh installation recipes. This module only inspects executable/package metadata.
 //! It never opens npm configuration, credentials, agent state or a shell shim's contents.
+use crate::npm_entry::plain;
 use ghost_process::{EnvMap, find_exe, find_program};
 use ghost_protocol::setup_actions::AgentInstallReview;
 use sha2::{Digest, Sha256};
@@ -67,12 +68,19 @@ pub fn prepare(agent: &str, env: &EnvMap) -> Result<InstallPlan, InstallError> {
 
 fn plan(agent: &str, node: &Path, npm: &Path, folder: &Path) -> Result<InstallPlan, InstallError> {
     let (package, version) = package(agent)?;
-    let program = std::fs::canonicalize(node).map_err(|_| InstallError::MissingNpm)?;
+    // Every path takes its plain spelling. `canonicalize` answers `\\?\C:\...` on Windows, and
+    // Node cannot start a main script spelled that way ("EISDIR: illegal operation on a
+    // directory, lstat 'C:'"), so the installation ended before npm ran at all.
+    let program = std::fs::canonicalize(node)
+        .map(plain)
+        .map_err(|_| InstallError::MissingNpm)?;
     if !program.is_file() {
         return Err(InstallError::MissingNpm);
     }
     let npm = npm_entry(npm).ok_or(InstallError::MissingNpm)?;
-    let folder = std::fs::canonicalize(folder).map_err(|_| InstallError::Home)?;
+    let folder = std::fs::canonicalize(folder)
+        .map(plain)
+        .map_err(|_| InstallError::Home)?;
     if !folder.is_dir() {
         return Err(InstallError::Home);
     }
@@ -156,6 +164,7 @@ fn npm_entry(npm: &Path) -> Option<PathBuf> {
     } else {
         std::fs::canonicalize(npm).ok()?
     };
+    let entry = plain(entry);
     if entry.file_name()? != "npm-cli.js" || entry.parent()?.file_name()? != "bin" {
         return None;
     }
@@ -199,6 +208,19 @@ mod tests {
             ]
         );
         assert!(first.review.arguments[0].ends_with("npm-cli.js"));
+        // Node cannot start from a verbatim path, and npm should not work in one.
+        for shown in [
+            &first.review.program,
+            &first.review.arguments[0],
+            &first.review.working_directory,
+        ] {
+            assert!(!shown.starts_with(r"\\?\"), "{shown}");
+        }
+        assert_eq!(first.program.to_str(), Some(first.review.program.as_str()));
+        assert_eq!(
+            first.folder.to_str(),
+            Some(first.review.working_directory.as_str())
+        );
         for agent in ["claude", "codex"] {
             assert!(plan(agent, &node, &shim, temp.path()).is_ok());
         }

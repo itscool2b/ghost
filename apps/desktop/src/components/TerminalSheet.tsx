@@ -33,6 +33,12 @@ function tokenStatus(state: TerminalState | { state: "idle" }): string {
   }
 }
 
+/** What a caller found once the command ended: whether it did its job, in a sentence. */
+export interface SheetVerdict {
+  readonly ok: boolean;
+  readonly message: string;
+}
+
 /** The caller opens this sheet; only its Start button launches a vendor command. No theme or
  * command picker is exposed. Keep it mounted until onClose to retain the terminal's local view. */
 export function TerminalSheet({
@@ -45,6 +51,8 @@ export function TerminalSheet({
   review,
   autoStart = false,
   onToken,
+  verify,
+  onRetry,
 }: {
   readonly agentId: string;
   readonly agentName: string;
@@ -57,18 +65,28 @@ export function TerminalSheet({
   readonly autoStart?: boolean;
   /** `purpose="token"`: the token `claude setup-token` printed, once, as soon as it is whole. */
   readonly onToken?: (token: string) => void;
+  /**
+   * Looks at what the finished command left behind (an installation: is the agent there now?).
+   * The sheet says "Checking…" until it answers, then shows its sentence in place of the exit
+   * code's. A rejection reads as a failed check.
+   */
+  readonly verify?: (exitCode: number | null) => Promise<SheetVerdict>;
+  /** Offered beside Done when the command or its check failed. */
+  readonly onRetry?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const container = useRef<HTMLElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const session = useRef<TerminalSession | null>(null);
-  const callbacks = useRef({ onClose, onFinished, onToken });
-  callbacks.current = { onClose, onFinished, onToken };
+  const callbacks = useRef({ onClose, onFinished, onToken, verify });
+  callbacks.current = { onClose, onFinished, onToken, verify };
   const started = useRef(false);
+  const answer = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<TerminalState | { state: "idle" }>({ state: "idle" });
   const [link, setLink] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
+  const [verdict, setVerdict] = useState<SheetVerdict | "checking" | null>(null);
   const title = useId();
   const description = useId();
 
@@ -83,6 +101,7 @@ export function TerminalSheet({
     let cleanup = () => {};
     setReady(false);
     setState({ state: "idle" });
+    setVerdict(null);
     void (async () => {
       const element = container.current;
       if (disposed || !element) return;
@@ -120,6 +139,25 @@ export function TerminalSheet({
           if (next.state === "finished") {
             scan(true);
             callbacks.current.onFinished?.(next.exitCode);
+            const check = callbacks.current.verify;
+            if (check) {
+              setVerdict("checking");
+              void check(next.exitCode).then(
+                (found) => {
+                  if (!disposed) setVerdict(found);
+                },
+                (reason: unknown) => {
+                  if (disposed) return;
+                  setVerdict({
+                    ok: false,
+                    message:
+                      reason instanceof Error && reason.message
+                        ? reason.message
+                        : "Ghost could not check the result.",
+                  });
+                },
+              );
+            }
           }
         },
       );
@@ -168,61 +206,80 @@ export function TerminalSheet({
     void session.current?.close();
     callbacks.current.onClose();
   };
+  // Once the command is over the keyboard is on the answer, not in a terminal that takes no keys.
+  const settled =
+    (state.state === "finished" || state.state === "failed") && verdict !== "checking";
+  useEffect(() => {
+    if (settled) answer.current?.focus();
+  }, [settled]);
+  const ended = state.state === "finished" || state.state === "failed";
   const status =
-    purpose === "token"
-      ? tokenStatus(state)
-      : state.state === "idle"
-        ? purpose === "installation"
-          ? "Review the installation before starting."
-          : purpose === "setup"
-            ? "Review the command before starting."
-            : purpose === "project"
-              ? "Review the folder and shell before starting."
-              : purpose === "update"
-                ? "Ready to run the update."
-                : "Ready to sign in."
-        : state.state === "starting"
-          ? purpose === "installation"
-            ? "Checking the reviewed installer…"
-            : purpose === "setup"
-              ? "Checking the reviewed setup…"
-              : purpose === "project"
-                ? "Checking the reviewed project folder…"
-                : purpose === "update"
-                  ? "Starting the agent's update…"
-                  : "Opening the vendor sign-in flow…"
-          : state.state === "running"
-            ? purpose === "setup"
-              ? "The setup command is running."
-              : purpose === "project"
-                ? "The project shell is running."
-                : purpose === "update"
-                  ? "The update is running. Answer any prompt it asks below."
-                  : "Follow the vendor's prompts below."
-            : state.state === "failed"
-              ? state.message
-              : state.exitCode === 0
-                ? purpose === "installation"
-                  ? "The installer finished. Refresh agents to verify the installation."
-                  : purpose === "setup"
-                    ? "The setup command finished."
-                    : purpose === "project"
-                      ? "The project shell finished."
-                      : purpose === "update"
-                        ? "The update finished. Ghost checks the new version when you close this."
-                        : "The vendor command finished. Check sign-in status to confirm."
-                : state.exitCode === null
-                  ? "The terminal closed without an exit status."
+    verdict === "checking"
+      ? "Checking what the command left…"
+      : verdict
+        ? verdict.message
+        : purpose === "token"
+          ? tokenStatus(state)
+          : state.state === "idle"
+            ? purpose === "installation"
+              ? "Review the installation before starting."
+              : purpose === "setup"
+                ? "Review the command before starting."
+                : purpose === "project"
+                  ? "Review the folder and shell before starting."
                   : purpose === "update"
-                    ? `The update exited with code ${state.exitCode}. Its output below says why.`
-                    : `The ${purpose === "project" ? "project shell" : "vendor command"} exited with code ${state.exitCode}.`;
+                    ? "Ready to run the update."
+                    : "Ready to sign in."
+            : state.state === "starting"
+              ? purpose === "installation"
+                ? "Checking the reviewed installer…"
+                : purpose === "setup"
+                  ? "Checking the reviewed setup…"
+                  : purpose === "project"
+                    ? "Checking the reviewed project folder…"
+                    : purpose === "update"
+                      ? "Starting the agent's update…"
+                      : "Opening the vendor sign-in flow…"
+              : state.state === "running"
+                ? purpose === "setup"
+                  ? "The setup command is running."
+                  : purpose === "project"
+                    ? "The project shell is running."
+                    : purpose === "update"
+                      ? "The update is running. Answer any prompt it asks below."
+                      : "Follow the vendor's prompts below."
+                : state.state === "failed"
+                  ? state.message
+                  : state.exitCode === 0
+                    ? purpose === "installation"
+                      ? "The installer finished."
+                      : purpose === "setup"
+                        ? "The setup command finished."
+                        : purpose === "project"
+                          ? "The project shell finished."
+                          : purpose === "update"
+                            ? "The update finished. Ghost checks the new version when you close this."
+                            : "The vendor command finished. Check sign-in status to confirm."
+                    : state.exitCode === null
+                      ? "The terminal closed without an exit status."
+                      : purpose === "update"
+                        ? `The update exited with code ${state.exitCode}. Its output below says why.`
+                        : `The ${purpose === "project" ? "project shell" : "vendor command"} exited with code ${state.exitCode}.`;
 
+  // A caller's check decides the outcome when there is one: npm can exit cleanly and still
+  // leave an agent Ghost cannot start.
   const outcome =
-    state.state === "failed" || (state.state === "finished" && state.exitCode !== 0)
-      ? "failed"
-      : state.state === "finished"
-        ? "passed"
-        : undefined;
+    verdict === "checking"
+      ? undefined
+      : verdict
+        ? verdict.ok
+          ? "passed"
+          : "failed"
+        : state.state === "failed" || (state.state === "finished" && state.exitCode !== 0)
+          ? "failed"
+          : state.state === "finished"
+            ? "passed"
+            : undefined;
   const content = (
     <dialog
       ref={dialog}
@@ -324,6 +381,34 @@ export function TerminalSheet({
           >
             Continue
           </button>
+        ) : ended ? (
+          // The command is over: nothing is left to start, so the filled answer closes the sheet.
+          // After a failure that can be retried, trying again is the answer and Close steps back.
+          onRetry && outcome === "failed" ? (
+            <>
+              <button type="button" className="g-button" onClick={close}>
+                Close
+              </button>
+              <button
+                ref={answer}
+                type="button"
+                className="g-button g-button-primary terminal-sheet__button--primary"
+                onClick={onRetry}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <button
+              ref={answer}
+              type="button"
+              className="g-button g-button-primary terminal-sheet__button--primary"
+              disabled={verdict === "checking"}
+              onClick={close}
+            >
+              {outcome === "failed" ? "Close" : "Done"}
+            </button>
+          )
         ) : (
           <button
             type="button"

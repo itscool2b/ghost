@@ -536,6 +536,14 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # Setup's Install button, for real: npm installs every one-click agent into a prefix of its
+      # own and detection must then find it. The fixture checks passed while this was broken on
+      # Windows (docs/setup-actions.md, "The real installation").
+      - name: Install each one-click agent for real and detect it
+        if: ${{ !cancelled() && steps.node.outcome == 'success' && runner.os != 'Linux' }}
+        timeout-minutes: 20
+        run: cargo test -p ghost-agents --locked --test real_install -- --ignored --nocapture
+
       - name: Install JS dependencies (smoke)
         id: js
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}

@@ -53,7 +53,7 @@ export function AgentRoster({
 }: {
   readonly agents: readonly AgentEntry[];
   readonly transport: Transport;
-  readonly onRefresh: () => void | Promise<void>;
+  readonly onRefresh: () => unknown;
 }) {
   const [everyAgent, setEveryAgent] = useState(false);
   const absent = (agent: AgentEntry) =>

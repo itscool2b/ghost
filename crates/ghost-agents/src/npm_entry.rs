@@ -15,6 +15,10 @@ const PI_MANAGED_INSTALL_ROOT: &str = "PI_MANAGED_INSTALL_ROOT";
 
 fn package(agent: &str) -> Option<(&'static str, &'static str)> {
     match agent {
+        // Claude Code's package declares its native executable as the bin (bin/claude.exe);
+        // Codex's is a Node entry (bin/codex.js) that starts the platform build beside it.
+        "claude" | "claude-acp" => Some(("@anthropic-ai/claude-code", "claude")),
+        "codex" | "codex-acp" => Some(("@openai/codex", "codex")),
         "pi" => Some(("@earendil-works/pi-coding-agent", "pi")),
         "omp" => Some(("@oh-my-pi/pi-coding-agent", "omp")),
         "grok" | "grok-stream" => Some(("@xai-official/grok", "grok")),
@@ -133,14 +137,39 @@ fn package_bin(root: &Path, package: &str, command: &str) -> Option<PathBuf> {
     if !entry.starts_with(root) || !entry.is_file() {
         return None;
     }
-    entry
-        .extension()
-        .is_some_and(|extension| {
-            ["js", "mjs", "cjs", "exe"]
-                .iter()
-                .any(|known| extension.eq_ignore_ascii_case(known))
-        })
-        .then_some(entry)
+    let known = match entry.extension() {
+        Some(extension) => ["js", "mjs", "cjs", "exe"]
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known)),
+        // Grok Build declares `bin/grok`: a Node script with no extension.
+        None => node_script(&entry),
+    };
+    known.then_some(entry)
+}
+
+/// Whether a bin without an extension says, in its first line, that Node runs it
+/// (`#!/usr/bin/env node`). The line is read as data; nothing is executed.
+fn node_script(entry: &Path) -> bool {
+    let Some(head) = std::fs::File::open(entry).ok().and_then(|file| {
+        let mut head = Vec::new();
+        file.take(128).read_to_end(&mut head).ok().map(|_| head)
+    }) else {
+        return false;
+    };
+    let line = head.split(|byte| *byte == b'\n').next().unwrap_or_default();
+    let Some(rest) = std::str::from_utf8(line)
+        .ok()
+        .and_then(|line| line.trim_end().strip_prefix("#!"))
+    else {
+        return false;
+    };
+    let named = |path: &str| path.rsplit('/').next() == Some("node");
+    let mut words = rest.split_whitespace();
+    let program = words.next().unwrap_or_default();
+    // `node` itself, `env node`, and `env -S node` as some packages write it.
+    named(program)
+        || (program.rsplit('/').next() == Some("env")
+            && words.find(|word| !word.starts_with('-')).is_some_and(named))
 }
 
 /// Win32's MAX_PATH less the terminating NUL.
@@ -150,7 +179,7 @@ const MAX_PLAIN_PATH: usize = 259;
 /// `std::fs::canonicalize` returns and Node cannot run as its main script ("EISDIR: illegal
 /// operation on a directory, lstat 'C:'", Node 24). The prefix stays whenever the plain spelling
 /// could name another file: past MAX_PATH, on a share, or with a part Win32 parsing would change.
-fn plain(path: PathBuf) -> PathBuf {
+pub(crate) fn plain(path: PathBuf) -> PathBuf {
     let Some(rest) = path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) else {
         return path;
     };
@@ -317,6 +346,80 @@ mod tests {
         )
         .unwrap();
         assert_eq!(entry("pi", &shim), None);
+    }
+
+    /// What `npm install --global` leaves for Claude Code (a native executable), Codex (a Node
+    /// entry) and Grok Build (a Node script with no extension): each shim finds its package's bin.
+    #[test]
+    fn claude_codex_and_grok_resolve_through_their_npm_shims() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixture = |command: &str, package: &str, bin: &str, body: &str| {
+            let shim = dir.path().join(format!("{command}.cmd"));
+            std::fs::write(&shim, "never interpreted").unwrap();
+            let root = dir.path().join("node_modules").join(package);
+            std::fs::create_dir_all(root.join("bin")).unwrap();
+            std::fs::write(root.join(bin), body).unwrap();
+            std::fs::write(
+                root.join("package.json"),
+                serde_json::json!({"name": package, "bin": {command: bin}}).to_string(),
+            )
+            .unwrap();
+            (shim, std::fs::canonicalize(root.join(bin)).unwrap())
+        };
+        let (claude, claude_exe) = fixture(
+            "claude",
+            "@anthropic-ai/claude-code",
+            "bin/claude.exe",
+            "synthetic executable",
+        );
+        assert_eq!(entry("claude", &claude), Some(claude_exe.clone()));
+        assert_eq!(entry("claude-acp", &claude), Some(claude_exe.clone()));
+        let (codex, codex_js) = fixture("codex", "@openai/codex", "bin/codex.js", "owned fixture");
+        assert_eq!(entry("codex", &codex), Some(codex_js.clone()));
+        assert_eq!(entry("codex", &claude), None, "another agent's shim");
+        let (grok, grok_bin) = fixture(
+            "grok",
+            "@xai-official/grok",
+            "bin/grok",
+            "#!/usr/bin/env node\nrequire('./grok-bootstrap.js');\n",
+        );
+        assert_eq!(entry("grok", &grok), Some(grok_bin.clone()));
+        // A bin with no extension that does not name Node is not one Ghost starts.
+        for body in [
+            "#!/bin/sh\nexec something\n",
+            "#!/usr/bin/env python3\n",
+            "MZ binary",
+            "",
+            "#!/usr/bin/env -S nodemon\n",
+        ] {
+            std::fs::write(&grok_bin, body).unwrap();
+            assert_eq!(entry("grok", &grok), None, "{body:?}");
+        }
+        for body in [
+            "#!/usr/bin/node\n",
+            "#!/usr/bin/env -S node --no-warnings\n",
+            "#!node",
+        ] {
+            std::fs::write(&grok_bin, body).unwrap();
+            assert_eq!(entry("grok", &grok), Some(grok_bin.clone()), "{body:?}");
+        }
+        if cfg!(windows) {
+            let mut env = EnvMap::new();
+            let node_dir = dir.path().join("node");
+            std::fs::create_dir_all(&node_dir).unwrap();
+            std::fs::write(node_dir.join("node.exe"), "synthetic executable").unwrap();
+            env.insert(
+                ghost_process::EnvKey::from("PATH"),
+                node_dir.as_os_str().to_owned(),
+            );
+            // The executable runs by itself; a Node entry runs under Node, plainly spelled.
+            let launched = command("claude", &claude, &env).unwrap();
+            assert_eq!(launched.program, plain(claude_exe));
+            assert!(launched.prefix.is_empty());
+            let launched = command("codex", &codex, &env).unwrap();
+            assert_eq!(launched.program, node_dir.join("node.exe"));
+            assert_eq!(launched.prefix, vec![plain(codex_js).into_os_string()]);
+        }
     }
 
     /// OpenCode's npm package (opencode-ai) installs the native executable as its bin.

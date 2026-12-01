@@ -110,6 +110,22 @@ pub(crate) fn locate_user_binary(
     UserBinaryLookup::NotFound
 }
 
+/// A chosen installation, else the one on `PATH`. A chosen shell shim is looked up as one, so
+/// its npm package can stand in for it.
+fn user_lookup(
+    candidate: Option<&Path>,
+    binary: &UserBinary,
+    env: &ResolvedEnv,
+) -> UserBinaryLookup {
+    match candidate {
+        Some(path) if cfg!(windows) && crate::npm_entry::is_shim(path) => {
+            UserBinaryLookup::ShimOnly(path.to_owned())
+        }
+        Some(path) => UserBinaryLookup::Found(path.to_owned()),
+        None => locate_user_binary(binary, &env.vars, cfg!(windows)),
+    }
+}
+
 /// Under Windows rules a program is a `.exe` file; on Unix, a file with an execute bit.
 pub(crate) fn runnable(path: &Path, windows: bool) -> bool {
     if windows {
@@ -447,23 +463,41 @@ async fn detect_inner(
             }
         }
         Recipe::NativeBinary { user_binary, .. } => {
-            let path = match candidate
-                .map(|path| UserBinaryLookup::Found(path.to_owned()))
-                .unwrap_or_else(|| locate_user_binary(user_binary, &env.vars, cfg!(windows)))
-            {
-                UserBinaryLookup::Found(path) => path,
+            // An npm install leaves only a shell shim on Windows. Its package's bin is what runs:
+            // Claude Code's own executable, or Codex's Node entry under Node.
+            let (path, program, prefix_args) = match user_lookup(candidate, user_binary, env) {
+                UserBinaryLookup::Found(path) => (path.clone(), path, Vec::new()),
+                UserBinaryLookup::ShimOnly(shim) => {
+                    match launch_command(spec.id, &shim, &env.vars).await {
+                        Ok(command) => (shim, command.program, command.prefix),
+                        Err(_) => {
+                            return Detection::missing(missing_native_binary(
+                                user_binary,
+                                &UserBinaryLookup::ShimOnly(shim),
+                            ));
+                        }
+                    }
+                }
                 lookup => return Detection::missing(missing_native_binary(user_binary, &lookup)),
             };
-            if !runnable(&path, cfg!(windows)) {
+            if !runnable(&program, cfg!(windows)) {
                 return Detection::broken(
                     "This native driver requires an executable, not a shell shim.".into(),
                 );
             }
-            let printed =
-                match probe(registry, env, &path, user_binary.version_args, &home(env)).await {
-                    Ok(printed) => printed,
-                    Err(reason) => return Detection::broken(reason),
-                };
+            let printed = match probe_with_prefix(
+                registry,
+                env,
+                &program,
+                &prefix_args,
+                user_binary.version_args,
+                &home(env),
+            )
+            .await
+            {
+                Ok(printed) => printed,
+                Err(reason) => return Detection::broken(reason),
+            };
             let version = parse_version(&printed);
             if !version
                 .as_deref()
@@ -488,8 +522,8 @@ async fn detect_inner(
                 },
                 needs_download: false,
                 located: Some(Located {
-                    program: path,
-                    prefix_args: Vec::new(),
+                    program,
+                    prefix_args,
                     node: None,
                     set_env: Vec::new(),
                 }),
@@ -584,11 +618,21 @@ async fn detect_inner(
                     node_version.as_deref().unwrap_or("an unknown version"),
                 ));
             }
-            let user = match candidate
-                .map(|path| UserBinaryLookup::Found(path.to_owned()))
-                .unwrap_or_else(|| locate_user_binary(user_binary, &env.vars, cfg!(windows)))
-            {
+            let user = match user_lookup(candidate, user_binary, env) {
                 UserBinaryLookup::Found(path) => path,
+                // The adapter starts an executable itself, so only a package whose bin is one
+                // (Claude Code's) can stand in for its shim.
+                UserBinaryLookup::ShimOnly(shim) => {
+                    match launch_command(spec.id, &shim, &env.vars).await {
+                        Ok(command) if command.prefix.is_empty() => command.program,
+                        _ => {
+                            return Detection::missing(missing_user_binary(
+                                user_binary,
+                                &UserBinaryLookup::ShimOnly(shim),
+                            ));
+                        }
+                    }
+                }
                 lookup => return Detection::missing(missing_user_binary(user_binary, &lookup)),
             };
             if !runnable(&user, cfg!(windows)) {
