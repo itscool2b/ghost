@@ -665,6 +665,80 @@ nothing touched for ten minutes is dropped (the five-second sweep), and a sessio
 when it ends. Its pieces are taken at once, in order, and hold none of the 16 places for
 calls.
 
+### Plans: how many connections an account may hold
+
+The owner's decision of 1 December 2026: the relay is what Ghost charges for. Using it takes a
+Ghost account, every account holds three connections for free, and more takes a subscription.
+This section is the relay's half, which is built and **off**: nothing below happens until the
+owner sets `PLAN_KEYS`, and no computer is turned away until `ENFORCE_FROM`. The account, the
+subscription and the app's half are in
+[the plan](superpowers/plans/2026-12-01-owner-requests.md) (M9) and are not built yet.
+
+**What is counted.** A connection is a paired browser or iPhone, a bot link, or an automation's
+address. Each is a *slot*, named by the computer that holds it: `d:<device id>`, `b:<link id>`,
+and `p:<pairing id>` for a pairing link that has not been opened yet. The limit is how many an
+account holds at once, over every computer signed in to it. Removing a connection frees its slot
+at once. A link Hermes or OpenClaw uses on the same computer through the door never reaches the
+relay and is not counted.
+
+**Who decides.**
+
+- The website says what an account's limit is, in an *entitlement*: `v1.<payload>.<signature>`,
+  Ed25519, good for an hour, made for one account (`aid`), one computer (`rid`, a hash of its id,
+  so the website never keeps the id a browser pairs with) and one deployment (`env`). The relay
+  holds only the public keys: it can check an entitlement and cannot make one, and it needs
+  nothing from the website to do so.
+- The relay says which slots are served. One more Durable Object, `Account`, one per account,
+  keeps what each computer is granted. A claim is one call, and the object takes its calls one at
+  a time, so two computers cannot both take the last slot.
+- The computer decides nothing. The app is open source, so a limit kept in it is a limit anyone
+  can patch out. It sends its whole list in the order it wants its slots kept, and is told how
+  the list fared.
+
+**On the wire** (host socket; a desktop sends these only after the relay's `f` said `"plan":1`,
+since an older relay ends the socket on a frame it does not know):
+
+| Frame | From | What it is |
+|---|---|---|
+| `Ghost-Plan: <entitlement>` | desktop | A header on the host socket's request. After `ENFORCE_FROM` a request without a good one is answered 426 `account_required` before any room wakes. |
+| `e<entitlement>` | desktop | A newer entitlement on the open socket. When the plan behind it changed, the relay claims the list it already has by itself. |
+| `s{"slots":[…],"free":[…],"was":{…}}` | desktop | Its whole list of slots. `free` gives up what other computers of the account hold (a reinstalled Ghost has a new id, and its old self would hold its slots for thirty days). `was` says a pairing link became a device (`{"p:<id>":"d:<id>"}`), so the socket the link was opened on stays. |
+| `s{"plan","exp","limit","used","allowed","over","others","stale"}` | relay | How the list fared. `over` is kept by the computer and paused here. `others` are the account's other computers and how many slots each holds. |
+| `a<cid> <slot>` | desktop | Accepting a socket now names the connection it belongs to. On a counted computer a socket is served only for a slot the account granted, and one device is served two sockets at most (two tabs, a page reloading over itself). |
+| `n<why>` then `x` | relay, to a browser or the app | Why a socket was ended: `paused` (over the plan), `signed_out`, `replaced` (a third socket for one device). An older page or app ignores a frame it does not know. |
+
+**What is paused.** A device over the limit has its socket ended (4005) and is told why. A bot
+link over the limit still answers `initialize` and `tools/list`, and its `tools/call` returns one
+sentence saying it is paused and what its person can do; nothing reaches the computer. An
+automation's address over the limit answers 409 with the same words.
+
+**Edge cases the relay settles.**
+
+- *A change of plan.* Each entitlement carries a number the website raises whenever the limit
+  changes. The account keeps the newest it has seen: an older entitlement shown again, which is
+  still within its hour, is marked `stale` and the newer limit is used. Extras are paused at
+  once, their sockets ended; nothing is deleted.
+- *The website down.* An entitlement counts for three days past its end. The relay cannot tell
+  an outage from a copy that stopped asking, so the grace is the same for both.
+- *A patched copy.* It can hand one device's key to several phones. The relay serves two sockets
+  for that slot and no more.
+- *Another account.* Signing in to another account frees what the computer held in the first.
+- *A room that slept.* The entitlement and the granted slots are stored with the room, and the
+  account stores its own record, so both decide the same after a restart.
+- *A room nobody uses.* When a room forgets everything after thirty days, it gives its slots
+  back first.
+
+**What the relay then stores**, beyond the list above: per computer, its last entitlement (an
+account id that says nothing about its owner, the limit, when it ends) and the names of its
+slots; per account, which computer tags hold which slot names. No email address, no payment
+detail and no device key ever reaches the relay.
+
+**Turning it on.** `wrangler secret put PLAN_KEYS --env <env>` with the website's public keys
+(`<key id>:<base64url key>`, separated by spaces), then, at least thirty days after the new Terms
+are posted, `ENFORCE_FROM` as a date. `/api/remote/v1/health` says `plans` and `enforcing`.
+Tests: `apps/relay/tests/plan.test.mjs`, in the Workers runtime with a signing key made for the
+run.
+
 ## Staying connected and keeping up
 
 What made the page feel broken before 19 November 2026, and what each part does about it:
