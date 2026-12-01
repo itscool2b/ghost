@@ -2333,6 +2333,14 @@ details.setup-install-review[open] > summary::before {
   margin: 0;
 }
 
+/* Under "Prompt to send": the memory that goes along, as a line instead of its text. */
+.conversation-memory {
+  margin: var(--g-space-8) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
 .conversation-notice .g-button {
   margin-top: var(--g-space-12);
 }

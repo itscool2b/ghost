@@ -2816,7 +2816,9 @@ impl ChatActor {
             tagged,
         );
         if self.chat.title.is_none() {
-            let title = first_line(&prompt.text);
+            // From the person's words: a message that was only an image has none, and its
+            // first line would be the heading of the project memory attached to it.
+            let title = first_line(crate::chatstore::memory::without_context(&prompt.text));
             if !title.is_empty() {
                 self.set_title(title, TitleSource::FirstLine);
             }

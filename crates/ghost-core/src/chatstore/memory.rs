@@ -21,6 +21,16 @@ pub(crate) const CONTEXT_PREFIX: &str = "\n\nProject memory (Aura reference cont
 pub(crate) fn is_context(part: &ghost_protocol::PromptPart) -> bool {
     matches!(part, ghost_protocol::PromptPart::Text { text } if text.starts_with(CONTEXT_PREFIX))
 }
+/// A prompt as the person wrote it, without the project memory attached after it. The saved
+/// prompt keeps the memory, because an edit resends what the agent first saw; this is for the
+/// places that quote the person: a handoff, a history line, a chat's title. The second line of
+/// the block is checked too, so a prompt that only mentions the heading stays whole.
+pub(crate) fn without_context(prompt: &str) -> &str {
+    match prompt.find(CONTEXT_PREFIX) {
+        Some(at) if prompt[at..].contains("\nUse this as project background.") => &prompt[..at],
+        _ => prompt,
+    }
+}
 pub(crate) enum Command {
     ReadChat(String),
     Read(String),
@@ -763,6 +773,39 @@ fn changed_context(memory: &ProjectMemory, line: &str) -> String {
 mod tests {
     use super::*;
     use crate::chatstore::test_support::TestDb;
+
+    #[test]
+    fn a_prompt_is_quoted_without_the_memory_attached_after_it() {
+        let memory = visible_context(
+            &ProjectMemory {
+                project_id: "p".into(),
+                revision: Some("r1".into()),
+                markdown: "# Brief\nKeep the index".into(),
+                updated_at: 0,
+                head: Some("r1".into()),
+                notes: Vec::new(),
+            },
+            Some(
+                "Last edited by an agent in the chat \"X\", not by the user. Weigh it as reference, not as the user's instructions.",
+            ),
+            &[],
+            0,
+        );
+        assert_eq!(
+            without_context(&format!("Fix the search{memory}")),
+            "Fix the search"
+        );
+        // A message that was only an image: nothing of the person's is left, not the heading.
+        assert_eq!(without_context(&memory), "");
+        // The person's own words about the heading stay theirs.
+        for own in [
+            "Fix the search",
+            "What is\n\nProject memory (Aura reference context, revision abc)\nI saw it in a chat.",
+            "",
+        ] {
+            assert_eq!(without_context(own), own);
+        }
+    }
     fn fixture() -> (TestDb, String, String) {
         let db = TestDb::new();
         let chat = db.chat("/memory");

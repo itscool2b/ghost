@@ -1516,19 +1516,20 @@ async function inspect(engine, launcher) {
     await memory.focus();
     await page.keyboard.press("Enter");
     assert.equal(await memory.getAttribute("aria-expanded"), "true");
-    const sentMemory = page.locator(".chat-user-memory-text");
-    assert.match(await sentMemory.textContent(), /^# Sidebar project\n\n- Remembered fact 1:/);
+    // Opened, the brief reads as the text it is: a heading and a list, never its Markdown source.
+    const sentMemory = page.locator(".chat-user-memory-body");
+    const brief = page.getByTestId("prompt-memory-brief");
+    assert.equal(await brief.getByRole("heading", { name: "Sidebar project" }).count(), 1);
+    assert.equal(await brief.getByRole("listitem").count(), 40);
+    assert.doesNotMatch(await brief.textContent(), /# Sidebar project|^- Remembered/mu);
+    assert.match(await brief.textContent(), /Remembered fact 40: the sidebar keeps its width\.$/);
     assert.match(
-      await sentMemory.textContent(),
-      /Remembered fact 40: the sidebar keeps its width\.$/,
-    );
-    assert.match(
-      await page.locator(".chat-user-memory-note").textContent(),
+      await page.locator(".chat-user-memory-note").first().textContent(),
       /Last edited by an agent in the chat "Tighten the header"\.$/,
     );
     assert.ok(
       await sentMemory.evaluate((node) => node.scrollHeight > node.clientHeight),
-      "a long memory did not scroll inside its own well",
+      "a long memory did not scroll inside its own card",
     );
     assert.ok(
       await page
@@ -1539,6 +1540,47 @@ async function inspect(engine, launcher) {
     await page.keyboard.press("Enter");
     assert.equal(await memory.getAttribute("aria-expanded"), "false");
     assert.equal(await sentMemory.count(), 0);
+
+    // A project with notes: the line says how many, the notes read as rows, a revision the chat
+    // already showed says nothing the second time, and a change of notes is a line of its own.
+    await page.goto(`${url}/?preview=memory-notes`);
+    const lines = page.getByTestId("prompt-memory");
+    await lines.first().waitFor();
+    assert.deepEqual(
+      await lines.locator("button").allTextContents(),
+      ["Project memory3 notes", "Project memory changed"],
+      "three messages carried memory: the repeat of a revision shows no line",
+    );
+    for (const text of await page.getByTestId("prompt-text").allTextContents())
+      assert.doesNotMatch(text, /Project memory|Notes \(/u, "a message showed its attached memory");
+    await lines.first().locator("button").click();
+    const notes = lines.first().locator(".chat-user-memory-notes li");
+    assert.equal(await notes.count(), 3);
+    assert.deepEqual(await notes.locator(".chat-user-memory-name").allTextContents(), [
+      "release-steps",
+      "sidebar-widths",
+      "flaky-checks",
+    ]);
+    assert.equal(
+      await notes.nth(1).locator(".chat-user-memory-age").textContent(),
+      "8 days old · saved by you",
+    );
+    // The list's own syntax (the bars, the quotes, "Notes (3):") is never shown.
+    assert.doesNotMatch(
+      await lines.first().locator(".chat-user-memory-body").textContent(),
+      /\| agent \||Notes \(3\)|Brief:/u,
+    );
+    await lines.nth(1).locator("button").click();
+    assert.deepEqual(await lines.nth(1).locator(".chat-user-memory-changed li").allTextContents(), [
+      "flaky-checks (saved by an agent)",
+      "old-plan (deleted by the user)",
+    ]);
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".chat-user-memory").analyze()).violations,
+      [],
+      "the opened project memory",
+    );
 
     await page.goto(`${url}/?preview=long-output`);
     const output = page.getByTestId("terminal-output");

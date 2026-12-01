@@ -5,6 +5,7 @@
  * the last one still failing with its first error, and the changes. Anything that does not read
  * as a handoff is shown as its own plain text instead (`parseHandoff` answers `null`).
  */
+import { withoutMemory } from "./memoryContext";
 
 /** The line Rust puts between a handoff and the person's own words in the prompt it sends. */
 export const PROMPT_MARK = "\n\nCurrent user prompt\n";
@@ -79,7 +80,9 @@ function turns(block: string): HandoffTurn[] {
       ordinal: Number(head[1]),
       agent: agent ?? "",
       ended: rest.length ? rest.join(", ") : null,
-      user: (split >= 0 ? body.slice(0, split) : body).trim(),
+      // What the person asked. A handoff made before December 2026 also quoted the project
+      // memory Ghost had attached to each prompt, which is no part of the conversation.
+      user: withoutMemory(split >= 0 ? body.slice(0, split) : body).trim(),
       answer: split >= 0 ? body.slice(split + "\nFinal answer:\n".length).trim() : "",
     });
   });
