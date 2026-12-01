@@ -17,6 +17,7 @@ import type {
   AgentInstallation,
   AgentMaintenance,
 } from "../../bindings";
+import { authSignedIn } from "../../lib/agentAuth";
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion } from "../../lib/format";
@@ -824,6 +825,19 @@ export function AgentRow({
         <TerminalSheet
           agentId={agent.id}
           agentName={agent.name}
+          // Sign in was the request: the sheet does not ask a second time.
+          autoStart
+          // With a status command the sheet notices the sign-in itself and says so; without
+          // one it can only report how the command ended.
+          signedIn={
+            maintenance?.auth_status
+              ? () => authSignedIn(transport.agentAuthStatus(agent.id))
+              : undefined
+          }
+          onSignedIn={() => {
+            setAuth({ state: "credentials_present" });
+            setMessage(null);
+          }}
           onClose={() => {
             setSignIn(false);
             onRefresh();

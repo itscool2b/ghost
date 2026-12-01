@@ -1502,6 +1502,108 @@
   color: var(--g-fg-2);
 }
 
+/*
+ * Sign in again: the agent's sentence, what happens next in grey, then Sign in as the one filled
+ * answer with Retry beside it. The agent's own commands fold away under a quiet line; where they
+ * are all there is, they show.
+ */
+.chat-block[data-kind="auth"] {
+  gap: var(--g-space-8);
+}
+
+.chat-auth-lead {
+  margin: 0;
+  color: var(--g-fg-2);
+}
+
+.chat-auth-actions {
+  margin-top: var(--g-space-4);
+}
+
+.chat-auth-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  margin-top: var(--g-space-4);
+}
+
+.chat-auth-manual > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-4);
+  width: fit-content;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  list-style: none;
+  border-radius: var(--g-radius-8);
+  cursor: pointer;
+  transition: color var(--g-dur-fast) var(--g-ease);
+}
+
+.chat-auth-manual > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-auth-manual > summary svg {
+  flex: none;
+  transition: transform var(--g-dur-fast) var(--g-ease);
+}
+
+.chat-auth-manual[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.chat-auth-manual > summary:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .chat-auth-manual > summary:hover {
+    color: var(--g-fg-1);
+  }
+}
+
+.chat-auth-manual[open] > summary {
+  margin-bottom: var(--g-space-8);
+}
+
+.chat-auth-command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-4);
+  min-width: 0;
+}
+
+.chat-auth-command + .chat-auth-command {
+  margin-top: var(--g-space-8);
+}
+
+.chat-auth-command-label {
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* The command and its Copy on one line; a long command wraps inside its own well. */
+.chat-auth-command-line {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.chat-auth-command-line > .ui-pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.chat-auth-command-line > .g-button {
+  flex: none;
+}
+
 .chat-block-head {
   display: flex;
   flex-wrap: wrap;

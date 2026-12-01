@@ -11,7 +11,7 @@ is below as approved; what has merged is in the log that follows.
 |---|---|
 | M1. Setup installs that work | First pull request open: the installer's paths, npm installs of Claude Code, Codex and Grok Build detected on Windows, the sheet says what was installed, rows with nothing to press get an action, and a real install runs in CI. Ghost's own Node is the next one. |
 | M2. Grok Build and Cursor, unified | Not started |
-| M3. Sign-in that explains itself | Not started |
+| M3. Sign-in that explains itself | First pull request open: the sheet finishes by itself when the agent's status says signed in, a chat carries on after a sign-in, New chat says an agent is signed out with Sign in beside it. Still to do: status commands for more agents than Claude Code and Codex, and Pi reporting a missing sign-in. |
 | M4. Switching agents, and project memory in chat | Not started |
 | M5. Pi, maxed out | Not started |
 | M6. Customize around each harness's own CLI | Not started |

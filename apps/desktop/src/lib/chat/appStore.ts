@@ -7,6 +7,7 @@ import type {
   EnvStatus,
   StorageStatus,
 } from "../../bindings";
+import { authSignedIn } from "../agentAuth";
 import { errorMessage } from "../errors";
 import type { NewChatContext } from "./newChatContext";
 import type { Transport } from "./transport";
@@ -445,8 +446,12 @@ export class NewChatDraft {
     void this.#transport
       .agentMaintenance(agentId)
       .then((maintenance) => {
-        if (selection === this.#selection)
-          this.#set({ ...this.#state, maintenance, maintenanceBusy: null });
+        if (selection !== this.#selection) return;
+        this.#set({ ...this.#state, maintenance, maintenanceBusy: null });
+        // Whether the agent is signed in is asked at once, as the Agents page does: a signed-out
+        // agent says so before the first message fails, not after (owner, 1 December 2026).
+        // The agent's own status command: no prompt, nothing spent.
+        if (maintenance.auth_status) void this.checkAuth();
       })
       .catch((error) => {
         if (selection === this.#selection)
@@ -470,6 +475,13 @@ export class NewChatDraft {
       if (selection === this.#selection)
         this.#set({ ...this.#state, maintenanceError: errorMessage(error), maintenanceBusy: null });
     }
+  }
+
+  /** The chosen agent's own status check, for a sign-in sheet to watch. */
+  signedIn(): Promise<boolean | null> {
+    const { agentId, maintenance } = this.#state;
+    if (agentId === null || !maintenance?.auth_status) return Promise.resolve(null);
+    return authSignedIn(this.#transport.agentAuthStatus(agentId));
   }
 
   async updateAgent(): Promise<boolean> {

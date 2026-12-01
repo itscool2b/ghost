@@ -283,23 +283,28 @@ describe("the error card", () => {
 });
 
 describe("the auth card", () => {
-  it("offers verified sign-in separately from Retry and retains manual commands", () => {
+  it("makes Sign in the one filled answer, with Retry beside it and the commands folded", () => {
     const html = renderToStaticMarkup(
       <AuthCard
         auth={{
           message: "Sign in to continue.",
-          commands: [{ label: "Vendor login", argv: ["claude", "auth", "login"], env: [] }],
+          commands: [{ label: "Claude subscription", argv: ["claude", "auth", "login"], env: [] }],
         }}
         onRetry={noop}
         onSignIn={noop}
       />,
     );
-    expect(buttons(html).map((button) => button.label)).toEqual(["Copy", "Sign in…", "Retry"]);
-    expect(html).toContain("Complete the vendor sign-in, then press Retry.");
+    expect(buttons(html).map((button) => button.label)).toEqual(["Sign in", "Retry", "Copy"]);
+    expect(html.match(/g-button-primary/g)).toHaveLength(1);
+    expect(html).toContain("Sign in and Ghost carries on from here. What you wrote is kept.");
+    // The agent's own command stays, folded under a line of its own.
+    expect(html).toMatch(/<details class="chat-auth-manual"><summary>/);
+    expect(html).toContain("Sign in from a terminal instead");
     expect(html).toContain("claude auth login");
+    expect(html).not.toMatch(/vendor/i);
   });
 
-  it("auth_card_lists_commands: each sign-in command with its variables and Copy, then Retry", () => {
+  it("auth_card_lists_commands: Retry, then each sign-in command with its variables and Copy", () => {
     const auth: AuthPrompt = {
       message: "Codex needs you to sign in.",
       commands: [
@@ -319,7 +324,11 @@ describe("the auth card", () => {
     expect(html).toContain("CODEX_HOME=/tmp/codex codex login");
     expect(html).toContain("Sets CODEX_HOME");
     expect(html).toContain("codex login --api-key");
-    expect(buttons(html).map((b) => b.label)).toEqual(["Copy", "Copy", "Retry"]);
+    // No sign-in Ghost can open: the commands show at once and Retry is the filled answer.
+    expect(buttons(html).map((b) => b.label)).toEqual(["Retry", "Copy", "Copy"]);
+    expect(html).not.toContain("<details");
+    expect(html.match(/g-button-primary/g)).toHaveLength(1);
+    expect(html).toContain("Sign in from a terminal with the command below, then choose Retry.");
   });
 });
 

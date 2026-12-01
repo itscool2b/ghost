@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-01
 
+- Signing in to an agent no longer leaves you waiting. Ghost now notices by itself when you are signed in, so the sign-in window says so and closes with Done, even when the agent's own command is still waiting for a code you do not need. In a chat, Sign in is one button and the chat carries on by itself afterwards. In New chat, an agent that is signed out says so with Sign in beside it, before your first message fails. ([#253](https://github.com/itscool2b/ghost/pull/253))
 - Installing an agent from Ghost works on Windows. Install in setup and on the Agents page stopped at once with an error on every Windows computer, before anything was downloaded. That is fixed. Ghost also finds Claude Code, Codex and Grok Build after installing them this way, where they used to stay "Not installed". When the installer ends, Ghost now tells you whether the agent is ready, and lets you try again if it is not. An agent Ghost cannot install has a Guide button, and one that cannot run has See why. ([#253](https://github.com/itscool2b/ghost/pull/253))
 
 ## 2026-11-30
