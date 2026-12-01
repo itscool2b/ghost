@@ -2354,20 +2354,15 @@ ul.chat-user-memory-changed {
   color: var(--g-fg-2);
 }
 
-.chat-handoff > summary {
+/* One line: whose turn comes next, how much it is handed, then Preview and Undo at its end. */
+.chat-handoff-line {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
   min-height: 36px;
-  padding: 0 var(--g-space-16);
-  list-style: none;
-  cursor: pointer;
+  padding: 0 var(--g-space-8) 0 var(--g-space-16);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
-}
-
-.chat-handoff > summary::-webkit-details-marker {
-  display: none;
 }
 
 .chat-handoff-mark {
@@ -2392,11 +2387,33 @@ ul.chat-user-memory-changed {
   margin-right: var(--g-space-8);
 }
 
-.chat-handoff-preview {
+.chat-handoff-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-2);
   margin-left: auto;
-  padding-left: var(--g-space-4);
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
+}
+
+/* The question a switch asks when the chat is busy: the sentence, then what is not lost. */
+.switch-agent-lead,
+.switch-agent-note {
+  margin: 0;
+}
+
+.switch-agent-note {
+  margin-top: var(--g-space-8);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* Why an agent in the menu cannot be chosen, said on its row instead of in a tooltip. */
+.chat-agent-state {
+  flex: none;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 .chat-handoff-body {

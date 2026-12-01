@@ -6,7 +6,7 @@ The project header's plus opens the existing new-chat flow with that project sel
 
 ## Session controls
 
-The composer separates access and workflow controls from the agent, model and effort picker. Model and effort choices come from the live connection. Switching agents uses the existing reviewed continuation flow. A native control's requested, effective and pending values are distinct; a saved option that disappears does not silently grant broader access.
+The composer separates access and workflow controls from the agent, model and effort picker. Model and effort choices come from the live connection. Switching agents is one step from the model menu (below); the reviewed continuation dialog stays for the rest (a fork, an edit, a fresh session, continuing here). A native control's requested, effective and pending values are distinct; a saved option that disappears does not silently grant broader access.
 
 Native Plan is separate from rendered plan progress. Codex uses its advertised collaboration mode, Claude uses native permission mode while remembering execution access, and ACP uses advertised native mode options. Connections without an advertised planning workflow explain that limitation. Leaving Plan through Ghost requires explicit implementation approval. Changes to live native access or workflow require an idle session without queued messages or pending requests.
 
@@ -23,6 +23,17 @@ These preferences live in additive versioned `controls_json` state per agent ses
 Shared MCP definitions default to the selected project and can also apply across the profile. A project override replaces an all-projects definition with the same Ghost ID. Definitions use the profile writer and stay on this device. Local environment and header credentials are stored separately and never included in a portable export. OAuth sessions remain with the native agent. Importing a native definition is explicit and leaves the original file intact.
 
 Each new or resumed native generation receives a resolved snapshot. Codex receives thread configuration, Claude receives an additive session descriptor, qualified Pi receives a temporary extension, and ACP receives advertised MCP transports. Native names are checked for conflicts. Unsupported connections or transports report their limits. Restarting an idle session applies changed definitions without replacing native configuration. A direct connection test only verifies MCP initialization; it does not claim an agent session has connected.
+
+## Switching the chat's agent
+
+Choosing another agent in the model menu changes the chat's agent at once when nothing is under way (owner, 1 December 2026: "if im switching harnesses, make the switch UX and UI wayyy cleaner and better"). Until then it opened "Review continuation": read the handoff, press "Stop session to continue", wait, press "Switch to …". The steps Rust requires are unchanged, and Ghost takes them itself (`apps/desktop/src/lib/chat/switchAgent.ts`): an idle agent is stopped, which loses nothing, the handoff is prepared from what was said, and it is saved for the next message. Nothing is sent to any agent by switching.
+
+- **What it leaves.** One line above the message box: "Switched to Codex. Your next message brings it up to speed.", how much the handoff holds, **Preview**, which opens it in place, and **Undo**, which goes back to the agent the chat had. Undo is offered until something is sent.
+- **When the chat is busy** the switch asks first (`SwitchAgent.tsx`). While the agent works: **After this turn**, the filled answer, which switches as soon as the turn ends and can be cancelled from the line it leaves, or **Stop and switch**. While it waits for an answer: Stop and switch, or Cancel. With messages queued for the agent being left: send or remove them first, so nothing goes to the wrong agent.
+- **A failure** says why on the same line, with Try again.
+- **The menu.** An agent that cannot be chosen says why on its row ("Not installed", "Unavailable"), where it used to be only in a tooltip. A letter jumps to its agent (C Claude Code, X Codex, G Grok Build, U Cursor, P Pi, M oh-my-pi, O OpenCode, H Hermes, A Antigravity); G and M did nothing before, because the table named those two by brand and not by id.
+
+The order of the menu is the owner's (4 November 2026: "model and thinking mode then harnesses") and is unchanged.
 
 ## Project memory
 

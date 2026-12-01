@@ -132,7 +132,7 @@ prerender public pages and serve static assets through Cloudflare. Rust owns API
   first prompt carries a visible, token-budgeted handoff block (earlier user messages, other agents' final
   answers, how a turn that did not finish ended, the working folder, the newest shell commands with how
   each ended, the last command still failing with its first error, files changed + `git diff --stat`;
-  12 KiB at most). The window lays it out in the review dialog, over the composer while it waits, and on
+  12 KiB at most). The window lays it out over the composer while it waits (Preview), in the review dialog of a fork or an edit, and on
   the message that carried it, with the exact text one row away (`HandoffView.tsx`). Agents that can't resume (restart, cwd change) take the same
   handoff path. Claude Code resumes after a cwd change, so a Claude chat moving between Direct and
   Isolated folders keeps its native session without the handoff block: `--resume=<id>` from the new folder
