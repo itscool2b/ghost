@@ -328,7 +328,11 @@ ul.chat-user-memory-changed {
   font-weight: var(--g-weight-medium);
 }
 
-.chat-app .chat-user-memory-brief .answer .md-block:first-child > :is(h1, h2, h3, h4, h5, h6):first-child {
+.chat-app
+  .chat-user-memory-brief
+  .answer
+  .md-block:first-child
+  > :is(h1, h2, h3, h4, h5, h6):first-child {
   margin-top: 0;
 }
 

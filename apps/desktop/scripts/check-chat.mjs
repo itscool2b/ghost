@@ -1522,10 +1522,7 @@ async function inspect(engine, launcher) {
     assert.equal(await brief.getByRole("heading", { name: "Sidebar project" }).count(), 1);
     assert.equal(await brief.getByRole("listitem").count(), 40);
     assert.doesNotMatch(await brief.textContent(), /# Sidebar project|^- Remembered/mu);
-    assert.match(
-      await brief.textContent(),
-      /Remembered fact 40: the sidebar keeps its width\.$/,
-    );
+    assert.match(await brief.textContent(), /Remembered fact 40: the sidebar keeps its width\.$/);
     assert.match(
       await page.locator(".chat-user-memory-note").first().textContent(),
       /Last edited by an agent in the chat "Tighten the header"\.$/,
@@ -1574,10 +1571,10 @@ async function inspect(engine, launcher) {
       /\| agent \||Notes \(3\)|Brief:/u,
     );
     await lines.nth(1).locator("button").click();
-    assert.deepEqual(
-      await lines.nth(1).locator(".chat-user-memory-changed li").allTextContents(),
-      ["flaky-checks (saved by an agent)", "old-plan (deleted by the user)"],
-    );
+    assert.deepEqual(await lines.nth(1).locator(".chat-user-memory-changed li").allTextContents(), [
+      "flaky-checks (saved by an agent)",
+      "old-plan (deleted by the user)",
+    ]);
     await settled(page);
     assert.deepEqual(
       (await new AxeBuilder({ page }).include(".chat-user-memory").analyze()).violations,
