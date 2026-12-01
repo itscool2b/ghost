@@ -11,7 +11,7 @@
     "apps/ios/package.json": "39e6b92528ee30d092e968cc4b87061fa65900095311d3cc56a535325366b718",
     "apps/relay/package.json": "3abbf96a3c7ed27d46c90030530dd055fc3c4fc09c5ffbadc162e5a1f3187dea",
     "apps/web-worker/Cargo.toml": "82f1d525bf98ef6b4bc867d38785fc61edfde32ff2f09e8d198ca7c4cbf204b9",
-    "apps/web-worker/package.json": "7b6f61f890d4ec469780072ae4e3dbe1d5e4d79f8c771201796fc9f608b7e6a0",
+    "apps/web-worker/package.json": "b4804537d6294d56f9f07d062fd67a52df614e23a1904fda6ff9be13b27940a5",
     "apps/web/package.json": "6c75f929d1bcac13211701a3b137145b9066594fc0ad2dcf3e1b5fd0cb3e72aa",
     "crates/ghost-agents/Cargo.toml": "096095716ea5778a513dbe81959ad79f0183dd4f1857ed057978c3e5bc11972c",
     "crates/ghost-cli/Cargo.toml": "bf5834a8f258cf3f9c6595d8ad2e8093b088593eee24d734bae58d3b8681d1e1",
