@@ -129,8 +129,8 @@ export function SharedMcpPanel({
     <div className="plugins-agent shared-mcp-panel">
       <header className="plugins-agent-head">
         <div className="plugins-agent-title">
-          <h2>MCP servers</h2>
-          <p>For every agent, or only the ones you choose</p>
+          <h2>Servers for every agent</h2>
+          <p>Add a server once, for every agent or only the ones you choose</p>
         </div>
         <button
           className="g-button g-button-primary g-button-28"
@@ -163,8 +163,8 @@ export function SharedMcpPanel({
         />
       </header>
       <p className="plugins-summary">
-        Add a server once and every agent can use it, or only the agents you choose. Signing in to a
-        server stays on this device. An agent's own servers are listed on its page.
+        Signing in to a server stays on this device. An agent's own servers are kept in the agent:
+        press MCP servers on its row above.
       </p>
       <div className="shared-mcp-toolbar">
         <label>

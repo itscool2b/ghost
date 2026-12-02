@@ -2,8 +2,8 @@
 //! inspecting this plan; only the terminal the person starts runs it.
 use super::{SessionError, SessionManager};
 use ghost_agents::maintenance::{
-    MaintenanceCommand, MaintenanceError, check_unchanged, login_command, token_command,
-    update_command,
+    MaintenanceCommand, MaintenanceError, check_unchanged, customize_command, login_command,
+    token_command, update_command,
 };
 use ghost_process::{LaunchSpec, ProcessCwd, SpawnSpec};
 use ghost_protocol::agents::AgentInstallation;
@@ -41,6 +41,41 @@ impl SessionManager {
         Ok(spec)
     }
 
+    /// The agent's own program, for Customize: what a person gets by typing its name in a
+    /// terminal in their home folder. Detected again, as sign-in is, and not checked against a
+    /// recorded identity: an agent that updated itself since detection still opens.
+    pub async fn prepare_customize(&self, agent_id: &str) -> Result<SpawnSpec, SessionError> {
+        if self.shared().is_shutting_down() {
+            return Err(SessionError::ShuttingDown);
+        }
+        let detector = &self.deps().detector;
+        if detector.agent(agent_id).is_none() {
+            return Err(SessionError::UnknownAgent(agent_id.into()));
+        }
+        let (name, installation) = detector
+            .fresh_installation(agent_id)
+            .await
+            .map_err(SessionError::AgentUnavailable)?;
+        let env = self.deps().env.get().await;
+        let command = customize_command(&installation, &env.vars)
+            .map_err(|error| SessionError::AgentUnavailable(error.to_string()))?;
+        let folder = home(&env)?;
+        Ok(SpawnSpec {
+            launch: LaunchSpec {
+                label: name,
+                program: command.program,
+                args: command.args,
+                cwd: ProcessCwd::Fixed(folder.clone()),
+                set_env: command.set_env,
+                daemons: Vec::new(),
+                startup_timeout: Duration::from_secs(30),
+            },
+            folder,
+            env,
+            max_line_bytes: ghost_process::MAX_LINE_BYTES,
+        })
+    }
+
     async fn prepare_vendor_terminal(
         &self,
         agent_id: &str,
@@ -63,14 +98,7 @@ impl SessionManager {
         let command = command(&installation)
             .map_err(|error| SessionError::AgentUnavailable(error.to_string()))?;
         let env = self.deps().env.get().await;
-        let folder = env
-            .vars
-            .get(&if cfg!(windows) { "USERPROFILE" } else { "HOME" }.into())
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .ok_or_else(|| {
-                SessionError::AgentUnavailable("The home folder is unavailable.".into())
-            })?;
+        let folder = home(&env)?;
         // This checks executable identity only, never credentials or vendor configuration.
         check_unchanged(&installation)
             .map_err(|error| SessionError::AgentUnavailable(error.to_string()))?;
@@ -89,4 +117,13 @@ impl SessionManager {
             max_line_bytes: ghost_process::MAX_LINE_BYTES,
         })
     }
+}
+
+/// The person's home folder, where an agent's own program starts.
+fn home(env: &ghost_process::ResolvedEnv) -> Result<PathBuf, SessionError> {
+    env.vars
+        .get(&if cfg!(windows) { "USERPROFILE" } else { "HOME" }.into())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| SessionError::AgentUnavailable("The home folder is unavailable.".into()))
 }

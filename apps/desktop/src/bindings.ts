@@ -398,6 +398,12 @@ export const commands = {
 	terminalReserve: () => typedError<string, AppError>(__TAURI_INVOKE("terminal_reserve")),
 	agentLoginStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_login_start", { terminalId, agentId, rows, cols })),
 	/**
+	 *  An agent's own program, from Customize: what typing its name in a terminal starts. The page
+	 *  asked for it with one press (Open, MCP servers or Plugins), so it starts at once; closing the
+	 *  terminal ends it, and nothing else does.
+	 */
+	agentCustomizeStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, rows, cols })),
+	/**
 	 *  `claude setup-token` in the terminal sheet, for Add account: the vendor's browser sign-in that
 	 *  prints the token the person pastes. Like the sign-in, only the sheet's Start runs it.
 	 */

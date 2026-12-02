@@ -1,47 +1,58 @@
-# Plugins & MCP
+# Customize
 
-Customize, below Search and New chat, opens Settings on Plugins & MCP, which Settings also lists
-beside its other pages. The page has two things: the MCP servers every agent shares, which it opens
-on (owner, 10 November 2026), and each agent.
+Customize, below Search and New chat, opens Settings on its Customize page, which Settings also
+lists beside its other pages (it was called Plugins & MCP until 2 December 2026). The page is one
+column: **Your agents**, then **Servers for every agent**, the MCP servers every agent shares.
 
 ## An agent's own settings are changed in the agent's own program
 
 Owner, 1 December 2026: "the customize thing we got going on right it assumes the architecture of
-these agents dont change. plugins break, mcps break, the UI is a mess. ... we give a nice UI in
-customize, they pick the available harness, and in the terminal it starts up an instance where
-they can run the / command. every time they do so lets give them a tip obvious one".
+these agents dont change. plugins break, mcps break, the UI is a mess". And on 2 December: "the
+customize thing isnt intuitive enough ... whenever i try to open claude code or somerhign there it
+errors like location changed ... just open a terminal and run the command for the harness".
 
-So an agent's page reads none of that agent's settings and has no forms of its own
-(`AgentCustomize.tsx`). It has the agent's name, one filled button, **Open <agent>**, and the tip:
-the commands to type, each as a key with what it does. Open starts the agent's own program in a
-terminal over the page, at once, with the same tip above the terminal, where it is in view at the
-moment it is needed. The person changes what they want with the agent's own commands and closes
-the window; a new chat uses the change, and an open one after a restart.
+So the page reads none of an agent's settings and has no forms of its own (`AgentCustomize.tsx`).
+Each installed agent is a row in one card: its mark, its name and version, and at the right the
+presses for what it has, as 28px pills:
 
-- **The tip names only what was seen.** `apps/desktop/src/lib/plugins/customize.ts` lists a slash
-  command for an agent only once it was seen in that agent: Claude Code's `/mcp` and `/plugin`,
-  Codex's `/mcp`, Pi's `/mcp`. For every other agent the tip says to type `/` to see its
-  commands, and that the ones for MCP servers and plugins are usually `/mcp` and `/plugin` or
-  `/plugins`. A wrong command in a tip is worse than none.
-- **What runs** is the agent's own interactive program with no arguments (Hermes: `chat`), in the
-  home folder, signed in as the person, with the agent's ordinary settings folder
-  (`config_vendor`, kind `native`). It has two hours where a reviewed command has ten minutes,
-  and it does not hold the Library's lock while it is open, which used to make the Instructions
-  page wait for as long as it was.
-- **An agent that is not installed** says so and offers the Agents page. **An agent Ghost cannot
-  open here** (Antigravity, oh-my-pi) says so and still shows the tip.
+- **MCP servers** opens the agent and types `/mcp` into it once it has drawn its prompt and gone
+  quiet (`AgentTerminal.tsx`).
+- **Plugins** does the same with `/plugin` or `/plugins`.
+- **Open** just opens it.
+
+The agent's own program opens under its row, in the page, not over it: a grey line saying what is
+changed there is the agent's own, Close, and the terminal. One agent is open at a time. The person
+changes what they want and closes it; a new chat uses the change, an open one after a restart.
+
+- **Only commands that were seen get a press.** `apps/desktop/src/lib/plugins/customize.ts` lists
+  a command for an agent only once it was seen in that agent: Claude Code's `/mcp` and
+  `/plugin`, Codex's and Pi's `/mcp`, Grok Build's `/plugins` (it manages MCP servers with
+  `grok mcp` outside a session). Every other agent gets Open, and `/` there lists what it has. A
+  wrong command typed for the person is worse than none.
+- **What runs** is what typing the agent's name in a terminal starts: its detected program (an
+  npm shim through Node, never its shell script) with no arguments (Hermes: `chat`), in the home
+  folder, with the person's environment (`maintenance::customize_command`,
+  `SessionManager::prepare_customize`, the `agent_customize_start` command). The agent is
+  detected again first, as for sign-in. Nothing is reviewed or hashed: those checks guard
+  installs and updates, which replace files. Until 2 December this went through the reviewed
+  recipes (`config_vendor`, kind `native`), whose hash refused any program over 256 MiB, and
+  Claude Code (419 MB) and Codex (395 MB) are both over it: that was the "location changed"
+  error. It has no time limit; closing it ends it.
+- **Agents that are not here** are one line under the card ("Not on this computer: ...") with
+  Install from Agents.
 
 What this replaced, on this page: the per-agent sections that listed plugins, marketplaces,
 skills, commands, hooks and the agent's own MCP servers from its CLI listings and its files; the
 menus that installed, updated, removed, enabled and disabled them through reviewed commands;
-copying an item to another agent, with its history; and the harness update line, which the
-Agents page has. Their components (`VendorDialog.tsx`, `LibraryItems.tsx`) and the Rust behind
-them (`ghost-agents/src/plugins.rs`, `config_vendor.rs`, `ghost-config`) are still in the tree
-and no longer reached from here; they go in a later change, once nothing else calls them. The
-sections below describe them as they were.
+copying an item to another agent, with its history; the harness update line, which the Agents
+page has; and, for 1 December only, a page for each agent with a tip to read and Open. Their
+components (`VendorDialog.tsx`, `LibraryItems.tsx`) and the Rust behind them
+(`ghost-agents/src/plugins.rs`, `config_vendor.rs`, `ghost-config`) are still in the tree and
+no longer reached from here; they go in a later change, once nothing else calls them. The sections
+below describe them as they were.
 
-Not built yet: opening the agent in a project's folder, for settings a project keeps; and
-reading the tip from the commands an agent advertises when it starts, in place of a table.
+Not built yet: opening the agent in a project's folder, for settings a project keeps; and taking
+the commands from what an agent advertises when it starts, in place of a table.
 
 ### A chat still starts when the agent's files cannot be read
 

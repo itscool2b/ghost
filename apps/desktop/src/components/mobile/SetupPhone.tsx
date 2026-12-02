@@ -44,7 +44,7 @@ export function SetupPhone({ store }: { readonly store: MobileStore | null }) {
   if (!status.enabled)
     return (
       <p className="setup-footnote" data-testid="setup-phone-off">
-        Mobile is off. Settings turns it on under Plugins &amp; MCP.
+        Mobile is off. Settings turns it on under Mobile.
       </p>
     );
   if (status.unavailable !== null)

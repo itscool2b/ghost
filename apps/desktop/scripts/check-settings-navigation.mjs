@@ -8,7 +8,7 @@ const PAGES = [
   "Voice",
   "Shortcuts",
   "Agents",
-  "Plugins & MCP",
+  "Customize",
   "Browser",
   "Instructions",
   "Project memory",
