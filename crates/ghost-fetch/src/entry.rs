@@ -380,7 +380,10 @@ mod tests {
             3
         );
         let mut zip = zip::ZipArchive::new(std::fs::File::open(&to).unwrap()).unwrap();
-        let mut names: Vec<String> = zip.file_names().map(str::to_owned).collect();
+        let mut names: Vec<String> = zip
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
         names.sort();
         assert_eq!(names, ["assets/img/a.png", "index.html", "index.wasm"]);
         let mut wasm = Vec::new();

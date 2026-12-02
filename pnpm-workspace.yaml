@@ -16,3 +16,10 @@ engineStrict: true
 # pnpm's default, recorded in pnpm-lock.yaml; stated so a changed default cannot break
 # `pnpm install --frozen-lockfile`.
 autoInstallPeers: true
+
+# Versions with a published fix where the package that asks for them names an older one exactly.
+# Both come with miniflare, which the Workers' tests run in; neither ships in the app or the site.
+# Drop a line once miniflare asks for that version or newer by itself.
+overrides:
+  undici: 7.30.1
+  ws: 8.23.0

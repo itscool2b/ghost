@@ -20,7 +20,7 @@ thiserror.workspace = true
 tokio.workspace = true
 # The version the updater and ghost-devices already lock, inflating with the zlib-rs the
 # workspace already has.
-zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 tempfile.workspace = true
