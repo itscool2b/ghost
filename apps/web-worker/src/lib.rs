@@ -134,6 +134,18 @@ fn moved(path: &str, common: &[(&str, &str)]) -> ResponsePlan {
     }
 }
 
+/// Whether `path` is one of the Ghost Plus pages: what the plan is (`/plus`) and where Stripe's
+/// Checkout comes back to (`/plus/done`). They are served only where accounts are on, so a site
+/// that sells nothing says nothing about a plan.
+pub fn plus_page(path: &str) -> bool {
+    path == "/plus" || path.starts_with("/plus/")
+}
+
+/// The answer for a page that is not there.
+pub fn missing(method: &str, common: &[(&str, &str)]) -> ResponsePlan {
+    error(404, b"Not found\n", method == "HEAD", common)
+}
+
 pub fn respond(
     method: &str,
     host: &str,
@@ -373,14 +385,18 @@ mod edge {
                 return Ok(response);
             }
         }
-        let plan = crate::respond(
-            method.as_ref(),
-            &host,
-            &path,
-            conditional.as_deref(),
-            ASSETS,
-            COMMON,
-        );
+        let plan = if crate::plus_page(&path) && !crate::web_account::on(&env) {
+            crate::missing(method.as_ref(), COMMON)
+        } else {
+            crate::respond(
+                method.as_ref(),
+                &host,
+                &path,
+                conditional.as_deref(),
+                ASSETS,
+                COMMON,
+            )
+        };
         let headers = Headers::new();
         for (name, value) in plan.headers {
             headers.set(&name, &value)?;
@@ -399,6 +415,33 @@ mod manifest;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_the_plus_pages_wait_for_accounts() {
+        for path in [
+            "/plus",
+            "/plus/",
+            "/plus/index.html",
+            "/plus/done",
+            "/plus/done/",
+        ] {
+            assert!(super::plus_page(path), "{path}");
+        }
+        for path in [
+            "/",
+            "/download",
+            "/plusone",
+            "/Plus",
+            "/api/account/v1/me",
+            "/assets/plus.js",
+        ] {
+            assert!(!super::plus_page(path), "{path}");
+        }
+        let gone = super::missing("HEAD", &[("x-test", "1")]);
+        assert_eq!(gone.status, 404);
+        assert!(gone.body.is_empty());
+        assert_eq!(super::missing("GET", &[]).body, b"Not found\n");
+    }
+
     use super::*;
     static ASSETS: &[Asset] = &[
         Asset {

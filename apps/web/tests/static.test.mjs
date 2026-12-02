@@ -43,7 +43,7 @@ test("every built file is one the website Worker accepts", async () => {
   }
 });
 test("public pages are prerendered dark, whole without JavaScript", async () => {
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/"]) {
+  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "plus/", "plus/done/"]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     // The site is always dark: pinned on the root, so the shared tokens never turn light, and
     // the browser is told the page has one scheme.
@@ -149,7 +149,7 @@ test("the changelog page lists every pull request in CHANGELOG.md, newest first"
   );
 });
 test("every page links the public repository from its header, menu and footer", async () => {
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/"]) {
+  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "plus/", "plus/done/"]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     const links = html.match(/href="https:\/\/github\.com\/itscool2b\/ghost"/g) ?? [];
     assert.ok(links.length >= 3, `${path}: ${links.length} links to the repository`);
@@ -176,7 +176,16 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
   assert.match(policy, /script-src 'self'(?: 'sha256-[A-Za-z0-9+/]+=*')*;/);
   assert.doesNotMatch(headers, /https?:\/\//);
   assert.ok(headers.split("\n").every((line) => line.length <= 2000));
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "remote/"]) {
+  for (const path of [
+    "",
+    "download/",
+    "privacy/",
+    "terms/",
+    "changelog/",
+    "remote/",
+    "plus/",
+    "plus/done/",
+  ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
       if (!/\bsrc\s*=/.test(match[1]) && match[2])
@@ -186,6 +195,24 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
         );
     }
   }
+});
+
+test("the Ghost Plus pages say what the plan is and are linked from no other page", async () => {
+  const plus = await readFile(new URL("plus/index.html", root), "utf8");
+  // The numbers the site's Worker enforces (apps/web-worker/src/account.rs).
+  assert.match(plus, /2 at once/);
+  assert.match(plus, /25 at once/);
+  assert.match(plus, /\$5/);
+  assert.match(plus, /\$48 a year/);
+  const done = await readFile(new URL("plus/done/index.html", root), "utf8");
+  assert.match(done, /<meta name="robots" content="noindex, nofollow"/);
+  // They are served only where accounts are on, so no page that is always served leads to one.
+  for (const path of ["", "download/", "privacy/", "terms/", "changelog/"]) {
+    const html = await readFile(new URL(`${path}index.html`, root), "utf8");
+    assert.doesNotMatch(html, /href="\/plus\b/, path);
+  }
+  const headers = await readFile(new URL("_headers", root), "utf8");
+  assert.match(headers, /^\/plus\/done\*\n {2}X-Robots-Tag: noindex, nofollow$/m);
 });
 
 test("the site is for a local app: no account pages, and no page offers one", async () => {
@@ -204,6 +231,13 @@ test("the site is for a local app: no account pages, and no page offers one", as
   const home = await readFile(new URL("index.html", root), "utf8");
   assert.match(home, /free/);
   assert.match(home, /There is no Ghost account/);
+  // What will cost something is said before it does (owner, 1 December 2026): remote access is
+  // free for now, and when and past how many connections that ends.
+  assert.match(home, /Is remote access free\?/);
+  assert.match(
+    home,
+    /From late January or early February 2027, more than 2 connections at once will need a paid plan\./,
+  );
   const privacy = await readFile(new URL("privacy/index.html", root), "utf8");
   assert.match(privacy, /There is no Ghost account, no sign-in, and no payment/);
   assert.match(privacy, /BASH\.AI LLC/);

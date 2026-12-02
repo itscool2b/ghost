@@ -303,6 +303,20 @@ try {
       assert.ok(await sideways(page), "the changelog scrolls sideways at 320px");
       await settled(page);
       await audit(page, "the changelog page");
+      // The Ghost Plus pages, which the Worker serves only where accounts are on: the two plans,
+      // and where Stripe's Checkout comes back to. Both hold at the narrowest width.
+      await page.goto(`${base}/plus`);
+      await page.getByRole("heading", { name: "Ghost Plus. More remote connections." }).waitFor();
+      assert.equal(await page.locator(".download-cell").count(), 2);
+      assert.equal(await page.locator(".plan-price").count(), 2);
+      assert.ok(await sideways(page), "the Ghost Plus page scrolls sideways at 320px");
+      await settled(page);
+      await audit(page, "the Ghost Plus page");
+      await page.goto(`${base}/plus/done`);
+      await page.getByRole("heading", { name: "Thank you. Now go back to Ghost." }).waitFor();
+      assert.ok(await sideways(page), "the page after Checkout scrolls sideways at 320px");
+      await settled(page);
+      await audit(page, "the page after Checkout");
       await page.goto(`${base}/download`);
       // The download page follows the committed catalog: its installers once one is published,
       // and three disabled buttons until then.

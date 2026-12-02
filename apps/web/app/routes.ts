@@ -7,4 +7,6 @@ export default [
   route("changelog", "pages/changelog.tsx"),
   route("remote", "pages/remote.tsx"),
   route("admin", "pages/admin.tsx"),
+  route("plus", "pages/plus.tsx"),
+  route("plus/done", "pages/plus-done.tsx"),
 ] satisfies RouteConfig;

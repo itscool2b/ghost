@@ -1,13 +1,23 @@
 # Accounts and Ghost Plus
 
-Ghost needs no account. Remote access does (owner, 1 December 2026): everyone gets 3 connections
+Ghost needs no account. Remote access will (owner, 1 December 2026): everyone gets 2 connections
 through the relay, and more than that is a subscription, Ghost Plus, at 25 connections for $5 a
 month or $48 a year. An account exists for that one thing: the relay counts connections per
 account, and somebody has to say what an account's limit is.
 
+**It is not turned on, on purpose** (owner, later on 1 December 2026: "put a pin in the paywall
+... offer free tunnels but say by later jan early feb it wont be available will need to pay for
+more than 2 connections"). Until late January or early February 2027 remote access is free for
+everyone, with no account: production keeps `ACCOUNTS` off on the site, no `PLAN_KEYS` on the
+relay and no `ENFORCE_FROM`, so nothing below runs there. What people are told meanwhile is one
+sentence, in the app's Settings > Remote access and in the site's questions: from late January
+or early February 2027, more than 2 connections at once will need a paid plan. Everything on
+this page is built and tested on the preview, and waits. The free number was 3 for a few hours
+that day and is 2.
+
 This page is the site's half: accounts and the subscription, in the site's Worker
 (`apps/web-worker`). The relay's half (how connections are counted and paused) is "Plans" in
-[remote-sessions.md](remote-sessions.md). The app's half (signing in, Settings > Account) is not
+[remote-sessions.md](remote-sessions.md). The app's half (signing in, in Settings > Remote access) is not
 built yet.
 
 ## The pieces
@@ -80,6 +90,12 @@ All under `/api/account/v1/`, JSON in and out, answered only at `onghost.dev` an
 
 `computer` is the relay's `roomTag` of the computer's relay id: the first 22 base64url characters
 of SHA-256 of `ghost plan v1 room ` and the id (`apps/relay/src/plan.ts`).
+
+Two pages go with it, built into the site and served only where `ACCOUNTS` is `on` (404
+anywhere else, so a site that sells nothing says nothing about a plan): `/plus` says what the two
+plans hold and that Ghost Plus is bought from the app, and is where Checkout comes back to when
+it is left without paying; `/plus/done` is where it comes back to after a payment. Neither knows
+who is looking, since the site has no sign-in, and no page that is always served links to them.
 
 What is kept of a subscription mends itself: when an entitlement is asked for and no webhook has
 refreshed the account for six hours, the site reads Stripe again first. Stripe not answering
@@ -188,5 +204,14 @@ nothing else.
   parameters the Worker sends. The event and subscription shapes in the tests are cut from what
   the sandbox returned.
 
-Not checked yet: the deployed preview against the real sandbox end to end (it needs the keys
-above on the preview Worker), and anything in the app.
+- The deployed preview against the real sandbox, end to end (1 December 2026). With an account
+  and a session put straight into the preview's database, since mail was not set up: `checkout`
+  gave a real Checkout page, which was paid with Stripe's test card in a browser; Stripe's own
+  webhooks made the account Plus with 25 within seconds; the entitlement checked out against the
+  public key the relay holds, for the computer it was asked for; a second `checkout` was refused;
+  `portal` gave Stripe's portal; cancelling at the period's end kept Plus and showed when it
+  ends; and a full refund made the site cancel the subscription at Stripe, after which the
+  account was free again under a higher version. The test account was deleted afterwards.
+
+Not checked yet: signing in with a mailed code on a deployed Worker (the mail key is not set
+up), the relay counting a real computer's connections, and anything in the app.
