@@ -10,9 +10,12 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
-## 2026-12-01
+## 2026-12-02
 
 - Security updates for parts Ghost is built on. The code that unpacks downloaded archives, the part that installs updates and the helpers Ghost installs for Claude Code and Codex chats now use versions with published fixes. Nothing looks or works differently. ([#268](https://github.com/itscool2b/ghost/pull/268))
+
+## 2026-12-01
+
 - Remote access is free for now, and Settings says when that ends. From late January or early February 2027, more than 2 connections at once will need a paid plan; two stay free, and so does the rest of Ghost. Settings > Remote access now says so. The sign-in and plan section that will go with it is built and stays hidden until then, so nothing else changes today. ([#267](https://github.com/itscool2b/ghost/pull/267))
 - Ghost installs the current Pi. Install now gets Pi 1.7.0, where it got 1.0.2, after a check that Ghost's chats work the same on it: the same commands, a whole text turn and a turn that writes a file. The catalog still accepts Pi 1.0.2 and later, so a Pi you already have keeps working. ([#263](https://github.com/itscool2b/ghost/pull/263))
 - If Ghost's window ever fails to draw, it now offers a way out. The screen says your chats are safe, and has Reload window and Copy error, where it used to tell you to fix a problem you could not see. The Shortcuts page also lists four shortcuts it had left out: showing the browser, the device and the game, and accepting a plan. And choosing the project for a new automation uses the same menu as the rest of Ghost. ([#262](https://github.com/itscool2b/ghost/pull/262))
