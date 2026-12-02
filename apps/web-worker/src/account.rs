@@ -1,6 +1,9 @@
 //! Ghost accounts: who a remote connection belongs to, and how many one may hold (owner,
 //! 1 December 2026: "in order to do ANY relay, u have to make an account ... everyone gets 3 free
-//! relays. after that they gotta pay a monthly sub for more").
+//! relays. after that they gotta pay a monthly sub for more"; later the same day the free number
+//! became 2 and the whole thing was put off: "offer free tunnels but say by later jan early feb
+//! it wont be available will need to pay for more than 2 connections"). Until then accounts stay
+//! off in production and nothing here answers there.
 //!
 //! Ghost itself needs no account. An account exists for one thing: the relay counts connections
 //! per account (apps/relay/src/plan.ts), and this Worker is the only one who may say what an
@@ -32,7 +35,7 @@ use sha2::{Digest, Sha256};
 use crate::admin::{encode, hex, same};
 
 /// Connections an account may hold with no subscription.
-pub const FREE_LIMIT: u32 = 3;
+pub const FREE_LIMIT: u32 = 2;
 /// Connections with Ghost Plus.
 pub const PLUS_LIMIT: u32 = 25;
 /// Computers one account may be signed in on.

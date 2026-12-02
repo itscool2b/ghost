@@ -245,6 +245,28 @@
   white-space: pre-line;
 }
 
+/* --------------------------------------------------------------------------------- plus */
+
+/* A plan's price: the figure in ink at the size of a stat, what it buys in grey on its line. */
+.plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--s-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.plan-price strong {
+  color: var(--s-ink);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------------------------------------------------------------------------- changelog */
 
 /* The days, newest first: each a card with its date at left and its changes at right. */

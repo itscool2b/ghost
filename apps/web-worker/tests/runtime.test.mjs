@@ -239,6 +239,13 @@ test("a former address keeps the remote page and sends every other page to the s
       ...init,
       headers: { "Accept-Encoding": "identity", ...init.headers },
     });
+  // The Ghost Plus pages are built into the site and served only where accounts are on, which
+  // they are not here (tests/account.test.mjs has them on).
+  for (const path of ["/plus", "/plus/done"]) {
+    const response = await request(path);
+    assert.equal(response.status, 404, path);
+    security(response);
+  }
   for (const path of ["/", "/download", "/changelog/", "/privacy/index.html", "/missing"]) {
     const response = await former(`${path}?source=synthetic`);
     assert.equal(response.status, 308, path);
