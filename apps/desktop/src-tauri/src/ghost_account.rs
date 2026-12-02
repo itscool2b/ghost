@@ -59,6 +59,9 @@ pub struct AccountStatus {
     /// How many connections the account may hold at once.
     pub limit: u32,
     pub free_limit: u32,
+    /// When a free account's limit drops to `free_limit`, in seconds; none until the owner gives
+    /// the date. Before it a free account holds as many as Ghost Plus.
+    pub paywall_from: Option<i64>,
     pub plus_limit: u32,
     pub billing: AccountBilling,
     pub computers: Vec<AccountComputer>,
@@ -82,6 +85,8 @@ pub struct AccountBilling {
     pub grace_ends: Option<i64>,
     /// There is something for Stripe's portal to show.
     pub can_manage: bool,
+    /// Payments are set up on the site. Without them there is nothing to buy or manage.
+    pub available: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
@@ -139,6 +144,7 @@ fn summary(said: &Value, this: &str) -> AccountStatus {
         },
         limit: number(&said["limit"]),
         free_limit: number(&said["freeLimit"]),
+        paywall_from: said["paywallFrom"].as_i64(),
         plus_limit: number(&said["plusLimit"]),
         billing: AccountBilling {
             status: text(&billing["status"]),
@@ -150,6 +156,7 @@ fn summary(said: &Value, this: &str) -> AccountStatus {
             cancel_at: billing["cancelAt"].as_i64(),
             grace_ends: billing["graceEnds"].as_i64(),
             can_manage: billing["canManage"] == json!(true),
+            available: billing["available"] == json!(true),
         },
         computers: said["computers"]
             .as_array()
@@ -755,6 +762,15 @@ mod tests {
         assert_eq!(read.billing.interval.as_deref(), Some("month"));
         assert_eq!(read.billing.period_end, Some(1_798_842_324));
         assert!(read.billing.can_manage && read.billing.cancel_at.is_none());
+        // Nothing said about payments or a paywall is: no payments, no date.
+        assert!(!read.billing.available);
+        assert_eq!(read.paywall_from, None);
+        let dated = summary(
+            &json!({ "paywallFrom": 1_801_000_000, "billing": { "available": true } }),
+            "x",
+        );
+        assert_eq!(dated.paywall_from, Some(1_801_000_000));
+        assert!(dated.billing.available);
         assert_eq!(read.computers.len(), 2);
         assert!(!read.computers[0].this && read.computers[1].this);
 

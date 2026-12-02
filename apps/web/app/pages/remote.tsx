@@ -558,8 +558,11 @@ function ListScreen({
         ) : null}
         {state.phase.name === "away" ? (
           <p className="remote-banner">
-            Your computer is not answering. Open Ghost there, and check it is awake and online. This
-            page connects by itself when it is back.
+            {state.held === "signed_out"
+              ? "Ghost on your computer is not signed in to its Ghost account. Sign in there, under Settings, Remote access. This page connects by itself once it is."
+              : state.held === "paused"
+                ? "This device is paused: the computer's Ghost account is over its plan's limit. Remove a connection there, under Settings, Remote access, and this page connects by itself."
+                : "Your computer is not answering. Open Ghost there, and check it is awake, online and signed in to its Ghost account. This page connects by itself when it is back."}
           </p>
         ) : null}
         {overview && groups.length === 0 ? (

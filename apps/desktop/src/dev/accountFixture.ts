@@ -9,6 +9,7 @@ const NONE: AccountStatus = {
   limit: 0,
   free_limit: 0,
   plus_limit: 0,
+  paywall_from: null,
   billing: {
     status: "none",
     interval: null,
@@ -16,11 +17,21 @@ const NONE: AccountStatus = {
     cancel_at: null,
     grace_ends: null,
     can_manage: false,
+    available: true,
   },
   computers: [],
   max_computers: 0,
   problem: null,
 };
+
+/**
+ * `?paywall=later`: no paywall date yet, so a free account holds the Plus number and the page
+ * says remote access is free for now. Otherwise the paywall has passed. `?billing=off`: the site
+ * has no payments set up.
+ */
+const query = new URLSearchParams(location.search);
+const LATER = query.get("paywall") === "later";
+const BILLING = query.get("billing") !== "off";
 
 function signedIn(plan: "free" | "plus"): AccountStatus {
   const now = Math.floor(Date.now() / 1000);
@@ -29,9 +40,10 @@ function signedIn(plan: "free" | "plus"): AccountStatus {
     signed_in: true,
     email: "person@example.com",
     plan,
-    limit: plan === "plus" ? 25 : 2,
+    limit: plan === "plus" || LATER ? 25 : 2,
     free_limit: 2,
     plus_limit: 25,
+    paywall_from: LATER ? null : Date.UTC(2026, 0, 1) / 1000,
     billing:
       plan === "plus"
         ? {
@@ -42,8 +54,9 @@ function signedIn(plan: "free" | "plus"): AccountStatus {
             cancel_at: null,
             grace_ends: null,
             can_manage: true,
+            available: BILLING,
           }
-        : NONE.billing,
+        : { ...NONE.billing, available: BILLING },
     computers: [
       { id: "aaaaaaaaaaaaaaaaaaaaaa", name: "Studio PC", last_seen: now, this: true },
       {
@@ -71,7 +84,7 @@ export function accountFixture(): AccountApi {
   const listeners = new Set<(status: AccountStatus) => void>();
   let status: AccountStatus =
     start === "out"
-      ? { ...NONE, available: true }
+      ? { ...NONE, available: true, paywall_from: LATER ? null : Date.UTC(2026, 0, 1) / 1000 }
       : start === "free"
         ? signedIn("free")
         : start === "plus"

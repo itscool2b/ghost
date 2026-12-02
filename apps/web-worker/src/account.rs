@@ -233,10 +233,22 @@ pub struct Billing {
     pub past_due_since: Option<i64>,
 }
 
+/// How many connections a free account holds now. Until the paywall (`paywall_from`, seconds;
+/// none until the owner gives the date) it is Ghost Plus's number: remote access needs an account
+/// but is free (owner, 2 December 2026: "offer free tunnels but say by later jan early feb it wont
+/// be available will need to pay for more than 2 connections"). From then it is [`FREE_LIMIT`].
+pub fn free_limit(now: i64, paywall_from: Option<i64>) -> u32 {
+    match paywall_from {
+        Some(from) if now >= from => FREE_LIMIT,
+        _ => PLUS_LIMIT,
+    }
+}
+
 /// The plan and the limit a subscription state gives now. Paid for and current: Ghost Plus. A
 /// failed payment keeps it for a week while the card is retried. Anything else, and anything
-/// this does not know, is the free limit: an unknown word from Stripe never gives more.
-pub fn plan(billing: &Billing, now: i64) -> (&'static str, u32) {
+/// this does not know, is the free plan at [`free_limit`]: an unknown word from Stripe never
+/// gives more.
+pub fn plan(billing: &Billing, now: i64, paywall_from: Option<i64>) -> (&'static str, u32) {
     let plus = ("plus", PLUS_LIMIT);
     match billing.status.as_str() {
         "active" | "trialing" => plus,
@@ -247,8 +259,14 @@ pub fn plan(billing: &Billing, now: i64) -> (&'static str, u32) {
         {
             plus
         }
-        _ => ("free", FREE_LIMIT),
+        _ => ("free", free_limit(now, paywall_from)),
     }
+}
+
+/// What the account row keeps of the plan last signed, so the version rises when the next one
+/// differs: the plan and its limit, since the free plan's limit changes at the paywall.
+pub fn plan_key(plan: &str, limit: u32) -> String {
+    format!("{plan}:{limit}")
 }
 
 // -------------------------------------------------------------------------------- entitlements
@@ -453,6 +471,7 @@ mod tests {
             ..Billing::default()
         };
         let now = 1_800_000_000;
+        let plan = |billing: &Billing, now: i64| plan(billing, now, Some(now - 1));
         assert_eq!(plan(&state("active", None), now), ("plus", PLUS_LIMIT));
         assert_eq!(plan(&state("trialing", None), now), ("plus", PLUS_LIMIT));
         // A failed payment keeps the limit for a week from when it first failed.
@@ -487,6 +506,25 @@ mod tests {
                 "{free}"
             );
         }
+    }
+
+    #[test]
+    fn a_free_account_holds_the_plus_number_until_the_paywall() {
+        let now = 1_800_000_000;
+        let none = Billing {
+            status: "none".into(),
+            period_end: None,
+            cancel_at: None,
+            past_due_since: None,
+        };
+        // No date yet, or a date still to come: free tunnels, as many as Ghost Plus.
+        assert_eq!(plan(&none, now, None), ("free", PLUS_LIMIT));
+        assert_eq!(plan(&none, now, Some(now + 1)), ("free", PLUS_LIMIT));
+        // From the date on, the free number.
+        assert_eq!(plan(&none, now, Some(now)), ("free", FREE_LIMIT));
+        assert_eq!(plan(&none, now, Some(now - 86_400)), ("free", FREE_LIMIT));
+        // The kept key changes with the limit, so the version rises at the paywall.
+        assert_ne!(plan_key("free", PLUS_LIMIT), plan_key("free", FREE_LIMIT));
     }
 
     #[test]

@@ -5,7 +5,7 @@ import {
   type AccountApi,
   accountDay,
   billingLine,
-  FREE_CONNECTIONS,
+  freeForNow,
   PLUS_PRICE,
   planName,
 } from "../../lib/account";
@@ -15,10 +15,17 @@ import { Row } from "./SettingsRow";
 const message = (error: unknown): string =>
   error instanceof Error && error.message ? error.message : "Something went wrong.";
 
-/** How many connections are in use, once the relay said; else only what the plan holds. */
+/**
+ * How many connections are in use, once the relay said; else only what the plan holds. While
+ * remote access is free for everyone the limit is not the point, so only what is in use is said.
+ */
 function connections(status: AccountStatus, plan: RemotePlan | null): string {
-  if (plan?.settled) return `${plan.used} of ${plan.limit} connections in use`;
-  return `${status.limit} connections at once`;
+  const open = freeForNow(status) && status.plan !== "plus";
+  if (plan?.settled)
+    return open
+      ? `${plan.used} ${plan.used === 1 ? "connection" : "connections"} in use`
+      : `${plan.used} of ${plan.limit} connections in use`;
+  return open ? "Free for now" : `${status.limit} connections at once`;
 }
 
 /**
@@ -50,7 +57,7 @@ export function RemoteAccount({
       {status.signed_in ? (
         <SignedIn api={api} status={status} plan={plan} onChange={onChange} />
       ) : (
-        <SignIn api={api} required={plan?.required === true} onChange={onChange} />
+        <SignIn api={api} onChange={onChange} />
       )}
       {children}
     </section>
@@ -60,11 +67,9 @@ export function RemoteAccount({
 /** Signing in: the address, then the six digits mailed to it. Signing up is the same step. */
 function SignIn({
   api,
-  required,
   onChange,
 }: {
   readonly api: AccountApi;
-  readonly required: boolean;
   readonly onChange: (status: AccountStatus) => void;
 }) {
   const [email, setEmail] = useState("");
@@ -92,9 +97,8 @@ function SignIn({
   return (
     <>
       <p className="settings-lead">
-        {required
-          ? `Remote access needs a Ghost account now. It is free, with ${FREE_CONNECTIONS} connections at once. Ghost itself needs none.`
-          : `Remote access through Ghost's relay comes with a free account: ${FREE_CONNECTIONS} connections at once. Ghost itself needs none.`}
+        Remote access needs a free Ghost account: your email address and a code, no password. Ghost
+        itself needs none.
       </p>
       <form
         className="remote-account-form"
@@ -232,7 +236,7 @@ function SignedIn({
           }
         >
           <div className="remote-row-actions">
-            {status.plan === "plus" || status.billing.can_manage ? (
+            {status.billing.available && (status.plan === "plus" || status.billing.can_manage) ? (
               <button
                 className="g-button g-button-ghost g-button-28"
                 type="button"
@@ -249,7 +253,7 @@ function SignedIn({
                 Manage subscription
               </button>
             ) : null}
-            {status.plan !== "plus" ? (
+            {status.billing.available && status.plan !== "plus" ? (
               <button
                 className="g-button g-button-outline g-button-28"
                 type="button"

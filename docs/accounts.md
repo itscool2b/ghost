@@ -1,24 +1,28 @@
 # Accounts and Ghost Plus
 
-Ghost needs no account. Remote access will (owner, 1 December 2026): everyone gets 2 connections
-through the relay, and more than that is a subscription, Ghost Plus, at 25 connections for $5 a
-month or $48 a year. An account exists for that one thing: the relay counts connections per
+Ghost needs no account. Remote access does (owner, 2 December 2026: "if people wanna use relay
+AT ALL they need to make an account"): a computer reaches the relay only while it is signed in
+to a free Ghost account. An account exists for that one thing: the relay counts connections per
 account, and somebody has to say what an account's limit is.
 
-**It is not turned on, on purpose** (owner, later on 1 December 2026: "put a pin in the paywall
-... offer free tunnels but say by later jan early feb it wont be available will need to pay for
-more than 2 connections"). Until late January or early February 2027 remote access is free for
-everyone, with no account: production keeps `ACCOUNTS` off on the site, no `PLAN_KEYS` on the
-relay and no `ENFORCE_FROM`, so nothing below runs there. What people are told meanwhile is one
-sentence, in the app's Settings > Remote access and in the site's questions: from late January
-or early February 2027, more than 2 connections at once will need a paid plan. Everything on
-this page is built and tested on the preview, and waits. The free number was 3 for a few hours
-that day and is 2.
+**Nobody pays yet** (owner, 1 December 2026: "offer free tunnels but say by later jan early feb
+it wont be available will need to pay for more than 2 connections"). Until the paywall date a
+free account holds as many connections as Ghost Plus (25). From the date, set as `PAYWALL_FROM`
+on the site once the owner gives it, a free account holds 2, and more is Ghost Plus at $5 a month
+or $48 a year. Meanwhile one sentence says so, in the app's Settings > Remote access and in the
+site's questions: from late January or early February 2027, more than 2 connections at once
+will need a paid plan. Payments need the live Stripe account, which is not set up: until it is,
+the site says `billing.available: false` and the app offers nothing to buy.
+
+**In production** (since 2 December 2026): the site has `ACCOUNTS` on with its own pepper,
+signing key (key id `p1`) and mail key, and no Stripe secrets; the relay has the site's public
+key in `PLAN_KEYS` and `ENFORCE_FROM` set to 3 December 2026, 05:00 UTC, after Ghost 0.20.0 was
+out. From then a computer that is not signed in is refused (426), and Ghost 0.18 and older,
+which cannot sign in, lose remote access until they update.
 
 This page is the site's half: accounts and the subscription, in the site's Worker
 (`apps/web-worker`). The relay's half (how connections are counted and paused) is "Plans" in
-[remote-sessions.md](remote-sessions.md). The app's half (signing in, in Settings > Remote access) is not
-built yet.
+[remote-sessions.md](remote-sessions.md). The app's half is under "The app's half" below.
 
 ## The pieces
 
@@ -188,7 +192,13 @@ or production>` from `apps/web-worker`.
    does not until the owner says so.
 
 A Worker with `ACCOUNTS` on and a secret missing answers 503 with what is not set up, and does
-nothing else.
+nothing else. The Stripe secrets are the exception: without them accounts work, `billing.available`
+is false, and Checkout answers 503 "Ghost Plus is not on sale on this site yet."
+
+`PAYWALL_FROM` (a variable, a date such as `2027-02-01`) is when a free account's limit drops
+from the Plus number to 2. Unset, nobody's limit drops. The account row keeps the plan and limit
+last signed (`free:25`), so the version rises at the paywall and an entitlement from before it
+loses.
 
 ## Checking it
 

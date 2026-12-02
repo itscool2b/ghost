@@ -150,8 +150,23 @@ function options(bindings) {
   };
 }
 
+/** The schema as D1's exec takes it: one statement a line. */
+const statements = (sql) =>
+  sql
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("--"))
+    .join(" ")
+    .split(";")
+    .map((statement) => statement.split(/\s+/).join(" ").trim())
+    .filter(Boolean)
+    .map((statement) => `${statement};`)
+    .join("\n");
+
 const BINDINGS = {
   ACCOUNTS: "on",
+  // The paywall is in the past here, so the free number is the one that will hold after it; the
+  // free period before it has a test of its own.
+  PAYWALL_FROM: "2026-01-01",
   ACCOUNT_PEPPER: PEPPER,
   PLAN_SIGNING_KEY: SIGNING_KEY,
   PLAN_ENV: "test",
@@ -164,17 +179,6 @@ let runtime;
 let site;
 before(async () => {
   runtime = new Miniflare(options(BINDINGS));
-  // D1's exec takes one statement a line.
-  const statements = (sql) =>
-    sql
-      .split("\n")
-      .filter((line) => !line.trimStart().startsWith("--"))
-      .join(" ")
-      .split(";")
-      .map((statement) => statement.split(/\s+/).join(" ").trim())
-      .filter(Boolean)
-      .map((statement) => `${statement};`)
-      .join("\n");
   site = await runtime.getD1Database("SITE");
   await site.exec(statements(await readFile(new URL("site.sql", root), "utf8")));
 });
@@ -344,6 +348,9 @@ test("the code signs in once; wrong ones run out; three an hour", async () => {
   assert.equal(signed.account.email, email);
   assert.match(signed.account.id, /^[A-Za-z0-9_-]{22}$/);
   assert.deepEqual([signed.plan, signed.limit, signed.billing.status], ["free", 2, "none"]);
+  // The site says when the free number became what it is, and that payments are set up.
+  assert.equal(signed.paywallFrom, Date.parse("2026-01-01") / 1000);
+  assert.equal(signed.billing.available, true);
   // Used up: the same code opens nothing again.
   assert.equal((await call("verify", { body: { email, code } })).status, 401);
   // The session is kept as a hash.
@@ -442,7 +449,8 @@ test("an entitlement is what the relay checks, for up to five computers", async 
       rid: COMPUTER,
       plan: "free",
       limit: 2,
-      ver: 1,
+      // The first entitlement records the plan and limit it says, which raises the version once.
+      ver: 2,
       iat: 0,
       exp: 0,
     },
@@ -694,4 +702,41 @@ test("deleting an account takes a fresh code, ends the subscription and removes 
   const again = await signIn(email);
   assert.notEqual(again.account.id, account.id);
   assert.deepEqual([again.plan, again.billing.canManage], ["free", false]);
+});
+
+test("before the paywall a free account holds the Plus number, and payments can be off", async () => {
+  // No date given, and no Stripe key: accounts work, the free account is generous, and the
+  // site says there is nothing to buy.
+  const { PAYWALL_FROM: _paywall, STRIPE_KEY: _stripe, ...rest } = BINDINGS;
+  for (const [label, bindings] of [
+    ["no date", rest],
+    ["a date to come", { ...rest, PAYWALL_FROM: "2099-01-01" }],
+  ]) {
+    const free = new Miniflare(options(bindings));
+    try {
+      const db = await free.getD1Database("SITE");
+      await db.exec(statements(await readFile(new URL("site.sql", root), "utf8")));
+      const email = `free-${label.replace(/ /g, "-")}@example.com`;
+      assert.equal((await call("start", { body: { email }, on: free })).status, 200, label);
+      const signed = await (
+        await call("verify", { body: { email, code: codeFor(email) }, on: free })
+      ).json();
+      assert.deepEqual([signed.plan, signed.limit, signed.freeLimit], ["free", 25, 2], label);
+      assert.equal(signed.billing.available, false, label);
+      const entitled = await (
+        await call("entitlement", { token: signed.token, body: { computer: COMPUTER }, on: free })
+      ).json();
+      assert.deepEqual([entitled.plan, entitled.limit], ["free", 25], label);
+      assert.equal(claims(entitled.entitlement).limit, 25, label);
+      // Nothing to buy: Checkout says so instead of opening.
+      const checkout = await call("checkout", {
+        token: signed.token,
+        body: { interval: "month" },
+        on: free,
+      });
+      assert.equal(checkout.status, 503, label);
+    } finally {
+      await free.dispose();
+    }
+  }
 });

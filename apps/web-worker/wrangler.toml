@@ -7,8 +7,10 @@
 # Worker with `wrangler secret put`, never here. No Assets, R2, email or other API bindings.
 #
 # Ghost accounts and Ghost Plus (src/web_account.rs, docs/accounts.md) answer only where the
-# variable ACCOUNTS is "on": the preview has it, production does not until the owner says so, and
-# turning it on is a change to this file. They use SITE, a second rate limit, ACCOUNT_LIMIT (sixty
+# variable ACCOUNTS is "on": the preview and production both have it since 2 December 2026, when
+# the owner made an account the condition for remote access ("if people wanna use relay AT ALL they
+# need to make an account"). PAYWALL_FROM, a date, is when a free account's limit drops from the
+# Plus number to 2; unset, nobody's limit drops (docs/accounts.md). They use SITE, a second rate limit, ACCOUNT_LIMIT (sixty
 # account requests a minute from each address), the variables PLAN_ENV and MAIL_FROM, and five
 # secrets: ACCOUNT_PEPPER, PLAN_SIGNING_KEY, MAIL_KEY, STRIPE_KEY and STRIPE_WEBHOOK_SECRET.
 name = "ghost-web-local"
@@ -59,7 +61,7 @@ routes = [
 ]
 
 [env.production.vars]
-ACCOUNTS = "off"
+ACCOUNTS = "on"
 PLAN_ENV = "production"
 MAIL_FROM = "Ghost <account@onghost.dev>"
 

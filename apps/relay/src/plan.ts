@@ -278,9 +278,9 @@ export class Account extends DurableObject<PlanEnv> {
 
 /** What a paused bot link is told in place of an answer. Nothing was done on the computer. */
 export function pausedText(limit: number): string {
-  return `Nothing was done: this link is paused. The computer's Ghost plan allows ${limit} ${limit === 1 ? "connection" : "connections"} at once, and this one is over that. Tell your person: in Ghost, under Settings, Account, they can remove a connection they no longer use or get more.`;
+  return `Nothing was done: this link is paused. The computer's Ghost plan allows ${limit} ${limit === 1 ? "connection" : "connections"} at once, and this one is over that. Tell your person: in Ghost, under Settings, Remote access, they can remove a connection they no longer use or get more.`;
 }
 
 /** What a link is told while its computer's account is not signed in. */
 export const SIGNED_OUT_TEXT =
-  "Nothing was done: this computer's Ghost account is signed out, so its links are paused. Tell your person to sign in again in Ghost, under Settings, Account.";
+  "Nothing was done: this computer's Ghost account is signed out, so its links are paused. Tell your person to sign in to Ghost, under Settings, Remote access.";

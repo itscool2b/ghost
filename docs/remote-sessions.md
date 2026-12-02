@@ -739,8 +739,10 @@ slots; per account, which computer tags hold which slot names. No email address,
 detail and no device key ever reaches the relay.
 
 **Turning it on.** `wrangler secret put PLAN_KEYS --env <env>` with the website's public keys
-(`<key id>:<base64url key>`, separated by spaces), then, at least thirty days after the new Terms
-are posted, `ENFORCE_FROM` as a date. `/api/remote/v1/health` says `plans` and `enforcing`.
+(`<key id>:<base64url key>`, separated by spaces), then `ENFORCE_FROM` as a date in
+`wrangler.toml`. Production has both since 2 December 2026 (`ENFORCE_FROM` 3 December, 05:00 UTC),
+the preview since the same day; the relay is deployed by hand
+(`wrangler deploy --env production` from `apps/relay`). `/api/remote/v1/health` says `plans` and `enforcing`.
 Tests: `apps/relay/tests/plan.test.mjs`, in the Workers runtime with a signing key made for the
 run.
 

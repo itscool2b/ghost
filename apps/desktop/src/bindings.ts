@@ -934,6 +934,8 @@ export type AccountBilling = {
 	grace_ends: number | null,
 	/**  There is something for Stripe's portal to show. */
 	can_manage: boolean,
+	/**  Payments are set up on the site. Without them there is nothing to buy or manage. */
+	available: boolean,
 };
 
 export type AccountComputer = {
@@ -960,6 +962,11 @@ export type AccountStatus = {
 	/**  How many connections the account may hold at once. */
 	limit: number,
 	free_limit: number,
+	/**
+	 *  When a free account's limit drops to `free_limit`, in seconds; none until the owner gives
+	 *  the date. Before it a free account holds as many as Ghost Plus.
+	 */
+	paywall_from: number | null,
 	plus_limit: number,
 	billing: AccountBilling,
 	computers: AccountComputer[],

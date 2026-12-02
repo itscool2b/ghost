@@ -350,3 +350,8 @@ textarea.remote-secret {
   outline-offset: 2px;
   border-radius: var(--g-radius-4);
 }
+
+/* Signed out, the account leads the page and the switches follow it, a section's space apart. */
+.remote-after-account {
+  margin-top: var(--g-space-32);
+}

@@ -254,6 +254,14 @@ impl Accounts<'_> {
         refusal(status, message, self.common)
     }
 
+    /// The `PAYWALL_FROM` variable, a date (`2027-02-01` or a full time), in seconds. Unset or
+    /// unreadable is no paywall: nothing unknown takes connections away.
+    fn paywall_from(&self) -> Option<i64> {
+        let text = self.env.var("PAYWALL_FROM").ok()?.to_string();
+        let millis = js_sys::Date::parse(text.trim());
+        millis.is_finite().then(|| (millis / 1000.0) as i64)
+    }
+
     fn secret(&self, name: &str) -> Option<String> {
         self.env
             .secret(name)
@@ -490,7 +498,8 @@ impl Accounts<'_> {
     /// What the account page shows: the address, the plan and what it allows, and the computers.
     async fn summary(&self, row: &AccountRow) -> Result<Value> {
         let state = row.billing();
-        let (plan, limit) = account::plan(&state, self.now);
+        let paywall = self.paywall_from();
+        let (plan, limit) = account::plan(&state, self.now, paywall);
         let computers = self
             .db
             .prepare(
@@ -506,6 +515,8 @@ impl Accounts<'_> {
             "plan": plan,
             "limit": limit,
             "freeLimit": account::FREE_LIMIT,
+            // When the free number drops to `freeLimit`; none until the owner gives the date.
+            "paywallFrom": paywall,
             "plusLimit": account::PLUS_LIMIT,
             "billing": {
                 "status": state.status,
@@ -518,6 +529,8 @@ impl Accounts<'_> {
                     .filter(|_| state.status == "past_due")
                     .map(|since| since + account::PAST_DUE_GRACE_SECONDS),
                 "canManage": row.stripe_customer.is_some(),
+                // Payments are set up on this site: without a Stripe key there is nothing to buy.
+                "available": self.secret("STRIPE_KEY").is_some(),
             },
             "computers": computers,
             "maxComputers": account::MAX_COMPUTERS,
@@ -592,11 +605,13 @@ impl Accounts<'_> {
         // webhook that lands between the read and the write makes the write find nothing, and
         // the plan is worked out again from what is kept now: a plan from a state that is gone
         // can never be signed under a newer version than the state that replaced it.
+        let paywall = self.paywall_from();
         let mut settled = None;
         for _ in 0..3 {
             let state = row.billing();
-            let (plan, limit) = account::plan(&state, self.now);
-            if row.plan == plan {
+            let (plan, limit) = account::plan(&state, self.now, paywall);
+            let key = account::plan_key(plan, limit);
+            if row.plan == key {
                 settled = Some((plan, limit, row.ver as i64));
                 break;
             }
@@ -609,7 +624,7 @@ impl Accounts<'_> {
                 )
                 .bind(&[
                     text(&row.id),
-                    text(plan),
+                    text(&key),
                     text(&row.plan),
                     int(row.ver as i64),
                     text(&state.status),
