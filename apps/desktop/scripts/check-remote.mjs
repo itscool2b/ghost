@@ -480,8 +480,15 @@ export async function checkRemote(browser, url, out, engine) {
     await bot.getByRole("textbox", { name: "Bot address" }).waitFor();
     assert.deepEqual(await calls(), ["enabled:true", "create-bot:Grok Bot"]);
     assert.equal(await toggle.isChecked(), true);
-    // Where the site has no accounts, as above, the page says nothing of one.
+    // Where the site has no accounts, as above, the page says nothing of one. It says remote
+    // access is free for now, and when and past how many connections that ends.
     assert.equal(await page.getByRole("heading", { name: "Ghost account" }).count(), 0);
+    assert.equal(
+      await page.getByTestId("remote-free-for-now").textContent(),
+      "Remote access is free for now. From late January or early February 2027, more than 2 connections at once will need a paid plan.",
+    );
+    for (const maker of ["Pair a device", "Link a bot", "New automation"])
+      assert.equal(await page.getByRole("button", { name: maker, exact: true }).isEnabled(), true);
     await checkAccount(page, url, out, `${engine}-${colorScheme}`);
     assert.deepEqual(errors, []);
     await context.close();
@@ -509,6 +516,8 @@ async function checkAccount(page, url, out, name) {
   // A relay that counts, and nobody signed in: nothing new can be made, and the page says why.
   await at("account=out&plan=unsigned");
   await page.getByRole("heading", { level: 2, name: "Ghost account" }).waitFor();
+  // With accounts on, the plan is what counts: the line about later is gone.
+  assert.equal(await page.getByTestId("remote-free-for-now").count(), 0);
   await page.getByTestId("remote-blocked").getByText("Sign in to your Ghost account").waitFor();
   await able(false);
   // What is already paired stays listed, and can still be removed.
@@ -542,7 +551,7 @@ async function checkAccount(page, url, out, name) {
 
   // Signed in with room: the plan and what is in use, and everything can be made.
   await at("account=free&plan=room");
-  await card.getByText("Free · 2 of 3 connections in use").waitFor();
+  await card.getByText("Free · 1 of 2 connections in use").waitFor();
   assert.equal(await page.getByTestId("remote-blocked").count(), 0);
   await able(true);
   // The account's other computer is listed and can be taken off; this one is not listed.
@@ -556,7 +565,7 @@ async function checkAccount(page, url, out, name) {
   // of Stripe's opens. The one filled answer is the monthly one.
   await page.getByTestId("account-upgrade").click();
   const plus = page.getByRole("dialog", { name: "Ghost Plus" });
-  await plus.getByText("25 connections at once, where a free account has 3.").waitFor();
+  await plus.getByText("25 connections at once, where a free account has 2.").waitFor();
   await plus.getByText("$5 a month, or $48 a year.", { exact: false }).waitFor();
   await plus.getByText("renews until you cancel", { exact: false }).waitFor();
   await settled(page);
@@ -579,7 +588,7 @@ async function checkAccount(page, url, out, name) {
   await at("account=free&plan=full");
   await page
     .getByTestId("remote-blocked")
-    .getByText("All 3 connections of your plan are in use. Remove one, or upgrade to add another.")
+    .getByText("All 2 connections of your plan are in use. Remove one, or upgrade to add another.")
     .waitFor();
   await able(false);
 

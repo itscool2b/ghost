@@ -32,6 +32,16 @@ export interface AccountApi {
  */
 export const PLUS_PRICE = { month: "$5 a month", year: "$48 a year" } as const;
 
+/** How many connections a free account holds, as the site has it (docs/accounts.md). */
+export const FREE_CONNECTIONS = 2;
+
+/**
+ * What the page says while accounts are not turned on (owner, 1 December 2026: "offer free
+ * tunnels but say by later jan early feb it wont be available will need to pay for more than 2
+ * connections"). Remote access is free and needs no account until then.
+ */
+export const FREE_FOR_NOW = `Remote access is free for now. From late January or early February 2027, more than ${FREE_CONNECTIONS} connections at once will need a paid plan.`;
+
 export const accountApi: AccountApi = {
   status: () => settle(commands.accountStatus()),
   start: async (email) => {

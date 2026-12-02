@@ -7,8 +7,8 @@ const free: AccountStatus = {
   signed_in: true,
   email: "person@example.com",
   plan: "free",
-  limit: 3,
-  free_limit: 3,
+  limit: 2,
+  free_limit: 2,
   plus_limit: 25,
   billing: {
     status: "none",

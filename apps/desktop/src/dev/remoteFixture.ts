@@ -17,18 +17,18 @@ export function remoteFixture(): RemoteApi {
     signed_in: true,
     settled: true,
     name: "free",
-    limit: 3,
+    limit: 2,
     used,
     paused,
     pairing_paused: false,
   });
   const plan: RemotePlan | null =
     counted === "room"
-      ? settled(2, [])
+      ? settled(1, [])
       : counted === "full"
-        ? settled(3, [])
+        ? settled(2, [])
         : counted === "over"
-          ? settled(3, ["device-phone"])
+          ? settled(2, ["device-phone"])
           : counted === "unsigned"
             ? { ...settled(0, []), signed_in: false, settled: false }
             : null;

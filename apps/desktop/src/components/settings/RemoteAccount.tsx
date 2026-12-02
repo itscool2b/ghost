@@ -1,7 +1,14 @@
 import { Monitor, UserRound } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { AccountStatus, RemotePlan } from "../../bindings";
-import { type AccountApi, accountDay, billingLine, PLUS_PRICE, planName } from "../../lib/account";
+import {
+  type AccountApi,
+  accountDay,
+  billingLine,
+  FREE_CONNECTIONS,
+  PLUS_PRICE,
+  planName,
+} from "../../lib/account";
 import { Modal } from "../chat/Modal";
 import { Row } from "./SettingsRow";
 
@@ -86,8 +93,8 @@ function SignIn({
     <>
       <p className="settings-lead">
         {required
-          ? "Remote access needs a Ghost account now. It is free, with 3 connections at once. Ghost itself needs none."
-          : "Remote access through Ghost's relay comes with a free account: 3 connections at once. Ghost itself needs none."}
+          ? `Remote access needs a Ghost account now. It is free, with ${FREE_CONNECTIONS} connections at once. Ghost itself needs none.`
+          : `Remote access through Ghost's relay comes with a free account: ${FREE_CONNECTIONS} connections at once. Ghost itself needs none.`}
       </p>
       <form
         className="remote-account-form"

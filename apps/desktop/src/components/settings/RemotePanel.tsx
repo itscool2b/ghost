@@ -13,7 +13,7 @@ import type {
   RemotePairing,
   RemoteStatus,
 } from "../../bindings";
-import { type AccountApi, accountApi } from "../../lib/account";
+import { type AccountApi, accountApi, FREE_FOR_NOW } from "../../lib/account";
 import {
   ago,
   type BotRights,
@@ -219,6 +219,11 @@ export function RemotePanel({
         See and steer this computer's chats from your phone, or let a bot work with them. Ghost
         connects out to its relay; nothing on this computer listens for connections.
       </p>
+      {who?.available ? null : (
+        <p className="settings-lead" data-testid="remote-free-for-now">
+          {FREE_FOR_NOW}
+        </p>
+      )}
       {error ? (
         <p className="settings-error" role="alert">
           {error}

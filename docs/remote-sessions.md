@@ -668,7 +668,10 @@ calls.
 ### Plans: how many connections an account may hold
 
 The owner's decision of 1 December 2026: the relay is what Ghost charges for. Using it takes a
-Ghost account, every account holds three connections for free, and more takes a subscription.
+Ghost account, every account holds two connections for free, and more takes a subscription.
+Later that day the owner put it off: remote access stays free, with no account, until late
+January or early February 2027, and the app and the site say so meanwhile
+([accounts.md](accounts.md)).
 This section is the relay's half, which is built and **off**: nothing below happens until the
 owner sets `PLAN_KEYS`, and no computer is turned away until `ENFORCE_FROM`. The account, the
 subscription and the app's half are in [accounts.md](accounts.md); the desktop's side of what

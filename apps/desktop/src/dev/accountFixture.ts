@@ -29,8 +29,8 @@ function signedIn(plan: "free" | "plus"): AccountStatus {
     signed_in: true,
     email: "person@example.com",
     plan,
-    limit: plan === "plus" ? 25 : 3,
-    free_limit: 3,
+    limit: plan === "plus" ? 25 : 2,
+    free_limit: 2,
     plus_limit: 25,
     billing:
       plan === "plus"
