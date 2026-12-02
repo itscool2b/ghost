@@ -61,7 +61,7 @@ tokio.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 reqwest.workspace = true
 # Native TLS matches the rest of the desktop; signed-version verification is required.
-tauri-plugin-updater = { version = "=2.14.0", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 # Same release ghost-drivers uses: its `run_script` takes a `CancellationToken`.
 tokio-util = "0.7.20"
 tracing.workspace = true
