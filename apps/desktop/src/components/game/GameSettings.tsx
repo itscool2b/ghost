@@ -76,12 +76,8 @@ export function GameSettings({
               <div>
                 <strong>Game tools for agents</strong>
                 <span>
-                  An agent gets these from Ghost only in a chat whose folder holds a game, or one
-                  you turned Game on for in its pane, and only for that chat's own game. One of them
-                  runs code inside your game, which an agent can already do by editing the game's
-                  scripts. An agent cannot get Godot for you, open a window of the game's own, or
-                  export or upload a game. Terminal chats and agents on another computer do not get
-                  the tools.
+                  In a chat whose folder holds a game, for that game only. Agents cannot export or
+                  upload it. Terminal chats do not get them.
                 </span>
               </div>
               <ul aria-label="Game tools agents get">

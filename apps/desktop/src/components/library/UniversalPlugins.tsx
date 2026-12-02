@@ -89,9 +89,7 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
               <div>
                 <strong>Exposed to every AI agent</strong>
                 <span>
-                  Every agent you chat with gets these tools from Ghost, including agents you add
-                  later. Nothing to install. Terminal chats and agents on another computer do not
-                  get them. Turn Browser use off and they are gone for every agent.
+                  Every agent you chat with, nothing to install. Terminal chats do not get them.
                 </span>
               </div>
               <ul aria-label="Browser tools agents get">
