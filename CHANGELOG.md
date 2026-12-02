@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-02
+
+- Security updates for parts Ghost is built on. The code that unpacks downloaded archives, the part that installs updates and the helpers Ghost installs for Claude Code and Codex chats now use versions with published fixes. Nothing looks or works differently. ([#268](https://github.com/itscool2b/ghost/pull/268))
+
 ## 2026-12-01
 
 - Remote access is free for now, and Settings says when that ends. From late January or early February 2027, more than 2 connections at once will need a paid plan; two stay free, and so does the rest of Ghost. Settings > Remote access now says so. The sign-in and plan section that will go with it is built and stays hidden until then, so nothing else changes today. ([#267](https://github.com/itscool2b/ghost/pull/267))
