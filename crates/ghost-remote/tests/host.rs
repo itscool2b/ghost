@@ -1118,9 +1118,19 @@ impl Relay {
         }
     }
 
+    /// Nothing but keep-alives for a quarter of a second. A keep-alive is answered, as `next`
+    /// answers it: the desktop sends one on its own clock, whatever the test is waiting for.
     async fn silent(&mut self) {
-        let quiet = tokio::time::timeout(Duration::from_millis(250), self.socket.next()).await;
-        assert!(quiet.is_err(), "unexpected frame: {quiet:?}");
+        let until = tokio::time::Instant::now() + Duration::from_millis(250);
+        loop {
+            match tokio::time::timeout_at(until, self.socket.next()).await {
+                Err(_) => return,
+                Ok(Some(Ok(Message::Text(text)))) if text.as_str() == "ping" => {
+                    self.send("pong").await;
+                }
+                quiet => panic!("unexpected frame: {quiet:?}"),
+            }
+        }
     }
 }
 
