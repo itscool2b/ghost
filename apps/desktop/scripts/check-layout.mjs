@@ -2,7 +2,7 @@
  * The layout probe: walks every ?preview= mode in
  * Chromium and WebKit at two window sizes, plus the chat shell's floating layers opened as a person
  * opens them ("settled#picker": the picker, the palette, the chat menu, the Changes panel, a
- * typed message) and other screens' states ("plugins#customize-open", an agent's opened details),
+ * typed message) and other screens' states ("plugins#customize-open", an agent opened in Customize),
  * and checks visual correctness, with optional grid diagnostics:
  *
  * 1. Horizontal overflow: the page scrolls sideways, or a visible box reaches past the window.
@@ -128,7 +128,6 @@ export const MODES = [
   "plugins-pi",
   "plugins-update",
   "plugins-failed",
-  "plugins#customize-agent",
   "plugins#customize-open",
   "steering#queued",
   "steering#queue-edit",
@@ -306,19 +305,10 @@ const OPENERS = {
     await choose(page.getByLabel("Default agent"), "codex");
     await page.getByLabel("Default model").waitFor();
   },
-  "customize-agent": async (page) => {
-    await page
-      .getByRole("navigation", { name: "Agents" })
-      .getByRole("button", { name: "Grok Build", exact: true })
-      .click();
-    await page
-      .getByTestId("customize-agent")
-      .getByRole("heading", { name: "Grok Build", exact: true })
-      .waitFor();
-  },
+  // An agent opened from Customize: its terminal under its row, in the page.
   "customize-open": async (page) => {
-    await page.getByRole("button", { name: "Open Claude Code", exact: true }).click();
-    await page.getByRole("dialog", { name: "Claude Code", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
+    await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
   },
   queued: (page) => queueTwo(page),
   "queue-edit": async (page) => {
