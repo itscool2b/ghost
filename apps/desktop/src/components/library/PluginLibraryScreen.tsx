@@ -1,30 +1,30 @@
-import { AgentMark } from "@ghost/ui/graphite";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PluginLibrary } from "../../bindings";
-import { vendorApi as nativeVendorApi, type VendorApi } from "../../lib/config-vendor/api";
 import { errorMessage } from "../../lib/errors";
 import { pluginsApi as nativePluginsApi, type PluginsApi } from "../../lib/plugins/api";
 import { PluginLibraryLoader } from "../../lib/plugins/loading";
 import type { SharedMcpApi } from "../../lib/sharedMcp";
-import { AgentCustomize } from "./AgentCustomize";
+import { customizeTransport, type TerminalTransport } from "../../lib/terminal";
+import { AgentRows, type OpenAgent } from "./AgentCustomize";
 import { type McpProject, SharedMcpPanel } from "./SharedMcpPanel";
 import { UniversalPlugins, type UniversalSettings } from "./UniversalPlugins";
 import "./library.css";
 import "./plugin-library.css";
 
 /**
- * Plugins & MCP, which Customize opens: the servers every agent shares, and each agent. An
- * agent's own MCP servers and plugins are changed in the agent's own program, which this page
- * opens with the command to type (AgentCustomize.tsx). Until December 2026 the page read each
- * agent's settings and listings itself and ran its own forms against them.
+ * Customize: each agent, one press from its MCP servers and plugins, and the servers every agent
+ * shares. An agent's own MCP servers and plugins are changed in its own program, which this page
+ * opens in a terminal on the page with the command typed (AgentCustomize.tsx). Until December
+ * 2026 the page read each agent's settings itself and ran its own forms against them, and then
+ * for a day sent the person to an agent's page with a tip to read.
  */
 export function PluginLibraryScreen({
   onBack,
   onAgents,
   initialAgent = "shared",
   api = nativePluginsApi,
-  vendorApi = nativeVendorApi,
+  agentTerminal = customizeTransport,
   embedded = false,
   titled = true,
   initialProjectId = null,
@@ -36,11 +36,13 @@ export function PluginLibraryScreen({
 }: {
   readonly onBack: () => void;
   readonly onAgents?: () => void;
+  /** Where the page opens: `shared` (the servers), `universal`, or an agent's id. */
   readonly initialAgent?: string;
   readonly api?: PluginsApi;
-  readonly vendorApi?: VendorApi;
+  /** Starts an agent's own program in a terminal; the app's own unless a preview gives one. */
+  readonly agentTerminal?: (agentId: string) => TerminalTransport;
   readonly embedded?: boolean;
-  /** Settings names the page itself: the library then shows only its description and Refresh. */
+  /** Settings names the page itself: the page then shows only its description and Refresh. */
   readonly titled?: boolean;
   readonly initialProjectId?: string | null;
   readonly projects?: readonly McpProject[];
@@ -52,16 +54,24 @@ export function PluginLibraryScreen({
   readonly select?: { readonly id: number; readonly agent: string } | null;
 }) {
   const [library, setLibrary] = useState<PluginLibrary | null>(null);
-  // The page opens on MCP servers (owner, 10 November 2026: they were "hiding" under an agent's
-  // plugin lists, with no plain way to add one).
-  const [selected, setSelected] = useState(initialAgent);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"refresh" | null>(null);
-  // A search result opens its part of the page before Settings looks for its row.
+  const [open, setOpen] = useState<OpenAgent | null>(null);
+  const rounds = useRef(0);
+  const page = useRef<HTMLElement>(null);
+  // A search result, or the part the page was opened on, is brought into view.
+  const [focus, setFocus] = useState(select?.agent ?? initialAgent);
   useLayoutEffect(() => {
-    if (select) setSelected(select.agent);
+    if (select) setFocus(select.agent);
   }, [select]);
+  useEffect(() => {
+    if (!library || focus === "shared") return;
+    const target = page.current?.querySelector<HTMLElement>(
+      focus === "universal" ? "[data-part='universal']" : `[data-agent='${CSS.escape(focus)}']`,
+    );
+    target?.scrollIntoView({ block: "nearest" });
+  }, [focus, library]);
   const alive = useRef(true);
   const loader = useRef(new PluginLibraryLoader());
   useEffect(() => {
@@ -91,10 +101,11 @@ export function PluginLibraryScreen({
   useEffect(() => {
     void load(false);
   }, [api]);
-  const agent = library?.agents.find((entry) => entry.agent_id === selected) ?? null;
+  const agents = library?.agents ?? [];
   const Container = embedded ? "section" : "main";
   return (
     <Container
+      ref={page}
       className="library-screen plugins-screen g-root"
       data-embedded={embedded || undefined}
     >
@@ -110,15 +121,15 @@ export function PluginLibraryScreen({
       ) : null}
       <div className="library-heading">
         <div>
-          {titled ? <h1>Plugins & MCP</h1> : null}
-          <p>The MCP servers your agents share, and each agent's own settings.</p>
+          {titled ? <h1>Customize</h1> : null}
+          <p>Each agent's MCP servers and plugins, and the servers every agent shares.</p>
         </div>
         <div className="library-heading-actions">
           <button
             type="button"
             className="g-button g-button-ghost g-button-icon"
-            aria-label="Refresh Plugins & MCP"
-            title="Refresh"
+            aria-label="Look for agents again"
+            title="Look for agents again"
             onClick={() => void load(true)}
             disabled={loading || busy !== null}
           >
@@ -131,85 +142,48 @@ export function PluginLibraryScreen({
           {error}
         </p>
       ) : null}
-      <div className="plugins-body">
-        <nav className="plugins-agents" aria-label="Agents">
-          <button
-            type="button"
-            aria-current={selected === "shared" ? "page" : undefined}
-            onClick={() => setSelected("shared")}
-          >
-            MCP servers
-          </button>
-          {universal ? (
-            <button
-              type="button"
-              data-testid="plugins-universal-nav"
-              aria-current={selected === "universal" ? "page" : undefined}
-              onClick={() => setSelected("universal")}
-            >
-              Universal plugins
-            </button>
-          ) : null}
-          {(library?.agents ?? []).map((entry) => (
-            <button
-              type="button"
-              key={entry.agent_id}
-              aria-current={entry.agent_id === selected ? "page" : undefined}
-              onClick={() => setSelected(entry.agent_id)}
-            >
-              <span className="plugins-agent-mark" aria-hidden="true">
-                <AgentMark agent={entry.agent_id} size={16} ghost={!entry.installed} />
-              </span>
-              <span className="plugins-agent-name">{entry.name}</span>
-            </button>
-          ))}
-          {library?.notices.length ? (
-            <p className="plugins-agents-note">{library.notices[library.notices.length - 1]}</p>
-          ) : null}
-        </nav>
-        <section
-          className="plugins-main"
-          aria-label={
-            agent
-              ? agent.name
-              : selected === "universal" && universal
-                ? "Universal plugins"
-                : "Plugins & MCP"
-          }
-        >
-          {selected === "universal" && universal ? (
+      <div className="customize-page">
+        {library ? (
+          <AgentRows
+            agents={agents}
+            open={open}
+            onOpen={(next) => {
+              rounds.current += 1;
+              setOpen({ ...next, round: rounds.current });
+            }}
+            onClose={() => setOpen(null)}
+            transport={agentTerminal}
+            onAgents={onAgents}
+          />
+        ) : loading ? (
+          <p className="customize-empty" role="status">
+            Looking for your agents…
+          </p>
+        ) : (
+          <p className="customize-empty">
+            <strong>Nothing to show</strong>
+            Look for agents again with the button above.
+          </p>
+        )}
+        <SharedMcpPanel
+          projects={projects}
+          agents={agents.map((entry) => ({
+            id: entry.agent_id,
+            name: entry.name,
+            installed: entry.installed,
+          }))}
+          initialProjectId={initialProjectId}
+          api={mcpApi}
+          activeChatId={activeChatId}
+        />
+        {universal ? (
+          <div data-part="universal">
             <UniversalPlugins {...universal} />
-          ) : selected === "shared" ? (
-            <SharedMcpPanel
-              projects={projects}
-              agents={(library?.agents ?? []).map((entry) => ({
-                id: entry.agent_id,
-                name: entry.name,
-                installed: entry.installed,
-              }))}
-              initialProjectId={initialProjectId}
-              api={mcpApi}
-              activeChatId={activeChatId}
-            />
-          ) : agent ? (
-            // An agent shows as soon as it is known: nothing here waits on reading its settings.
-            <AgentCustomize
-              key={agent.agent_id}
-              agent={agent}
-              api={vendorApi}
-              onAgents={onAgents}
-            />
-          ) : loading ? (
-            <p className="plugins-empty" role="status">
-              Looking for your agents…
-            </p>
-          ) : (
-            <div className="plugins-empty">
-              <h2>Nothing to show</h2>
-              <p>Refresh to read your agents again.</p>
-            </div>
-          )}
-        </section>
+          </div>
+        ) : null}
+        {library?.notices.length ? (
+          <p className="customize-missing">{library.notices[library.notices.length - 1]}</p>
+        ) : null}
       </div>
     </Container>
   );

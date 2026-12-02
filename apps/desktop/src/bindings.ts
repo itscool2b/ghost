@@ -398,6 +398,12 @@ export const commands = {
 	terminalReserve: () => typedError<string, AppError>(__TAURI_INVOKE("terminal_reserve")),
 	agentLoginStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_login_start", { terminalId, agentId, rows, cols })),
 	/**
+	 *  An agent's own program, from Customize: what typing its name in a terminal starts. The page
+	 *  asked for it with one press (Open, MCP servers or Plugins), so it starts at once; closing the
+	 *  terminal ends it, and nothing else does.
+	 */
+	agentCustomizeStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, rows, cols })),
+	/**
 	 *  `claude setup-token` in the terminal sheet, for Add account: the vendor's browser sign-in that
 	 *  prints the token the person pastes. Like the sign-in, only the sheet's Start runs it.
 	 */
@@ -928,6 +934,8 @@ export type AccountBilling = {
 	grace_ends: number | null,
 	/**  There is something for Stripe's portal to show. */
 	can_manage: boolean,
+	/**  Payments are set up on the site. Without them there is nothing to buy or manage. */
+	available: boolean,
 };
 
 export type AccountComputer = {
@@ -954,6 +962,11 @@ export type AccountStatus = {
 	/**  How many connections the account may hold at once. */
 	limit: number,
 	free_limit: number,
+	/**
+	 *  When a free account's limit drops to `free_limit`, in seconds; none until the owner gives
+	 *  the date. Before it a free account holds as many as Ghost Plus.
+	 */
+	paywall_from: number | null,
 	plus_limit: number,
 	billing: AccountBilling,
 	computers: AccountComputer[],

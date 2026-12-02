@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   email TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
   stripe_customer TEXT UNIQUE,
-  -- The plan the last entitlement said, so the version below rises when the next one differs.
+  -- The plan and limit the last entitlement said (`free:25`, `plus:25`; plain `free` before
+  -- 2 December 2026), so the version below rises when the next one differs.
   plan TEXT NOT NULL DEFAULT 'free',
   -- Stripe's word for the subscription that decides the plan, or 'none'.
   status TEXT NOT NULL DEFAULT 'none',

@@ -1,5 +1,5 @@
 /**
- * Development-only Plugins & MCP fixtures. They read no native configuration, run no agent and
+ * Development-only Customize fixtures. They read no native configuration, run no agent and
  * no CLI. Modes: `plugins` (Claude Code's live listings), `plugins-pi` (an agent without a plugin
  * system), `plugins-update` (an update is available and the version changed), `plugins-failed`
  * (Codex's CLI listing failed and its files answer instead).
@@ -23,12 +23,13 @@ import { PluginLibraryScreen } from "../components/library/PluginLibraryScreen";
 import type { PluginsApi } from "../lib/plugins/api";
 import type { SharedMcpApi } from "../lib/sharedMcp";
 import type { TerminalTransport } from "../lib/terminal";
-import { syntheticVendor } from "./vendorFixture";
 
 declare global {
   interface Window {
     pluginsFixture: {
       calls: string[];
+      /** What was typed into each agent Customize opened, by agent id. */
+      typed?: Record<string, string>;
       finishProvider?: (agentId: string) => void;
       finish?: () => void;
       supplyProjects?: () => void;
@@ -102,12 +103,24 @@ function recordedManagement(provider: "claude" | "codex" | "pi"): PluginManageme
 }
 
 /** A synthetic agent program for the previews: a banner and a prompt, then it waits. */
-function nativeTerminal(provider: string): TerminalTransport {
+/**
+ * An agent's own program, as Customize opens it: it prints its first lines and waits, as a real
+ * one waits for a command. What is typed into it is kept in `window.pluginsFixture.typed`, by
+ * agent, so a check can see that MCP servers typed `/mcp`.
+ */
+export function nativeTerminal(provider: string): TerminalTransport {
   let shown = false;
   let closed: (() => void) | null = null;
+  window.pluginsFixture ??= { calls: [] };
+  const typed = window.pluginsFixture.typed ?? {};
+  window.pluginsFixture.typed = typed;
+  typed[provider] = "";
   return {
     reserve: async () => "native-terminal",
-    start: async () => "native-terminal",
+    start: async () => {
+      window.pluginsFixture.calls.push(`open:${provider}`);
+      return "native-terminal";
+    },
     read: () =>
       new Promise((resolve) => {
         if (!shown) {
@@ -126,7 +139,9 @@ function nativeTerminal(provider: string): TerminalTransport {
         }
         closed = () => resolve({ bytes: [], done: true, exit_code: null, truncated: false });
       }),
-    write: async () => {},
+    write: async (_id, bytes) => {
+      typed[provider] += new TextDecoder().decode(Uint8Array.from(bytes));
+    },
     resize: async () => {},
     close: async () => closed?.(),
   };
@@ -691,26 +706,7 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
           <PluginLibraryScreen
             initialAgent={initial}
             api={api}
-            vendorApi={{
-              ...syntheticVendor,
-              // An agent's own program stays open until the sheet closes: it prints its first
-              // lines and waits, as a real one waits for a command.
-              terminal: (review) =>
-                review.request.kind === "native"
-                  ? nativeTerminal(review.request.provider)
-                  : syntheticVendor.terminal(review),
-              review: async (request) => {
-                const review = await syntheticVendor.review(request);
-                return request.kind === "native"
-                  ? {
-                      ...review,
-                      program: `C:/fixture/${request.provider}.exe`,
-                      arguments: request.provider === "hermes" ? ["chat"] : [],
-                      config_directory: `C:/fixture/.${request.provider}`,
-                    }
-                  : review;
-              },
-            }}
+            agentTerminal={nativeTerminal}
             mcpApi={mcpApi}
             projects={projects}
             initialProjectId={delayedProjects ? null : fixtureProjects[0]?.id}

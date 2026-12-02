@@ -109,10 +109,10 @@ for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
         .getByRole("status")
         .filter({ hasText: "Chat created in the project folder." })
         .waitFor();
-      // Customize is a shortcut into Settings, on Plugins & MCP.
+      // Customize is a shortcut into Settings, on its own page of the same name.
       await page.getByRole("button", { name: "Customize", exact: true }).click();
-      await page.getByRole("heading", { name: "Plugins & MCP", exact: true, level: 1 }).waitFor();
-      await page.locator(".plugins-agent").waitFor();
+      await page.getByRole("heading", { name: "Customize", exact: true, level: 1 }).waitFor();
+      await page.locator(".customize-page").waitFor();
       await capture("customize-plugins");
       const tabs = page.getByRole("navigation", { name: "Settings sections" });
       await tabs.getByRole("button", { name: "Project memory", exact: true }).click();

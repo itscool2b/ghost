@@ -13,7 +13,7 @@ import type {
   RemotePairing,
   RemoteStatus,
 } from "../../bindings";
-import { type AccountApi, accountApi, FREE_FOR_NOW } from "../../lib/account";
+import { type AccountApi, accountApi, FREE_FOR_NOW, freeForNow } from "../../lib/account";
 import {
   ago,
   type BotRights,
@@ -213,23 +213,43 @@ export function RemotePanel({
     status.notifications !== true &&
     devices.some((device) => device.kind === "ios");
 
+  // The Ghost account, with why nothing new can be made and what is paused. Signed out, it leads
+  // the page: nothing here works until someone signs in.
+  const signedOut = who?.available === true && !who.signed_in;
+  const accountSection = who?.available ? (
+    <RemoteAccount api={account} status={who} plan={plan} onChange={setWho}>
+      {blocked ? (
+        <p className="settings-lead" role="status" data-testid="remote-blocked">
+          {blocked}
+        </p>
+      ) : null}
+      {anyPaused ? (
+        <p className="settings-lead" role="status" data-testid="remote-paused">
+          Paused connections are over your plan's limit. Nothing was deleted: they work again when
+          there is room.
+        </p>
+      ) : null}
+    </RemoteAccount>
+  ) : null;
+
   return (
     <>
       <p className="settings-lead">
         See and steer this computer's chats from your phone, or let a bot work with them. Ghost
         connects out to its relay; nothing on this computer listens for connections.
       </p>
-      {who?.available ? null : (
+      {freeForNow(who) ? (
         <p className="settings-lead" data-testid="remote-free-for-now">
           {FREE_FOR_NOW}
         </p>
-      )}
+      ) : null}
       {error ? (
         <p className="settings-error" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="settings-group">
+      {signedOut ? accountSection : null}
+      <div className={signedOut ? "settings-group remote-after-account" : "settings-group"}>
         <Row
           title="Remote access"
           mark={<MonitorSmartphone size={18} />}
@@ -277,21 +297,7 @@ export function RemotePanel({
         </Row>
       </div>
 
-      {who?.available ? (
-        <RemoteAccount api={account} status={who} plan={plan} onChange={setWho}>
-          {blocked ? (
-            <p className="settings-lead" role="status" data-testid="remote-blocked">
-              {blocked}
-            </p>
-          ) : null}
-          {anyPaused ? (
-            <p className="settings-lead" role="status" data-testid="remote-paused">
-              Paused connections are over your plan's limit. Nothing was deleted: they work again
-              when there is room.
-            </p>
-          ) : null}
-        </RemoteAccount>
-      ) : null}
+      {signedOut ? null : accountSection}
 
       <section className="settings-section" aria-labelledby="settings-remote-devices">
         <div className="settings-heading" data-setting="Pair a device">

@@ -182,6 +182,48 @@ pub fn token_command(
     }
 }
 
+/// The agent's own interactive program, as a person starts it from a terminal: what Customize
+/// opens to change its MCP servers and plugins (owner, 2 December 2026: "just open a terminal and
+/// run the command for the harness"). Hermes' interactive program is `hermes chat`.
+///
+/// Nothing here reviews or hashes the program. Those checks guard installs and updates, which
+/// replace files; this runs the program the person already has, as typing its name would, and an
+/// agent that updates itself (Claude Code, Codex) or ships a program over Ghost's hashing limit
+/// opens all the same. An npm shim is run through Node, never through its shell script.
+pub fn customize_command(
+    installation: &AgentInstallation,
+    env: &EnvMap,
+) -> Result<CustomizeCommand, MaintenanceError> {
+    let agent = native(installation)?;
+    let crate::npm_entry::Command {
+        program,
+        mut prefix,
+        set_env,
+    } = crate::npm_entry::command(
+        &installation.agent_id,
+        std::path::Path::new(&installation.launch_path),
+        env,
+    )
+    .map_err(|_| MaintenanceError::Unsupported)?;
+    if agent == "hermes" {
+        prefix.push("chat".into());
+    }
+    Ok(CustomizeCommand {
+        program,
+        args: prefix,
+        set_env,
+    })
+}
+
+/// [`customize_command`]: the program, its arguments, and what its own launcher sets (Pi's
+/// install root). Paths only, never credentials.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomizeCommand {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    pub set_env: Vec<(OsString, OsString)>,
+}
+
 /// Preserve channel ownership. A local package dependency is never converted to a global update.
 pub fn update_command(
     installation: &AgentInstallation,
@@ -506,6 +548,42 @@ mod tests {
             channel,
             verification: VersionVerification::Unknown,
         }
+    }
+
+    #[test]
+    fn customize_opens_the_agents_own_program_without_checking_its_files() {
+        // A program that is not there now, as after a self-update moved it, still gets its
+        // command: what opens is what typing its name would start, and the terminal shows the
+        // rest. No file is read or hashed here.
+        let folder = tempfile::tempdir().unwrap();
+        for (agent, args) in [
+            ("claude", vec![]),
+            ("grok", vec![]),
+            ("hermes", vec!["chat"]),
+        ] {
+            let mut installed = installation(InstallChannel::VendorStandalone);
+            installed.agent_id = agent.into();
+            let program = folder.path().join(if cfg!(windows) {
+                format!("{agent}.exe")
+            } else {
+                agent.to_owned()
+            });
+            installed.launch_path = program.to_string_lossy().into_owned();
+            installed.resolved_path = Some("somewhere it no longer is".into());
+            let command = customize_command(&installed, &EnvMap::new()).unwrap();
+            assert_eq!(command.program, program, "{agent}");
+            let expected: Vec<OsString> = args.into_iter().map(OsString::from).collect();
+            assert_eq!(command.args, expected, "{agent}");
+        }
+        // An agent that runs in WSL is not opened from here.
+        let mut elsewhere = installation(InstallChannel::VendorStandalone);
+        elsewhere.host = AgentHost::Wsl {
+            distro: "Ubuntu".into(),
+        };
+        assert_eq!(
+            customize_command(&elsewhere, &EnvMap::new()),
+            Err(MaintenanceError::Unsupported)
+        );
     }
 
     #[test]

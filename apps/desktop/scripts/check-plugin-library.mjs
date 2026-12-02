@@ -1,5 +1,5 @@
 /**
- * Plugins & MCP in Chromium and WebKit, on synthetic fixtures (?preview=plugins, plugins-update,
+ * Customize in Chromium and WebKit, on synthetic fixtures (?preview=plugins, plugins-update,
  * plugins-failed, plugins-pi). The page opens each agent's own program for its own settings and
  * draws none of them. No agent, CLI or vendor command runs, and no real configuration is read.
  * Every view's axe audit must be clean.
@@ -31,128 +31,100 @@ async function audit(page, what) {
 }
 
 const calls = (page) => page.evaluate(() => window.pluginsFixture.calls);
-const AGENTS = [
-  "Claude Code",
-  "Codex",
-  "Pi",
-  "OpenCode",
-  "Hermes",
-  "Grok Build",
-  "Cursor",
-  "Antigravity",
-  "oh-my-pi",
-];
 
-/** Every agent is there to choose as soon as it is known: nothing waits on reading its settings. */
+/** An agent's row in Customize. */
+const row = (page, agentId) =>
+  page.locator(`[data-testid="customize-agent"][data-agent="${agentId}"]`);
+
+/** Every agent shows as soon as it is known: nothing waits on reading its settings. */
 async function checkProgressive(page) {
   await page.goto(`${url}/?preview=plugins-progressive`);
-  const agents = page.getByRole("navigation", { name: "Agents" });
-  for (const name of AGENTS) await agents.getByRole("button", { name, exact: true }).waitFor();
-  await agents.getByRole("button", { name: "Claude Code", exact: true }).click();
-  await page.getByRole("button", { name: "Open Claude Code", exact: true }).waitFor();
+  await row(page, "claude")
+    .getByRole("button", { name: "Open Claude Code", exact: true })
+    .waitFor();
   assert.equal(await page.getByText("Looking for your agents…").count(), 0);
 }
 
 async function checkLibrary(page, engine) {
   await checkProgressive(page);
-  await page.goto(`${url}/?preview=plugins`);
-  await page.getByRole("heading", { name: "Plugins & MCP", exact: true }).waitFor();
-  await page
-    .getByText("The MCP servers your agents share, and each agent's own settings.", { exact: true })
-    .waitFor();
-  const agents = page.getByRole("navigation", { name: "Agents" });
-  // An agent: its own program one press away, and the commands to type there. None of what the
-  // page used to read from the agent's files and listings is drawn.
-  await agents.getByRole("button", { name: "Claude Code", exact: true }).click();
-  const claude = page.getByTestId("customize-agent");
-  await claude.getByRole("heading", { name: "Claude Code", exact: true }).waitFor();
-  const tip = claude.getByTestId("customize-tip");
-  assert.deepEqual(await tip.locator("kbd").allTextContents(), ["/mcp", "/plugin"]);
-  assert.deepEqual(await tip.locator("dd").allTextContents(), [
-    "to add, change or remove MCP servers",
-    "to install, update or remove plugins",
-  ]);
-  for (const gone of [
-    "Available from your marketplaces",
-    "Add marketplace",
-    "Refresh listings",
-    "Copy history",
-    "review-changes",
-  ])
-    assert.equal(await page.getByText(gone, { exact: false }).count(), 0, gone);
-  assert.equal(await claude.locator(".g-button-primary").count(), 1);
-  await audit(page, `${engine} an agent in Customize`);
-  await page.screenshot({ path: resolve(out, `${engine}-customize-claude.png`) });
+  for (const scheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${url}/?preview=plugins`);
+    await page.getByRole("heading", { name: "Customize", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Your agents", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Servers for every agent", exact: true }).waitFor();
+    // Each installed agent is a row with the presses for what it has: no tip to read, no
+    // command to remember. Nothing the page used to read from the agents' files is drawn.
+    const claude = row(page, "claude");
+    for (const name of ["Claude Code MCP servers", "Claude Code plugins", "Open Claude Code"])
+      await claude.getByRole("button", { name, exact: true }).waitFor();
+    for (const gone of ["Available from your marketplaces", "Add marketplace", "Copy history"])
+      assert.equal(await page.getByText(gone, { exact: false }).count(), 0, gone);
+    assert.equal(await page.locator("kbd").count(), 0, "no commands to read");
+    await audit(page, `${engine} ${scheme} Customize`);
+    await page.screenshot({ path: resolve(out, `${engine}-${scheme}-customize.png`) });
+  }
+  await page.emulateMedia({ colorScheme: "dark" });
 
-  // Open: the agent's own program starts at once in a terminal, with the same commands above it.
+  // MCP servers: the agent's own program opens under its row, in the page, and /mcp is typed
+  // into it once it has drawn its prompt. Opening it reads nothing of the agent's.
+  const claude = row(page, "claude");
   const before = (await calls(page)).length;
-  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Claude Code", exact: true });
-  await sheet.waitFor();
-  await page.locator('dialog[data-state="running"]').waitFor();
-  assert.equal(await sheet.getByRole("button", { name: /^(Open|Start)/ }).count(), 0);
-  assert.deepEqual(await sheet.getByTestId("customize-tip").locator("kbd").allTextContents(), [
-    "/mcp",
-    "/plugin",
-  ]);
-  await sheet.getByText("Type a command below. Closing this window stops it.").waitFor();
+  await claude.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
+  const terminal = claude.getByTestId("agent-terminal");
+  await terminal.waitFor();
+  await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 0, "the terminal is in the page");
+  await page.waitForFunction(() => window.pluginsFixture.typed?.claude === "/mcp\r", null, {
+    timeout: 15_000,
+  });
+  assert.deepEqual((await calls(page)).slice(before), ["open:claude"]);
   // What the keyboard types goes to the program.
   assert.equal(
-    await page.evaluate(
-      () => document.activeElement?.closest(".terminal-sheet__viewport") !== null,
-    ),
+    await page.evaluate(() => document.activeElement?.closest(".agent-terminal-view") !== null),
     true,
     "the terminal did not take the keyboard",
   );
+  await terminal.getByText("Changes here are Claude Code's own.", { exact: false }).waitFor();
   await audit(page, `${engine} an agent's own program`);
   await page.screenshot({ path: resolve(out, `${engine}-customize-open.png`) });
-  // Opening it read nothing of the agent's again.
-  assert.deepEqual((await calls(page)).slice(before), []);
-  await sheet.getByRole("button", { name: "Close", exact: true }).click();
-  await sheet.waitFor({ state: "detached" });
-  await claude.getByText("Claude Code closed. New chats use what you changed.").waitFor();
 
-  // An agent whose commands were not checked gets no command named for it, only how to find them.
-  await agents.getByRole("button", { name: "Hermes", exact: true }).click();
-  const hermes = page.getByTestId("customize-agent");
-  await hermes.getByRole("heading", { name: "Hermes", exact: true }).waitFor();
-  assert.equal(await hermes.locator("kbd").count(), 0);
-  await hermes
-    .getByText(
-      "Type / in Hermes to see its commands. The one for MCP servers is usually /mcp, and the one for plugins /plugin or /plugins.",
-      { exact: true },
-    )
-    .waitFor();
-
-  // Every agent has a page, and each says one of three things: open it, it is not installed, or
-  // Ghost cannot open it here.
-  for (const name of AGENTS) {
-    await agents.getByRole("button", { name, exact: true }).click();
-    const view = page.getByTestId("customize-agent");
-    await view.getByRole("heading", { name, exact: true }).waitFor();
-    const opens = await view.getByRole("button", { name: `Open ${name}`, exact: true }).count();
-    const missing = await view.getByText(`${name} is not installed on this computer.`).count();
-    const cannot = await view
-      .getByText(`Ghost cannot open ${name} here yet.`, { exact: false })
-      .count();
-    assert.equal(opens + missing + cannot, 1, `${name}: ${opens} ${missing} ${cannot}`);
-    if (missing) {
-      await view.getByRole("button", { name: "Open Agents", exact: true }).click();
-      assert.ok((await calls(page)).includes("agents"), `${name}: Open Agents`);
-    }
+  // Plugins on another agent: one terminal at a time, the first closes.
+  const grok = row(page, "grok");
+  if (await grok.count()) {
+    await grok.getByRole("button", { name: "Grok Build plugins", exact: true }).click();
+    await grok.getByTestId("agent-terminal").waitFor();
+    await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
+    await page.waitForFunction(() => window.pluginsFixture.typed?.grok === "/plugins\r", null, {
+      timeout: 15_000,
+    });
+    await grok.getByRole("button", { name: "Close Grok Build", exact: true }).click();
+    await grok.getByTestId("agent-terminal").waitFor({ state: "detached" });
   }
-  await audit(page, `${engine} the last agent`);
 
-  // The shared servers are still here, and Refresh reads the agents again.
-  await agents.getByRole("button", { name: "MCP servers" }).click();
-  await page.getByRole("button", { name: "Refresh Plugins & MCP" }).click();
+  // Open just opens: nothing is typed.
+  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
+  await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
+  await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(() => window.pluginsFixture.typed?.claude), "");
+  await claude.getByRole("button", { name: "Close Claude Code", exact: true }).click();
+  await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
+
+  // Agents that are not here are one line, with where to get them.
+  const missing = page.getByTestId("customize-missing");
+  if (await missing.count()) {
+    await missing.getByRole("button", { name: "Install from Agents", exact: true }).click();
+    assert.ok((await calls(page)).includes("agents"), "Install from Agents");
+  }
+
+  // Looking for agents again reads them again.
+  await page.getByRole("button", { name: "Look for agents again" }).click();
   await page.waitForFunction(() => window.pluginsFixture.calls.includes("snapshot:true"));
 
-  // A listing that failed, or an update that waits, no longer shows on this page: the page draws
-  // no listing, and updates are the Agents page's.
+  // A listing that failed, or an update that waits, does not show on this page.
   for (const mode of ["plugins-failed", "plugins-pi", "plugins-update"]) {
     await page.goto(`${url}/?preview=${mode}`);
-    await page.getByRole("heading", { name: "Plugins & MCP", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Customize", exact: true }).waitFor();
     await audit(page, `${engine} ${mode}`);
     await page.screenshot({ path: resolve(out, `${engine}-${mode}.png`) });
   }

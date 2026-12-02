@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccountStatus } from "../bindings";
-import { accountDay, billingLine, planName } from "./account";
+import { accountDay, billingLine, freeForNow, planName } from "./account";
 
 const free: AccountStatus = {
   available: true,
@@ -10,6 +10,7 @@ const free: AccountStatus = {
   limit: 2,
   free_limit: 2,
   plus_limit: 25,
+  paywall_from: 1_700_000_000,
   billing: {
     status: "none",
     interval: null,
@@ -17,6 +18,7 @@ const free: AccountStatus = {
     cancel_at: null,
     grace_ends: null,
     can_manage: false,
+    available: true,
   },
   computers: [],
   max_computers: 5,
@@ -60,5 +62,21 @@ describe("the account's lines", () => {
     expect(billingLine(late)).toBe(
       `A payment failed. Ghost Plus stays until ${accountDay(1_790_000_000)} while your card is tried again.`,
     );
+  });
+});
+
+describe("whether remote access is free for now", () => {
+  it("is, where the site has no accounts or no paywall date, or one still to come", () => {
+    const now = 1_800_000_000_000;
+    expect(freeForNow(null, now)).toBe(true);
+    expect(freeForNow({ ...free, available: false }, now)).toBe(true);
+    expect(freeForNow({ ...free, paywall_from: null }, now)).toBe(true);
+    expect(freeForNow({ ...free, paywall_from: now / 1000 + 60 }, now)).toBe(true);
+  });
+
+  it("is not, once the paywall date has come", () => {
+    const now = 1_800_000_000_000;
+    expect(freeForNow({ ...free, paywall_from: now / 1000 }, now)).toBe(false);
+    expect(freeForNow(free, now)).toBe(false);
   });
 });

@@ -220,7 +220,7 @@ A Unity, Unreal or Roblox project gets a **Connect** card in the pane instead of
   folder of `PATH`; for Roblox whether Studio's launcher file is there. Nothing is run and
   nothing is sent.
 - **Add to this project**, for Unreal and Roblox: the maker's MCP server becomes one of the MCP
-  servers of the chat's project (Settings > Plugins & MCP shows it, and it can be removed
+  servers of the chat's project (Settings > Customize shows it, and it can be removed
   there). The address or program is Ghost's own constant for that engine, the person presses
   it, and no tool does. Unity has no server for Ghost to add: its CLI configures each agent.
 - What the maker says about reach: Unreal's server has no sign-in, and Roblox's lets a connected

@@ -1,5 +1,5 @@
 /**
- * Synthetic service data for Settings' Plugins & MCP, Instructions and Project memory pages (what
+ * Synthetic service data for Settings' Customize, Instructions and Project memory pages (what
  * Customize held). No native operations run.
  */
 
@@ -15,7 +15,7 @@ import { createBrowserSettingsFixture } from "./browserSettingsFixture";
 import { FakeGame } from "./gameFixture";
 import { createInstructionsFixture } from "./instructionsFixture";
 import { FakeMobile } from "./mobileFixture";
-import { pluginFixture } from "./pluginLibraryPreview";
+import { nativeTerminal, pluginFixture } from "./pluginLibraryPreview";
 import { oneProfile } from "./profilesFixture";
 import { createProjectMemoryFixture } from "./projectMemoryPreview";
 import { createSetupFixture } from "./setupFixture";
@@ -76,14 +76,7 @@ export function createCustomizeFixture() {
         snapshot: async () => pluginFixture("plugins"),
         update: unsupported,
       },
-      vendorApi: {
-        capabilities: async () => [],
-        review: unsupported,
-        cancel: async () => {},
-        terminal: () => {
-          throw new Error("No native terminals in the preview.");
-        },
-      },
+      agentTerminal: nativeTerminal,
       mcpApi: {
         snapshot: async () => ({ revision: 1, servers: [] }),
         save: unsupported,
@@ -111,7 +104,7 @@ const info = {
   device: null,
 } as unknown as AppInfo;
 
-/** `?preview=customize`: Settings opened from the sidebar's Customize, on Plugins & MCP. */
+/** `?preview=customize`: Settings opened from the sidebar's Customize, on its Customize page. */
 export function mountCustomizePreview(container: HTMLElement) {
   const { workspace, services } = createCustomizeFixture();
   Object.assign(window, { customizeFixture: { refresh: () => workspace.refresh() } });

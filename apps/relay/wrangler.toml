@@ -67,6 +67,9 @@ routes = [
 
 [env.production.vars]
 PLAN_ENV = "production"
+# From this moment a computer needs a signed-in Ghost account to use the relay (owner,
+# 2 December 2026). Ghost 0.20.0, which signs in, is out before it.
+ENFORCE_FROM = "2026-12-03T05:00:00Z"
 APP_ORIGIN = "https://onghost.dev"
 FORMER_ORIGINS = "https://o7.codes https://auracode.si"
 APNS_TOPIC = "dev.onghost.mobile"
@@ -104,6 +107,7 @@ routes = [{ pattern = "preview.onghost.dev/api/remote/*", zone_name = "onghost.d
 
 [env.preview.vars]
 PLAN_ENV = "preview"
+ENFORCE_FROM = "2026-12-02T00:00:00Z"
 APP_ORIGIN = "https://preview.onghost.dev"
 APNS_TOPIC = "dev.onghost.mobile"
 APNS_KEY_ID = ""

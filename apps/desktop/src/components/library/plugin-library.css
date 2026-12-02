@@ -6,111 +6,19 @@
   max-width: 988px;
 }
 
-.plugins-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: var(--g-space-24);
-  min-height: 0;
-  padding: 0 var(--g-space-32);
-}
-
-/* ------------------------------------------------------------------ the agents */
-
-.plugins-agents {
+/* One column: the agents, then the servers every agent shares. */
+.customize-page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--g-space-4);
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: var(--g-space-24);
-  padding-right: var(--g-space-16);
-  border-right: 1px solid var(--g-glass-rim);
-}
-
-.plugins-agents > button {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--g-space-8);
+  gap: var(--g-space-40);
   width: 100%;
-  height: 32px;
-  padding: 0 var(--g-space-8);
-  border: 0;
-  border-radius: var(--g-radius-10);
-  background-color: transparent;
-  color: var(--g-fg-2);
-  font: inherit;
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--g-dur-fast) var(--g-ease),
-    box-shadow var(--g-dur-fast) var(--g-ease),
-    color var(--g-dur-fast) var(--g-ease);
-}
-
-@media (hover: hover) {
-  .plugins-agents > button:hover {
-    background-color: var(--g-glass-control-hover);
-    color: var(--g-fg-1);
-  }
-}
-
-.plugins-agents > button:active {
-  background-color: var(--g-glass-control-active);
-  transition-duration: 0ms;
-}
-
-/* The open agent: a lit glass capsule, as the open settings page is. */
-.plugins-agents > button[aria-current="page"] {
-  background-color: var(--g-glass-selected);
-  box-shadow:
-    var(--g-shadow-control),
-    inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-}
-
-.plugins-agents > button:focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: -2px;
-}
-
-.plugins-agent-mark {
-  display: inline-flex;
-  flex: none;
-}
-
-.plugins-agent-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.plugins-agent-dot {
-  display: inline-flex;
-  flex: none;
-}
-
-.plugins-agents-note {
-  margin: var(--g-space-12) 0 0;
-  padding: 0 var(--g-space-8);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+  max-width: 988px;
+  min-height: 0;
+  padding: 0 var(--g-space-32) var(--g-space-48);
 }
 
 /* ------------------------------------------------------------------ the agent page */
-
-.plugins-main {
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: var(--g-space-48);
-}
 
 .plugins-agent {
   display: flex;
@@ -578,98 +486,204 @@
   background-color: transparent;
 }
 
-/*
- * One agent in Customize (AgentCustomize.tsx): its mark and name, the one filled answer that
- * opens its own program, and the commands to type there in a flat card. Nothing of the agent's
- * settings is read or drawn here.
- */
-.customize-agent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-16);
-  max-width: 640px;
+/* The shared servers take the column's width, as the agents above them do. */
+.customize-page > .shared-mcp-panel {
+  max-width: none;
 }
 
-.customize-head {
+/*
+ * Customize's agents (AgentCustomize.tsx): one card of rows, each the agent's mark, its name and
+ * version, and at the right what can be done to it as 28px pills: MCP servers and Plugins as
+ * ghosts, Open as the outline. An opened agent's terminal hangs under its own row, in the card.
+ */
+.customize-agents {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--g-space-12);
 }
 
-.customize-mark {
-  display: inline-flex;
-  flex: none;
-}
-
-.customize-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.customize-title > h2 {
+.customize-section-head > h2 {
   margin: 0;
   color: var(--g-fg-1);
   font-size: var(--g-text-heading);
   line-height: var(--g-leading-heading);
   font-weight: var(--g-weight-medium);
+  letter-spacing: -0.01em;
 }
 
-.customize-title > p {
-  margin: 0;
-  color: var(--g-fg-2);
+.customize-section-head > p {
+  margin: var(--g-space-2) 0 0;
+  max-width: 600px;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
-.customize-head > .g-button {
-  flex: none;
-}
-
-/* The commands: each a key and what it does, on one line. In the sheet it sits above the terminal. */
-.customize-tip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-8);
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-14);
+.customize-card {
+  overflow: hidden;
+  border-radius: var(--g-radius-16);
   background-color: var(--ui-card-flat);
 }
 
-.customize-tip > dl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-8);
-  margin: 0;
+.customize-row + .customize-row {
+  border-top: 1px solid var(--g-glass-rim);
 }
 
-.customize-tip > dl > div {
+.customize-row-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--g-space-12);
+  min-height: 56px;
+  padding: var(--g-space-8) var(--g-space-12) var(--g-space-8) var(--g-space-16);
 }
 
-.customize-tip dt {
+.customize-row-mark {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--g-radius-10);
+  background-color: var(--g-glass-control);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
 }
 
-.customize-tip dd {
+.customize-row-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.customize-row-name > strong {
+  overflow: hidden;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customize-row-name > span {
+  flex: none;
+  color: var(--g-fg-3);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.customize-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-4);
+}
+
+/* The open agent's row: a step of ink, as the open settings page is. */
+.customize-row[data-open] > .customize-row-line {
+  background-color: var(--g-glass-control);
+}
+
+.customize-empty {
   margin: 0;
+  padding: var(--g-space-16);
+  border-radius: var(--g-radius-16);
+  box-shadow: inset 0 0 0 1px var(--g-line);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.customize-empty > strong {
+  display: block;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+}
+
+.customize-missing {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* An action inside a sentence: the sentence's own type, underlined, ink under the hand. */
+.customize-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.customize-link:hover {
   color: var(--g-fg-1);
 }
 
-.customize-tip > p {
+.customize-link:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+  border-radius: var(--g-radius-4);
+}
+
+/*
+ * The agent's own program under its row (AgentTerminal.tsx): a head with its name, one grey line
+ * and Close, then the terminal in the terminal's own well, the code surface of the theme.
+ */
+.agent-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  padding: var(--g-space-4) var(--g-space-12) var(--g-space-12);
+}
+
+.agent-terminal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-12);
+  padding: 0 var(--g-space-4);
+}
+
+.agent-terminal-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-terminal-head h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.agent-terminal-head p,
+.agent-terminal-status {
   margin: 0;
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
 
-.customize-note {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+.agent-terminal-status[data-tone="error"] {
+  color: var(--g-red);
 }
 
-/* Above the terminal the tip keeps its card and loses the page's width limit. */
-.terminal-sheet > .customize-tip {
-  margin-bottom: var(--g-space-12);
+.agent-terminal-view {
+  height: 380px;
+  padding: var(--g-space-8) var(--g-space-4) var(--g-space-4) var(--g-space-12);
+  overflow: hidden;
+  border-radius: var(--g-radius-12);
+  background-color: var(--g-terminal-bg);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
 }

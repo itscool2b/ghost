@@ -124,6 +124,12 @@ export interface State {
    * place to another device, or could not send the chat again. Gone at the next open.
    */
   readonly closed?: string | null;
+  /**
+   * Why the relay ended this browser's socket, when it said (`n` before `x`): the computer is
+   * not signed in to its Ghost account, or this device is over the account's plan. Gone once the
+   * computer answers again.
+   */
+  readonly held?: "signed_out" | "paused" | null;
 }
 
 /** A request the computer refused, in its own words. */
@@ -482,6 +488,14 @@ export class RemoteClient {
       return;
     }
     if (text === "h1") return this.#hello(socket);
+    // Why the relay is about to end this socket, when it says.
+    if (text === "nsigned_out" || text === "npaused") {
+      this.#set({
+        held: text === "nsigned_out" ? "signed_out" : "paused",
+        phase: { name: "away" },
+      });
+      return;
+    }
     // The relay ended this socket; the close that follows connects again.
     if (text === "x") return;
     if (!text.startsWith("m")) return;
@@ -731,6 +745,7 @@ export class RemoteClient {
     }
     this.#set({
       phase: { name: "ready" },
+      held: null,
       host: { id: host.hostId, name: host.hostName },
     });
     await this.refresh();

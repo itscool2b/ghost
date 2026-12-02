@@ -219,6 +219,15 @@ export function agentLoginStart(
 ): Promise<string> {
   return settle(commands.agentLoginStart(terminalId, agentId, rows, cols));
 }
+/** An agent's own program in a reserved terminal, from Customize: what typing its name starts. */
+export function agentCustomizeStart(
+  terminalId: string,
+  agentId: string,
+  rows: number,
+  cols: number,
+): Promise<string> {
+  return settle(commands.agentCustomizeStart(terminalId, agentId, rows, cols));
+}
 /** The agent's own update command in a reserved terminal, after Update failed in the background. */
 export function agentUpdateStart(
   terminalId: string,

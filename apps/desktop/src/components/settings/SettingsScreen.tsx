@@ -104,7 +104,7 @@ const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
 export interface CustomizeServices {
   readonly plugins?: Pick<
     ComponentProps<typeof PluginLibraryScreen>,
-    "api" | "vendorApi" | "mcpApi"
+    "api" | "agentTerminal" | "mcpApi"
   >;
   readonly instructions?: ComponentProps<typeof InstructionsPanel>["api"];
   readonly memory?: ComponentProps<typeof ProjectMemoryPanel>["api"];
@@ -211,7 +211,7 @@ export function SettingsScreen({
   readonly chatLabel?: string;
   /** Development previews only (see InstructionsPanel). */
   readonly instructionsOpenOnLoad?: ComponentProps<typeof InstructionsPanel>["openOnLoad"];
-  /** Projects and chats for Plugins & MCP, Instructions and Project memory. */
+  /** Projects and chats for Customize, Instructions and Project memory. */
   readonly workspace?: WorkspaceStore;
   /** The project those pages open on, when Settings opened from one. */
   readonly projectId?: string | null;

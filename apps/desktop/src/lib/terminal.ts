@@ -1,6 +1,7 @@
 import type { TerminalChunk } from "../bindings";
 import { errorMessage } from "./errors";
 import {
+  agentCustomizeStart,
   agentLoginStart,
   agentUpdateStart,
   terminalClose,
@@ -30,6 +31,14 @@ export const terminalTransport: TerminalTransport = {
   resize: (id, size) => terminalResize(id, size.rows, size.cols),
   close: terminalClose,
 };
+
+/** An agent's own program, opened from Customize: one terminal for each opening. */
+export function customizeTransport(_agentId: string): TerminalTransport {
+  return {
+    ...terminalTransport,
+    start: (id, agentId, size) => agentCustomizeStart(id, agentId, size.rows, size.cols),
+  };
+}
 
 /** The terminal sheet running an agent's update command, which Rust chooses as Update does. */
 export const updateTerminalTransport: TerminalTransport = {

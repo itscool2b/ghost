@@ -516,8 +516,22 @@ async function checkAccount(page, url, out, name) {
   // A relay that counts, and nobody signed in: nothing new can be made, and the page says why.
   await at("account=out&plan=unsigned");
   await page.getByRole("heading", { level: 2, name: "Ghost account" }).waitFor();
-  // With accounts on, the plan is what counts: the line about later is gone.
+  // With accounts on and the paywall passed, the plan is what counts: the line about later is gone.
   assert.equal(await page.getByTestId("remote-free-for-now").count(), 0);
+  // Signed out, the account leads the page: it comes before the switches.
+  const order = await page.evaluate(() => {
+    const account = document.getElementById("settings-remote-account");
+    const toggle = document.querySelector('[data-testid="remote-enabled"]');
+    return account && toggle
+      ? account.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING
+      : 0;
+  });
+  assert.ok(order, "the account comes before the switches when signed out");
+  await page
+    .getByText("Remote access needs a free Ghost account: your email address and a code", {
+      exact: false,
+    })
+    .waitFor();
   await page.getByTestId("remote-blocked").getByText("Sign in to your Ghost account").waitFor();
   await able(false);
   // What is already paired stays listed, and can still be removed.
@@ -619,6 +633,21 @@ async function checkAccount(page, url, out, name) {
   await gone.getByRole("button", { name: "Delete account" }).click();
   await gone.waitFor({ state: "detached" });
   await page.getByTestId("account-sign-in").waitFor();
+
+  // Before the paywall: remote access is free for everyone, the card says only what is in use,
+  // and the page keeps its line about later.
+  await at("account=free&plan=room&paywall=later");
+  await card.getByText("Free · 1 connection in use").waitFor();
+  await page.getByTestId("remote-free-for-now").waitFor();
+  await able(true);
+  // With no payments set up on the site there is nothing to buy or manage.
+  await at("account=free&plan=room&paywall=later&billing=off");
+  await card.getByText("person@example.com").waitFor();
+  assert.equal(await page.getByTestId("account-upgrade").count(), 0);
+  assert.equal(await page.getByTestId("account-manage").count(), 0);
+  await settled(page);
+  assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-free-period.png`) });
 
   // Signing out leaves the page signed out, with what was paired still listed.
   await at("account=free&plan=room");

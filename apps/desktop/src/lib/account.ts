@@ -42,6 +42,16 @@ export const FREE_CONNECTIONS = 2;
  */
 export const FREE_FOR_NOW = `Remote access is free for now. From late January or early February 2027, more than ${FREE_CONNECTIONS} connections at once will need a paid plan.`;
 
+/**
+ * Whether remote access is still free for everyone: the site has no accounts, or has them with
+ * no paywall date yet, or one still to come. From then on a free account holds
+ * `FREE_CONNECTIONS`.
+ */
+export function freeForNow(status: AccountStatus | null, now = Date.now()): boolean {
+  if (status?.available !== true) return true;
+  return status.paywall_from === null || status.paywall_from * 1000 > now;
+}
+
 export const accountApi: AccountApi = {
   status: () => settle(commands.accountStatus()),
   start: async (email) => {

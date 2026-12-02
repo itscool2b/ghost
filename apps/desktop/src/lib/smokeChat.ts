@@ -856,7 +856,7 @@ async function settingsCustomize(chatId: string, appearance: "light" | "dark"): 
           );
         await new Promise((done) => setTimeout(done, 100));
       }
-      for (const label of ["Plugins & MCP", "Instructions", "Project memory"]) {
+      for (const label of ["Customize", "Instructions", "Project memory"]) {
         const link = namedButton(label, sections());
         link?.focus();
         click(link, `Settings' ${label}`);
@@ -872,7 +872,7 @@ async function settingsCustomize(chatId: string, appearance: "light" | "dark"): 
         }
       }
       await returnToRetainedChat(chatId, input, draft);
-      return `${appearance}: Appearance saved natively, and Plugins & MCP, Instructions and Project memory opened in Settings with heading focus; chat ${chatId}, session and draft stayed mounted`;
+      return `${appearance}: Appearance saved natively, and Customize, Instructions and Project memory opened in Settings with heading focus; chat ${chatId}, session and draft stayed mounted`;
     });
   } finally {
     if (input.isConnected) setValue(input, previousDraft);

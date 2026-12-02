@@ -34,7 +34,7 @@ export const PAGE_LABELS: Readonly<Record<Page, string>> = {
   voice: "Voice",
   shortcuts: "Shortcuts",
   agents: "Agents",
-  plugins: "Plugins & MCP",
+  plugins: "Customize",
   browser: "Browser",
   mobile: "Mobile",
   game: "Game",
@@ -124,7 +124,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "agents", title: "Agents", words: "install update claude code codex pi cursor harness" },
   {
     page: "plugins",
-    title: "Plugins & MCP",
+    title: "Customize",
     words: "mcp servers marketplaces skills extensions tools",
   },
   {

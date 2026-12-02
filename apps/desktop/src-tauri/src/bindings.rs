@@ -216,6 +216,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::agent_set_connection,
             terminal::terminal_reserve,
             terminal::agent_login_start,
+            terminal::agent_customize_start,
             terminal::agent_token_start,
             terminal::agent_update_start,
             terminal::agent_install_review,
