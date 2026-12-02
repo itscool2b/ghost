@@ -1,7 +1,8 @@
 /**
  * Scripted checks for Settings' Remote access page (`?preview=settings&page=remote`). Nothing
  * connects anywhere: the fixture stands in for the service, and `window.remoteFixture` plays the
- * device that opens a pairing link.
+ * device that opens a pairing link. The Ghost account at the top of the page is checked the same
+ * way (`?account=`, `?plan=`): the account fixture stands in for the site, and no code is mailed.
  */
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -479,7 +480,149 @@ export async function checkRemote(browser, url, out, engine) {
     await bot.getByRole("textbox", { name: "Bot address" }).waitFor();
     assert.deepEqual(await calls(), ["enabled:true", "create-bot:Grok Bot"]);
     assert.equal(await toggle.isChecked(), true);
+    // Where the site has no accounts, as above, the page says nothing of one. It says remote
+    // access is free for now, and when and past how many connections that ends.
+    assert.equal(await page.getByRole("heading", { name: "Ghost account" }).count(), 0);
+    assert.equal(
+      await page.getByTestId("remote-free-for-now").textContent(),
+      "Remote access is free for now. From late January or early February 2027, more than 2 connections at once will need a paid plan.",
+    );
+    for (const maker of ["Pair a device", "Link a bot", "New automation"])
+      assert.equal(await page.getByRole("button", { name: maker, exact: true }).isEnabled(), true);
+    await checkAccount(page, url, out, `${engine}-${colorScheme}`);
     assert.deepEqual(errors, []);
     await context.close();
   }
+}
+
+/**
+ * The Ghost account on the Remote access page (docs/accounts.md). The page shows what the site
+ * and the relay said: who is signed in, the plan, which connections are paused. It makes no new
+ * connection where the relay would only pause it.
+ */
+async function checkAccount(page, url, out, name) {
+  const at = (query) => page.goto(`${url}/?preview=settings&page=remote&remote=on&${query}`);
+  const made = () => page.evaluate(() => window.accountFixture.calls());
+  const makers = ["Pair a device", "Link a bot", "New automation"];
+  const able = async (enabled) => {
+    for (const maker of makers)
+      assert.equal(
+        await page.getByRole("button", { name: maker, exact: true }).isEnabled(),
+        enabled,
+        maker,
+      );
+  };
+
+  // A relay that counts, and nobody signed in: nothing new can be made, and the page says why.
+  await at("account=out&plan=unsigned");
+  await page.getByRole("heading", { level: 2, name: "Ghost account" }).waitFor();
+  // With accounts on, the plan is what counts: the line about later is gone.
+  assert.equal(await page.getByTestId("remote-free-for-now").count(), 0);
+  await page.getByTestId("remote-blocked").getByText("Sign in to your Ghost account").waitFor();
+  await able(false);
+  // What is already paired stays listed, and can still be removed.
+  assert.ok((await page.getByRole("button", { name: /^Remove / }).count()) > 0);
+  await settled(page);
+  assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-out.png`) });
+
+  // Signing in is two steps on the page: the address, then the code mailed to it.
+  await page.getByTestId("account-email").fill("person@example.com");
+  await page.getByTestId("account-submit").click();
+  const code = page.getByTestId("account-code");
+  await code.waitFor();
+  await page.waitForFunction(() => document.activeElement?.dataset.testid === "account-code");
+  await page.getByText("The 6 digit code mailed to person@example.com").waitFor();
+  // A wrong code is refused in the site's words, and the step stays.
+  await code.fill("000000");
+  await page.getByTestId("account-submit").click();
+  await page.getByRole("alert").getByText("That code is not right").waitFor();
+  assert.equal(await page.getByTestId("account-card").count(), 0);
+  // The right one, typed as mail shows it, signs in.
+  await code.fill("123 456");
+  await page.getByTestId("account-submit").click();
+  const card = page.getByTestId("account-card");
+  await card.getByText("person@example.com").waitFor();
+  assert.deepEqual(await made(), [
+    "start person@example.com",
+    "verify person@example.com",
+    "verify person@example.com",
+  ]);
+
+  // Signed in with room: the plan and what is in use, and everything can be made.
+  await at("account=free&plan=room");
+  await card.getByText("Free · 1 of 2 connections in use").waitFor();
+  assert.equal(await page.getByTestId("remote-blocked").count(), 0);
+  await able(true);
+  // The account's other computer is listed and can be taken off; this one is not listed.
+  await card.getByText("Laptop", { exact: true }).waitFor();
+  assert.equal(await card.getByText("Studio PC", { exact: true }).count(), 0);
+  await settled(page);
+  assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-free.png`) });
+
+  // Upgrading says what it costs, that it renews and where it is cancelled, before any page
+  // of Stripe's opens. The one filled answer is the monthly one.
+  await page.getByTestId("account-upgrade").click();
+  const plus = page.getByRole("dialog", { name: "Ghost Plus" });
+  await plus.getByText("25 connections at once, where a free account has 2.").waitFor();
+  await plus.getByText("$5 a month, or $48 a year.", { exact: false }).waitFor();
+  await plus.getByText("renews until you cancel", { exact: false }).waitFor();
+  await settled(page);
+  assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-upgrade.png`) });
+  await plus.getByRole("button", { name: "Pay monthly" }).click();
+  await plus.waitFor({ state: "detached" });
+  assert.equal((await made()).at(-1), "checkout month");
+  await page.getByText("Stripe's page opened in your browser.").waitFor();
+  // Stripe says it was paid: the page follows by itself.
+  await page.evaluate(() => window.accountFixture.paid());
+  await card.getByText("Ghost Plus ·", { exact: false }).waitFor();
+  await card.getByText("Billed monthly. Renews on", { exact: false }).waitFor();
+  assert.equal(await page.getByTestId("account-upgrade").count(), 0);
+  await page.getByTestId("account-manage").click();
+  assert.equal((await made()).at(-1), "portal");
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-plus.png`) });
+
+  // A full plan: nothing new is made, and the page says what would make room.
+  await at("account=free&plan=full");
+  await page
+    .getByTestId("remote-blocked")
+    .getByText("All 2 connections of your plan are in use. Remove one, or upgrade to add another.")
+    .waitFor();
+  await able(false);
+
+  // Over the limit: the relay's word, shown on the row it paused. Nothing was deleted.
+  await at("account=free&plan=over");
+  const phone = page.locator(".settings-row", { hasText: "iPhone (Safari)" });
+  await phone.getByText("Paused", { exact: true }).waitFor();
+  await page.getByTestId("remote-paused").getByText("Nothing was deleted").waitFor();
+  assert.equal(await page.locator(".settings-row .g-chip", { hasText: "Paused" }).count(), 1);
+  await page.screenshot({ path: resolve(out, `${name}-remote-account-over.png`) });
+
+  // What the site says is in the way is shown as it said it.
+  await at("account=full&plan=room");
+  await page.getByTestId("account-problem").getByText("already signed in on 5 computers").waitFor();
+  await at("account=late&plan=room");
+  await card.getByText("A payment failed. Ghost Plus stays until", { exact: false }).waitFor();
+
+  // Deleting the account takes a fresh code, asked for in the dialog.
+  await at("account=plus&plan=room");
+  await page.getByTestId("account-delete").click();
+  const gone = page.getByRole("dialog", { name: "Delete this account" });
+  await gone.getByText("Its subscription ends at once.", { exact: false }).waitFor();
+  await gone.getByRole("button", { name: "Mail the code" }).click();
+  await gone.getByTestId("account-delete-code").fill("111111");
+  await gone.getByRole("button", { name: "Delete account" }).click();
+  await gone.getByRole("alert").getByText("That code is not right").waitFor();
+  await gone.getByTestId("account-delete-code").fill("123456");
+  await gone.getByRole("button", { name: "Delete account" }).click();
+  await gone.waitFor({ state: "detached" });
+  await page.getByTestId("account-sign-in").waitFor();
+
+  // Signing out leaves the page signed out, with what was paired still listed.
+  await at("account=free&plan=room");
+  await page.getByTestId("account-sign-out").click();
+  await page.getByTestId("account-sign-in").waitFor();
+  assert.equal((await made()).at(-1), "signOut");
 }

@@ -1051,6 +1051,8 @@ struct Relay {
     socket: Server,
     path: String,
     authorization: String,
+    /// The `Ghost-Plan` header, empty when the desktop sent none.
+    plan: String,
 }
 
 impl Relay {
@@ -1059,7 +1061,7 @@ impl Relay {
             .await
             .expect("the desktop connects")
             .expect("accept");
-        let seen = Arc::new(Mutex::new((String::new(), String::new())));
+        let seen = Arc::new(Mutex::new((String::new(), String::new(), String::new())));
         let saw = seen.clone();
         let socket = tokio_tungstenite::accept_hdr_async(
             stream,
@@ -1072,17 +1074,24 @@ impl Relay {
                         .and_then(|value| value.to_str().ok())
                         .unwrap_or_default()
                         .to_owned(),
+                    request
+                        .headers()
+                        .get("ghost-plan")
+                        .and_then(|value| value.to_str().ok())
+                        .unwrap_or_default()
+                        .to_owned(),
                 );
                 Ok(response)
             },
         )
         .await
         .expect("handshake");
-        let (path, authorization) = seen.lock().expect("seen").clone();
+        let (path, authorization, plan) = seen.lock().expect("seen").clone();
         Self {
             socket,
             path,
             authorization,
+            plan,
         }
     }
 
@@ -1109,9 +1118,19 @@ impl Relay {
         }
     }
 
+    /// Nothing but keep-alives for a quarter of a second. A keep-alive is answered, as `next`
+    /// answers it: the desktop sends one on its own clock, whatever the test is waiting for.
     async fn silent(&mut self) {
-        let quiet = tokio::time::timeout(Duration::from_millis(250), self.socket.next()).await;
-        assert!(quiet.is_err(), "unexpected frame: {quiet:?}");
+        let until = tokio::time::Instant::now() + Duration::from_millis(250);
+        loop {
+            match tokio::time::timeout_at(until, self.socket.next()).await {
+                Err(_) => return,
+                Ok(Some(Ok(Message::Text(text)))) if text.as_str() == "ping" => {
+                    self.send("pong").await;
+                }
+                quiet => panic!("unexpected frame: {quiet:?}"),
+            }
+        }
     }
 }
 
@@ -7326,4 +7345,194 @@ async fn a_request_that_ended_with_its_turn_is_taken_back_from_a_phone_told_of_i
         (&said["kind"], &said["line"]),
         (&json!("resolved"), &json!("No longer waiting on you."))
     );
+}
+
+/// What a relay that counts answers a list with.
+fn fared(limit: u32, used: u32, allowed: &[&str], over: &[&str]) -> String {
+    format!(
+        "s{}",
+        json!({
+            "plan": "free", "exp": 1, "limit": limit, "used": used,
+            "allowed": allowed, "over": over, "others": [], "stale": false,
+        })
+    )
+}
+
+/// The plan as Settings is shown it, once `ready` says it is what is waited for.
+async fn plan_when(
+    rig: &Rig,
+    ready: impl Fn(&ghost_protocol::remote::RemotePlan) -> bool,
+) -> ghost_protocol::remote::RemotePlan {
+    for _ in 0..200 {
+        if let Some(plan) = rig.service.status().plan.filter(|plan| ready(plan)) {
+            return plan;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the plan never got there: {:?}", rig.service.status().plan);
+}
+
+/// A relay that never said it counts hears nothing it could not know: no entitlement on the
+/// socket, no list, and a socket is accepted with no connection named. An older relay ends the
+/// desktop's socket on a frame it does not know.
+#[tokio::test]
+async fn a_relay_that_does_not_count_hears_nothing_of_plans() {
+    let rig = rig().await;
+    rig.service
+        .set_entitlement(Some("v1.first.signature".into()));
+    let mut relay = online(&rig).await;
+    // The header rides the request that opens the socket: a relay that does not know it
+    // ignores it, as any server does a header.
+    assert_eq!(relay.plan, "v1.first.signature");
+    relay.send(r#"f{"push":0}"#).await;
+    // `pair` reads the frame that accepts the socket as exactly `a<cid>`, and fails on any other.
+    let (_phone, device, _) = pair(&rig, &mut relay, "aaaaaaaaaaaaaaaa").await;
+    assert!(!device.is_empty());
+    rig.service
+        .set_entitlement(Some("v1.second.signature".into()));
+    rig.service.pair().expect("pairing");
+    rig.service.cancel_pairing();
+    relay.silent().await;
+    // Settings says nothing of a plan where nothing is counted.
+    assert_eq!(rig.service.status().plan, None);
+}
+
+/// A relay that counts is shown this computer's connections in the order they are kept, a
+/// pairing link before anything can open it, and each accepted socket by the connection it
+/// belongs to. A link that becomes a device is the same connection under its new name, and its
+/// socket is named only once the relay answered for the list that holds it.
+#[tokio::test]
+async fn a_relay_that_counts_is_shown_the_list_and_names_every_socket() {
+    let rig = rig().await;
+    rig.service
+        .set_entitlement(Some("v1.first.signature".into()));
+    let mut relay = online(&rig).await;
+    assert_eq!(relay.plan, "v1.first.signature");
+    relay.send(r#"f{"plan":1}"#).await;
+    assert_eq!(relay.next().await, r#"s{"slots":[]}"#);
+    // Until the relay answers, Settings knows only that someone is signed in.
+    let waiting = plan_when(&rig, |_| true).await;
+    assert!(waiting.signed_in && !waiting.settled && !waiting.required);
+    relay.send(fared(3, 0, &[], &[])).await;
+    let plan = plan_when(&rig, |plan| plan.settled).await;
+    assert_eq!((plan.name.as_str(), plan.limit, plan.used), ("free", 3, 0));
+    assert!(plan.paused.is_empty() && !plan.pairing_paused);
+
+    // A pairing link is on the list as soon as it exists.
+    let (_, pairing, key) = link(&rig.service.pair().expect("pairing").url);
+    let slot = format!("p:{pairing}");
+    assert_eq!(relay.next().await, format!(r#"s{{"slots":["{slot}"]}}"#));
+    // With no place for it, Settings says so.
+    relay.send(fared(3, 3, &[], &[&slot])).await;
+    assert!(plan_when(&rig, |plan| plan.pairing_paused).await.settled);
+    relay.send(fared(3, 1, &[&slot], &[])).await;
+    plan_when(&rig, |plan| plan.settled && !plan.pairing_paused).await;
+
+    // The link is opened and becomes a device: the list first, under the device's name.
+    let cid = "aaaaaaaaaaaaaaaa";
+    let (mut phone, _) = Browser::hello(&mut relay, cid, "pair", &pairing, &key).await;
+    let asked = phone
+        .send(&mut relay, json!({ "op": "pair", "name": "Phone" }))
+        .await;
+    let listed = relay.next().await;
+    let paired = phone.reply(&mut relay, asked).await;
+    assert_eq!(paired["ok"], true, "{paired}");
+    let device = paired["data"]["device_id"].as_str().expect("id").to_owned();
+    let device_key: [u8; 32] =
+        crypto::decode(paired["data"]["device_key"].as_str().expect("key")).expect("32 bytes");
+    let named = format!("d:{device}");
+    assert_eq!(
+        listed,
+        format!(r#"s{{"slots":["{named}"],"was":{{"{slot}":"{named}"}}}}"#)
+    );
+    // The socket is not named before the relay answered for that list.
+    relay.silent().await;
+    relay.send(fared(3, 1, &[&named], &[])).await;
+    assert_eq!(relay.next().await, format!("a{cid} {named}"));
+
+    // The same device again, on another socket: named at once, as the list already holds it.
+    let other = "bbbbbbbbbbbbbbbb";
+    let (mut tab, _) = Browser::hello(&mut relay, other, "device", &device, &device_key).await;
+    let asked = tab.send(&mut relay, json!({ "op": "overview" })).await;
+    assert_eq!(relay.next().await, format!("a{other} {named}"));
+    assert_eq!(tab.reply(&mut relay, asked).await["ok"], true);
+
+    // Over the limit is the relay's word, shown by the row it is about.
+    relay.send(fared(3, 4, &[], &[&named])).await;
+    let over = plan_when(&rig, |plan| !plan.paused.is_empty()).await;
+    assert_eq!(over.paused, vec![device.clone()]);
+    assert_eq!((over.limit, over.used), (3, 4));
+
+    // A newer entitlement goes to the relay as it is, and the unchanged list is not sent again.
+    rig.service
+        .set_entitlement(Some("v1.second.signature".into()));
+    assert_eq!(relay.next().await, "ev1.second.signature");
+    rig.service
+        .set_entitlement(Some("v1.second.signature".into()));
+    relay.silent().await;
+
+    // Removing a connection frees its place: the relay hears the shorter list.
+    rig.service.remove_device(&device).expect("remove");
+    let mut heard = Vec::new();
+    while heard.last().map(String::as_str) != Some(r#"s{"slots":[]}"#) {
+        heard.push(relay.next().await);
+        assert!(heard.len() < 6, "{heard:?}");
+    }
+
+    // A relay that holds no entitlement for this computer says so, and nothing is claimed.
+    relay.send(r#"s{"error":"no_entitlement"}"#).await;
+    let unknown = plan_when(&rig, |plan| !plan.settled).await;
+    assert!(unknown.signed_in && unknown.paused.is_empty());
+    // Signed out, nothing more is sent, and Settings says nobody is signed in.
+    rig.service.set_entitlement(None);
+    rig.service.pair().expect("pairing");
+    relay.silent().await;
+    let signed_out = plan_when(&rig, |plan| !plan.signed_in).await;
+    assert!(!signed_out.settled && !signed_out.required);
+}
+
+/// A relay that takes no computer without an account says so when the socket is asked for
+/// (426). Settings is told that, in words, and the desktop keeps trying: signing in is all it
+/// takes.
+#[tokio::test]
+async fn a_relay_that_requires_an_account_is_said_so_in_settings() {
+    use tokio_tungstenite::tungstenite::{handshake::server::ErrorResponse, http::StatusCode};
+    let rig = rig().await;
+    rig.service.set_enabled(true).expect("enable");
+    let (stream, _) = tokio::time::timeout(Duration::from_secs(10), rig.listener.accept())
+        .await
+        .expect("the desktop connects")
+        .expect("accept");
+    let refused = tokio_tungstenite::accept_hdr_async(stream, |request: &Request, _: Response| {
+        assert!(request.headers().get("ghost-plan").is_none());
+        let mut answer = ErrorResponse::new(Some(r#"{"error":"account_required"}"#.to_owned()));
+        *answer.status_mut() = StatusCode::UPGRADE_REQUIRED;
+        Err(answer)
+    })
+    .await;
+    assert!(refused.is_err());
+    let plan = plan_when(&rig, |plan| plan.required).await;
+    assert!(!plan.signed_in && !plan.settled);
+    assert_eq!(
+        rig.service.status().link,
+        RemoteLink::Offline {
+            reason: ghost_remote::relay::ACCOUNT_REQUIRED.into()
+        }
+    );
+
+    // Signed in, the next try carries the entitlement and the relay takes it.
+    rig.service
+        .set_entitlement(Some("v1.first.signature".into()));
+    // (A try that began before signing in may still arrive first; it shows nothing.)
+    let mut relay = Relay::accept(&rig.listener).await;
+    if relay.plan.is_empty() {
+        drop(relay);
+        relay = Relay::accept(&rig.listener).await;
+    }
+    assert_eq!(relay.plan, "v1.first.signature");
+    assert_eq!(relay.next().await, "l[]");
+    relay.send(r#"f{"plan":1}"#).await;
+    assert_eq!(relay.next().await, r#"s{"slots":[]}"#);
+    let plan = plan_when(&rig, |plan| !plan.required).await;
+    assert!(plan.signed_in);
 }

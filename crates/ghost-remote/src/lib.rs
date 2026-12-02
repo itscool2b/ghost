@@ -11,6 +11,7 @@ pub mod bot;
 pub mod callback;
 pub mod crypto;
 pub mod host;
+pub mod plan;
 pub mod push;
 pub mod registry;
 pub mod relay;

@@ -288,3 +288,65 @@ textarea.remote-secret {
   align-items: center;
   gap: var(--g-space-4);
 }
+
+/*
+ * The Ghost account's sign-in: a quiet label, then the field with its one action on the field's
+ * line, the width of a form.
+ */
+.remote-account-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--g-space-6);
+  max-width: 420px;
+  margin-top: var(--g-space-12);
+}
+
+.remote-account-label {
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.remote-account-line {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  width: 100%;
+}
+
+.remote-account-line > .g-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.remote-account-line > .g-button {
+  flex: none;
+}
+
+/* Six digits read as digits: evenly wide, a little apart. */
+.remote-account-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+/* An action inside a sentence: the sentence's own type, underlined, ink under the hand. */
+.remote-account-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.remote-account-link:hover {
+  color: var(--g-fg-1);
+}
+
+.remote-account-link:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+  border-radius: var(--g-radius-4);
+}

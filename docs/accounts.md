@@ -101,6 +101,55 @@ What is kept of a subscription mends itself: when an entitlement is asked for an
 refreshed the account for six hours, the site reads Stripe again first. Stripe not answering
 then changes nothing, and what was kept is signed.
 
+## The app's half
+
+The account has one place in the app: the top of Settings > Remote access, since remote access
+is all it is for. It is shown only where the site has accounts (`me` answers 401 or 200, not
+404), so where they are off the page is exactly as it was. Nothing is asked of the site until
+that page is opened, or someone is signed in: a copy nobody signed in to makes no account
+request on its own.
+
+| Piece | Where | What it does |
+|---|---|---|
+| The client | `apps/desktop/src-tauri/src/ghost_account.rs` | The calls above, the session, the entitlement, Stripe's pages. |
+| The relay's side | `crates/ghost-remote/src/plan.rs`, `host.rs` | Shows a counting relay the entitlement and the list of connections ("Plans" in [remote-sessions.md](remote-sessions.md)). |
+| The page | `components/settings/RemoteAccount.tsx`, `RemotePanel.tsx` | Sign-in, the plan, the account's computers, and which connections the relay paused. |
+
+Who may do what there, and how it is checked:
+
+- **The app decides nothing.** It is open source, so a limit kept in it is a limit anyone can
+  patch out. The plan and the limit are the site's, in the entitlement; which connections are
+  served is the relay's. The page shows what the two said, and leaves a button that makes a new
+  connection off where the relay would only pause it (nobody signed in, or the plan full).
+- **The session is kept only in the system's secure storage**, under an entry named by a digest
+  of the site and this computer's tag, so a session for the preview is never sent to the site
+  and one computer's is not another's. It is sent only to that site, over HTTPS, without
+  following redirects, and is never logged. Secure storage that cannot keep it means no sign-in:
+  the session is ended at the site again and nothing is saved.
+- **The last entitlement is kept beside it**, so remote access survives the site being away
+  (the relay counts an entitlement for three days past its hour). The app asks for a new one
+  every half hour, and at once when the plan it shows is not the one last signed.
+- **A session the site no longer knows** (signed out elsewhere, the account deleted, ninety
+  days) is forgotten here the next time the site is asked, with the entitlement.
+- **Only Stripe's pages are opened.** Checkout and the portal come back from the site as
+  addresses, and one is handed to the browser only if it is `https://` on a host under
+  `stripe.com`, with no port, no user part and nothing but printable characters.
+- **What the site says is shown as text.** Its sentences for a refusal are shown as it wrote
+  them when they are short and printable, and as a plain sentence otherwise.
+- **Deleting the account takes a fresh code**, mailed when the dialog asks for it.
+
+Checked by `cargo test -p ghost-desktop ghost_account` (what is read from the site, which pages
+may be opened, what is checked before it is sent), `cargo test -p ghost-remote` (the relay's
+side against a relay made in the test: one that does not count hears nothing, one that does is
+shown the list and every socket's connection, one that requires an account is said so), and
+`pnpm --filter @ghost/desktop check:settings` (the page in both appearances against fixtures:
+signed out, signing in with a wrong and a right code, the plan with room, full and over, the
+upgrade dialog, a payment arriving, a failed payment, five computers, deleting, signing out).
+
+Not built: a link for an assistant on the same computer that the relay never hears of. Every bot
+link of the open workspace is told to the relay today, so each is a connection, however it is
+used.
+
 ## Stripe
 
 - **Catalog**: one Product, Ghost Plus, with two Prices found by lookup key

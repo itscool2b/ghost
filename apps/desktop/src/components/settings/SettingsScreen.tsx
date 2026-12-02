@@ -32,6 +32,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { AppInfo, InstructionsTarget } from "../../bindings";
+import type { AccountApi } from "../../lib/account";
 import type { BrowserStore } from "../../lib/browser";
 import type { AppStore } from "../../lib/chat/appStore";
 import type { Transport } from "../../lib/chat/transport";
@@ -159,6 +160,7 @@ export function SettingsScreen({
   dictation = dictationApi,
   speech = speechApi,
   remote = remoteApi,
+  account,
   profiles = profileApi,
   reveal = revealDataDir,
   initialPage = "general",
@@ -191,6 +193,8 @@ export function SettingsScreen({
   /** Reading aloud, for the Voice page; previews pass a synthetic one. */
   readonly speech?: SpeechApi;
   readonly remote?: RemoteApi;
+  /** The Ghost account, shown on Remote access; the app's own when not given. */
+  readonly account?: AccountApi;
   /** The data folder's profiles, for Data & privacy's list; previews pass a synthetic one. */
   readonly profiles?: ProfileApi;
   readonly reveal?: () => Promise<void>;
@@ -593,7 +597,7 @@ export function SettingsScreen({
             />,
           )}
           {pane("experiments", <ExperimentsPage prefs={prefs} />)}
-          {pane("remote", <RemotePanel api={remote} />)}
+          {pane("remote", <RemotePanel api={remote} account={account} />)}
           {pane(
             "privacy",
             <>

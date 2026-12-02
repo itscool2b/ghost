@@ -8,6 +8,9 @@
 //! `f{"push":1}` as soon as it accepted the desktop's socket; only then does the desktop send
 //! `p<json>`, a notification for Apple, which the relay answers `P<json>`. An older relay ends
 //! the desktop's socket on any frame it does not know, so `p` never goes where `f` did not come.
+//! A relay that counts connections against a Ghost account says `f{"plan":1}`; to that one the
+//! desktop sends `e<entitlement>` and `s<json>`, its list, which the relay answers `s<json>`,
+//! and `a<cid> <slot>` names the connection an accepted socket belongs to ([`crate::plan`]).
 //!
 //! A browser's payload is one letter and a body: `H` its hello, `W` the desktop's welcome, `R` a
 //! refusal, all three in the clear and carrying no secret; and `E`, a message sealed by
@@ -42,6 +45,8 @@ pub enum FromRelay<'a> {
     Features(&'a str),
     /// How a notification this desktop asked the relay to send went (`P`).
     Pushed(&'a str),
+    /// How this computer's list of connections fared against its account's plan (`s`).
+    Plan(&'a str),
     Replaced,
     Pong,
 }
@@ -74,6 +79,7 @@ pub fn from_relay(frame: &str) -> Option<FromRelay<'_>> {
         "b" => Some(FromRelay::Bot(rest)),
         "f" => Some(FromRelay::Features(rest)),
         "P" => Some(FromRelay::Pushed(rest)),
+        "s" => Some(FromRelay::Plan(rest)),
         _ => None,
     }
 }

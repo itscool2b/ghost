@@ -14,9 +14,19 @@ pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 const MAX_FROM_RELAY: usize = 1024 * 1024;
 const CONNECT_WITHIN: Duration = Duration::from_secs(20);
 
+/// What [`connect`] says when the relay takes no computer without a Ghost account (426).
+pub const ACCOUNT_REQUIRED: &str = "Remote access needs a Ghost account now. Sign in to use it.";
+
 /// Opens this desktop's host socket. `relay` is a `wss://` origin; `ws://` is accepted only for
-/// a relay on this machine, in tests and development.
-pub async fn connect(relay: &str, host_id: &str, host_key: &str) -> Result<Socket, String> {
+/// a relay on this machine, in tests and development. `entitlement` is what the website signed
+/// for this computer's account, when someone is signed in: a relay that counts connections
+/// reads it, and any other ignores a header it does not know.
+pub async fn connect(
+    relay: &str,
+    host_id: &str,
+    host_key: &str,
+    entitlement: Option<&str>,
+) -> Result<Socket, String> {
     let local = relay.starts_with("ws://127.0.0.1:") || relay.starts_with("ws://localhost:");
     if !relay.starts_with("wss://") && !local {
         return Err("The relay address is not secure.".into());
@@ -30,6 +40,10 @@ pub async fn connect(relay: &str, host_id: &str, host_key: &str) -> Result<Socke
             .parse()
             .map_err(|_| "The host key is not valid.".to_owned())?,
     );
+    // Nothing that is not a header's worth of token goes out as one.
+    if let Some(value) = entitlement.and_then(|entitlement| entitlement.parse().ok()) {
+        request.headers_mut().insert("ghost-plan", value);
+    }
     // The relay sends a browser's message (96 KiB at most) or a bot's call (256 KiB at most).
     // Nothing larger is taken from it, whatever it turns into.
     let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
@@ -54,6 +68,7 @@ fn reason(error: &tokio_tungstenite::tungstenite::Error) -> String {
         Error::Http(response) if response.status() == 401 => {
             "The relay did not recognise this computer.".into()
         }
+        Error::Http(response) if response.status() == 426 => ACCOUNT_REQUIRED.into(),
         Error::Http(response) => format!("The relay answered {}.", response.status().as_u16()),
         Error::Io(_) | Error::Tls(_) => {
             "The relay could not be reached. Check the connection.".into()

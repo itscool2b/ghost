@@ -4,6 +4,7 @@ import { Bot, Coffee, LogIn, Monitor, MonitorSmartphone, Smartphone, Webhook } f
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import type {
+  AccountStatus,
   LoginStart,
   RemoteAutomation,
   RemoteBot,
@@ -12,6 +13,7 @@ import type {
   RemotePairing,
   RemoteStatus,
 } from "../../bindings";
+import { type AccountApi, accountApi, FREE_FOR_NOW } from "../../lib/account";
 import {
   ago,
   type BotRights,
@@ -26,6 +28,7 @@ import {
 } from "../../lib/remote";
 import { Modal } from "../chat/Modal";
 import { Select } from "../Select";
+import { RemoteAccount } from "./RemoteAccount";
 import { Row, State, Switch } from "./SettingsRow";
 import "./remote.css";
 
@@ -35,10 +38,21 @@ const message = (error: unknown): string =>
 /**
  * Settings' Remote access page: the switch, the devices paired with this computer and the bots
  * linked to it (docs/remote-sessions.md). Pairing and linking each show their secret once, in a
- * dialog; the lists never repeat it.
+ * dialog; the lists never repeat it. Where the site has accounts, the Ghost account leads the
+ * page (docs/accounts.md): a relay that counts connections takes new ones only from a computer
+ * that is signed in, and says which it paused. The page shows what the site and the relay said
+ * and decides none of it.
  */
-export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
+export function RemotePanel({
+  api = remoteApi,
+  account = accountApi,
+}: {
+  readonly api?: RemoteApi;
+  readonly account?: AccountApi;
+}) {
   const [status, setStatus] = useState<RemoteStatus | null>(null);
+  /** The Ghost account as the site last said; nothing is shown of it until it has. */
+  const [who, setWho] = useState<AccountStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pairing, setPairing] = useState<RemotePairing | null>(null);
   /** The devices that were paired when the pairing dialog opened: a new one ends it. */
@@ -97,6 +111,29 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
     return () => clearInterval(timer);
   }, []);
 
+  // The account is asked for when the page opens and when the window comes back to the front:
+  // paying happens in the browser, and coming back is when the plan may have changed.
+  useEffect(() => {
+    let live = true;
+    const ask = () =>
+      account.status().then(
+        (value) => {
+          if (live) setWho(value);
+        },
+        () => {},
+      );
+    void ask();
+    const stop = account.subscribe((value) => {
+      if (live) setWho(value);
+    });
+    window.addEventListener("focus", ask);
+    return () => {
+      live = false;
+      stop();
+      window.removeEventListener("focus", ask);
+    };
+  }, [account]);
+
   const run = useCallback(async (action: () => Promise<RemoteStatus>) => {
     setError(null);
     try {
@@ -145,6 +182,22 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
   };
 
   const enabled = status?.enabled ?? false;
+  const plan = status?.plan ?? null;
+  /** The relay paused this connection: it is over the plan's limit. */
+  const paused = (id: string) => plan?.settled === true && plan.paused.includes(id);
+  // Why no new connection can be made now, where the site has accounts: nobody is signed in,
+  // or the relay said the plan is full. The relay would pause it anyway; this says so before
+  // it is made. What is already paired or linked is never touched here.
+  const blocked =
+    who?.available !== true
+      ? null
+      : !who.signed_in
+        ? "Sign in to your Ghost account to pair a device, link a bot or make an automation."
+        : plan?.settled === true && plan.used >= plan.limit
+          ? `All ${plan.limit} connections of your plan are in use. Remove one${who.plan === "plus" ? "" : ", or upgrade"} to add another.`
+          : null;
+  const anyPaused =
+    plan?.settled === true && (plan.paused.length > 0 || plan.pairing_paused === true);
   const devices = status?.devices ?? [];
   const bots = status?.bots ?? [];
   const automations = status?.automations ?? [];
@@ -166,6 +219,11 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
         See and steer this computer's chats from your phone, or let a bot work with them. Ghost
         connects out to its relay; nothing on this computer listens for connections.
       </p>
+      {who?.available ? null : (
+        <p className="settings-lead" data-testid="remote-free-for-now">
+          {FREE_FOR_NOW}
+        </p>
+      )}
       {error ? (
         <p className="settings-error" role="alert">
           {error}
@@ -219,6 +277,22 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
         </Row>
       </div>
 
+      {who?.available ? (
+        <RemoteAccount api={account} status={who} plan={plan} onChange={setWho}>
+          {blocked ? (
+            <p className="settings-lead" role="status" data-testid="remote-blocked">
+              {blocked}
+            </p>
+          ) : null}
+          {anyPaused ? (
+            <p className="settings-lead" role="status" data-testid="remote-paused">
+              Paused connections are over your plan's limit. Nothing was deleted: they work again
+              when there is room.
+            </p>
+          ) : null}
+        </RemoteAccount>
+      ) : null}
+
       <section className="settings-section" aria-labelledby="settings-remote-devices">
         <div className="settings-heading" data-setting="Pair a device">
           <h2 id="settings-remote-devices">Devices</h2>
@@ -226,7 +300,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
             className="g-button g-button-outline g-button-28"
             type="button"
             data-testid="remote-pair"
-            disabled={status === null}
+            disabled={status === null || blocked !== null}
             onClick={() => void pair()}
           >
             Pair a device
@@ -248,6 +322,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
                 key={device.id}
                 title={device.name}
                 setting="Devices"
+                badge={paused(device.id) ? <span className="g-chip">Paused</span> : undefined}
                 mark={
                   device.kind === "ios" || handheld(device.name) ? (
                     <Smartphone size={18} />
@@ -315,7 +390,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
             className="g-button g-button-outline g-button-28"
             type="button"
             data-testid="remote-link-bot"
-            disabled={status === null}
+            disabled={status === null || blocked !== null}
             onClick={() => link("grok")}
           >
             Link a bot
@@ -339,6 +414,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
                     {levelName(bot)}
                     {bot.approve ? " · answers agents" : ""}
                     {bot.full_access ? " · full access" : ""}
+                    {paused(bot.id) ? " · paused" : ""}
                   </span>
                 }
                 detail={
@@ -404,7 +480,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
                     className="remote-bot-pick"
                     type="button"
                     data-testid={`remote-link-${bot.id}`}
-                    disabled={status === null}
+                    disabled={status === null || blocked !== null}
                     onClick={() => link(bot.id)}
                   >
                     <BotMark bot={bot.id} size={36} />
@@ -426,7 +502,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
             className="g-button g-button-outline g-button-28"
             type="button"
             data-testid="remote-new-automation"
-            disabled={status === null}
+            disabled={status === null || blocked !== null}
             onClick={() => {
               setError(null);
               setAutomating(true);
@@ -447,6 +523,7 @@ export function RemotePanel({ api = remoteApi }: { readonly api?: RemoteApi }) {
                 key={automation.id}
                 title={automation.name}
                 setting="Automations"
+                badge={paused(automation.id) ? <span className="g-chip">Paused</span> : undefined}
                 mark={<Webhook size={18} />}
                 detail={
                   automation.expires_at <= now ? (
