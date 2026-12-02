@@ -14,12 +14,12 @@ const settled = (page) =>
 
 export async function checkProjectTools(page, url, out, engine) {
   await page.goto(`${url}/?preview=project-tools`);
-  await page.getByRole("button", { name: "Review PowerShell terminal", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Open a PowerShell terminal", exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.projectToolsFixture.calls()), []);
   await settled(page);
   assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
   await page.screenshot({ path: resolve(out, `${engine}-project-tools.png`) });
-  await page.getByRole("button", { name: "Review PowerShell terminal", exact: true }).click();
+  await page.getByRole("button", { name: "Open a PowerShell terminal", exact: true }).click();
   const start = page.getByRole("button", { name: "Start project terminal", exact: true });
   await start.waitFor();
   await page.getByText("C:/projects/orbit", { exact: true }).waitFor();
@@ -28,7 +28,7 @@ export async function checkProjectTools(page, url, out, engine) {
   await page.getByRole("button", { name: "Close project terminal", exact: true }).click();
   assert.deepEqual(await page.evaluate(() => window.projectToolsFixture.calls()), []);
   await page.getByRole("button", { name: "Open project tools", exact: true }).click();
-  await page.getByRole("button", { name: "Review PowerShell terminal", exact: true }).click();
+  await page.getByRole("button", { name: "Open a PowerShell terminal", exact: true }).click();
   await start.click();
   await page.waitForFunction(() => window.projectToolsFixture.calls().includes("start"));
   await page.getByText("The project shell is running.", { exact: true }).waitFor();
@@ -47,22 +47,24 @@ export async function checkProjectTools(page, url, out, engine) {
   assert.deepEqual(await page.evaluate(() => window.projectToolsFixture.calls()), [
     "editor:cursor",
   ]);
-  await page.getByRole("button", { name: "Review project tools again", exact: true }).click();
+  await page.getByRole("button", { name: "Look again", exact: true }).click();
   await page.getByRole("button", { name: "Open in Cursor", exact: true }).waitFor();
   assert.equal(await page.getByRole("alert").count(), 0);
   await page.goto(`${url}/?preview=project-tools`);
   await page.getByRole("button", { name: "Open in Cursor", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "operating system accepted" }).waitFor();
+  await page.getByRole("status").filter({ hasText: "Opened the folder in Cursor." }).waitFor();
+  // The folder is read again, so another editor can be opened at once.
+  await page.getByRole("button", { name: "Open in Zed", exact: true }).waitFor();
   // Zed and the JetBrains IDEs are offered beside the URL-handler editors, each by name.
   await page.goto(`${url}/?preview=project-tools`);
   for (const name of ["Zed", "IntelliJ IDEA", "WebStorm", "RustRover"])
     await page.getByRole("button", { name: `Open in ${name}`, exact: true }).waitFor();
   await page.screenshot({ path: resolve(out, `${engine}-project-tools-editors.png`) });
   await page.getByRole("button", { name: "Open in Zed", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "request for Zed" }).waitFor();
+  await page.getByRole("status").filter({ hasText: "Opened the folder in Zed." }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.projectToolsFixture.calls()), ["editor:zed"]);
   await page.goto(`${url}/?preview=project-tools&stale`);
-  await page.getByRole("button", { name: "Review PowerShell terminal", exact: true }).click();
+  await page.getByRole("button", { name: "Open a PowerShell terminal", exact: true }).click();
   await start.click();
   await page
     .getByText("The chat or folder changed after review. Review project tools again.", {

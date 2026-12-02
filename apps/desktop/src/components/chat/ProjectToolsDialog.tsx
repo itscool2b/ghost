@@ -67,8 +67,10 @@ export function ProjectToolsDialog({
     setReview(null);
     try {
       await api.openEditor(chatId, token, editor);
-      if (alive.current)
-        setNotice(`The operating system accepted the request for ${editorName[editor]}.`);
+      if (alive.current) {
+        setNotice(`Opened the folder in ${editorName[editor]}.`);
+        setRevision((value) => value + 1);
+      }
     } catch (failure) {
       if (alive.current) setError(errorMessage(failure));
     } finally {
@@ -113,68 +115,75 @@ export function ProjectToolsDialog({
           </p>
         ) : null}
         {notice ? <p role="status">{notice}</p> : null}
-        {busy ? <p role="status">Checking project tools…</p> : null}
+        {busy && !review ? <p role="status">Looking at the folder…</p> : null}
         {review ? (
           <>
             <p className="project-tools-path">{review.folder}</p>
-            <section aria-label="Project terminal">
-              <h3>Terminal</h3>
-              <p>
-                Choose a shell, review its folder and command, then start it. Agents can keep
-                running.
-              </p>
-              <div className="project-tools-options">
-                {review.shells.map((shell) => (
-                  <button
-                    key={shell.id}
-                    type="button"
-                    className="g-button"
-                    disabled={busy}
-                    onClick={() => {
-                      setError(null);
-                      setNotice(null);
-                      setTerminal({
-                        shell,
-                        folder: review.folder,
-                        transport: api.terminal(chatId, shell.id),
-                      });
-                      setReview(null);
-                    }}
-                  >
-                    Review {shell.label} terminal
-                  </button>
-                ))}
-              </div>
-              {review.shells.length === 0 ? <p>No supported native shell was found.</p> : null}
+            <section aria-labelledby="project-tools-terminal">
+              <h3 id="project-tools-terminal">Terminal</h3>
+              {review.shells.length ? (
+                <div className="project-tools-card">
+                  {review.shells.map((shell) => (
+                    <div className="project-tools-row" key={shell.id}>
+                      <span>
+                        <strong>{shell.label}</strong>
+                        <span>In this folder. Agents keep working.</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="g-button g-button-outline g-button-28"
+                        aria-label={`Open a ${shell.label} terminal`}
+                        disabled={busy}
+                        onClick={() => {
+                          setError(null);
+                          setNotice(null);
+                          setTerminal({
+                            shell,
+                            folder: review.folder,
+                            transport: api.terminal(chatId, shell.id),
+                          });
+                          setReview(null);
+                        }}
+                      >
+                        Open
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="project-tools-empty">No supported native shell was found.</p>
+              )}
             </section>
-            <section aria-label="Project editor">
-              <h3>Open in editor</h3>
-              <p>Open this folder in an editor installed in its standard location.</p>
-              <div className="project-tools-options">
-                {review.editors.map((editor) => (
-                  <button
-                    key={editor}
-                    type="button"
-                    className="g-button"
-                    disabled={busy}
-                    onClick={() => {
-                      void openEditor(editor);
-                    }}
-                  >
-                    Open in {editorName[editor]}
-                  </button>
-                ))}
-              </div>
-              {review.editors.length === 0 ? (
-                <p>
-                  No supported editor was found in the standard application locations. Open custom
-                  installations manually.
+            <section aria-labelledby="project-tools-editors">
+              <h3 id="project-tools-editors">Open in</h3>
+              {review.editors.length ? (
+                <div className="project-tools-card">
+                  {review.editors.map((editor) => (
+                    <div className="project-tools-row" key={editor}>
+                      <span>
+                        <strong>{editorName[editor]}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        className="g-button g-button-ghost g-button-28"
+                        aria-label={`Open in ${editorName[editor]}`}
+                        disabled={busy}
+                        onClick={() => {
+                          void openEditor(editor);
+                        }}
+                      >
+                        Open
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="project-tools-empty">
+                  No editor was found where editors are usually installed. Open the folder from
+                  yours.
                 </p>
-              ) : null}
+              )}
             </section>
-            <p className="ui-muted">
-              This review expires in ten minutes. A moved folder requires a new review.
-            </p>
           </>
         ) : null}
         {!busy && !review ? (
@@ -187,7 +196,7 @@ export function ProjectToolsDialog({
               setRevision((value) => value + 1);
             }}
           >
-            Review project tools again
+            Look again
           </button>
         ) : null}
       </div>
