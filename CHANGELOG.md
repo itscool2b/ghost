@@ -10,9 +10,12 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
-## 2026-12-02
+## 2026-12-03
 
 - Project tools is easier to read. The terminal and each editor are one row with Open, and after one editor opens you can open another at once. Settings for Browser, Mobile and Game say who gets their tools in one line. ([#271](https://github.com/itscool2b/ghost/pull/271))
+
+## 2026-12-02
+
 - Remote access now needs a free Ghost account. Sign in with your email address and a code in Settings > Remote access; until you do, the page shows the sign-in first. Nobody pays yet: from late January or early February 2027, more than 2 connections at once will need a paid plan. ([#270](https://github.com/itscool2b/ghost/pull/270))
 - Customize opens your agents in one press. Each agent has MCP servers, Plugins and Open: the first two open the agent in a terminal on the page and take you straight to its servers or plugins. Opening Claude Code or Codex there no longer fails with "location changed". The page is called Customize in Settings too. ([#269](https://github.com/itscool2b/ghost/pull/269))
 - Security updates for parts Ghost is built on. The code that unpacks downloaded archives, the part that installs updates and the helpers Ghost installs for Claude Code and Codex chats now use versions with published fixes. Nothing looks or works differently. ([#268](https://github.com/itscool2b/ghost/pull/268))
