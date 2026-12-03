@@ -76,8 +76,8 @@ export function GameSettings({
               <div>
                 <strong>Game tools for agents</strong>
                 <span>
-                  In a chat whose folder holds a game, for that game only. Agents cannot export or
-                  upload it. Terminal chats do not get them.
+                  In a chat whose folder holds a game, for that game only. One of them runs code
+                  inside your game. Agents cannot export or upload it.
                 </span>
               </div>
               <ul aria-label="Game tools agents get">
