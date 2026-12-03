@@ -1006,7 +1006,10 @@ export async function checkGame(browser, url, out, engine) {
         15,
         `${label}: fifteen tools`,
       );
-      assert.match(await settings.textContent(), /In a chat whose folder holds a game, for that game only/);
+      assert.match(
+        await settings.textContent(),
+        /In a chat whose folder holds a game, for that game only/,
+      );
       assert.match(await settings.textContent(), /runs code inside your game/);
       assert.match(await settings.getByTestId("game-godot").textContent(), /Godot 4\.7\.2/);
       // It comes with Ghost: nothing to add or remove, only the switch.
