@@ -89,10 +89,8 @@ export function MobileSettings({
               <div>
                 <strong>Device tools for agents</strong>
                 <span>
-                  Every agent you chat with gets these from Ghost, on its own chat's device only. An
-                  agent cannot use your phone until you allow it in the Device pane, and it cannot
-                  set Android up or accept Google's licence for you. Terminal chats and agents on
-                  another computer do not get them.
+                  Every agent you chat with, on its own chat's device. Your own phone only once you
+                  allow it in the Device pane; no agent can accept Google's licence for you.
                 </span>
               </div>
               <ul aria-label="Device tools agents get">

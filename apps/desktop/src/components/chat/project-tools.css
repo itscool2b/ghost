@@ -19,15 +19,59 @@
 }
 
 .project-tools-body h3 {
+  color: var(--g-fg-2);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
   font-weight: var(--g-weight-medium);
 }
 
-.project-tools-options {
+/* A card of rows, as Settings lists things: the name at left, its one action at right. */
+.project-tools-card {
+  overflow: hidden;
+  border-radius: var(--g-radius-12);
+  background-color: var(--ui-card-flat);
+}
+
+.project-tools-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--g-space-8);
+  align-items: center;
+  gap: var(--g-space-12);
+  min-height: 44px;
+  padding: var(--g-space-6) var(--g-space-8) var(--g-space-6) var(--g-space-12);
+}
+
+.project-tools-row + .project-tools-row {
+  border-top: 1px solid var(--g-glass-rim);
+}
+
+.project-tools-row > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.project-tools-row strong {
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+}
+
+.project-tools-row strong + span {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.project-tools-row > .g-button {
+  flex: none;
+}
+
+.project-tools-body .project-tools-empty {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 .project-tools-path,
@@ -35,6 +79,10 @@
   font-family: var(--g-mono);
   font-size: var(--g-text-code);
   overflow-wrap: anywhere;
+}
+
+.project-tools-body .project-tools-path {
+  color: var(--g-fg-3);
 }
 
 .project-terminal-review {

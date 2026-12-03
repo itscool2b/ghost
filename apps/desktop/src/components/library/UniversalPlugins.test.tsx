@@ -64,7 +64,7 @@ describe("Universal plugins", () => {
     expect(html).toContain("Browser use");
     // It says outright that agents get its tools, and which.
     expect(html).toContain("Exposed to every AI agent");
-    expect(html).toContain("including agents you");
+    expect(html).toContain("Every agent you chat with, nothing to install.");
     for (const tool of ["Open a page", "Click", "Take a screenshot", "Run JavaScript"])
       expect(html).toContain(tool);
     expect(html).toContain('title="browser_navigate"');
