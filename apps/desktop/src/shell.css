@@ -2528,8 +2528,8 @@ details.setup-install-review[open] > summary::before {
   flex: none;
   align-items: center;
   gap: var(--g-space-12);
-  height: 56px;
-  padding: 0 var(--g-space-48) 0 var(--g-space-20);
+  height: 52px;
+  padding: 0 var(--g-space-48) 0 var(--g-space-16);
   box-shadow: inset 0 -1px var(--g-line);
   color: var(--g-fg-3);
 }
@@ -2610,55 +2610,58 @@ details.setup-install-review[open] > summary::before {
   scrollbar-color: var(--g-line-strong) transparent;
 }
 
+/*
+ * A result is a menu's row (Main): 32px, the glyph, the name in ink and what it is beside it in
+ * grey on the same line, and Enter's keycap on the chosen one.
+ */
 .palette-results > [role="option"] {
   display: flex;
   align-items: center;
-  gap: var(--g-space-12);
-  min-height: 44px;
-  padding: var(--g-space-4) var(--g-space-12);
+  gap: var(--g-space-8);
+  min-height: 32px;
+  padding: 0 var(--g-space-12);
   border-radius: var(--g-radius-10);
   color: var(--g-fg-3);
   cursor: default;
+}
+
+.palette-results > [role="option"] + [role="option"] {
+  margin-top: var(--g-space-2);
 }
 
 .palette-results > [role="option"] > svg {
   flex: none;
 }
 
-/* The highlight and a 2px rail are the focus inside the list (3.7). */
+/* The chosen result is a step of ink, as a menu's row under the hand (3.7). */
 .palette-results > [aria-selected="true"] {
-  position: relative;
   background-color: var(--g-glass-control-hover);
   color: var(--g-fg-2);
 }
 
-.palette-results > [aria-selected="true"]::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 0;
-  width: 2px;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-fg-1);
-}
-
 .palette-results > [role="option"] > span {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: var(--g-space-8);
   min-width: 0;
 }
 
 .palette-results strong {
-  display: block;
+  flex: none;
+  max-width: 60%;
   overflow: hidden;
   color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .palette-results small {
-  display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);

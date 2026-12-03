@@ -584,6 +584,15 @@ export function ChatList({
                               key={chat.id}
                               className="chat-row-container"
                               data-arrived={arrived.has(chat.id) ? "" : undefined}
+                              // A right-click opens what the row's ... opens, as people expect of a list.
+                              onContextMenu={
+                                onChatOptions
+                                  ? (event) => {
+                                      event.preventDefault();
+                                      onChatOptions(chat);
+                                    }
+                                  : undefined
+                              }
                             >
                               <ChatRow
                                 chat={chat}
