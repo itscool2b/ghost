@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-03
 
+- Customize never answers a question for you. When Claude Code first asks whether you trust a folder, Ghost waits for your answer before it takes you to MCP servers or plugins. ([#273](https://github.com/itscool2b/ghost/pull/273))
 - The command palette reads like a menu. Each result is one line, its name with what it is beside it. A right-click on a chat in the sidebar opens its options. ([#272](https://github.com/itscool2b/ghost/pull/272))
 - Project tools is easier to read. The terminal and each editor are one row with Open, and after one editor opens you can open another at once. Settings for Browser, Mobile and Game say who gets their tools in one line. ([#271](https://github.com/itscool2b/ghost/pull/271))
 
