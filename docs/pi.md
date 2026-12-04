@@ -56,6 +56,11 @@ note keeps Pi planning with that note. Declining without a note stops the turn.
   sign-in card instead of an error. It offers `pi auth login <provider>` for the provider the
   model needed (Pi 1.5.1 and newer), and Pi itself, where `/login` works on every version.
 - When Pi starts with no usable model at all, the card comes before the first prompt.
+- A sign-in that expired and that the provider refuses to renew ("OAuth refresh failed for
+  openai: ... invalid_grant", or an HTTP 400, 401 or 403) shows the same card, for the provider
+  Pi named. A renewal that failed on the way (offline, a timeout) stays an ordinary error, since
+  trying again may work.
+- On Windows the card writes its commands for PowerShell (`$env:NAME='value'; & 'program' ...`).
 - Settings offers Sign in (`pi auth login <provider>`) and Check sign-in
   (`pi auth check --provider <provider> --json --no-refresh`) for the provider Pi starts with:
   `defaultProvider` in Pi's `settings.json` (in `PI_CODING_AGENT_DIR`, else `~/.pi/agent`). Ghost
