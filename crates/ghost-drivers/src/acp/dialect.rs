@@ -193,7 +193,11 @@ impl AcpDialect for Vendor {
         launch: &LaunchSpec,
         env: &EnvMap,
     ) -> Option<AuthCommand> {
-        if self.0 == "cursor" && method.id == "cursor_login" {
+        // Grok Build's one method, `grok.com` (1.0.100), is the browser sign-in that `grok login`
+        // ("Sign in to Grok") runs from a terminal.
+        if (self.0 == "cursor" && method.id == "cursor_login")
+            || (self.0 == "grok" && method.id == "grok.com")
+        {
             return Some(command(
                 method,
                 vec![

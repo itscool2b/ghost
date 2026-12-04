@@ -626,6 +626,45 @@ async fn session_new_reply_rows() {
     );
 }
 
+/// Grok Build 1.0.100 with no sign-in, as recorded from a scratch home on 4 December 2026: its
+/// `initialize` offers only `grok.com`, and `session/new` answers ACP's -32000. The chat shows
+/// its sign-in card, with `grok login` as the terminal command.
+#[tokio::test(start_paused = true)]
+async fn grok_build_without_a_sign_in_shows_the_sign_in_card() {
+    let mut harness = Harness::start(setup("grok")).await;
+    let (id, _) = harness.request("initialize").await;
+    harness.reply(
+        &id,
+        json!({"protocolVersion": 1, "authMethods": [
+            {"id": "grok.com", "name": "Grok", "description": "Sign in with Grok"},
+        ]}),
+    );
+    let (id, _) = harness.request("session/new").await;
+    harness.send(json!({"jsonrpc": "2.0", "id": id, "error": {
+        "code": -32000,
+        "message": "Authentication required",
+        "data": "no auth method id provided",
+    }}));
+    let (events, exit) = harness.finish().await;
+    let auth = events
+        .iter()
+        .find_map(|event| match event {
+            DriverEvent::AuthRequired(prompt) => Some(prompt.clone()),
+            _ => None,
+        })
+        .expect("AuthRequired");
+    assert!(auth.message.starts_with("Grok Build needs you to sign in."));
+    assert_eq!(auth.commands.len(), 1);
+    assert_eq!(auth.commands[0].argv, ["/opt/bin/agent", "login"]);
+    assert!(matches!(
+        exit,
+        DriverExit::StartFailed(DriverError {
+            kind: ErrorKind::AuthRequired,
+            ..
+        })
+    ));
+}
+
 #[tokio::test(start_paused = true)]
 async fn codex_auth_falls_back_to_codex_login() {
     let mut codex = setup("codex-acp");

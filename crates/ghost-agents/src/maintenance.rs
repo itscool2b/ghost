@@ -85,7 +85,7 @@ pub fn auth_command(
         "codex" => Ok(vendor(installation, &["login", "status"])),
         "pi" => {
             let provider = pi_provider(env).ok_or(MaintenanceError::Unsupported)?;
-            pi_command(
+            package_command(
                 installation,
                 env,
                 &[
@@ -98,14 +98,26 @@ pub fn auth_command(
                 ],
             )
         }
+        // OpenCode 1.x only (1.19.4: `opencode auth list`, "list providers and credentials"; 2.x
+        // is not checked). It reads OpenCode's own credential store and the provider variables in
+        // the environment and prints how many of each, with provider names, never a key.
+        "opencode" if installation.agent_id == "opencode" => {
+            package_command(installation, env, &["auth", "list"])
+        }
+        // Grok Build (1.0.100) has `grok login` and `grok logout` and no status command; a session
+        // without a sign-in fails with ACP's own "Authentication required" (-32000), which the
+        // chat already shows as its sign-in card. Hermes' `hermes auth status <provider>` needs a
+        // provider read from Hermes' own config, and is not read-only: for some providers it
+        // repairs pooled sign-ins and retries pending handoffs (hermes_cli/auth_commands.py,
+        // v0.23.6). Ghost runs neither in the background.
         _ => Err(MaintenanceError::Unsupported),
     }
 }
 
-/// A Pi command run as Pi's own launcher runs it: through Node with the package entry when the
-/// launch path is a shim or Pi's managed launcher, with the install root it sets. Never through a
-/// shell, so no argument reaches `cmd.exe`.
-fn pi_command(
+/// A command of an npm-installed agent run as its own launcher runs it: the package's bin (through
+/// Node for a script) when the launch path is a shim, and for Pi its managed launcher with the
+/// install root it sets. Never through a shell, so no argument reaches `cmd.exe`.
+fn package_command(
     installation: &AgentInstallation,
     env: &EnvMap,
     args: &[&str],
@@ -284,7 +296,7 @@ pub fn login_command(
                 return Err(MaintenanceError::Unsupported);
             }
             let provider = pi_provider(env).ok_or(MaintenanceError::Unsupported)?;
-            pi_command(installation, env, &["auth", "login", &provider])
+            package_command(installation, env, &["auth", "login", &provider])
         }
         "claude" => Ok(vendor(installation, &["auth", "login"])),
         "codex" => Ok(vendor(installation, &["login"])),
@@ -378,7 +390,8 @@ pub fn update_command(
         // (`pi update --help`, 1.0.2 to 1.8.0: with no target it updates Pi only). It must run as
         // Pi's launcher runs it, with the install root set, or Pi does not know its own install.
         InstallChannel::VendorStandalone if provider == "pi" => {
-            pi_command(installation, env, &["update"]).map_err(|_| MaintenanceError::UnknownChannel)
+            package_command(installation, env, &["update"])
+                .map_err(|_| MaintenanceError::UnknownChannel)
         }
         InstallChannel::VendorStandalone => Err(MaintenanceError::Unsupported),
         InstallChannel::Npm { package } => {
@@ -542,8 +555,46 @@ pub fn auth_status(provider: &str, output: &HelperOutput) -> AgentAuthStatus {
                 _ => unknown("Pi could not confirm its sign-in."),
             }
         }
+        "opencode" => match (code, opencode_sign_ins(output)) {
+            (Some(0), Some(0)) => unknown(
+                "OpenCode has no saved sign-in or provider key. Its free models work without one; Sign in adds a provider.",
+            ),
+            (Some(0), Some(_)) => AgentAuthStatus::CredentialsPresent,
+            _ => unknown("OpenCode could not list its sign-ins."),
+        },
         _ => AgentAuthStatus::Unsupported,
     }
+}
+
+/// How many sign-ins `opencode auth list` reports: its saved credentials (`N credentials`) plus
+/// the provider keys it finds in the environment (`N environment variable(s)`), or `None` when it
+/// printed no count of credentials. Only those two counts are read: the provider names beside
+/// them are not kept.
+///
+/// No sign-in at all is not "signed out": OpenCode 1.19.4 opens a session without one and offers
+/// its free models (`opencode` provider, `apiKey: "public"`), so Ghost never asks for a sign-in
+/// on that alone.
+fn opencode_sign_ins(output: &HelperOutput) -> Option<u64> {
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut credentials = None;
+    let mut environment = 0u64;
+    for line in text.lines() {
+        let line = without_escapes(line);
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let count = |at: usize| words.get(at).and_then(|word| word.parse::<u64>().ok());
+        match words.as_slice() {
+            [.., _, "credentials"] => {
+                if let Some(found) = count(words.len() - 2) {
+                    credentials = Some(found);
+                }
+            }
+            [.., _, "environment", "variable" | "variables"] => {
+                environment += count(words.len() - 3).unwrap_or(0);
+            }
+            _ => {}
+        }
+    }
+    credentials.map(|found| found + environment)
 }
 
 /// The most of an updater's output that is kept to show: its last lines, not a log.
@@ -1254,5 +1305,80 @@ mod tests {
             MaintenanceError::Failed(None).to_string(),
             "The vendor's command failed."
         );
+    }
+
+    /// Which agents get a status check, and with which command. OpenCode 1.x lists its sign-ins;
+    /// OpenCode 2.x, Grok Build and Hermes get none (see `auth_command`).
+    #[test]
+    fn opencode_1_lists_its_sign_ins_and_grok_hermes_and_opencode_2_are_not_checked() {
+        let mut opencode = installation(InstallChannel::Unknown);
+        opencode.agent_id = "opencode".into();
+        opencode.provider = "opencode".into();
+        opencode.launch_path = "/opt/bin/opencode".into();
+        let command = auth_command(&opencode, &EnvMap::new()).unwrap();
+        assert_eq!(command.program, PathBuf::from("/opt/bin/opencode"));
+        assert_eq!(command.args, ["auth", "list"].map(OsString::from).to_vec());
+        assert!(command.set_env.is_empty());
+        for agent in ["opencode-v2", "grok", "grok-stream", "hermes"] {
+            let mut other = installation(InstallChannel::Unknown);
+            other.agent_id = agent.into();
+            other.launch_path = format!("/opt/bin/{agent}");
+            assert_eq!(
+                auth_command(&other, &EnvMap::new()),
+                Err(MaintenanceError::Unsupported),
+                "{agent}"
+            );
+        }
+    }
+
+    /// `opencode auth list` as OpenCode 1.19.4 printed it on Windows, from a scratch home: with
+    /// nothing, then with two saved credentials and one provider key in the environment.
+    #[test]
+    fn opencode_sign_ins_are_counted_and_none_is_never_signed_out() {
+        let says = |code, stdout: &str| {
+            auth_status(
+                "opencode",
+                &HelperOutput {
+                    exit: Some(ExitInfo {
+                        code: Some(code),
+                        signal: None,
+                        at_ms: 0,
+                    }),
+                    stdout: stdout.as_bytes().to_vec(),
+                    stderr_tail: "\u{1b}[0m\r".into(),
+                    ..Default::default()
+                },
+            )
+        };
+        let none =
+            "T  Credentials \u{1b}[90m~\\data\\opencode\\auth.json\n|\n\u{2014}  0 credentials\n\n";
+        let some = "T  Credentials \u{1b}[90m~\\data\\opencode\\auth.json\n|\n\u{25cf}  Anthropic \u{1b}[90mapi\n|\n\u{25cf}  OpenAI \u{1b}[90moauth\n|\n\u{2014}  2 credentials\n\nT  Environment\n|\n\u{25cf}  Groq \u{1b}[90mGROQ_API_KEY\n|\n\u{2014}  1 environment variable\n\n";
+        let key_only = "T  Credentials \u{1b}[90m~/.local/share/opencode/auth.json\n|\n\u{2014}  0 credentials\n\nT  Environment\n|\n\u{25cf}  Anthropic \u{1b}[90mANTHROPIC_API_KEY\n|\n\u{25cf}  OpenAI \u{1b}[90mOPENAI_API_KEY\n|\n\u{2014}  2 environment variables\n";
+        assert_eq!(says(0, some), AgentAuthStatus::CredentialsPresent);
+        assert_eq!(says(0, key_only), AgentAuthStatus::CredentialsPresent);
+        // Free models work without a sign-in: not a reason to say "Sign in".
+        match says(0, none) {
+            AgentAuthStatus::Unknown { reason } => {
+                assert!(reason.contains("free models"), "{reason}");
+            }
+            other => panic!("{other:?}"),
+        }
+        for (code, stdout) in [
+            (1, some),
+            (0, ""),
+            (0, "Error: something else\n"),
+            (2, none),
+        ] {
+            assert_eq!(
+                says(code, stdout),
+                AgentAuthStatus::Unknown {
+                    reason: "OpenCode could not list its sign-ins.".into()
+                },
+                "{code} {stdout:?}"
+            );
+        }
+        // Nothing of what it printed is kept, provider names included.
+        let printed = format!("{:?}", says(0, some));
+        assert!(!printed.contains("Anthropic") && !printed.contains("GROQ"));
     }
 }
