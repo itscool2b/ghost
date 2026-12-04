@@ -12,6 +12,7 @@ use ghost_process::{
     LineSink, LogNote, MAX_LINE_BYTES, PIPE_EOF_GRACE, ProtocolLog, STDERR_TAIL_BYTES,
     ShutdownPlan, SpawnSpec, StdoutItem,
 };
+use ghost_protocol::session::{AuthCommand, AuthPrompt, ConfigValue};
 use ghost_protocol::{
     AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, NoticeLevel,
     PromptPart, StopReason, UiRequest, UsageInfo,
@@ -25,6 +26,12 @@ use std::{
 use tokio::{sync::oneshot, time::Instant};
 
 type Reply = oneshot::Sender<Result<(), DriverError>>;
+type AutonomyReply = oneshot::Sender<Result<AutonomyState, DriverError>>;
+/// How long a `/compact` may take: Pi summarizes the conversation with the model first.
+const COMPACT_DEADLINE: Duration = Duration::from_secs(30 * 60);
+/// The longest status line kept from Pi's extensions, and how many entries are tracked.
+const STATUS_CHARS: usize = 160;
+const STATUS_ENTRIES: usize = 32;
 /// Said when Pi settled or stopped with a steering message it had queued but not yet read: the
 /// queue is cleared so the message cannot open the next prompt.
 const STEER_DROPPED: &str = "Pi finished before it read your steering message, so it was not delivered. Send it again as a new message.";
@@ -49,12 +56,118 @@ fn is_config(command: &DriverCommand) -> bool {
         DriverCommand::SetOption { .. } | DriverCommand::SetAutonomy { .. }
     )
 }
-fn autonomy() -> AutonomyState {
+/// What Ghost's access levels mean for Pi. With Ghost's control extension loaded, Pi asks Ghost
+/// before every call that can change something unless the level is Full access, and the session's
+/// permission policy answers what the level allows (file edits under Auto edit). Without it,
+/// Pi only runs on Full access.
+fn autonomy(level: Autonomy, controlled: bool) -> AutonomyState {
+    if !controlled {
+        return AutonomyState {
+            requested: Autonomy::FullAuto,
+            native_mode: None,
+            auto_answer: AutoAnswer::Never,
+            note: Some(
+                "Pi controls tool access. Extension dialogs always require your answer.".into(),
+            ),
+        };
+    }
     AutonomyState {
-        requested: Autonomy::FullAuto,
+        requested: level,
         native_mode: None,
-        auto_answer: AutoAnswer::Never,
-        note: Some("Pi controls tool access. Extension dialogs always require your answer.".into()),
+        auto_answer: match level {
+            Autonomy::FullAuto => AutoAnswer::All,
+            Autonomy::AutoEdit => AutoAnswer::Kinds {
+                kinds: crate::acp::dialect::EDIT_KINDS.to_vec(),
+            },
+            Autonomy::Ask => AutoAnswer::Never,
+        },
+        note: None,
+    }
+}
+/// The access level as Ghost's control extension names it.
+fn access_word(level: Autonomy) -> &'static str {
+    match level {
+        Autonomy::FullAuto => "full_auto",
+        Autonomy::AutoEdit => "auto_edit",
+        Autonomy::Ask => "ask",
+    }
+}
+fn access_level(word: &str) -> Option<Autonomy> {
+    [Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask]
+        .into_iter()
+        .find(|level| access_word(*level) == word)
+}
+/// A secret for this process only: Ghost's control extension obeys commands that carry it and
+/// Ghost answers only questions whose title carries it.
+fn control_token() -> String {
+    format!(
+        "{}{}",
+        uuid::Uuid::now_v7().simple(),
+        uuid::Uuid::now_v7().simple()
+    )
+}
+/// A provider id as Pi names it, safe to put in a sign-in command.
+fn provider_id(provider: &str) -> bool {
+    provider != "unknown"
+        && (1..=64).contains(&provider.len())
+        && provider.as_bytes()[0].is_ascii_alphanumeric()
+        && provider
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+}
+/// Pi's words when the model it would use has no credentials (`No API key found for ...`).
+fn missing_key(text: &str) -> bool {
+    text.trim_start().starts_with("No API key found")
+}
+/// The sign-in card for Pi: `pi auth login <provider>` (Pi 1.5.1 and newer) when the provider is
+/// known, and Pi itself, where `/login` signs in to any provider on every version.
+fn auth_prompt(launch: &ghost_process::LaunchSpec, provider: Option<&str>) -> AuthPrompt {
+    let base: Vec<String> = std::iter::once(launch.program.as_os_str())
+        .chain(launch.args.iter().map(|arg| arg.as_os_str()))
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let env: Vec<(String, String)> = launch
+        .set_env
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    let mut commands = Vec::new();
+    if let Some(provider) = provider {
+        commands.push(AuthCommand {
+            label: format!("Sign in to {provider} (Pi 1.5.1 or newer)"),
+            argv: base
+                .iter()
+                .cloned()
+                .chain(["auth".into(), "login".into(), provider.into()])
+                .collect(),
+            env: env.clone(),
+        });
+    }
+    commands.push(AuthCommand {
+        label: "Open Pi, then type /login".into(),
+        argv: base,
+        env,
+    });
+    AuthPrompt {
+        message: match provider {
+            Some(provider) => format!(
+                "Pi has no API key or sign-in for {provider}. Sign in, then try again."
+            ),
+            None => "Pi has no model it can use: no provider is signed in. Sign in to one, then try again.".into(),
+        },
+        commands,
+    }
+}
+fn auth_error() -> DriverError {
+    DriverError {
+        kind: ErrorKind::AuthRequired,
+        message: "Pi needs you to sign in to a model provider.".into(),
+        detail: None,
     }
 }
 fn valid_id(id: &str) -> bool {
@@ -67,11 +180,8 @@ fn valid_id(id: &str) -> bool {
         && id.as_bytes()[id.len() - 1].is_ascii_alphanumeric()
 }
 fn native_id(setup: &SessionSetup) -> Result<String, DriverError> {
-    if setup.autonomy != Autonomy::FullAuto {
-        return Err(error(
-            "Pi RPC cannot enforce Ask or Auto edit. Choose Full auto to start Pi.",
-        ));
-    }
+    // Ask and Auto edit need Ghost's control extension; whether Pi loaded it is known only once
+    // Pi lists its commands, and a start without it fails then, before any prompt.
     if setup.native_start.resume_at.is_some()
         || setup.native_start.file_checkpointing
         || !setup.add_dirs.is_empty()
@@ -150,6 +260,29 @@ enum Purpose {
     Strand {
         notify: bool,
     },
+    /// A `ghost-control` command to Ghost's control extension. It counts once the extension's
+    /// report with the same `seq` says the change took.
+    Control {
+        seq: String,
+        want: Want,
+        reply: ControlReply,
+    },
+    /// Ghost's `/compact`, run as Pi's `compact` command for the turn that asked for it.
+    Compact,
+    /// Takes back a follow-up Pi queued as its run ended, to send it again as a prompt.
+    Requeue,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Want {
+    Access(Autonomy),
+    Workflow(String),
+    Report,
+}
+#[derive(Debug)]
+enum ControlReply {
+    None,
+    Setting(Reply),
+    Autonomy(AutonomyReply),
 }
 struct Pending {
     command: String,
@@ -158,10 +291,39 @@ struct Pending {
     startup: bool,
     activity_revision: u64,
 }
+#[derive(Debug)]
+enum DialogKind {
+    /// Another extension's question: Ghost's question card.
+    Ui,
+    /// Ghost's control extension asks before a tool call: Ghost's approval card.
+    Approval,
+    /// The plan Pi submitted in Plan mode, and the person's edits to it.
+    Plan {
+        plan: String,
+        edited: Option<String>,
+    },
+}
 struct Dialog {
     frame: Value,
     turn: Option<String>,
     deadline: Option<Instant>,
+    kind: DialogKind,
+}
+/// What Ghost's control extension last reported.
+#[derive(Debug)]
+struct Control {
+    /// Pi registered the extension's command.
+    loaded: bool,
+    /// The extension reported at least once.
+    reported: bool,
+    /// The last report's sequence number.
+    seq: Option<String>,
+    access: Autonomy,
+    /// `execute` or `plan`.
+    workflow: String,
+    /// The extension can keep Plan mode in this Pi.
+    plan: bool,
+    next: u64,
 }
 struct Setting {
     reply: Option<Reply>,
@@ -201,6 +363,25 @@ struct Session {
     run_failed: bool,
     /// Steering messages Pi last reported in its queue (`queue_update`).
     queued_steering: usize,
+    /// Follow-up messages Pi last reported in its queue.
+    queued_follow_ups: usize,
+    /// The prompt of the open turn, when it went to Pi as a follow-up of work Pi was doing, to
+    /// send again if Pi's run ended without reading it.
+    follow_up: Option<Value>,
+    /// The secret Ghost's control extension and Ghost share for this process.
+    token: String,
+    control: Control,
+    /// The Plan/Execute workflow the start asked for.
+    initial_workflow: String,
+    /// Pi answered the model list at least once.
+    models_seen: bool,
+    /// The open turn failed because the model has no credentials.
+    auth_failed: bool,
+    /// Pi has a command of its own named `compact`, so Ghost does not run `/compact` itself.
+    native_compact: bool,
+    /// Status and widget text of Pi's extensions, by key, and the line made of them.
+    agent_lines: BTreeMap<String, String>,
+    agent_line: Option<String>,
 }
 impl Session {
     fn send(&mut self, frame: Value) {
@@ -303,9 +484,146 @@ impl Session {
             || self.pending.values().any(|p| {
                 matches!(
                     p.purpose,
-                    Purpose::Setting(_) | Purpose::Clear | Purpose::Abort | Purpose::Strand { .. }
+                    Purpose::Setting(_)
+                        | Purpose::Clear
+                        | Purpose::Abort
+                        | Purpose::Strand { .. }
+                        | Purpose::Control { .. }
+                        | Purpose::Requeue
                 ) || (self.ready && matches!(p.purpose, Purpose::State | Purpose::Levels))
             })
+    }
+    /// Pi's options, with the Plan workflow when Ghost's control extension can keep it.
+    fn options(&self) -> Vec<ghost_protocol::session::ConfigOption> {
+        let mut options = self.metadata.options();
+        if self.control.loaded && self.control.plan {
+            options.push(crate::controls::workflow(&self.control.workflow));
+        }
+        options
+    }
+    /// Sends Ghost's control extension a change (or asks for its state) as the extension command
+    /// Pi runs at once, even mid-run. Only this process's token makes the extension obey.
+    fn control_request(
+        &mut self,
+        want: Want,
+        reply: ControlReply,
+        startup: bool,
+        deadline: Option<Instant>,
+    ) {
+        self.control.next += 1;
+        let seq = self.control.next.to_string();
+        let words = match &want {
+            Want::Access(level) => format!("access {}", access_word(*level)),
+            Want::Workflow(workflow) => format!("workflow {workflow}"),
+            Want::Report => "report".into(),
+        };
+        let message = format!("/ghost-control {} {seq} {words}", self.token);
+        self.request(
+            json!({"type":"prompt","message":message}),
+            Purpose::Control { seq, want, reply },
+            startup,
+            deadline,
+        );
+    }
+    /// A report from Ghost's control extension (`setStatus` under `ghost-control`). A report
+    /// without this process's token is not the extension's, and changes nothing.
+    fn control_report(&mut self, frame: &Value) {
+        let Some(report) = frame["statusText"]
+            .as_str()
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+        else {
+            return;
+        };
+        let (Some(token), Some(seq), Some(access), Some(workflow), Some(plan)) = (
+            report["token"].as_str(),
+            report["seq"].as_str(),
+            report["access"].as_str().and_then(access_level),
+            report["workflow"].as_str(),
+            report["plan"].as_bool(),
+        ) else {
+            return;
+        };
+        if token != self.token || !matches!(workflow, "plan" | "execute") {
+            return;
+        }
+        let changed = self.control.workflow != workflow || self.control.plan != plan;
+        self.control.reported = true;
+        self.control.seq = Some(seq.into());
+        self.control.access = access;
+        self.control.workflow = workflow.into();
+        self.control.plan = plan;
+        // An approved plan turns Plan mode off from inside the turn.
+        if changed && self.ready {
+            self.outbox.push_back(DriverEvent::Options(self.options()));
+        }
+    }
+    /// What a control command's reply means, once its report came.
+    fn control_done(&mut self, seq: &str, want: Want, reply: ControlReply, handled: bool) {
+        let took = handled
+            && self.control.seq.as_deref() == Some(seq)
+            && match &want {
+                Want::Access(level) => self.control.access == *level,
+                Want::Workflow(workflow) => self.control.workflow == *workflow,
+                Want::Report => true,
+            };
+        let failed = || error("Ghost's Pi extension did not confirm the change. Nothing changed.");
+        match reply {
+            ControlReply::None => {
+                if !took {
+                    self.failure = Some(error(
+                        "Ghost's Pi extension did not report its state. Restart the chat; no prompt was sent.",
+                    ));
+                }
+            }
+            ControlReply::Setting(reply) => {
+                if took {
+                    self.outbox.push_back(DriverEvent::Options(self.options()));
+                }
+                let _ = reply.send(if took { Ok(()) } else { Err(failed()) });
+            }
+            ControlReply::Autonomy(reply) => {
+                let _ = reply.send(if took {
+                    Ok(autonomy(self.control.access, true))
+                } else {
+                    Err(failed())
+                });
+            }
+        }
+    }
+    /// Pi's extensions' status and widget text, as one line beside the chat's status.
+    fn agent_text(&mut self, key: String, text: Option<String>) {
+        match text {
+            Some(text)
+                if self.agent_lines.contains_key(&key)
+                    || self.agent_lines.len() < STATUS_ENTRIES =>
+            {
+                self.agent_lines
+                    .insert(key, text.chars().take(1024).collect());
+            }
+            Some(_) => return,
+            None => {
+                self.agent_lines.remove(&key);
+            }
+        }
+        let line = ui::status_line(self.agent_lines.values().cloned(), STATUS_CHARS);
+        if line != self.agent_line {
+            self.agent_line = line.clone();
+            self.outbox.push_back(DriverEvent::AgentStatus(line));
+        }
+    }
+    /// The model has no credentials: Ghost's sign-in card, with the provider when Pi named one.
+    fn sign_in(&mut self) -> DriverError {
+        let provider = self
+            .metadata
+            .model
+            .as_ref()
+            .map(|model| model.provider.clone())
+            .filter(|provider| provider_id(provider));
+        self.outbox.push_back(DriverEvent::AuthRequired(auth_prompt(
+            &self.setup.launch,
+            provider.as_deref(),
+        )));
+        auth_error()
     }
     fn startup(&mut self) {
         if self.ready
@@ -327,9 +645,36 @@ impl Session {
             }
             return;
         }
-        self.outbox
-            .push_back(DriverEvent::Options(self.metadata.options()));
-        self.outbox.push_back(DriverEvent::Autonomy(autonomy()));
+        // No model with credentials, and none selected: nothing can run until the person signs
+        // in. Pi still starts this way, so the sign-in card comes now, not after a first prompt.
+        if self.models_seen
+            && self.metadata.models.is_empty()
+            && self
+                .metadata
+                .model
+                .as_ref()
+                .is_none_or(|model| model.provider == "unknown")
+        {
+            self.failure = Some(self.sign_in());
+            return;
+        }
+        // Ghost's control extension must be in the state the start asked for: anything else
+        // would run Pi on access the person did not choose.
+        if self.control.loaded
+            && (self.control.access != self.setup.autonomy
+                || self.control.workflow != self.initial_workflow)
+        {
+            self.failure = Some(error(
+                "Ghost's Pi extension did not take the chosen access or mode. Restart the chat; no prompt was sent.",
+            ));
+            return;
+        }
+        let controlled = self.control.loaded;
+        self.outbox.push_back(DriverEvent::Options(self.options()));
+        self.outbox.push_back(DriverEvent::Autonomy(autonomy(
+            self.control.access,
+            controlled,
+        )));
         self.outbox
             .push_back(DriverEvent::RunState { idle: self.idle });
         self.ready = true;
@@ -354,7 +699,15 @@ impl Session {
                 set_effort: !self.metadata.levels.is_empty(),
                 usage: true,
                 slash_commands: true,
-                autonomy_levels: vec![Autonomy::FullAuto],
+                permissions: controlled,
+                plans: controlled && self.control.plan,
+                plan_edits: controlled && self.control.plan,
+                plan_notes: controlled && self.control.plan,
+                autonomy_levels: if controlled {
+                    vec![Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask]
+                } else {
+                    vec![Autonomy::FullAuto]
+                },
                 ..Default::default()
             },
         }));
@@ -418,12 +771,54 @@ impl Session {
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
-            if let Some(dialog) = self.dialogs.remove(&id) {
-                self.send(ui::response(&dialog.frame, None));
-                self.outbox
-                    .push_back(DriverEvent::UiWithdrawn { request_id: id });
-            }
+            self.cancel_dialog(id);
         }
+    }
+    /// Answers a dialog `cancelled` (for Ghost's own questions, that blocks the call or ends the
+    /// plan review) and withdraws its card.
+    fn cancel_dialog(&mut self, id: String) {
+        if let Some(dialog) = self.dialogs.remove(&id) {
+            self.send(ui::response(&dialog.frame, None));
+            self.outbox.push_back(match dialog.kind {
+                DialogKind::Ui => DriverEvent::UiWithdrawn { request_id: id },
+                DialogKind::Approval | DialogKind::Plan { .. } => {
+                    DriverEvent::PermissionWithdrawn { request_id: id }
+                }
+            });
+        }
+    }
+    /// The person's answer to one of Ghost's own cards.
+    fn answer_permission(&mut self, id: &str, outcome: crate::driver::PermissionOutcome) {
+        use crate::driver::PermissionOutcome;
+        if self
+            .dialogs
+            .get(id)
+            .is_none_or(|dialog| matches!(dialog.kind, DialogKind::Ui))
+        {
+            return;
+        }
+        let Some(dialog) = self.dialogs.remove(id) else {
+            return;
+        };
+        let response = match (dialog.kind, outcome) {
+            (DialogKind::Approval, PermissionOutcome::Selected(option)) => {
+                ui::approval_response(&dialog.frame, Some(option == "allow"))
+            }
+            (DialogKind::Plan { plan, edited }, PermissionOutcome::Selected(option)) => {
+                ui::plan_response(
+                    &dialog.frame,
+                    Some(if option == "allow" {
+                        ui::PlanAnswer::Approve(edited.unwrap_or(plan))
+                    } else {
+                        ui::PlanAnswer::Decline
+                    }),
+                )
+            }
+            (_, PermissionOutcome::Cancelled) | (DialogKind::Ui, _) => {
+                ui::response(&dialog.frame, None)
+            }
+        };
+        self.send(response);
     }
     fn interrupt(&mut self) {
         self.withdraw(None);
@@ -500,10 +895,12 @@ impl Session {
     fn clear_stranded(&mut self, notify: bool) {
         if self.queued_steering == 0
             || self.stopping
-            || self
-                .pending
-                .values()
-                .any(|p| matches!(p.purpose, Purpose::Clear | Purpose::Strand { .. }))
+            || self.pending.values().any(|p| {
+                matches!(
+                    p.purpose,
+                    Purpose::Clear | Purpose::Strand { .. } | Purpose::Requeue
+                )
+            })
         {
             return;
         }
@@ -524,12 +921,52 @@ impl Session {
                     self.failure = Some(error("Pi reused a pending dialog id."));
                     return;
                 }
-                let Some(prompt) = ui::prompt(&frame) else {
-                    self.send(ui::response(&frame, None));
-                    self.notice(
-                        "Pi requested an unsupported, oversized or malformed dialog; it was cancelled.",
-                    );
-                    return;
+                let own = ui::ghost_title(&frame, ui::APPROVAL, "confirm", &self.token)
+                    .map(|mine| (mine, true))
+                    .or_else(|| {
+                        ui::ghost_title(&frame, ui::PLAN_REVIEW, "editor", &self.token)
+                            .map(|mine| (mine, false))
+                    });
+                let card = match own {
+                    // Ghost's title without this process's token: something other than Ghost's
+                    // extension asks in Ghost's name. Refused, which blocks what it asked about.
+                    Some((false, _)) => {
+                        self.send(ui::response(&frame, None));
+                        self.notice("A Pi extension asked in Ghost's name without this session's token. Its request was refused.");
+                        return;
+                    }
+                    Some((true, true)) => {
+                        let translator = &self.translator;
+                        match ui::approval(&id, &frame, |tool| translator.knows(tool)) {
+                            Some(card) => Some((card, DialogKind::Approval)),
+                            None => {
+                                self.send(ui::response(&frame, None));
+                                self.notice("Ghost could not read Pi's approval question, so the tool call was blocked.");
+                                return;
+                            }
+                        }
+                    }
+                    Some((true, false)) => {
+                        let plan = frame["prefill"].as_str().unwrap_or_default().to_owned();
+                        Some((
+                            ui::plan_review(&id, &plan),
+                            DialogKind::Plan { plan, edited: None },
+                        ))
+                    }
+                    None => None,
+                };
+                let prompt = match &card {
+                    Some(_) => None,
+                    None => match ui::prompt(&frame) {
+                        Some(prompt) => Some(prompt),
+                        None => {
+                            self.send(ui::response(&frame, None));
+                            self.notice(
+                                "Pi requested an unsupported, oversized or malformed dialog; it was cancelled.",
+                            );
+                            return;
+                        }
+                    },
                 };
                 let request_bytes = frame.to_string().len();
                 if self.dialogs.len() >= 256
@@ -552,30 +989,76 @@ impl Session {
                     .as_u64()
                     .filter(|ms| *ms > 0)
                     .map(|ms| Instant::now() + Duration::from_millis(ms.min(86_400_000)));
+                let (event, kind) = match (card, prompt) {
+                    (Some((request, kind)), _) => (
+                        DriverEvent::Permission {
+                            turn: self.turn.clone(),
+                            request,
+                        },
+                        kind,
+                    ),
+                    (None, Some(prompt)) => (
+                        DriverEvent::UiRequest {
+                            turn: self.turn.clone(),
+                            request: UiRequest {
+                                request_id: id.clone(),
+                                prompt,
+                            },
+                        },
+                        DialogKind::Ui,
+                    ),
+                    (None, None) => return,
+                };
                 self.dialogs.insert(
-                    id.clone(),
+                    id,
                     Dialog {
                         frame,
                         turn: self.turn.clone(),
                         deadline,
+                        kind,
                     },
                 );
-                self.outbox.push_back(DriverEvent::UiRequest {
-                    turn: self.turn.clone(),
-                    request: UiRequest {
-                        request_id: id,
-                        prompt,
-                    },
-                });
+                self.outbox.push_back(event);
             }
             "notify" => {
                 if let Some(message) = frame["message"].as_str() {
-                    self.notice(message);
+                    self.outbox.push_back(DriverEvent::Event {
+                        turn: None,
+                        event: GhostEvent::Notice {
+                            level: match frame["notifyType"].as_str() {
+                                Some("error") => NoticeLevel::Error,
+                                Some("warning") => NoticeLevel::Warning,
+                                _ => NoticeLevel::Info,
+                            },
+                            message: message.into(),
+                        },
+                    });
                 }
             }
-            // Status widgets and composer replacement have no product surface. They never receive
-            // replies and never become hidden user prompts.
-            "setTitle" | "setStatus" | "setWidget" | "set_editor_text" => {}
+            "setStatus" if frame["statusKey"] == "ghost-control" => self.control_report(&frame),
+            // Extensions' status and widget lines show beside the chat's status, as one line.
+            "setStatus" => {
+                if let Some(key) = frame["statusKey"].as_str() {
+                    let text = frame["statusText"].as_str().map(str::to_owned);
+                    self.agent_text(format!("status:{key}"), text);
+                }
+            }
+            "setWidget" => {
+                if let Some(key) = frame["widgetKey"].as_str() {
+                    let lines = frame["widgetLines"].as_array().map(|lines| {
+                        lines
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .take(32)
+                            .collect::<Vec<_>>()
+                            .join(" · ")
+                    });
+                    self.agent_text(format!("widget:{key}"), lines);
+                }
+            }
+            // The terminal's title and composer replacement have no product surface. They never
+            // receive replies and never become hidden user prompts.
+            "setTitle" | "set_editor_text" => {}
             _ => {
                 self.send(ui::response(&frame, None));
                 self.notice("Pi requested an unknown extension interaction; it was cancelled.");
@@ -617,9 +1100,37 @@ impl Session {
                             }
                         }
                         Purpose::Prompt => {
+                            // No credentials for the model: the sign-in card, not Pi's words.
+                            let err = if err.detail.as_deref().is_some_and(missing_key) {
+                                self.sign_in()
+                            } else {
+                                err
+                            };
+                            self.follow_up = None;
                             self.finish(StopReason::Error, Some(err));
                             self.idle(!self.run_active && !self.compacting);
                         }
+                        Purpose::Control { seq, want, reply } => {
+                            if pending.startup {
+                                self.failure = Some(err);
+                            } else {
+                                self.control_done(&seq, want, reply, false);
+                            }
+                        }
+                        Purpose::Compact => {
+                            self.run_active = false;
+                            self.finish(
+                                StopReason::Error,
+                                Some(DriverError {
+                                    kind: ErrorKind::AgentError,
+                                    message: "Pi could not compact the conversation.".into(),
+                                    detail: err.detail,
+                                }),
+                            );
+                            self.idle(!self.compacting);
+                        }
+                        // Pi may still hold the follow-up: it must not open a later prompt.
+                        Purpose::Requeue => self.failure = Some(err),
                         Purpose::State | Purpose::Levels
                             if pending.startup || self.setting.is_some() =>
                         {
@@ -650,7 +1161,9 @@ impl Session {
                             }
                         }
                         Purpose::Models => {
-                            if !self.metadata.models(&data) {
+                            if self.metadata.models(&data) {
+                                self.models_seen = true;
+                            } else {
                                 self.notice("Pi returned an invalid model list.");
                             }
                         }
@@ -685,6 +1198,31 @@ impl Session {
                                 } else {
                                     self.setup.mcp_servers.clear();
                                     self.notice("Project memory context remains available. Pi did not load the optional memory MCP tools.");
+                                }
+                            }
+                            let named = |name: &str| {
+                                data["commands"].as_array().is_some_and(|commands| {
+                                    commands.iter().any(|c| c["name"] == name)
+                                })
+                            };
+                            self.native_compact = named("compact");
+                            if !self.ready {
+                                self.control.loaded = named("ghost-control");
+                                if !self.control.loaded
+                                    && (self.setup.autonomy != Autonomy::FullAuto
+                                        || self.initial_workflow == "plan")
+                                {
+                                    // Without the extension nothing would ask before a tool call.
+                                    self.failure = Some(error(
+                                        "Pi did not load Ghost's approval extension, so Ghost cannot ask before Pi changes anything. Choose Full access or update Pi, then start again. No prompt was sent.",
+                                    ));
+                                } else if self.control.loaded && !self.control.reported {
+                                    self.control_request(
+                                        Want::Report,
+                                        ControlReply::None,
+                                        true,
+                                        None,
+                                    );
                                 }
                             }
                             self.outbox
@@ -729,6 +1267,54 @@ impl Session {
                                 pending.startup,
                                 Some(pending.deadline),
                             );
+                        }
+                        Purpose::Control { seq, want, reply } => {
+                            let handled = wire::text(&data, "disposition") == Some("handled");
+                            self.control_done(&seq, want, reply, handled);
+                        }
+                        Purpose::Compact => {
+                            self.run_active = false;
+                            if let (Some(before), Some(after)) = (
+                                data["tokensBefore"].as_u64(),
+                                data["estimatedTokensAfter"].as_u64(),
+                            ) {
+                                self.outbox.push_back(DriverEvent::Event {
+                                    turn: self.turn.clone(),
+                                    event: GhostEvent::Notice {
+                                        level: NoticeLevel::Info,
+                                        message: format!(
+                                            "Pi compacted the conversation from {before} to about {after} tokens."
+                                        ),
+                                    },
+                                });
+                            }
+                            self.finish(StopReason::EndTurn, None);
+                            self.idle(!self.compacting);
+                            if !self.stopping {
+                                self.refresh();
+                            }
+                        }
+                        Purpose::Requeue => {
+                            self.queued_steering = 0;
+                            self.queued_follow_ups = 0;
+                            let taken = data["followUp"]
+                                .as_array()
+                                .is_some_and(|messages| !messages.is_empty());
+                            match self.follow_up.take().filter(|_| taken) {
+                                // Pi's run ended before it read the follow-up: send it again,
+                                // now that Pi is idle, for the same turn.
+                                Some(mut prompt) => {
+                                    if let Some(object) = prompt.as_object_mut() {
+                                        object.remove("streamingBehavior");
+                                        object.remove("id");
+                                    }
+                                    self.request(prompt, Purpose::Prompt, false, None);
+                                }
+                                None => {
+                                    self.finish(self.translator.reason(), None);
+                                    self.idle(!self.run_active && !self.compacting);
+                                }
+                            }
                         }
                         Purpose::Prompt => match wire::text(&data, "disposition") {
                             Some("started" | "queued") => {}
@@ -777,8 +1363,21 @@ impl Session {
                         }
                         Purpose::Clear => {
                             self.queued_steering = 0;
+                            self.queued_follow_ups = 0;
                             if data["steering"].as_array().is_some_and(|s| !s.is_empty()) {
                                 self.notice("Pi had not read your steering message yet, so stopping dropped it.");
+                            }
+                            // Follow-ups an extension queued; Ghost's own is part of this turn.
+                            let ours = usize::from(self.follow_up.take().is_some());
+                            let follow_ups = data["followUp"]
+                                .as_array()
+                                .map_or(0, Vec::len)
+                                .saturating_sub(ours);
+                            if follow_ups > 0 {
+                                self.notice(format!(
+                                    "Pi had {follow_ups} queued follow-up message{} that stopping dropped.",
+                                    if follow_ups == 1 { "" } else { "s" }
+                                ));
                             }
                             self.query("abort", Purpose::Abort, false)
                         }
@@ -800,8 +1399,7 @@ impl Session {
                     .any(|p| matches!(p.purpose, Purpose::State | Purpose::Levels))
                     && let Some(setting) = self.setting.take()
                 {
-                    self.outbox
-                        .push_back(DriverEvent::Options(self.metadata.options()));
+                    self.outbox.push_back(DriverEvent::Options(self.options()));
                     if let Some(reply) = setting.reply {
                         let _ = reply.send(self.failure.clone().map_or(Ok(()), Err));
                     }
@@ -813,8 +1411,7 @@ impl Session {
                         "get_state" | "get_available_thinking_levels" | "get_available_models"
                     )
                 {
-                    self.outbox
-                        .push_back(DriverEvent::Options(self.metadata.options()));
+                    self.outbox.push_back(DriverEvent::Options(self.options()));
                 }
             }
             wire::Incoming::Event(frame) => self.event(frame),
@@ -852,9 +1449,21 @@ impl Session {
                 self.idle(false);
             }
             Some("agent_end") => {} // Retry, compaction and queued work may still follow.
+            Some("agent_settled")
+                if self.follow_up.is_some()
+                    && self.queued_follow_ups > 0
+                    && !self.interrupted
+                    && !self.stopping =>
+            {
+                // The turn's follow-up came as Pi's run was ending, so the run settled without
+                // it. It is taken back and sent again as a prompt; the turn stays open.
+                self.run_active = false;
+                self.query("clear_queue", Purpose::Requeue, false);
+            }
             Some("agent_settled") => {
                 // Pi 1.0.2 emits this boundary without fields. Cancellation comes from our
                 // interrupt or the completed assistant's stopReason, not an invented flag.
+                self.follow_up = None;
                 let reason = if self.interrupted {
                     StopReason::Cancelled
                 } else if self.run_failed {
@@ -862,7 +1471,13 @@ impl Session {
                 } else {
                     self.translator.reason()
                 };
-                let failure = if reason == StopReason::Error {
+                let failure = if reason == StopReason::Error
+                    && std::mem::take(&mut self.auth_failed)
+                    && self.turn.is_some()
+                {
+                    self.last_error = None;
+                    Some(self.sign_in())
+                } else if reason == StopReason::Error {
                     Some(DriverError {
                         kind: ErrorKind::AgentError,
                         message: "Pi could not finish the turn.".into(),
@@ -884,12 +1499,12 @@ impl Session {
             }
             Some("message_end") if frame["message"]["role"] == "assistant" => {
                 self.last_error = frame["message"]["errorMessage"].as_str().map(str::to_owned);
+                self.auth_failed = self.last_error.as_deref().is_some_and(missing_key);
             }
             Some("thinking_level_changed") => {
                 if let Some(level) = wire::text(&frame, "level") {
                     self.metadata.level = Some(level.into());
-                    self.outbox
-                        .push_back(DriverEvent::Options(self.metadata.options()));
+                    self.outbox.push_back(DriverEvent::Options(self.options()));
                 }
             }
             Some("session_info_changed") => self.outbox.push_back(DriverEvent::Title(
@@ -919,6 +1534,7 @@ impl Session {
             Some("extension_error") => self.notice("A Pi extension reported an error."),
             Some("queue_update") => {
                 self.queued_steering = frame["steering"].as_array().map_or(0, Vec::len);
+                self.queued_follow_ups = frame["followUp"].as_array().map_or(0, Vec::len);
                 if !self.run_active {
                     self.clear_stranded(false);
                 }
@@ -935,13 +1551,42 @@ impl Session {
             ),
             DriverCommand::Interrupt => self.interrupt(),
             DriverCommand::RespondUi { request_id, answer } => {
-                if let Some(dialog) = self.dialogs.remove(&request_id) {
+                if self
+                    .dialogs
+                    .get(&request_id)
+                    .is_some_and(|dialog| matches!(dialog.kind, DialogKind::Ui))
+                    && let Some(dialog) = self.dialogs.remove(&request_id)
+                {
                     self.send(ui::response(&dialog.frame, answer));
                 }
             }
-            DriverCommand::EditPlan { .. }
-            | DriverCommand::DeclinePlan { .. }
-            | DriverCommand::RespondPermission { .. } => {}
+            DriverCommand::RespondPermission {
+                request_id,
+                outcome,
+            } => self.answer_permission(&request_id, outcome),
+            DriverCommand::EditPlan { request_id, plan } => {
+                if let Some(Dialog {
+                    kind: DialogKind::Plan { edited, .. },
+                    ..
+                }) = self.dialogs.get_mut(&request_id)
+                {
+                    *edited = Some(plan);
+                }
+            }
+            DriverCommand::DeclinePlan { request_id, note } => {
+                if self
+                    .dialogs
+                    .get(&request_id)
+                    .is_some_and(|dialog| matches!(dialog.kind, DialogKind::Plan { .. }))
+                    && let Some(dialog) = self.dialogs.remove(&request_id)
+                {
+                    let answer = match note.filter(|note| !note.trim().is_empty()) {
+                        Some(note) => ui::PlanAnswer::Revise(note),
+                        None => ui::PlanAnswer::Decline,
+                    };
+                    self.send(ui::plan_response(&dialog.frame, Some(answer)));
+                }
+            }
             DriverCommand::Steer {
                 turn_id,
                 parts,
@@ -956,7 +1601,22 @@ impl Session {
             other => self.held.push_back((Instant::now(), other)),
         }
     }
+    /// Ghost's `/compact` for this prompt: the focus it gives, when the prompt is one.
+    fn compact_focus(&self, parts: &[PromptPart]) -> Option<String> {
+        if self.native_compact {
+            return None;
+        }
+        match parts {
+            [PromptPart::Text { text }] => metadata::compact_request(text).map(str::to_owned),
+            _ => None,
+        }
+    }
     fn dispatch(&mut self, arrived: Instant, command: DriverCommand) {
+        self.dispatch_as(arrived, command, false);
+    }
+    /// `follow_up`: Pi is busy with work no turn of Ghost's asked for; the prompt waits in Pi's
+    /// queue and Pi reads it when that work is done, in the same run.
+    fn dispatch_as(&mut self, arrived: Instant, command: DriverCommand, follow_up: bool) {
         match command {
             DriverCommand::Prompt { turn, parts } => {
                 if self.turn.is_some() {
@@ -968,7 +1628,31 @@ impl Session {
                     });
                     return;
                 }
-                let request =
+                if let Some(focus) = self.compact_focus(&parts).filter(|_| !follow_up) {
+                    self.translator.begin_turn();
+                    self.last_error = None;
+                    self.run_failed = false;
+                    self.auth_failed = false;
+                    self.turn = Some(turn.turn_id);
+                    self.interrupted = false;
+                    // Compaction is work of its own: busy until Pi answers.
+                    self.run_active = true;
+                    self.idle(false);
+                    self.outbox
+                        .push_back(DriverEvent::Status(DriverStatus::Prompting));
+                    let mut request = json!({"type":"compact"});
+                    if !focus.is_empty() {
+                        request["customInstructions"] = json!(focus);
+                    }
+                    self.request(
+                        request,
+                        Purpose::Compact,
+                        false,
+                        Some(Instant::now() + COMPACT_DEADLINE),
+                    );
+                    return;
+                }
+                let mut request =
                     match crate::attachments::pi(&parts, self.setup.attachment_dir.as_deref()) {
                         Ok(request) => request,
                         Err(message) => {
@@ -984,8 +1668,14 @@ impl Session {
                 self.translator.begin_turn();
                 self.last_error = None;
                 self.run_failed = false;
+                self.auth_failed = false;
                 self.turn = Some(turn.turn_id);
                 self.interrupted = false;
+                self.follow_up = None;
+                if follow_up {
+                    request["streamingBehavior"] = json!("followUp");
+                    self.follow_up = Some(request.clone());
+                }
                 self.idle(false);
                 self.outbox
                     .push_back(DriverEvent::Status(DriverStatus::Prompting));
@@ -1003,6 +1693,32 @@ impl Session {
                     let _ = reply.send(Err(setting_error()));
                     return;
                 }
+                if option_id == crate::controls::WORKFLOW {
+                    let workflow = match value {
+                        ConfigValue::Choice { value }
+                            if self.control.loaded
+                                && self.control.plan
+                                && matches!(value.as_str(), "plan" | "execute") =>
+                        {
+                            value
+                        }
+                        _ => {
+                            let _ = reply.send(Err(error("Pi does not offer this workflow.")));
+                            return;
+                        }
+                    };
+                    if workflow == self.control.workflow {
+                        let _ = reply.send(Ok(()));
+                    } else {
+                        self.control_request(
+                            Want::Workflow(workflow),
+                            ControlReply::Setting(reply),
+                            false,
+                            Some(arrived + self.setup.timings.request),
+                        );
+                    }
+                    return;
+                }
                 if let Some(request) = self.metadata.request(&option_id, &value) {
                     self.request(
                         request,
@@ -1018,11 +1734,26 @@ impl Session {
                 autonomy: requested,
                 reply,
             } => {
-                let _ = reply.send(if requested == Autonomy::FullAuto {
-                    Ok(autonomy())
+                if !self.control.loaded {
+                    let _ = reply.send(if requested == Autonomy::FullAuto {
+                        Ok(autonomy(requested, false))
+                    } else {
+                        Err(error(
+                            "Pi did not load Ghost's approval extension, so only Full access is available.",
+                        ))
+                    });
+                } else if requested == self.control.access {
+                    let _ = reply.send(Ok(autonomy(requested, true)));
+                } else if arrived + self.setup.timings.request <= Instant::now() {
+                    let _ = reply.send(Err(setting_error()));
                 } else {
-                    Err(error("Pi RPC cannot enforce Ask or Auto edit."))
-                });
+                    self.control_request(
+                        Want::Access(requested),
+                        ControlReply::Autonomy(reply),
+                        false,
+                        Some(arrived + self.setup.timings.request),
+                    );
+                }
             }
             _ => {}
         }
@@ -1059,8 +1790,36 @@ impl Session {
                     {
                         self.failure = Some(error("Pi session state timed out."))
                     }
-                    Purpose::Prompt | Purpose::Clear | Purpose::Abort | Purpose::Strand { .. } => {
+                    Purpose::Prompt
+                    | Purpose::Clear
+                    | Purpose::Abort
+                    | Purpose::Strand { .. }
+                    | Purpose::Requeue => {
                         self.failure = Some(error("Pi did not acknowledge a required command."))
+                    }
+                    // A change whose outcome is unknown could leave Pi on access the person did
+                    // not choose: the session stops rather than guess.
+                    Purpose::Control { reply, .. } => {
+                        match reply {
+                            ControlReply::Setting(reply) => {
+                                let _ = reply.send(Err(setting_error()));
+                            }
+                            ControlReply::Autonomy(reply) => {
+                                let _ = reply.send(Err(setting_error()));
+                            }
+                            ControlReply::None => {}
+                        }
+                        self.failure = Some(error(
+                            "Ghost's Pi extension did not answer in time. Restart the chat.",
+                        ));
+                    }
+                    Purpose::Compact => {
+                        self.run_active = false;
+                        self.finish(
+                            StopReason::Error,
+                            Some(error("Pi did not finish compacting before its deadline.")),
+                        );
+                        self.idle(!self.compacting);
                     }
                     Purpose::Steer { reply, .. } => {
                         if let Some(reply) = reply {
@@ -1111,11 +1870,7 @@ impl Session {
             .map(|(id, _)| id.clone())
             .collect();
         for id in ids {
-            if let Some(dialog) = self.dialogs.remove(&id) {
-                self.send(ui::response(&dialog.frame, None));
-                self.outbox
-                    .push_back(DriverEvent::UiWithdrawn { request_id: id });
-            }
+            self.cancel_dialog(id);
         }
         self.startup();
     }
@@ -1168,6 +1923,43 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
     } else {
         None
     };
+    // Ghost's control extension goes with every Pi session: approvals, Plan mode and changes to
+    // both while Pi runs. Its settings travel in the environment, which it clears on reading.
+    let token = control_token();
+    let initial_workflow = match setup.desired.get(crate::controls::WORKFLOW) {
+        Some(ConfigValue::Choice { value }) if value == "plan" => "plan",
+        _ => "execute",
+    };
+    let _control_extension = {
+        use std::io::Write;
+        let mut file = match tempfile::Builder::new()
+            .prefix("ghost-control-")
+            .suffix(".ts")
+            .tempfile()
+        {
+            Ok(file) => file,
+            Err(_) => {
+                return DriverExit::StartFailed(error("Ghost could not prepare its Pi extension."));
+            }
+        };
+        if file.write_all(super::CONTROL_EXTENSION).is_err() {
+            return DriverExit::StartFailed(error("Ghost could not write its Pi extension."));
+        }
+        native_launch
+            .args
+            .extend(["--extension".into(), file.path().as_os_str().to_owned()]);
+        native_launch.set_env.push((
+            "GHOST_PI_CONTROL".into(),
+            json!({
+                "token": token,
+                "access": access_word(setup.autonomy),
+                "workflow": initial_workflow,
+            })
+            .to_string()
+            .into(),
+        ));
+        file
+    };
     let spec = SpawnSpec {
         launch: native_launch,
         folder: setup.folder.clone(),
@@ -1191,6 +1983,8 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
     for (_, command) in &held {
         log_command(&process.log, command);
     }
+    // Access and the workflow went to Ghost's extension with its settings, not as Pi settings.
+    let native = |key: &str| key != crate::controls::ACCESS && key != crate::controls::WORKFLOW;
     let desired = setup
         .desired
         .iter()
@@ -1199,10 +1993,11 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
             setup
                 .desired
                 .iter()
-                .filter(|(key, _)| key.as_str() != "model"),
+                .filter(|(key, _)| key.as_str() != "model" && native(key)),
         )
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
+    let autonomy_level = setup.autonomy;
     let deadline = Instant::now() + setup.timings.open_ceiling.min(setup.launch.startup_timeout);
     let mut s = Session {
         setup,
@@ -1237,6 +2032,24 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
         last_error: None,
         run_failed: false,
         queued_steering: 0,
+        queued_follow_ups: 0,
+        follow_up: None,
+        token,
+        control: Control {
+            loaded: false,
+            reported: false,
+            seq: None,
+            access: autonomy_level,
+            workflow: initial_workflow.into(),
+            plan: false,
+            next: 0,
+        },
+        initial_workflow: initial_workflow.into(),
+        models_seen: false,
+        auth_failed: false,
+        native_compact: false,
+        agent_lines: BTreeMap::new(),
+        agent_line: None,
     };
     s.outbox
         .push_back(DriverEvent::Status(DriverStatus::Initializing));
@@ -1306,6 +2119,31 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
             && let Some((arrived, command)) = s.held.pop_front()
         {
             s.dispatch(arrived, command);
+        }
+        // Pi is busy with work of its own (an extension started a run): the session sends the
+        // next prompt anyway (rule 9), and Pi takes it as a follow-up of that run.
+        if s.ready
+            && !s.idle
+            && s.run_active
+            && s.turn.is_none()
+            && !s.compacting
+            && !s.interrupted
+            && !s.configuring()
+            && !eof
+            && !requested_close
+            && !s.stopping
+            && !process_done
+            && s.failure.is_none()
+            && !s.pending.values().any(|p| {
+                matches!(
+                    p.purpose,
+                    Purpose::Prompt | Purpose::Compact | Purpose::Steer { .. }
+                )
+            })
+            && matches!(s.held.front(), Some((_, DriverCommand::Prompt { parts, .. })) if s.compact_focus(parts).is_none())
+            && let Some((arrived, command)) = s.held.pop_front()
+        {
+            s.dispatch_as(arrived, command, true);
         }
         let bytes = s.outbox.front().map_or(0, DriverEvent::approx_bytes);
         let full = s.outbox.len() >= 64
@@ -1435,8 +2273,9 @@ mod startup_tests {
     #[test]
     fn malformed_or_unsupported_startup_choices_fail_before_spawn() {
         let mut setup = super::super::tests::setup();
+        // Ask is decided once Pi lists its commands: it needs Ghost's extension, not a flag.
         setup.autonomy = Autonomy::Ask;
-        assert!(native_id(&setup).is_err());
+        assert!(native_id(&setup).is_ok());
         setup.autonomy = Autonomy::FullAuto;
         setup.native_start.new_session_id = Some("../other".into());
         assert!(native_id(&setup).is_err());
@@ -1446,5 +2285,53 @@ mod startup_tests {
         setup.native_start.fork = false;
         setup.native_start.file_checkpointing = true;
         assert!(native_id(&setup).is_err());
+    }
+
+    #[test]
+    fn access_levels_map_to_the_permission_policy_and_back() {
+        for level in [Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask] {
+            assert_eq!(access_level(access_word(level)), Some(level));
+        }
+        assert_eq!(access_level("everything"), None);
+        assert_eq!(
+            autonomy(Autonomy::FullAuto, true).auto_answer,
+            AutoAnswer::All
+        );
+        assert_eq!(autonomy(Autonomy::Ask, true).auto_answer, AutoAnswer::Never);
+        assert!(matches!(
+            autonomy(Autonomy::AutoEdit, true).auto_answer,
+            AutoAnswer::Kinds { kinds } if kinds.contains(&ghost_protocol::ToolKind::Edit)
+                && !kinds.contains(&ghost_protocol::ToolKind::Execute)
+        ));
+        // Without Ghost's extension nothing is answered for the person.
+        assert_eq!(autonomy(Autonomy::Ask, false).requested, Autonomy::FullAuto);
+        let token = control_token();
+        assert!(token.len() >= 16 && token.bytes().all(|c| c.is_ascii_alphanumeric()));
+        assert_ne!(token, control_token());
+    }
+
+    #[test]
+    fn the_sign_in_card_names_the_provider_only_when_pi_did() {
+        let mut launch = super::super::tests::setup().launch;
+        launch.set_env = vec![(
+            "PI_MANAGED_INSTALL_ROOT".into(),
+            "/home/me/.pi/agent/install".into(),
+        )];
+        let card = auth_prompt(&launch, Some("anthropic"));
+        assert_eq!(
+            card.commands[0].argv,
+            ["/bin/pi", "auth", "login", "anthropic"]
+        );
+        assert_eq!(card.commands[0].env[0].0, "PI_MANAGED_INSTALL_ROOT");
+        assert_eq!(card.commands[1].argv, ["/bin/pi"]);
+        assert!(card.message.contains("anthropic"));
+        let card = auth_prompt(&launch, None);
+        assert_eq!(card.commands.len(), 1);
+        for provider in ["unknown", "", "-x", "a b", "a;rm", &"x".repeat(65)] {
+            assert!(!provider_id(provider), "{provider:?}");
+        }
+        assert!(provider_id("openai-codex") && provider_id("google.vertex"));
+        assert!(missing_key("No API key found for anthropic."));
+        assert!(!missing_key("Rate limited"));
     }
 }

@@ -50,6 +50,9 @@ fn exit_code(code: &Option<i32>) -> String {
 pub struct MaintenanceCommand {
     pub program: PathBuf,
     pub args: Vec<OsString>,
+    /// What the vendor's own launcher would have set (Pi's install root). Paths, never
+    /// credentials.
+    pub set_env: Vec<(OsString, OsString)>,
 }
 
 fn native(installation: &AgentInstallation) -> Result<&str, MaintenanceError> {
@@ -63,6 +66,7 @@ fn vendor(installation: &AgentInstallation, args: &[&str]) -> MaintenanceCommand
     MaintenanceCommand {
         program: installation.launch_path.clone().into(),
         args: args.iter().map(OsString::from).collect(),
+        set_env: Vec::new(),
     }
 }
 
@@ -107,6 +111,7 @@ pub fn own_servers_command(
                 "inspect".into(),
                 "--json".into(),
             ],
+            set_env: Vec::new(),
         }),
         _ => Err(MaintenanceError::Unsupported),
     }
@@ -149,8 +154,10 @@ pub fn own_servers(output: &HelperOutput) -> Option<Vec<String>> {
 /// background status probe: login owns the vendor's browser/terminal flow and may change auth state.
 ///
 /// Only commands the vendor documents as its CLI's sign-in (checked 2026-10-27, sources in
-/// docs/setup-actions.md). Pi, oh-my-pi and Antigravity sign in inside their own interface, so
-/// they have none here.
+/// docs/setup-actions.md). oh-my-pi and Antigravity sign in inside their own interface, so they
+/// have none here. Neither has Pi: `pi auth login` (Pi 1.5.1 and newer) needs the provider to sign
+/// in to, which only a session knows, so the Pi driver's sign-in card names it instead
+/// (`pi auth login <provider>`), and `pi auth check` needs a provider too.
 pub fn login_command(
     installation: &AgentInstallation,
 ) -> Result<MaintenanceCommand, MaintenanceError> {
@@ -243,6 +250,27 @@ pub fn update_command(
         {
             Ok(vendor(installation, &["update"]))
         }
+        // Pi's own installer: `pi update` moves its managed install to the newest release
+        // (`pi update --help`, 1.0.2 to 1.8.0: with no target it updates Pi only). It must run as
+        // Pi's launcher runs it, with the install root set, or Pi does not know its own install.
+        InstallChannel::VendorStandalone if provider == "pi" => {
+            let crate::npm_entry::Command {
+                program,
+                mut prefix,
+                set_env,
+            } = crate::npm_entry::command(
+                &installation.agent_id,
+                std::path::Path::new(&installation.launch_path),
+                env,
+            )
+            .map_err(|_| MaintenanceError::UnknownChannel)?;
+            prefix.push("update".into());
+            Ok(MaintenanceCommand {
+                program,
+                args: prefix,
+                set_env,
+            })
+        }
         InstallChannel::VendorStandalone => Err(MaintenanceError::Unsupported),
         InstallChannel::Npm { package } => {
             let expected = match provider {
@@ -268,6 +296,7 @@ pub fn update_command(
                     prefix.into(),
                     format!("{package}@latest").into(),
                 ],
+                set_env: Vec::new(),
             })
         }
         InstallChannel::Homebrew { formula } => {
@@ -295,7 +324,11 @@ pub fn update_command(
                 return Err(MaintenanceError::UnknownChannel);
             }
             args.push(formula.into());
-            Ok(MaintenanceCommand { program, args })
+            Ok(MaintenanceCommand {
+                program,
+                args,
+                set_env: Vec::new(),
+            })
         }
     }
 }
@@ -521,7 +554,7 @@ pub(crate) async fn run_keeping(
             args: command.args,
             cwd: home,
             env: HelperEnv::Resolved(env),
-            set: Vec::new(),
+            set: command.set_env,
             new_session: false,
             timeout,
             max_stdout,
@@ -599,6 +632,31 @@ mod tests {
             let command = update_command(&installed, &EnvMap::new()).unwrap();
             assert_eq!(command.program, std::path::PathBuf::from(launch));
             assert_eq!(command.args, vec![OsString::from("update")]);
+        }
+        // Pi's own installer updates through `pi update`, run as its launcher runs it. Outside
+        // Windows the launcher itself is run, and it sets Pi's install root.
+        if !cfg!(windows) {
+            let mut pi = installation(InstallChannel::VendorStandalone);
+            pi.agent_id = "pi".into();
+            pi.provider = "pi".into();
+            pi.launch_path = "/home/me/.pi/agent/bin/pi".into();
+            let command = update_command(&pi, &EnvMap::new()).unwrap();
+            assert_eq!(
+                command.program,
+                std::path::PathBuf::from("/home/me/.pi/agent/bin/pi")
+            );
+            assert_eq!(command.args, vec![OsString::from("update")]);
+            assert!(command.set_env.is_empty());
+        }
+        // An npm install of Pi keeps npm.
+        let mut npm = installation(InstallChannel::Npm {
+            package: "@earendil-works/pi-coding-agent".into(),
+        });
+        npm.agent_id = "pi".into();
+        npm.provider = "pi".into();
+        if let Ok(command) = update_command(&npm, &EnvMap::new()) {
+            assert!(command.args.contains(&OsString::from("install")));
+            assert!(!command.args.contains(&OsString::from("update")));
         }
         // An agent whose own installer has no reviewed update command still gets none.
         let mut other = installation(InstallChannel::VendorStandalone);

@@ -224,6 +224,61 @@ impl Harness {
             }
         }
     }
+    /// The token the driver gave Ghost's control extension.
+    fn token(&self) -> String {
+        let settings = self
+            .end
+            .spec
+            .launch
+            .set_env
+            .iter()
+            .find(|(key, _)| key == "GHOST_PI_CONTROL")
+            .map(|(_, value)| value.to_string_lossy().into_owned())
+            .expect("the control extension's settings");
+        serde_json::from_str::<Value>(&settings).unwrap()["token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+    /// What Ghost's control extension reports, as Pi forwards it.
+    fn report(&self, seq: &str, access: &str, workflow: &str) {
+        self.send(json!({"type":"extension_ui_request","id":format!("status-{seq}"),
+            "method":"setStatus","statusKey":"ghost-control",
+            "statusText":json!({"token":self.token(),"seq":seq,"access":access,"workflow":workflow,"plan":true}).to_string()}));
+    }
+    /// Startup with Ghost's control extension loaded and reporting `access`.
+    async fn controlled(&mut self, access: &str, workflow: &str) -> crate::driver::ReadyInfo {
+        self.report("start", access, workflow);
+        for _ in 0..5 {
+            let query = self.wire().await;
+            if query["type"] == "get_commands" {
+                self.reply(
+                    &query,
+                    json!({"commands":[{"name":"ghost-control","source":"extension"},{"name":"review","source":"extension"}]}),
+                );
+            } else {
+                self.answer(&query);
+            }
+        }
+        loop {
+            if let DriverEvent::Ready(info) = self.event().await {
+                return info;
+            }
+        }
+    }
+    /// Answers a control command with the extension's report and Pi's reply.
+    async fn obey(&mut self, words: &str, access: &str, workflow: &str) {
+        let command = self.wire().await;
+        let message = command["message"].as_str().unwrap().to_owned();
+        let token = self.token();
+        let rest = message
+            .strip_prefix(&format!("/ghost-control {token} "))
+            .expect("a control command with this session's token");
+        let (seq, said) = rest.split_once(' ').unwrap();
+        assert_eq!(said, words);
+        self.report(seq, access, workflow);
+        self.reply(&command, json!({"disposition":"handled"}));
+    }
     async fn stop(mut self) {
         self.tx
             .send(DriverCommand::Shutdown {
@@ -887,6 +942,689 @@ async fn process_exit_drains_buffered_transcript_under_event_backpressure() {
     assert_eq!(text, chunk.repeat(500));
     assert_eq!(ended, 1);
     assert!(matches!(h.run.await.unwrap(), DriverExit::Crashed { .. }));
+}
+
+fn ask_setup(level: Autonomy) -> SessionSetup {
+    let mut setup = setup();
+    setup.autonomy = level;
+    setup
+}
+
+/// A question from Ghost's control extension before a tool call.
+fn approval(id: &str, token: &str, tool: &str, input: Value) -> Value {
+    json!({"type":"extension_ui_request","id":id,"method":"confirm",
+        "title":format!("ghost-approval:{token}"),
+        "message":json!({"toolCallId":"call_1","parentToolCallId":null,"toolName":tool,"input":input,"plan":false}).to_string()})
+}
+
+#[tokio::test(start_paused = true)]
+async fn ask_without_ghosts_extension_fails_before_ready_and_sends_no_prompt() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    let settings = h
+        .end
+        .spec
+        .launch
+        .set_env
+        .iter()
+        .find(|(key, _)| key == "GHOST_PI_CONTROL")
+        .map(|(_, value)| value.to_string_lossy().into_owned())
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&settings).unwrap()["access"],
+        "ask"
+    );
+    assert!(
+        h.end
+            .spec
+            .launch
+            .args
+            .iter()
+            .any(|arg| arg == "--extension")
+    );
+    for _ in 0..5 {
+        h.answer_query().await;
+    }
+    let mut ready = false;
+    while let Some(event) = h.events.recv().await {
+        ready |= matches!(event, DriverEvent::Ready(_));
+    }
+    assert!(!ready);
+    let DriverExit::StartFailed(failure) = h.run.await.unwrap() else {
+        panic!("a start without the approval extension must fail");
+    };
+    assert!(failure.message.contains("approval extension"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_extension_opens_every_access_level_plans_and_hides_its_own_command() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    let mut commands = None;
+    let mut options = None;
+    let mut autonomy = None;
+    h.report("start", "ask", "execute");
+    for _ in 0..5 {
+        let query = h.wire().await;
+        if query["type"] == "get_commands" {
+            h.reply(
+                &query,
+                json!({"commands":[{"name":"ghost-control"},{"name":"ghost-shared-mcp-ready"},{"name":"review"}]}),
+            );
+        } else {
+            h.answer(&query);
+        }
+    }
+    let info = loop {
+        match h.event().await {
+            DriverEvent::Commands(list) => commands = Some(list),
+            DriverEvent::Options(list) => options = Some(list),
+            DriverEvent::Autonomy(state) => autonomy = Some(state),
+            DriverEvent::Ready(info) => break info,
+            _ => {}
+        }
+    };
+    assert!(info.capabilities.permissions && info.capabilities.plans);
+    assert!(info.capabilities.plan_edits && info.capabilities.plan_notes);
+    assert_eq!(
+        info.capabilities.autonomy_levels,
+        [Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask]
+    );
+    let autonomy = autonomy.unwrap();
+    assert_eq!(autonomy.requested, Autonomy::Ask);
+    assert_eq!(autonomy.auto_answer, ghost_protocol::AutoAnswer::Never);
+    let names: Vec<_> = commands.unwrap().into_iter().map(|c| c.name).collect();
+    assert_eq!(names, ["review", "compact"]);
+    assert!(options.unwrap().iter().any(|option| {
+        option.id == crate::controls::WORKFLOW
+            && matches!(&option.kind, ghost_protocol::session::ConfigKind::Select { current, .. } if current == "execute")
+    }));
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_extension_that_did_not_take_the_chosen_access_stops_the_start() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    // Something reports Full access although Ghost asked for Ask.
+    h.report("start", "full_auto", "execute");
+    for _ in 0..5 {
+        let query = h.wire().await;
+        if query["type"] == "get_commands" {
+            h.reply(&query, json!({"commands":[{"name":"ghost-control"}]}));
+        } else {
+            h.answer(&query);
+        }
+    }
+    let mut ready = false;
+    while let Some(event) = h.events.recv().await {
+        ready |= matches!(event, DriverEvent::Ready(_));
+    }
+    assert!(!ready);
+    assert!(matches!(h.run.await.unwrap(), DriverExit::StartFailed(_)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_report_with_another_token_is_not_the_extensions() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    h.send(json!({"type":"extension_ui_request","id":"s","method":"setStatus","statusKey":"ghost-control",
+        "statusText":json!({"token":"someone-else-entirely","seq":"start","access":"ask","workflow":"execute","plan":true}).to_string()}));
+    for _ in 0..5 {
+        let query = h.wire().await;
+        if query["type"] == "get_commands" {
+            h.reply(&query, json!({"commands":[{"name":"ghost-control"}]}));
+        } else {
+            h.answer(&query);
+        }
+    }
+    // No report of its own yet: the driver asks the extension for one before Ready.
+    let command = h.wire().await;
+    assert_eq!(command["type"], "prompt");
+    let message = command["message"].as_str().unwrap();
+    assert!(message.starts_with(&format!("/ghost-control {} ", h.token())));
+    assert!(message.ends_with(" report"));
+    // Handled, but no report came: the start fails rather than guess the state.
+    h.reply(&command, json!({"disposition":"handled"}));
+    let mut ready = false;
+    while let Some(event) = h.events.recv().await {
+        ready |= matches!(event, DriverEvent::Ready(_));
+    }
+    assert!(!ready);
+    assert!(matches!(h.run.await.unwrap(), DriverExit::StartFailed(_)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_approval_is_ghosts_permission_card_and_only_allow_runs_the_call() {
+    use crate::driver::PermissionOutcome;
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    h.controlled("ask", "execute").await;
+    h.running().await;
+    let token = h.token();
+    h.send(json!({"type":"message_update","assistantMessageEvent":{"type":"toolcall_start","contentIndex":1,"id":"call_1","toolName":"write"}}));
+    h.send(approval(
+        "a1",
+        &token,
+        "write",
+        json!({"path":"notes.txt","content":"hi"}),
+    ));
+    let request = loop {
+        if let DriverEvent::Permission { turn, request } = h.event().await {
+            assert_eq!(turn.as_deref(), Some("turn"));
+            break request;
+        }
+    };
+    assert_eq!(request.title, "Write notes.txt");
+    assert_eq!(request.kind, Some(ghost_protocol::ToolKind::Edit));
+    assert_eq!(request.tool_call_id.as_deref(), Some("call_1"));
+    // A question card answer cannot answer an approval.
+    h.tx.send(DriverCommand::RespondUi {
+        request_id: "a1".into(),
+        answer: Some(ghost_protocol::UiAnswer::Confirm { yes: true }),
+    })
+    .unwrap();
+    h.tx.send(DriverCommand::RespondPermission {
+        request_id: "a1".into(),
+        outcome: PermissionOutcome::Selected("allow".into()),
+    })
+    .unwrap();
+    assert_eq!(
+        h.wire().await,
+        json!({"type":"extension_ui_response","id":"a1","confirmed":true})
+    );
+    h.send(approval(
+        "a2",
+        &token,
+        "bash",
+        json!({"command":"rm -rf build"}),
+    ));
+    loop {
+        if let DriverEvent::Permission { request, .. } = h.event().await {
+            assert_eq!(request.kind, Some(ghost_protocol::ToolKind::Execute));
+            break;
+        }
+    }
+    h.tx.send(DriverCommand::RespondPermission {
+        request_id: "a2".into(),
+        outcome: PermissionOutcome::Selected("deny".into()),
+    })
+    .unwrap();
+    assert_eq!(
+        h.wire().await,
+        json!({"type":"extension_ui_response","id":"a2","confirmed":false})
+    );
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_question_in_ghosts_name_without_the_token_is_refused() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    h.controlled("ask", "execute").await;
+    h.send(approval(
+        "x",
+        "not-this-session",
+        "write",
+        json!({"path":"a"}),
+    ));
+    assert_eq!(
+        h.wire().await,
+        json!({"type":"extension_ui_response","id":"x","cancelled":true})
+    );
+    loop {
+        match h.event().await {
+            DriverEvent::Permission { .. } | DriverEvent::UiRequest { .. } => {
+                panic!("a question in Ghost's name without the token is never shown")
+            }
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.contains("Ghost's name") => break,
+            _ => {}
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupt_withdraws_an_approval_and_the_call_is_blocked() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    h.controlled("ask", "execute").await;
+    h.running().await;
+    let token = h.token();
+    h.send(approval("a1", &token, "bash", json!({"command":"make"})));
+    loop {
+        if matches!(h.event().await, DriverEvent::Permission { .. }) {
+            break;
+        }
+    }
+    h.tx.send(DriverCommand::Interrupt).unwrap();
+    assert_eq!(
+        h.wire().await,
+        json!({"type":"extension_ui_response","id":"a1","cancelled":true})
+    );
+    let clear = h.wire().await;
+    h.reply(&clear, json!({"steering":[],"followUp":[]}));
+    let abort = h.wire().await;
+    h.reply(&abort, Value::Null);
+    let mut withdrawn = false;
+    loop {
+        match h.event().await {
+            DriverEvent::PermissionWithdrawn { request_id } => {
+                assert_eq!(request_id, "a1");
+                withdrawn = true;
+            }
+            DriverEvent::TurnEnded { .. } => {
+                assert!(withdrawn, "withdrawn before the turn ends");
+                break;
+            }
+            _ => {}
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn access_changes_go_through_the_extension_and_wait_for_its_report() {
+    let mut h = Harness::start_with(ask_setup(Autonomy::Ask)).await;
+    h.controlled("ask", "execute").await;
+    let (reply, receive) = oneshot::channel();
+    h.tx.send(DriverCommand::SetAutonomy {
+        autonomy: Autonomy::AutoEdit,
+        reply,
+    })
+    .unwrap();
+    h.obey("access auto_edit", "auto_edit", "execute").await;
+    let state = receive.await.unwrap().unwrap();
+    assert_eq!(state.requested, Autonomy::AutoEdit);
+    assert!(matches!(
+        state.auto_answer,
+        ghost_protocol::AutoAnswer::Kinds { .. }
+    ));
+    // Handled without a matching report: the change did not take, and the driver says so.
+    let (reply, receive) = oneshot::channel();
+    h.tx.send(DriverCommand::SetAutonomy {
+        autonomy: Autonomy::FullAuto,
+        reply,
+    })
+    .unwrap();
+    let command = h.wire().await;
+    h.reply(&command, json!({"disposition":"handled"}));
+    assert!(receive.await.unwrap().is_err());
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn plan_mode_switches_through_the_extension_and_the_plan_is_ghosts_plan_approval() {
+    use crate::driver::PermissionOutcome;
+    use ghost_protocol::session::{ConfigKind, ConfigValue};
+    let mut h = Harness::start_with(ask_setup(Autonomy::FullAuto)).await;
+    h.controlled("full_auto", "execute").await;
+    let (reply, receive) = oneshot::channel();
+    h.tx.send(DriverCommand::SetOption {
+        option_id: crate::controls::WORKFLOW.into(),
+        value: ConfigValue::Choice {
+            value: "plan".into(),
+        },
+        reply,
+    })
+    .unwrap();
+    h.obey("workflow plan", "full_auto", "plan").await;
+    assert!(receive.await.unwrap().is_ok());
+    let workflow = |options: &[ghost_protocol::session::ConfigOption]| {
+        options.iter().find_map(|option| match &option.kind {
+            ConfigKind::Select { current, .. } if option.id == crate::controls::WORKFLOW => {
+                Some(current.clone())
+            }
+            _ => None,
+        })
+    };
+    loop {
+        if let DriverEvent::Options(options) = h.event().await
+            && workflow(&options).as_deref() == Some("plan")
+        {
+            break;
+        }
+    }
+    h.running().await;
+    let token = h.token();
+    h.send(
+        json!({"type":"extension_ui_request","id":"p1","method":"editor",
+        "title":format!("ghost-plan:{token}"),"prefill":"1. Build\n2. Test"}),
+    );
+    let request = loop {
+        if let DriverEvent::Permission { request, .. } = h.event().await {
+            break request;
+        }
+    };
+    assert_eq!(request.kind, Some(ghost_protocol::ToolKind::SwitchMode));
+    assert_eq!(
+        request.raw_input.as_ref().unwrap()["plan"],
+        "1. Build\n2. Test"
+    );
+    h.tx.send(DriverCommand::EditPlan {
+        request_id: "p1".into(),
+        plan: "1. Build\n2. Test\n3. Ship".into(),
+    })
+    .unwrap();
+    h.tx.send(DriverCommand::RespondPermission {
+        request_id: "p1".into(),
+        outcome: PermissionOutcome::Selected("allow".into()),
+    })
+    .unwrap();
+    let answer = h.wire().await;
+    assert_eq!(
+        serde_json::from_str::<Value>(answer["value"].as_str().unwrap()).unwrap(),
+        json!({"decision":"approve","plan":"1. Build\n2. Test\n3. Ship"})
+    );
+    // The extension turns Plan mode off when the plan is approved, and says so.
+    h.report("plan", "full_auto", "execute");
+    loop {
+        if let DriverEvent::Options(options) = h.event().await
+            && workflow(&options).as_deref() == Some("execute")
+        {
+            break;
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plan_sent_back_with_words_keeps_planning_and_without_words_stops() {
+    use ghost_protocol::session::ConfigValue;
+    let mut setup = ask_setup(Autonomy::Ask);
+    setup.desired.insert(
+        crate::controls::WORKFLOW.into(),
+        ConfigValue::Choice {
+            value: "plan".into(),
+        },
+    );
+    let mut h = Harness::start_with(setup).await;
+    h.controlled("ask", "plan").await;
+    h.running().await;
+    let token = h.token();
+    for (id, note, expected) in [
+        (
+            "p1",
+            Some("Add tests first".to_owned()),
+            json!({"decision":"revise","note":"Add tests first"}),
+        ),
+        ("p2", None, json!({"decision":"decline"})),
+        ("p3", Some("   ".to_owned()), json!({"decision":"decline"})),
+    ] {
+        h.send(
+            json!({"type":"extension_ui_request","id":id,"method":"editor",
+            "title":format!("ghost-plan:{token}"),"prefill":"1. Build"}),
+        );
+        loop {
+            if matches!(h.event().await, DriverEvent::Permission { .. }) {
+                break;
+            }
+        }
+        h.tx.send(DriverCommand::DeclinePlan {
+            request_id: id.into(),
+            note,
+        })
+        .unwrap();
+        let answer = h.wire().await;
+        assert_eq!(
+            serde_json::from_str::<Value>(answer["value"].as_str().unwrap()).unwrap(),
+            expected
+        );
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_usable_model_at_start_is_the_sign_in_card() {
+    let mut h = Harness::start().await;
+    for _ in 0..5 {
+        let query = h.wire().await;
+        match query["type"].as_str().unwrap() {
+            "get_state" => {
+                let mut state = h.state();
+                state["model"] = json!({"provider":"unknown","id":"unknown","name":"unknown"});
+                h.reply(&query, state);
+            }
+            "get_available_models" => h.reply(&query, json!({"models":[]})),
+            _ => h.answer(&query),
+        }
+    }
+    let mut auth = None;
+    while let Some(event) = h.events.recv().await {
+        assert!(!matches!(event, DriverEvent::Ready(_)));
+        if let DriverEvent::AuthRequired(prompt) = event {
+            auth = Some(prompt);
+        }
+    }
+    let auth = auth.expect("the sign-in card");
+    // No provider was named, so only Pi's own /login is offered.
+    assert_eq!(auth.commands.len(), 1);
+    assert_eq!(auth.commands[0].argv, ["/bin/pi"]);
+    let DriverExit::StartFailed(failure) = h.run.await.unwrap() else {
+        panic!("the start fails");
+    };
+    assert_eq!(failure.kind, ghost_protocol::ErrorKind::AuthRequired);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_prompt_pi_refuses_for_a_missing_key_is_the_sign_in_card() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.prompt();
+    let prompt = h.wire().await;
+    h.send(json!({"type":"response","id":prompt["id"],"command":"prompt","success":false,
+        "error":"No API key found for test.\n\nUse /login to log into a provider via OAuth or API key."}));
+    let mut auth = None;
+    loop {
+        match h.event().await {
+            DriverEvent::AuthRequired(prompt) => auth = Some(prompt),
+            DriverEvent::TurnEnded { error, .. } => {
+                assert_eq!(error.unwrap().kind, ghost_protocol::ErrorKind::AuthRequired);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let auth = auth.expect("the card comes before the turn ends");
+    assert_eq!(auth.commands[0].argv, ["/bin/pi", "auth", "login", "test"]);
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn compact_runs_pis_compact_command_for_its_turn() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.tx.send(DriverCommand::Prompt {
+        turn: TurnRef {
+            turn_id: "turn".into(),
+        },
+        parts: vec![PromptPart::Text {
+            text: "/compact keep the test plan".into(),
+        }],
+    })
+    .unwrap();
+    let compact = h.wire().await;
+    assert_eq!(compact["type"], "compact");
+    assert_eq!(compact["customInstructions"], "keep the test plan");
+    h.send(json!({"type":"compaction_start","reason":"manual"}));
+    h.send(json!({"type":"compaction_end","reason":"manual","aborted":false,"willRetry":false}));
+    h.reply(
+        &compact,
+        json!({"summary":"...","tokensBefore":150000,"estimatedTokensAfter":32000}),
+    );
+    let mut noticed = false;
+    loop {
+        match h.event().await {
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.contains("150000") => noticed = true,
+            DriverEvent::RunState { idle: true } => {
+                panic!("busy until Pi answers the command, though compaction itself ended")
+            }
+            DriverEvent::TurnEnded { stop_reason, .. } => {
+                assert_eq!(stop_reason, StopReason::EndTurn);
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(noticed);
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_compact_ends_its_turn_with_pis_reason() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.tx.send(DriverCommand::Prompt {
+        turn: TurnRef {
+            turn_id: "turn".into(),
+        },
+        parts: vec![PromptPart::Text {
+            text: "/compact".into(),
+        }],
+    })
+    .unwrap();
+    let compact = h.wire().await;
+    assert!(compact.get("customInstructions").is_none());
+    h.send(
+        json!({"type":"response","id":compact["id"],"command":"compact","success":false,
+        "error":"Nothing to compact (session too small)"}),
+    );
+    loop {
+        if let DriverEvent::TurnEnded { error, .. } = h.event().await {
+            assert_eq!(
+                error.unwrap().detail.as_deref(),
+                Some("Nothing to compact (session too small)")
+            );
+            break;
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn extension_status_and_widgets_become_one_status_line() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"type":"extension_ui_request","id":"s1","method":"setStatus","statusKey":"build","statusText":"Turn 3 running"}));
+    h.send(json!({"type":"extension_ui_request","id":"w1","method":"setWidget","widgetKey":"todo","widgetLines":["2/5 done"]}));
+    let mut lines = Vec::new();
+    while lines.len() < 2 {
+        if let DriverEvent::AgentStatus(line) = h.event().await {
+            lines.push(line);
+        }
+    }
+    assert_eq!(lines[1].as_deref(), Some("Turn 3 running · 2/5 done"));
+    h.send(
+        json!({"type":"extension_ui_request","id":"s2","method":"setStatus","statusKey":"build"}),
+    );
+    h.send(
+        json!({"type":"extension_ui_request","id":"w2","method":"setWidget","widgetKey":"todo"}),
+    );
+    let mut last = Some(String::new());
+    while last.is_some() {
+        if let DriverEvent::AgentStatus(line) = h.event().await {
+            last = line;
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_prompt_during_pis_own_work_is_a_follow_up_and_is_sent_again_if_pi_missed_it() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    // An extension started a run of its own: no turn of Ghost's is open.
+    h.send(json!({"type":"agent_start"}));
+    loop {
+        if matches!(h.event().await, DriverEvent::RunState { idle: false }) {
+            break;
+        }
+    }
+    h.prompt();
+    let prompt = h.wire().await;
+    assert_eq!(prompt["streamingBehavior"], "followUp");
+    h.reply(&prompt, json!({"disposition":"queued"}));
+    h.send(json!({"type":"queue_update","steering":[],"followUp":["hello"]}));
+    // Pi's run ended before it read the follow-up.
+    h.send(json!({"type":"agent_settled"}));
+    let clear = h.wire_until("clear_queue").await;
+    h.reply(&clear, json!({"steering":[],"followUp":["hello"]}));
+    let again = h.wire().await;
+    assert_eq!(again["type"], "prompt");
+    assert_eq!(again["message"], "hello");
+    assert!(again.get("streamingBehavior").is_none());
+    h.reply(&again, json!({"disposition":"started"}));
+    h.send(json!({"type":"agent_start"}));
+    h.send(json!({"type":"agent_settled"}));
+    let mut ends = 0;
+    loop {
+        match h.event().await {
+            DriverEvent::TurnEnded { turn_id, .. } => {
+                assert_eq!(turn_id, "turn");
+                ends += 1;
+            }
+            DriverEvent::RunState { idle: true } if ends == 1 => break,
+            _ => {}
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_follow_up_pi_reads_in_its_run_ends_with_that_run() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"type":"agent_start"}));
+    loop {
+        if matches!(h.event().await, DriverEvent::RunState { idle: false }) {
+            break;
+        }
+    }
+    h.prompt();
+    let prompt = h.wire().await;
+    h.reply(&prompt, json!({"disposition":"queued"}));
+    h.send(json!({"type":"queue_update","steering":[],"followUp":["hello"]}));
+    h.send(json!({"type":"queue_update","steering":[],"followUp":[]}));
+    h.send(json!({"type":"agent_settled"}));
+    loop {
+        if let DriverEvent::TurnEnded { stop_reason, .. } = h.event().await {
+            assert_eq!(stop_reason, StopReason::EndTurn);
+            break;
+        }
+    }
+    for _ in 0..4 {
+        let query = h.wire().await;
+        assert_ne!(query["type"], "clear_queue");
+        assert_ne!(query["type"], "prompt");
+        h.answer(&query);
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_editor_is_a_question_and_an_empty_answer_keeps_its_text() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"type":"extension_ui_request","id":"e","method":"editor","title":"Commit message","prefill":"Fix the build"}));
+    loop {
+        if let DriverEvent::UiRequest { request, .. } = h.event().await {
+            assert!(
+                matches!(request.prompt, ghost_protocol::UiPrompt::Input { message, .. } if message.contains("Fix the build"))
+            );
+            break;
+        }
+    }
+    h.tx.send(DriverCommand::RespondUi {
+        request_id: "e".into(),
+        answer: Some(ghost_protocol::UiAnswer::Input {
+            text: String::new(),
+        }),
+    })
+    .unwrap();
+    assert_eq!(
+        h.wire().await,
+        json!({"type":"extension_ui_response","id":"e","value":"Fix the build"})
+    );
+    h.stop().await;
 }
 
 #[cfg(feature = "replay")]

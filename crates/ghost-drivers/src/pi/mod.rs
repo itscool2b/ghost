@@ -26,6 +26,11 @@ impl AgentDriver for PiDriver {
 /// removes the variable), so no credential is written to a file or a command line.
 pub(crate) const SHARED_MCP_EXTENSION: &[u8] = include_bytes!("shared-mcp.ts");
 
+/// Ghost's control extension for Pi: approvals before tool calls, Plan mode, and the
+/// `ghost-control` command that changes both. It reads its settings and the session's token from
+/// `GHOST_PI_CONTROL` (and removes the variable).
+pub(crate) const CONTROL_EXTENSION: &[u8] = include_bytes!("ghost-control.ts");
+
 /// A server Pi's extension can register: stdio or HTTP, named with letters, numbers, underscores
 /// and hyphens.
 pub(crate) fn shared_mcp_supported(server: &ghost_protocol::mcp::ResolvedMcpServer) -> bool {

@@ -108,7 +108,7 @@ impl SessionManager {
                 program: command.program,
                 args: command.args,
                 cwd: ProcessCwd::Fixed(folder.clone()),
-                set_env: Vec::new(),
+                set_env: command.set_env,
                 daemons: Vec::new(),
                 startup_timeout: Duration::from_secs(15),
             },

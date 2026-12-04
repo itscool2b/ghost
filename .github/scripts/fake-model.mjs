@@ -14,6 +14,7 @@
 // | The prompt holds | The answer |
 // |---|---|
 // | `Reply with exactly: ok` | `ok` |
+// | `Plan aura-plan.txt` | a call of `ghost_submit_plan` with a one-step plan, when offered |
 // | `aura-perm.txt`, `Create it now` | a call of the agent's file-writing tool: aura-perm.txt, empty |
 // | `aura-auto.txt` | the same tool: aura-auto.txt holding `hi` |
 // | `Count from 1 to 300` | the numbers, one a line, slowly enough to interrupt |
@@ -77,6 +78,15 @@ export function writeTool(tools) {
   return candidates.find((tool) => /write|create/i.test(tool.name)) ?? null;
 }
 
+/** Ghost's plan tool for Pi (crates/ghost-drivers/src/pi/ghost-control.ts) and the plan it is given. */
+export const PLAN_TOOL = "ghost_submit_plan";
+export const PLAN = "1. Write aura-plan.txt holding hi.";
+
+/** Whether the request offers a tool named `name`. */
+export function offers(tools, name) {
+  return Array.isArray(tools) && tools.some((tool) => functionOf(tool)?.name === name);
+}
+
 /** The last whole number in `text`, or null. */
 export function lastNumber(text) {
   const numbers = text.match(/\d+/g);
@@ -103,6 +113,11 @@ export function decide(body) {
         }
       : { rule: `${rule}-no-tool`, text: "ok" };
   if (prompt.includes("Reply with exactly: ok")) return { rule: "basic", text: "ok" };
+  if (prompt.includes("Plan aura-plan.txt")) {
+    return offers(body?.tools, PLAN_TOOL)
+      ? { rule: "plan", tool: { name: PLAN_TOOL, args: { plan: PLAN } } }
+      : { rule: "plan-no-tool", text: "ok" };
+  }
   if (prompt.includes("aura-auto.txt")) return write("full-auto", "aura-auto.txt", "hi");
   if (prompt.includes("aura-perm.txt") || prompt.includes("Create it now")) {
     return write("permission", "aura-perm.txt", "");
