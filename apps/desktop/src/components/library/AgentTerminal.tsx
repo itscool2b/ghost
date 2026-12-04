@@ -51,12 +51,15 @@ export function AgentTerminal({
   agentName,
   transport,
   typed,
+  place,
   onClose,
 }: {
   readonly agentId: string;
   readonly agentName: string;
   readonly transport: TerminalTransport;
   readonly typed?: string;
+  /** Where it opened, in words ("your home folder", a project's name). */
+  readonly place?: string;
   readonly onClose: () => void;
 }) {
   const container = useRef<HTMLElement>(null);
@@ -197,8 +200,8 @@ export function AgentTerminal({
         <div>
           <h3 id={heading}>{agentName}</h3>
           <p>
-            Changes here are {agentName}'s own. New chats use them; restart an open chat to pick
-            them up.
+            {place ? `Opened in ${place}. ` : null}Changes here are {agentName}'s own. New chats use
+            them; restart an open chat to pick them up.
           </p>
         </div>
         <button

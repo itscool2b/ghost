@@ -86,12 +86,6 @@ async fn run(app: tauri::AppHandle, profile_id: String) -> Result<AppInfo, AppEr
             activate_serial(&state, selected, Outside::real, mutation, Some(&serial)).await?;
         crate::memory_commands::forward_changes(&app);
         crate::coordinator_commands::forward_changes(&app);
-        if let Some(library) = app.try_state::<Arc<crate::config_library::LibraryService>>() {
-            library.reset_profile();
-        }
-        if let Some(vendor) = app.try_state::<Arc<crate::config_vendor::VendorService>>() {
-            vendor.reset_profile();
-        }
         if let Some(instructions) =
             app.try_state::<Arc<crate::instructions_commands::InstructionsService>>()
         {

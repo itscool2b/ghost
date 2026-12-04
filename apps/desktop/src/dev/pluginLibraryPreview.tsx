@@ -17,7 +17,6 @@ import type {
   McpSnapshot,
   PluginEntry,
   PluginLibrary,
-  PluginManagement,
   TerminalChunk,
 } from "../bindings";
 import { PluginLibraryScreen } from "../components/library/PluginLibraryScreen";
@@ -71,45 +70,17 @@ const files = (
 
 const SKILLS = "From the agent's skills folder.";
 const FOLDER = "From the agent's folder.";
-function recordedManagement(provider: "claude" | "codex" | "pi"): PluginManagement {
-  return {
-    version: 1,
-    provider,
-    actions:
-      provider === "pi"
-        ? [{ feature: "packages", kind: "package", actions: ["install", "update", "remove"] }]
-        : [
-            {
-              feature: "plugins",
-              kind: "plugin",
-              actions:
-                provider === "claude"
-                  ? ["install", "update", "remove", "enable", "disable"]
-                  : ["install", "remove"],
-            },
-            {
-              feature: "marketplaces",
-              kind: "marketplace",
-              actions: ["install", "update", "remove"],
-            },
-          ],
-    native_routes: [
-      {
-        id: "settings",
-        label: "Open native customization",
-        instructions: "Synthetic native route. No process is started.",
-      },
-    ],
-  };
-}
 
-/** A synthetic agent program for the previews: a banner and a prompt, then it waits. */
 /**
  * An agent's own program, as Customize opens it: it prints its first lines and waits, as a real
  * one waits for a command. What is typed into it is kept in `window.pluginsFixture.typed`, by
- * agent, so a check can see that MCP servers typed `/mcp`.
+ * agent, so a check can see that MCP servers typed `/mcp`. Each start is recorded as
+ * `open:<agent>`, with `@<folder ID>` when it opened in a project's folder.
  */
-export function nativeTerminal(provider: string): TerminalTransport {
+export function nativeTerminal(
+  provider: string,
+  folderId: string | null = null,
+): TerminalTransport {
   let shown = false;
   let closed: (() => void) | null = null;
   // `?asks`: Claude Code asks whether the folder is trusted before its prompt, as it does the
@@ -123,7 +94,7 @@ export function nativeTerminal(provider: string): TerminalTransport {
   return {
     reserve: async () => "native-terminal",
     start: async () => {
-      window.pluginsFixture.calls.push(`open:${provider}`);
+      window.pluginsFixture.calls.push(`open:${provider}${folderId ? `@${folderId}` : ""}`);
       return "native-terminal";
     },
     read: () =>
@@ -181,7 +152,6 @@ export function pluginFixture(mode: string): PluginLibrary {
     }),
   );
   const claude: AgentPlugins = {
-    management: recordedManagement("claude"),
     agent_id: "claude",
     name: "Claude Code",
     installed: true,
@@ -254,7 +224,6 @@ export function pluginFixture(mode: string): PluginLibrary {
     ],
   };
   const codex: AgentPlugins = {
-    management: recordedManagement("codex"),
     agent_id: "codex",
     name: "Codex",
     installed: true,
@@ -310,7 +279,6 @@ export function pluginFixture(mode: string): PluginLibrary {
     ],
   };
   const pi: AgentPlugins = {
-    management: recordedManagement("pi"),
     agent_id: "pi",
     name: "Pi",
     installed: true,
@@ -349,7 +317,6 @@ export function pluginFixture(mode: string): PluginLibrary {
     ],
   };
   const opencode: AgentPlugins = {
-    management: null,
     agent_id: "opencode",
     name: "OpenCode",
     installed: false,
@@ -369,23 +336,15 @@ export function pluginFixture(mode: string): PluginLibrary {
       ),
     ],
   };
-  const nativeAgent = (
-    agent_id: string,
-    name: string,
-    reviewed: boolean,
-    management: PluginManagement | null = null,
-  ): AgentPlugins => ({
+  const nativeAgent = (agent_id: string, name: string, reviewed: boolean): AgentPlugins => ({
     agent_id,
     name,
-    installed: management !== null,
-    version: management ? "0.5.0" : null,
-    management,
+    installed: false,
+    version: null,
     system: "declared",
     summary:
       "Native customization capabilities vary by agent and installed version. Reviewed file inventory and named native routes are shown where available.",
-    harness: management
-      ? { state: "unknown", version: "0.5.0", reason: "Synthetic installed-agent fixture." }
-      : { state: "not_installed" },
+    harness: { state: "not_installed" },
     updated_at: null,
     version_change: null,
     notices: [],
@@ -395,7 +354,7 @@ export function pluginFixture(mode: string): PluginLibrary {
             files(
               "mcp_servers",
               "Read from reviewed native configuration paths. This inventory does not start the agent or connect servers.",
-              management ? [entry("team_docs", { kind: "stdio" })] : [],
+              [],
             ),
             files("skills", "Read from the agent's native skills folder.", []),
           ]
@@ -426,29 +385,6 @@ export function pluginFixture(mode: string): PluginLibrary {
     name,
     installed: true,
     version,
-    management: {
-      version: 1,
-      provider: agent_id,
-      actions: [
-        {
-          feature: "plugins",
-          kind: "plugin",
-          actions: ["install", "update", "remove", "enable", "disable"],
-        },
-        {
-          feature: "marketplaces",
-          kind: "marketplace",
-          actions: agent_id === "grok" ? ["install", "update", "remove"] : ["install", "remove"],
-        },
-      ],
-      native_routes: [
-        {
-          id: "settings",
-          label: "Open native customization",
-          instructions: "Synthetic native route. No process is started.",
-        },
-      ],
-    },
     system: "marketplace",
     summary:
       agent_id === "grok"
@@ -713,7 +649,25 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
   const root = createRoot(container);
   window.pluginsFixture.unmount = () => root.unmount();
   const delayedProjects = new URLSearchParams(window.location.search).has("delayedProjects");
-  const fixtureProjects = [{ id: "7cc769fb-ae40-44c1-8baa-fc2210f3bebe", name: "Aura project" }];
+  const folder = (id: string, name: string, worktreeOf: string | null = null) => ({
+    id,
+    display_name: name,
+    folder_state: "ok" as const,
+    worktree_of: worktreeOf,
+  });
+  const fixtureProjects = [
+    {
+      id: "7cc769fb-ae40-44c1-8baa-fc2210f3bebe",
+      name: "Aura project",
+      // A worktree Ghost made is never a place to open in.
+      folders: [folder("aura-folder", "aura"), folder("aura-worktree", "aura-fix", "/aura")],
+    },
+    {
+      id: "site-project",
+      name: "Site",
+      folders: [folder("site-web", "web"), folder("site-api", "api")],
+    },
+  ];
   let projects = delayedProjects ? [] : fixtureProjects;
   window.pluginsFixture.supplyProjects = () => {
     projects = fixtureProjects;

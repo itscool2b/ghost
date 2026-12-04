@@ -18,7 +18,6 @@ pub mod agents;
 pub mod changes;
 pub mod commands;
 pub mod composer;
-pub mod config_vendor;
 pub mod conversation;
 pub mod coordinator;
 pub mod folder_resolution;

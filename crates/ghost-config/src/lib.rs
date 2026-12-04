@@ -2,7 +2,6 @@
 //! The host supplies approved roots. Credentials, sessions and vendor-synced directories are not
 //! part of an inventory. Content is untrusted data, never executable instructions for this crate.
 
-mod copy;
 pub mod declarations;
 pub mod extensions;
 pub mod instructions;
@@ -16,7 +15,6 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-pub use copy::PreparedCopy;
 pub use inventory::Library;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -107,55 +105,6 @@ pub struct ItemPreview {
     pub text: String,
     pub files: Vec<String>,
     pub notices: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename = "LibraryCopyFile")]
-pub struct CopyFile {
-    pub path: String,
-    pub before_revision: Option<String>,
-    pub after_revision: String,
-    pub bytes: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename = "LibraryCopyPreview")]
-pub struct CopyPreview {
-    pub id: String,
-    pub from: ItemRef,
-    pub to_source: String,
-    pub files: Vec<CopyFile>,
-    pub before_text: Option<String>,
-    pub after_text: String,
-    pub notices: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename = "LibraryCopyResult")]
-pub struct CopyResult {
-    pub id: String,
-    pub source_id: String,
-    pub applied: Vec<String>,
-    pub recovery_required: bool,
-    pub message: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename = "LibraryCopyReceipt")]
-pub struct CopyReceipt {
-    pub id: String,
-    pub source_id: String,
-    pub kind: Kind,
-    pub files: Vec<String>,
-    pub state: CopyState,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "snake_case", rename = "LibraryCopyState")]
-pub enum CopyState {
-    Complete,
-    RecoveryRequired,
-    RolledBack,
 }
 
 #[derive(Debug, thiserror::Error)]

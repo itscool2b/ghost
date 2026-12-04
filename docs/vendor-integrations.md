@@ -1,5 +1,9 @@
 # Explicit vendor integrations
 
+History: this flow, and its code (`config_vendor` in ghost-agents, ghost-core and the desktop),
+was removed in December 2026. Customize opens each agent's own program instead
+([plugin-library.md](plugin-library.md)). What follows is how it worked.
+
 The Plugin library's actions (Add plugin, Add package, Add marketplace, and each row's Enable,
 Disable, Update and Remove) prepare a personal, native CLI command. Review does not start a process. Start setup consumes a page/profile-bound token, rechecks executable bytes,
 arguments, canonical home/configuration folders and the relevant public declarations, then opens
