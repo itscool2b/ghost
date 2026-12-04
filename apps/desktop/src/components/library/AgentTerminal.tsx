@@ -11,6 +11,36 @@ const SETTLED_MS = 700;
 const AT_MOST_MS = 8_000;
 
 /**
+ * What an agent asks before it lets anyone in: Claude Code's "Do you trust the files in this
+ * folder?" and the like. A command is never typed into one of these, since its Enter would answer
+ * it for the person; it waits until they have answered themselves.
+ */
+const ASKING = /\btrust\b|safety check|do you want to|\(y\/n\)|\[y\/n\]|press enter to continue/i;
+
+const ESC = String.fromCharCode(27);
+const BEL = String.fromCharCode(7);
+
+/** What the agent has printed, as words: escape sequences and box drawing taken out. */
+export function plainText(raw: string): string {
+  // Built from strings, since the escape and bell characters are the point of the pattern.
+  return raw
+    .replace(
+      new RegExp(
+        String.raw`${ESC}\[[0-9;?]*[ -/]*[@-~]|${ESC}\][^${BEL}]*${BEL}|${ESC}[()][A-Z0-9]|\r`,
+        "g",
+      ),
+      "",
+    )
+    .replace(/[\u2500-\u257f\u2800-\u28ff]/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/** Whether what the agent printed last is a question for the person. */
+export function asksFirst(printed: string): boolean {
+  return ASKING.test(plainText(printed).slice(-1200));
+}
+
+/**
  * An agent's own program, in the page rather than over it: what typing its name in a terminal
  * starts. It opens at once, because the press that opened it was the request. When `typed` is
  * given (`/mcp`, `/plugin`), it is typed into the agent once it has drawn its prompt and gone
@@ -33,6 +63,8 @@ export function AgentTerminal({
   const terminal = useRef<Terminal | null>(null);
   const session = useRef<TerminalSession | null>(null);
   const [state, setState] = useState<TerminalState | { state: "idle" }>({ state: "idle" });
+  /** The agent asked the person something before the command could be typed. */
+  const [asking, setAsking] = useState(false);
   const heading = useId();
 
   useEffect(() => {
@@ -48,12 +80,29 @@ export function AgentTerminal({
       }
       const term = view.term;
       // The command waits for the agent's own first screen, then for a moment without output.
+      // If that screen asks the person something, it waits for their answer and for the agent to
+      // settle again: an Enter of ours must never answer for them.
       let lastOutput = 0;
+      let printed = "";
+      let answered = false;
       let typing: ReturnType<typeof setTimeout> | null = null;
       const typeWhenSettled = (connection: TerminalSession, since: number) => {
         const now = Date.now();
         const quiet = lastOutput > 0 && now - lastOutput >= SETTLED_MS;
-        if (quiet || now - since >= AT_MOST_MS) {
+        if (quiet && asksFirst(printed)) {
+          if (!answered) {
+            setAsking(true);
+            typing = setTimeout(() => typeWhenSettled(connection, now), 300);
+            return;
+          }
+          // Answered, and asked again (or still showing the question): wait for the next answer.
+          answered = false;
+          printed = "";
+          typing = setTimeout(() => typeWhenSettled(connection, now), 300);
+          return;
+        }
+        if (quiet || (now - since >= AT_MOST_MS && !asksFirst(printed))) {
+          setAsking(false);
           void connection.write(new TextEncoder().encode(`${typed}\r`));
           return;
         }
@@ -64,6 +113,7 @@ export function AgentTerminal({
         (bytes) =>
           new Promise<void>((resolve) => {
             lastOutput = Date.now();
+            printed = (printed + new TextDecoder().decode(bytes)).slice(-8000);
             term.write(bytes, resolve);
           }),
         (next) => {
@@ -79,7 +129,14 @@ export function AgentTerminal({
       terminal.current = term;
       session.current = connection;
       const encoder = new TextEncoder();
-      const textInput = term.onData((text) => connection.write(encoder.encode(text)));
+      const textInput = term.onData((text) => {
+        // The person answered: what the agent shows next is read afresh.
+        if (text.includes("\r")) {
+          answered = true;
+          printed = "";
+        }
+        void connection.write(encoder.encode(text));
+      });
       const binaryInput = term.onBinary((text) =>
         connection.write(Uint8Array.from(text, (char) => char.charCodeAt(0) & 255)),
       );
@@ -120,7 +177,9 @@ export function AgentTerminal({
           ? `${agentName} closed. New chats use what you changed.`
           : `${agentName} ended with code ${state.exitCode}. What it printed is above.`
         : state.state === "running"
-          ? null
+          ? asking && typed
+            ? `${agentName} asks something first. Answer it below; Ghost types ${typed} after.`
+            : null
           : `Opening ${agentName}…`;
   return (
     <section

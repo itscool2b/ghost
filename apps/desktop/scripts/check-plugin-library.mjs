@@ -89,6 +89,23 @@ async function checkLibrary(page, engine) {
   await audit(page, `${engine} an agent's own program`);
   await page.screenshot({ path: resolve(out, `${engine}-customize-open.png`) });
 
+  // An agent that asks something first (Claude Code's folder trust) is never answered for the
+  // person: nothing is typed until they answer, then the command goes in.
+  await page.goto(`${url}/?preview=plugins&asks`);
+  const asked = row(page, "claude");
+  await asked.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
+  await asked.getByText("Claude Code asks something first.", { exact: false }).waitFor();
+  await page.waitForTimeout(2500);
+  assert.equal(await page.evaluate(() => window.pluginsFixture.typed?.claude), "");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.pluginsFixture.typed?.claude === "\r/mcp\r", null, {
+    timeout: 15_000,
+  });
+  await page.goto(`${url}/?preview=plugins`);
+  await row(page, "claude")
+    .getByRole("button", { name: "Open Claude Code", exact: true })
+    .waitFor();
+
   // Plugins on another agent: one terminal at a time, the first closes.
   const grok = row(page, "grok");
   if (await grok.count()) {

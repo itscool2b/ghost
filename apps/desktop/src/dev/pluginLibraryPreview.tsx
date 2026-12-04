@@ -18,6 +18,7 @@ import type {
   PluginEntry,
   PluginLibrary,
   PluginManagement,
+  TerminalChunk,
 } from "../bindings";
 import { PluginLibraryScreen } from "../components/library/PluginLibraryScreen";
 import type { PluginsApi } from "../lib/plugins/api";
@@ -111,6 +112,10 @@ function recordedManagement(provider: "claude" | "codex" | "pi"): PluginManageme
 export function nativeTerminal(provider: string): TerminalTransport {
   let shown = false;
   let closed: (() => void) | null = null;
+  // `?asks`: Claude Code asks whether the folder is trusted before its prompt, as it does the
+  // first time it opens in a folder; once Enter is typed, it shows its prompt.
+  let asking = provider === "claude" && new URLSearchParams(location.search).has("asks");
+  let waiting: ((chunk: TerminalChunk) => void) | null = null;
   window.pluginsFixture ??= { calls: [] };
   const typed = window.pluginsFixture.typed ?? {};
   window.pluginsFixture.typed = typed;
@@ -128,7 +133,9 @@ export function nativeTerminal(provider: string): TerminalTransport {
           resolve({
             bytes: [
               ...new TextEncoder().encode(
-                `\x1b[1m${provider}\x1b[0m (synthetic)\r\n\r\nType / for commands.\r\n\r\n> `,
+                asking
+                  ? "Quick safety check: Is this a project you created or one you trust?\r\n > 1. Yes, I trust this folder\r\n   2. No, exit\r\n"
+                  : `\x1b[1m${provider}\x1b[0m (synthetic)\r\n\r\nType / for commands.\r\n\r\n> `,
               ),
             ],
             done: false,
@@ -137,10 +144,23 @@ export function nativeTerminal(provider: string): TerminalTransport {
           });
           return;
         }
+        waiting = resolve;
         closed = () => resolve({ bytes: [], done: true, exit_code: null, truncated: false });
       }),
     write: async (_id, bytes) => {
-      typed[provider] += new TextDecoder().decode(Uint8Array.from(bytes));
+      const text = new TextDecoder().decode(Uint8Array.from(bytes));
+      typed[provider] += text;
+      // The question answered, the prompt follows.
+      if (asking && text.includes("\r")) {
+        asking = false;
+        waiting?.({
+          bytes: [...new TextEncoder().encode("\r\nType / for commands.\r\n\r\n> ")],
+          done: false,
+          exit_code: null,
+          truncated: false,
+        });
+        waiting = null;
+      }
     },
     resize: async () => {},
     close: async () => closed?.(),
