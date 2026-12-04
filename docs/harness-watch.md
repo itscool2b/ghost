@@ -102,7 +102,9 @@ works; Ghost keeps both entries. What changed for Ghost is what Grok Build reads
 - **Skills and hooks from Cursor and Claude Code** appear as Grok's commands and hooks.
 - **Sign-in.** `initialize` offers `cached_token` only when `~/.grok/auth.json` holds a sign-in,
   beside `grok.com` (the browser sign-in) which is always there. A session opens with no
-  `authenticate` call when the token is cached.
+  `authenticate` call when the token is cached. Without one, `session/new` answers -32000
+  "Authentication required" (1.0.100, 4 December 2026, from a scratch home), which Ghost shows as
+  its sign-in card with `grok login`. Grok Build has no command that reports a sign-in.
 - **A session's reply** has `models`, `configOptions` (`model`, and `reasoning_effort` in the
   category `thought_level` with `low`, `medium`, `high`, `xhigh`) and no `modes`: Grok Build
   advertises no plan or permission modes over ACP.

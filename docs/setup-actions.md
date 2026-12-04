@@ -16,9 +16,9 @@ It refuses an agent that is no longer missing. No shell shim, command interpolat
 elevation or execution-policy override is used.
 
 The explicit action runs npm in the existing owned, unlogged terminal. npm itself uses its ordinary
-global prefix and configuration. A user must have a suitable Node/npm installation and permission
-to write that prefix. Closing the sheet, closing/reloading its page or reaching ten minutes stops
-only the owned installer tree. A failed or canceled installation can leave a partial npm package;
+global prefix and configuration, and needs permission to write that prefix. A computer without a
+usable Node.js gets Ghost's own first ("Ghost's own Node.js", below). Closing the sheet,
+closing/reloading its page or reaching ten minutes stops only the owned installer tree. A failed or canceled installation can leave a partial npm package;
 the app preserves npm's files and offers normal refresh/review instead of deleting them. Success
 does not imply authentication or availability until detection has checked the installed agent.
 
@@ -70,6 +70,46 @@ macOS (`ci.yml`, "Install each one-click agent for real and detect it"). Locally
 `cargo test -p ghost-agents --test real_install -- --ignored`, with `GHOST_REAL_INSTALL=pi,grok`
 to run fewer. The fixture checks all passed while the Windows installation could not start; this
 is the check that would have said so.
+
+### Ghost's own Node.js
+
+Codex, Pi, Grok Build, the ACP adapters and npm itself are Node programs. Before 4 December 2026 a
+computer without Node.js (or with one too old for the agents) could not install or start them.
+Now Ghost brings its own when it has to (`crates/ghost-agents/src/node_runtime.rs`):
+
+- **When.** Only when the Node first on `PATH` is missing, older than 22.19, or has no npm beside
+  it that Ghost can read. 22.19 is the highest floor among the packages Ghost installs (Pi 1.7.0
+  declares `node >=22.19.0`; Claude Code `>=22.0.0`, the Claude ACP adapter `>=22`, Grok Build
+  `>=20`, Codex `>=16`). A computer whose own Node is good enough never sees any of this.
+- **What.** Node.js 24.23.0, an LTS release supported until April 2028, from nodejs.org: the
+  `.zip` for Windows (x64, arm64) and the `.tar.gz` for macOS and Linux (x64, arm64). Linux takes
+  the `.tar.gz` nodejs.org also publishes rather than the `.tar.xz`, so no xz decoder is needed.
+- **Checked before anything runs.** The size and SHA-256 of each archive are written in Ghost's
+  code, taken from nodejs.org's `SHASUMS256.txt` for that release. The download may only come from
+  `nodejs.org` over HTTPS. It goes into a scratch folder, is checked against the pin as it arrives
+  and again on disk, and is unpacked there by Ghost's own unpacker (no path or link may leave the
+  folder). Only a complete, checked Node is renamed into place. A download that does not match is
+  deleted and nothing is installed; nothing from the archive runs before that check.
+- **Where.** `<data>/runtime/node/v24.23.0`, and npm's global prefix for agents installed with it
+  in `<data>/runtime/npm`, so they outlive a newer pin. `<data>` is Ghost's data folder (the one
+  holding `profiles`). Every environment Ghost resolves then puts these two first on `PATH` and
+  sets `NPM_CONFIG_PREFIX`, so installs, adapters, npm-entry launches and the agents' own `node`
+  all find the same Node.
+- **When it downloads.** Reviewing an installation (the review then names Ghost's Node as the
+  program and says so in a notice), or starting an ACP adapter for the first time, where the
+  chat's progress shows "Downloading Node.js 24.23.0 from nodejs.org for Ghost" and then each
+  quarter. Detection never downloads. A failure reads, for example, "Ghost could not download
+  Node.js 24.23.0: the download did not match the pinned checksum. Nothing was installed."
+
+Who may do what: only Ghost writes under `<data>/runtime`, and only the pinned build. The pin
+changes only with Ghost's own code, in a reviewed change that takes the new values from
+nodejs.org. Ghost's command line (`crates/ghost-cli`) uses a Node the app fetched but never fetches
+one itself.
+
+Tests cover a refused hash mismatch and wrong length, the floor, the layout on each platform, and a
+fake Node archive of each format unpacked and renamed into place, with no network. One ignored test
+downloads the real pinned archive for the computer it runs on, unpacks it, runs `node --version`
+and finds its npm: `cargo test -p ghost-agents --lib real_node -- --ignored`.
 
 ### After the installer ends
 
@@ -132,9 +172,33 @@ browser, a device code or a key prompt) happens in that visible terminal:
 
 oh-my-pi and Antigravity sign in inside their own interface (`/login`, or the first run), so Ghost
 offers no Sign in for them and says nothing it cannot run. Status checks (Check sign-in) are
-limited to Claude Code, Codex and Pi (`pi auth check --provider <provider> --json --no-refresh`,
-which prints `ready` or `not_ready` and refreshes nothing), whose status commands report a coarse
-state without account data.
+limited to the agents whose status commands report a coarse state without account data and change
+nothing:
+
+- Claude Code `claude auth status --json`, Codex `codex login status`;
+- Pi `pi auth check --provider <provider> --json --no-refresh`, which prints `ready` or
+  `not_ready` and refreshes nothing;
+- OpenCode 1.x `opencode auth list` (4 December 2026, OpenCode 1.19.4). It prints how many saved
+  credentials OpenCode has and how many provider keys it finds in the environment, with provider
+  names but never a key. Ghost reads the two counts only. One or more reads as signed in. None does
+  not read as signed out: OpenCode opens a session without any sign-in and offers its free models
+  (checked from a scratch home over ACP), so the row says so instead of asking for a sign-in. Sign
+  in (`opencode auth login`) adds a provider, and the sheet finishes when the count goes above
+  zero. OpenCode 2.x is not checked: its commands were not verified.
+
+The others have no such command, for these reasons:
+
+- **Grok Build** (1.0.100) has `grok login` and `grok logout` and nothing that reports a sign-in;
+  its sign-in lives in `~/.grok/auth.json`, which Ghost does not read. It needs none either: a
+  session without a sign-in fails over ACP with "Authentication required" (-32000, recorded from a
+  scratch home), which the chat already shows as its sign-in card, now with `grok login` as the
+  terminal command.
+- **Hermes** has `hermes auth status <provider>`, but it needs the provider from Hermes' own
+  configuration, and it is not read-only: for some providers it repairs pooled sign-ins and retries
+  pending account moves (`hermes_cli/auth_commands.py`, v0.23.6). Ghost does not run that in the
+  background on someone's own Hermes ([hermes.md](hermes.md)). When Hermes answers a session with
+  ACP's -32000, the chat shows the sign-in card with Hermes' own `hermes-setup` command, as for
+  any ACP agent.
 
 #### The sheet finishes by itself
 
@@ -173,7 +237,7 @@ Add account, for Claude Code's added accounts, runs `claude setup-token` in the 
 after its separate Start. It prints a token the person pastes into the dialog, which goes to
 secure storage. [Agent accounts](agent-accounts.md) has the rest.
 
-Fresh Node/npm installation and vendor authentication are separate user actions. Development tests
+Vendor authentication is a separate user action. Development tests
 use synthetic packages, fake browser replies and a harmless local terminal child, never a real
 sign-in command.
 ## Cloning a repository
