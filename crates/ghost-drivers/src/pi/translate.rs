@@ -131,6 +131,10 @@ impl Translator {
     pub fn reason(&self) -> StopReason {
         self.reason
     }
+    /// Whether a tool block with this (already mapped) id is in the transcript.
+    pub fn knows(&self, tool_id: &str) -> bool {
+        self.tools.contains(tool_id)
+    }
     pub fn close_open(&mut self) -> Vec<GhostEvent> {
         let mut out = Vec::new();
         for block in self.blocks.values_mut() {
@@ -358,11 +362,11 @@ impl Translator {
         out
     }
 }
-fn tool_kind(name: &str) -> ToolKind {
+pub(super) fn tool_kind(name: &str) -> ToolKind {
     match name {
         "read" => ToolKind::Read,
         "edit" | "write" => ToolKind::Edit,
-        "bash" => ToolKind::Execute,
+        "bash" | "powershell" => ToolKind::Execute,
         "grep" | "find" | "ls" => ToolKind::Search,
         _ => ToolKind::Other,
     }

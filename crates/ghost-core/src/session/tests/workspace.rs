@@ -176,6 +176,54 @@ async fn project_folders_are_saved_in_their_plain_spelling() {
 }
 
 #[tokio::test]
+async fn the_agents_status_line_fills_the_chats_status_until_it_is_cleared() {
+    let (driver, handle) = waiting_driver("status");
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let chat = rig
+        .manager
+        .create_chat("mock", &rig.folder)
+        .await
+        .expect("chat");
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    // The driver forwards what it is given on its own task: wait until the chat shows it.
+    let shows = |wanted: Option<String>| {
+        let rig = &rig;
+        let chat = &chat.id;
+        async move {
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+            loop {
+                let detail = rig
+                    .manager
+                    .attach(chat, Arc::new(Sink::default()))
+                    .await
+                    .expect("attach")
+                    .snapshot
+                    .session
+                    .detail;
+                if detail == wanted {
+                    return;
+                }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "the status shows {detail:?}, not {wanted:?}"
+                );
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    };
+    // One line, at most 80 characters: the header has room for nothing more.
+    handle.emit(DriverEvent::AgentStatus(Some(format!(
+        "{}\nsecond line",
+        "x".repeat(200)
+    ))));
+    shows(Some("x".repeat(80))).await;
+    handle.emit(DriverEvent::AgentStatus(Some("Indexing 3 of 9".into())));
+    shows(Some("Indexing 3 of 9".into())).await;
+    handle.emit(DriverEvent::AgentStatus(None));
+    shows(None).await;
+}
+
+#[tokio::test]
 async fn manual_titles_survive_late_agent_titles_and_archived_chats_remain_addressable() {
     let (driver, handle) = waiting_driver("rename");
     let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);

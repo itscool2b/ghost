@@ -634,7 +634,8 @@ fn in_turn(event: DriverEvent, turn_id: String) -> DriverEvent {
         | DriverEvent::Autonomy(_)
         | DriverEvent::Title(_)
         | DriverEvent::AuthRequired(_)
-        | DriverEvent::UsageLimit(_)) => untagged,
+        | DriverEvent::UsageLimit(_)
+        | DriverEvent::AgentStatus(_)) => untagged,
     }
 }
 

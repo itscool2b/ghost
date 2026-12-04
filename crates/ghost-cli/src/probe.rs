@@ -1226,19 +1226,58 @@ impl Probe<'_> {
         if self.native_codex() {
             self.report.info(step, "Codex permission settings are sent on the next turn; this free probe verifies local policy staging only");
         }
+        // Pi's levels go to Ghost's control extension (pi/ghost-control.ts), which asks Ghost before
+        // a call that can change something unless the level is Full auto; Ghost's policy then
+        // answers what the level allows.
         if self.native_pi() {
-            match chat.lists().await {
-                Ok(lists) => self.report.check(
-                    lists.autonomy.requested == Autonomy::FullAuto
-                        && lists.autonomy.auto_answer == AutoAnswer::Never
-                        && lists
-                            .capabilities
-                            .as_ref()
-                            .is_some_and(|c| c.autonomy_levels == [Autonomy::FullAuto]),
-                    step,
-                    "Pi offers Full auto and never auto-answers extension dialogs",
-                ),
-                Err(error) => self.report.fail(step, error),
+            let original = match chat.lists().await {
+                Ok(lists) => {
+                    self.report.check(
+                        lists.capabilities.as_ref().is_some_and(|c| {
+                            c.autonomy_levels
+                                == [Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask]
+                        }),
+                        step,
+                        "Pi offers Full auto, Auto-edit and Ask through Ghost's extension",
+                    );
+                    lists.autonomy.requested
+                }
+                Err(error) => {
+                    self.report.fail(step, error);
+                    return;
+                }
+            };
+            for level in [
+                Autonomy::FullAuto,
+                Autonomy::AutoEdit,
+                Autonomy::Ask,
+                original,
+            ] {
+                match self
+                    .headless
+                    .manager
+                    .set_autonomy(&chat.chat_id, level)
+                    .await
+                {
+                    Ok(lists) => {
+                        let state = lists.autonomy;
+                        let answers = match (&state.auto_answer, level) {
+                            (AutoAnswer::All, Autonomy::FullAuto) => true,
+                            (AutoAnswer::Kinds { kinds }, Autonomy::AutoEdit) => {
+                                kinds.contains(&ghost_protocol::ToolKind::Edit)
+                                    && !kinds.contains(&ghost_protocol::ToolKind::Execute)
+                            }
+                            (AutoAnswer::Never, Autonomy::Ask) => true,
+                            _ => false,
+                        };
+                        let text = autonomy_text(level, &state);
+                        self.report
+                            .check(state.requested == level && answers, step, text);
+                    }
+                    Err(error) => self
+                        .report
+                        .fail(step, format!("{}: {error}", level_name(level))),
+                }
             }
             return;
         }

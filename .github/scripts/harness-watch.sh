@@ -11,7 +11,8 @@
 # npm and compares what the agent does with the committed contract:
 #   grok  its ACP server is asked what it advertises (initialize only: no account, no model).
 #   pi    its RPC mode is asked the commands Ghost sends and given two turns against the
-#         scripted model on this machine (pi-contract.mjs): no key, nothing spent.
+#         scripted model on this machine (pi-contract.mjs): no key, nothing spent. Then Ghost's
+#         control extension is run in it, answering approvals and a plan (pi-control.mjs).
 # It writes what each step printed to /evidence and exits 0 whenever it got that far: the job
 # outside reads the evidence.
 set -uo pipefail
@@ -75,6 +76,22 @@ if [ "$AGENT" = pi ]; then
     tee "$EVIDENCE/contract.txt"
   status=${PIPESTATUS[0]}
   echo "::endgroup::"
+
+  # Ghost's control extension (approvals and Plan mode) in the same Pi: a fact it lost is drift
+  # too, and its lines join the contract's in the issue.
+  echo "::group::control"
+  {
+    echo ""
+    echo "Ghost's control extension:"
+  } >>"$EVIDENCE/contract.txt"
+  node "$REPO/.github/scripts/pi-control.mjs" --entry "$entry" \
+    --extension "$REPO/crates/ghost-drivers/src/pi/ghost-control.ts" |
+    tee -a "$EVIDENCE/contract.txt"
+  control=${PIPESTATUS[0]}
+  echo "::endgroup::"
+  if [ "$status" = 0 ] && [ "$control" != 0 ]; then
+    status=$control
+  fi
 else
   echo "::group::probe"
   if ! node "$REPO/.github/scripts/acp-probe.mjs" --out "$EVIDENCE/probe.jsonl" --wait 60000 --     "$program" "${ACP[@]}" 2>&1 | tee "$EVIDENCE/probe.txt"; then

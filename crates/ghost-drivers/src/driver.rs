@@ -9,7 +9,7 @@
 //! Contract every driver keeps:
 //!
 //! 1. Before [`DriverEvent::Ready`], only `Status`, `RunState`, `BackgroundWork`, `Options`, `Commands`,
-//!    `Title`, `Autonomy`, `AuthRequired`, `Event` with a `Notice` or `UsageUpdated` (untagged), and
+//!    `Title`, `Autonomy`, `AuthRequired`, `AgentStatus`, `Event` with a `Notice` or `UsageUpdated` (untagged), and
 //!    untagged `Permission` and `UiRequest` (an agent may ask during setup). A fatal start problem ends `run` with
 //!    [`DriverExit::StartFailed`] (after `AuthRequired` when that is the cause).
 //! 2. Every `Prompt` gets exactly one [`DriverEvent::TurnEnded`] with its turn id, after every event
@@ -367,6 +367,9 @@ pub enum DriverEvent {
     AuthRequired(AuthPrompt),
     /// The agent's account reached its usage limit: its own words, and when the limit resets.
     UsageLimit(ghost_protocol::UsageLimit),
+    /// A short line the agent shows about its own work (a Pi extension's status), shown beside
+    /// the chat's status; `None` clears it. Untagged, and allowed before `Ready`.
+    AgentStatus(Option<String>),
 }
 
 impl DriverEvent {

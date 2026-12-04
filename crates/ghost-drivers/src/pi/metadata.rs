@@ -161,21 +161,40 @@ fn select(
     }
 }
 
+/// Ghost's own extension commands: Ghost sends them, and a person never needs to type them.
+pub const GHOST_COMMANDS: [&str; 2] = ["ghost-control", "ghost-shared-mcp-ready"];
+
+/// Pi's commands as Ghost lists them, with `/compact`, which Ghost runs through Pi's `compact`
+/// command (Pi's own `/compact` is a terminal command that RPC prompts do not run).
 pub fn commands(value: &Value) -> Vec<SlashCommand> {
-    reduce_commands(
-        value["commands"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|c| {
-                Some(CommandEntry {
-                    name: text(c, "name")?.into(),
-                    description: c["description"].as_str().unwrap_or_default().into(),
-                    hint: None,
-                })
+    let native = value["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| !GHOST_COMMANDS.contains(&c["name"].as_str().unwrap_or_default()))
+        .filter_map(|c| {
+            Some(CommandEntry {
+                name: text(c, "name")?.into(),
+                description: c["description"].as_str().unwrap_or_default().into(),
+                hint: None,
             })
-            .collect(),
-    )
+        });
+    let compact = (!value["commands"]
+        .as_array()
+        .is_some_and(|commands| commands.iter().any(|c| c["name"] == "compact")))
+    .then(|| CommandEntry {
+        name: "compact".into(),
+        description: "Summarize the conversation so far to free up context".into(),
+        hint: Some("optional focus for the summary".into()),
+    });
+    reduce_commands(native.chain(compact).collect())
+}
+
+/// The focus a `/compact` prompt gives, when the prompt is Ghost's `/compact` and Pi has no
+/// command of its own by that name: `Some("")` for none.
+pub fn compact_request(text: &str) -> Option<&str> {
+    let rest = text.trim().strip_prefix("/compact")?;
+    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
 }
 
 /// The skills among Pi's commands (`source: "skill"`), named without their `skill:` prefix.
@@ -221,6 +240,30 @@ pub fn tokens(value: &Value, scope: UsageScope) -> Option<TokenUsage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ghosts_own_commands_are_hidden_and_compact_is_offered_unless_pi_has_one() {
+        let listed = |value: Value| -> Vec<String> {
+            commands(&value).into_iter().map(|c| c.name).collect()
+        };
+        assert_eq!(
+            listed(
+                json!({"commands":[{"name":"ghost-control"},{"name":"ghost-shared-mcp-ready"},{"name":"review"}]})
+            ),
+            ["review", "compact"]
+        );
+        assert_eq!(
+            listed(json!({"commands":[{"name":"compact","description":"mine"}]})),
+            ["compact"]
+        );
+        assert_eq!(compact_request("/compact"), Some(""));
+        assert_eq!(
+            compact_request(" /compact  keep tests "),
+            Some("keep tests")
+        );
+        assert_eq!(compact_request("/compaction"), None);
+        assert_eq!(compact_request("please /compact"), None);
+    }
 
     #[test]
     fn skills_are_the_commands_pi_marks_as_skills() {
