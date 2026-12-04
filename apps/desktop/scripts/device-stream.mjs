@@ -196,9 +196,17 @@ export async function measureScreen(page, { chat, kind, rates, answerRate, input
   await page.evaluate(play, { chat, rate, mode: "answer" });
   await page.waitForTimeout(500);
   await page.evaluate(() => window.ghostScreenProbe.start());
+  // Each input waits for its answer, for up to a second, then a moment more: a slow runner's
+  // answer can take longer than a fixed gap, and the next input would count it as unanswered.
   for (let index = 0; index < inputs; index += 1) {
     await input(index);
-    await page.waitForTimeout(250);
+    const deadline = Date.now() + 1000;
+    while (Date.now() < deadline) {
+      const [reading] = await page.evaluate(() => window.ghostScreenProbe.read());
+      if ((reading?.delays.length ?? 0) > index) break;
+      await page.waitForTimeout(25);
+    }
+    await page.waitForTimeout(100);
   }
   const [answer] = await page.evaluate(() => window.ghostScreenProbe.stop());
   await page.evaluate(stop);
