@@ -235,6 +235,8 @@ export function ChatsScreen({
     openAgents: onAgents,
     terminal: transport.updateTerminal,
   }));
+  // Stable, so the chat's agent pill is not drawn again with every render of the screen.
+  const refreshAgents = useCallback(() => app.refreshAgents(), [app]);
   const memoryEdits = useAgentMemoryEdits(memory);
   // A memory edit's toast moves on by itself; the edit stays in the notifications panel.
   const [toastedEdits, setToastedEdits] = useState<ReadonlySet<string>>(new Set());
@@ -687,6 +689,8 @@ export function ChatsScreen({
             storage={snapshot.storage}
             agents={snapshot.agents}
             onManageAccounts={onAgents}
+            onOpenAgents={onAgents}
+            onRefreshAgents={refreshAgents}
             roles={selectedEntry?.roles ?? null}
             onSetRole={workspace && listedChat !== null ? setRole : undefined}
           />

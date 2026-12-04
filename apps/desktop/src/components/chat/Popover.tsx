@@ -18,15 +18,19 @@ export function Popover({
   triggerLabel,
   tip,
   onOpenChange,
+  tour,
 }: {
   readonly label: string;
   readonly trigger: ReactNode;
   readonly children: ReactNode;
   readonly className?: string;
   readonly shortcut?: string;
-  readonly triggerLabel?: string;
+  /** The pill's name; `null` lets its own words name it, so what it shows is what it is called. */
+  readonly triggerLabel?: string | null;
   readonly tip?: string;
   readonly onOpenChange?: (open: boolean) => void;
+  /** The tour stop that flies to this control (`data-tour` on its pill). */
+  readonly tour?: string;
 }) {
   const root = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
@@ -75,6 +79,8 @@ export function Popover({
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || !root.current) return;
       if (root.current.closest("[hidden]")) return;
+      // A popover already settling out leaves this Escape to the one opened since.
+      if (closing(root.current)) return;
       // An open dropdown inside the popover takes this Escape for its own list.
       if (
         event.target instanceof Element &&
@@ -103,10 +109,11 @@ export function Popover({
       }}
     >
       <summary
-        aria-label={triggerLabel ?? label}
+        aria-label={triggerLabel === null ? undefined : (triggerLabel ?? label)}
         title={tip ? undefined : label}
         data-tip={tip}
         aria-keyshortcuts={shortcut ? `Control+${shortcut} Meta+${shortcut}` : undefined}
+        data-tour={tour}
       >
         {trigger}
       </summary>

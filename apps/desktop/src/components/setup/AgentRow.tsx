@@ -26,6 +26,7 @@ import { Row } from "../settings/SettingsRow";
 import { TerminalSheet } from "../TerminalSheet";
 import "../settings/settings.css";
 import { type AgentAccountsApi, takesAccounts } from "../../lib/agentAccounts";
+import { installsHere } from "../../lib/agentInstall";
 import { Select } from "../Select";
 import { AgentAccounts, AgentUsage } from "./AgentAccounts";
 import { AgentInstallations } from "./AgentInstallations";
@@ -120,15 +121,6 @@ export function ConnectionSetting({
     </div>
   );
 }
-
-/**
- * The agents Rust can install with one reviewed, version-pinned npm command. The rest keep their
- * guide, each for its reason in docs/setup-actions.md.
- */
-const ONE_CLICK = ["claude", "codex", "pi", "opencode", "grok"];
-
-/** Rust offers the reviewed npm installation on Windows and macOS; Linux keeps the guides. */
-const CAN_INSTALL = typeof navigator === "undefined" || !/\bLinux\b/u.test(navigator.userAgent);
 
 /** Where detection stands for one agent, as the row shows it. */
 export type AgentPhase = "checking" | "ready" | "signin" | "missing" | "broken";
@@ -523,8 +515,7 @@ export function AgentRow({
       ? `Update once its ${working === 1 ? "working chat finishes" : `${working} working chats finish`}.`
       : null;
   const canSignIn = maintenance?.login_available === true;
-  const installable =
-    CAN_INSTALL && agent.availability.state === "missing" && ONE_CLICK.includes(agent.id);
+  const installable = installsHere(agent);
   // One action at most, and never none for an agent that cannot run: a missing agent Ghost
   // cannot install opens its guide, and a broken one opens the reason and the executable choice.
   // Both were rows with nothing to press (owner, 1 December 2026).

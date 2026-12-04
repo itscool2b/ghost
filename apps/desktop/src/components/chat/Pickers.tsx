@@ -1,5 +1,4 @@
-import { AgentMark } from "@ghost/ui/graphite";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type {
   AgentEntry,
@@ -11,14 +10,12 @@ import type {
   SessionLists,
   SessionStatus,
 } from "../../bindings";
-import { agentLineup } from "../../lib/chat/agentLineup";
 import { levelName, levelShortName, orderedOptions, pendingLabel } from "../../lib/chat/present";
-import { agentVersion } from "../../lib/format";
 import { useMediaQuery } from "../../lib/hooks";
 import { Select } from "../Select";
 import { AccessPicker } from "./AccessPicker";
-import { focusPickerChoice, movePickerFocus, PickerChoices } from "./PickerChoices";
-import { closePopover, Popover } from "./Popover";
+import { focusPickerChoice, PickerChoices } from "./PickerChoices";
+import { Popover } from "./Popover";
 
 /**
  * The autonomy level as three square ticks, 4, 6 and 8px tall (6.11): Ask fills one, Auto-edit
@@ -50,30 +47,6 @@ export function AutonomyGlyph({ autonomy }: { readonly autonomy: Autonomy }) {
     </svg>
   );
 }
-
-/**
- * The letter that jumps to an agent in the open menu, by the agent's id. Grok Build's id is
- * `grok` and oh-my-pi's is `omp`; this table named them by their brand until December 2026, so
- * G and M did nothing.
- */
-export const AGENT_KEYS: Readonly<Record<string, string>> = {
-  claude: "c",
-  codex: "x",
-  grok: "g",
-  cursor: "u",
-  pi: "p",
-  omp: "m",
-  opencode: "o",
-  hermes: "h",
-  antigravity: "a",
-};
-
-/** Why an agent cannot be switched to, in two words for its row. */
-const NOT_READY: Readonly<Record<string, string>> = {
-  missing: "Not installed",
-  broken: "Unavailable",
-  checking: "Looking…",
-};
 
 /**
  * Where option changes go: to the running agent, to its next start (it is stopped, failed or
@@ -131,17 +104,19 @@ export function foldedModels<T extends { readonly value: string }>(
 }
 
 /**
- * The agent, model and thinking picker, beside the access and native workflow controls. Live
- * descriptors determine the choices; pending changes keep the requested value visible. While the
- * agent is not running, its last known models and levels stay choosable for its next start.
+ * The model and thinking picker, beside the access and native workflow controls, with the chat's
+ * agent as its own pill before it (`agentControl`, AgentPill.tsx). Live descriptors determine the
+ * choices; pending changes keep the requested value visible. While the agent is not running, its
+ * last known models and levels stay choosable for its next start.
  *
- * The menu reads top down (owner, 4 November 2026: "model and thinking mode then harnesses"):
- * search, the model list (the first few and the chosen one, then "More models"; it scrolls on its
- * own once opened), the thinking level, then every agent in a grid that is always in view, More
- * options, and the chat's Plan and build. The pill names the model an alias stands for and a chosen thinking level.
+ * The menu reads top down (owner, 4 November 2026: "model and thinking mode"): search, the model
+ * list (the first few and the chosen one, then "More models"; it scrolls on its own once opened),
+ * the thinking level, More options, and the chat's Plan and build. The agents left this menu for
+ * their own pill in December 2026. The pill names the model an alias stands for and a chosen
+ * thinking level.
  *
  * Keys: Ctrl or Cmd + . opens it on the current model; up and down move within a part, left and
- * right move between parts, Enter chooses, digits set the thinking level, letters jump to agents.
+ * right move between parts, Enter chooses, digits set the thinking level.
  */
 export function Pickers({
   lists,
@@ -156,8 +131,7 @@ export function Pickers({
   onSetAutonomy,
   onSetOption,
   agent = null,
-  agents,
-  onChooseAgent,
+  agentControl = null,
   onSetControl,
   account = null,
   roles = null,
@@ -179,16 +153,16 @@ export function Pickers({
   readonly onSetAutonomy: (autonomy: Autonomy) => void;
   readonly onSetOption: (optionId: string, value: ConfigValue) => void;
   readonly agent?: AgentEntry | null;
-  readonly agents?: readonly AgentEntry[] | null;
-  readonly onChooseAgent?: (id: string) => void;
+  /** The chat's agent pill (AgentPill), first in the group at the row's end. */
+  readonly agentControl?: ReactNode;
   readonly onSetControl?: (change: SessionControlChange) => void;
   /** The account picker, for an agent that takes added accounts. */
   readonly account?: ReactNode;
   /** The chat's Plan and build part (RolePicker), the menu's last. */
   readonly roles?: ReactNode;
   /**
-   * Only the agent, model and thinking picker, without its shortcut: a second picker for the same
-   * chat (Annotate's note), beside the composer's own.
+   * Only the agent pill and the model and thinking picker, without its shortcut: a second picker
+   * for the same chat (Annotate's note), beside the composer's own.
    */
   readonly compact?: boolean;
 }) {
@@ -222,18 +196,6 @@ export function Pickers({
   const namedLevel = pillLevel && narrow ? levelShortName(pillLevel) : level;
   const others = options.filter(
     (option) => option.category !== "model" && option.category !== "effort",
-  );
-  // The agents worth offering: one per product, plus the chat's own agent wherever it stands.
-  const offered = agents?.length
-    ? [
-        ...(agent && !agentLineup(agents).products.some((entry) => entry.id === agent.id)
-          ? [agent]
-          : []),
-        ...agentLineup(agents).products,
-      ]
-    : [];
-  const matchingAgents = offered.filter((entry) =>
-    entry.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const note =
     target === "none"
@@ -274,15 +236,14 @@ export function Pickers({
       )}
       {/* Who answers, on which account and model: one group at the row's end, beside Send. */}
       <div className="chat-pickers-end">
+        {agentControl}
         {compact ? null : account}
         <Popover
-          label="Agent, model and thinking"
-          triggerLabel={`${[agent?.name, modelLabel, namedLevel ? `${namedLevel} thinking` : null]
+          label="Model and thinking"
+          triggerLabel={`${[modelLabel, namedLevel ? `${namedLevel} thinking` : null]
             .filter(Boolean)
-            .join(", ")}. Agent, model and thinking`}
-          tip={
-            compact ? "Agent, model and thinking" : `Agent, model and thinking (${shortcutKey} .)`
-          }
+            .join(", ")}. Model and thinking`}
+          tip={compact ? "Model and thinking" : `Model and thinking (${shortcutKey} .)`}
           shortcut={compact ? undefined : "."}
           className="chat-model-popover"
           onOpenChange={(open) => {
@@ -293,11 +254,6 @@ export function Pickers({
           }}
           trigger={
             <>
-              {agent ? (
-                <span aria-hidden="true">
-                  <AgentMark agent={agent.id} size={14} />
-                </span>
-              ) : null}
               <strong className="chat-pill-model" data-testid="picker-current-model">
                 {modelLabel}
               </strong>
@@ -317,7 +273,7 @@ export function Pickers({
             ref={columns}
             role="group"
             className="chat-model-columns"
-            aria-label="Agent, model and thinking"
+            aria-label="Model and thinking"
             onKeyDown={(event) => {
               if (
                 event.ctrlKey ||
@@ -353,14 +309,6 @@ export function Pickers({
                   event.preventDefault();
                   onSetOption(effort.id, { type: "choice", value: choice.value });
                 }
-              } else if (/^[a-z]$/i.test(event.key)) {
-                const row = event.currentTarget.querySelector<HTMLButtonElement>(
-                  `button[data-agent-key="${event.key.toLowerCase()}"]:not(:disabled)`,
-                );
-                if (row) {
-                  event.preventDefault();
-                  row.focus();
-                }
               }
             }}
           >
@@ -383,8 +331,8 @@ export function Pickers({
               <input
                 type="search"
                 className="g-input"
-                aria-label="Search agents and models"
-                placeholder="Search models and agents…"
+                aria-label="Search models"
+                placeholder="Search models…"
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
@@ -430,70 +378,6 @@ export function Pickers({
                 </p>
               )}
             </section>
-            <section
-              className="chat-picker-agents"
-              data-picker-part="agent"
-              aria-labelledby={`${id}-agent`}
-            >
-              <h3 id={`${id}-agent`}>Agent</h3>
-              {offered.length && onChooseAgent ? (
-                <fieldset
-                  className="chat-agent-choices"
-                  aria-label="Agents"
-                  onKeyDown={movePickerFocus}
-                >
-                  {matchingAgents.map((entry) => {
-                    const availability = entry.availability;
-                    const ready = availability.state === "ready";
-                    const detail =
-                      availability.state === "ready"
-                        ? availability.version === null
-                          ? "Installed"
-                          : agentVersion(entry.name, availability.version)
-                        : availability.state.replaceAll("_", " ");
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        aria-pressed={entry.id === agent?.id}
-                        data-agent-key={AGENT_KEYS[entry.id]}
-                        disabled={!ready}
-                        title={`${entry.name}: ${detail}`}
-                        onClick={(event) => {
-                          if (entry.id !== agent?.id) {
-                            closePopover(event.currentTarget);
-                            onChooseAgent(entry.id);
-                          }
-                        }}
-                      >
-                        <AgentMark agent={entry.id} size={16} />
-                        <span className="picker-choice-copy">
-                          <strong>{entry.name}</strong>
-                        </span>
-                        {/* An agent that can't run says why on its row; a ready one's version is
-                            for readers and the tooltip. */}
-                        {ready ? (
-                          <span className="sr-only">{detail}</span>
-                        ) : (
-                          <small className="chat-agent-state">
-                            {NOT_READY[availability.state] ?? detail}
-                          </small>
-                        )}
-                        {entry.id === agent?.id ? <Check size={14} aria-label="Selected" /> : null}
-                      </button>
-                    );
-                  })}
-                  {!matchingAgents.length ? (
-                    <p className="chat-picker-empty">No matching agents.</p>
-                  ) : null}
-                </fieldset>
-              ) : (
-                <span className="chat-current-agent">
-                  <AgentMark agent={agent?.id ?? "generic"} size={16} />
-                  {agent?.name ?? "Agent"}
-                </span>
-              )}
-            </section>
             {others.length ? (
               <details className="chat-other-options">
                 <summary>More options</summary>
@@ -518,7 +402,7 @@ export function Pickers({
           role="img"
           aria-label={
             optionError !== null
-              ? "A change was refused. Open the agent, model and thinking picker for details."
+              ? "A change was refused. Open the model and thinking picker for details."
               : "Session settings error. Open the access picker for details."
           }
         />
