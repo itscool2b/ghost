@@ -51,6 +51,7 @@ import { NewAssets } from "../game/AssetsView";
 import { GamePanel } from "../game/GamePanel";
 import { DevicePanel } from "../mobile/DevicePanel";
 import { AccountPicker } from "./AccountPicker";
+import { AgentPill } from "./AgentPill";
 import { BackgroundTasks } from "./BackgroundTasks";
 import { CanvasBridge, CanvasPane } from "./CanvasPane";
 import { ChangesPanel, type RewindRequest } from "./ChangesPanel";
@@ -119,6 +120,8 @@ export function ChatView({
   roles = null,
   onSetRole,
   roleCatalog = generalApi,
+  onOpenAgents,
+  onRefreshAgents,
 }: {
   readonly chatId: string;
   readonly transport: Transport;
@@ -147,6 +150,10 @@ export function ChatView({
   readonly onSetRole?: (role: ChatRole, choice: RoleModel | null) => Promise<void>;
   /** What a role's other agent last listed: its models and thinking levels. */
   readonly roleCatalog?: RoleCatalog;
+  /** Opens Settings > Agents, for an agent the chat cannot install or sign in here. */
+  readonly onOpenAgents?: () => void;
+  /** Detects the agents again, after the agent pill installed one. */
+  readonly onRefreshAgents?: () => unknown;
 }) {
   const [store] = useState(() => new ChatStore(chatId, transport, now ? { now } : {}));
   // Reading aloud belongs to the chat it was started in: closing the chat, or opening another,
@@ -975,7 +982,7 @@ export function ChatView({
         ) {
           if (waited >= 240)
             throw new Error(
-              "The planner did not stop within a minute. Stop it, then switch the agent from the model picker.",
+              "The planner did not stop within a minute. Stop it, then switch the agent from its pill.",
             );
           await new Promise((done) => setTimeout(done, 250));
         }
@@ -1000,7 +1007,7 @@ export function ChatView({
     [roles, chatAgentId, chatAgentName, agents, store, applyRole, conversation, chatId, onOpenChat],
   );
   /**
-   * Changing the chat's agent from the model menu. With nothing under way it happens at once:
+   * Changing the chat's agent from its pill. With nothing under way it happens at once:
    * the idle agent is stopped, the handoff is prepared and saved for the next message, and the
    * line above the message box says so with Undo. Otherwise the person is asked first.
    */
@@ -1027,6 +1034,13 @@ export function ChatView({
       setSwitchLater(null);
       setSwitching({ to: agentId, text: stepText("saving", ...names), error: null });
       try {
+        // A chat open in its agent's own interface (Terminal): that agent exits first and hands
+        // the session back, as Back to Chat does, so the chat can change hands. The view shows no
+        // terminal meanwhile, and opens the new agent's once the switch is saved.
+        if (terminalChats.has(chatId)) {
+          setSwitching({ to: agentId, text: stepText("stopping", ...names), error: null });
+          await terminalChats.close(chatId);
+        }
         const { result } = await switchAgent({
           api: conversation,
           chatId,
@@ -1173,13 +1187,47 @@ export function ChatView({
 
   const agent = agents?.find((entry) => entry.id === state.chat?.agent_id) ?? null;
   const autonomy = state.session?.autonomy ?? "full_auto";
-  // Annotate's note picks the chat's agent, model and thinking too: the same picker, compact.
+  const queueHeld = state.session?.queue_held === true;
+  // The chat's agent, its own pill: in the message box, in Annotate's note and in the Terminal
+  // view's bar, so the agent can be changed wherever the chat is shown.
+  const agentPill = useMemo(
+    () =>
+      state.chat ? (
+        <AgentPill
+          agentId={state.chat.agent_id}
+          agentName={agent?.name ?? state.chat.agent_name}
+          agent={agent}
+          agents={agents}
+          signedOut={status === "auth_required" || state.auth !== null}
+          onChoose={transport.conversation ? chooseAgent : undefined}
+          busy={switching !== null && switching.error === null}
+          transport={transport}
+          onSignedIn={() => void (queueHeld ? store.resumeQueue() : store.start(false))}
+          onRefreshAgents={onRefreshAgents}
+          onOpenAgents={onOpenAgents}
+        />
+      ) : null,
+    [
+      state.chat,
+      agent,
+      agents,
+      status,
+      state.auth,
+      transport,
+      chooseAgent,
+      switching,
+      queueHeld,
+      store,
+      onRefreshAgents,
+      onOpenAgents,
+    ],
+  );
+  // Annotate's note picks the chat's agent, model and thinking too: the same pickers, compact.
   const compactControls = useMemo(
     () => (
       <Pickers
         compact
-        agents={agents}
-        onChooseAgent={transport.conversation ? chooseAgent : undefined}
+        agentControl={agentPill}
         agent={agent}
         lists={state.lists}
         autonomy={autonomy}
@@ -1195,9 +1243,7 @@ export function ChatView({
       />
     ),
     [
-      agents,
-      transport.conversation,
-      chooseAgent,
+      agentPill,
       agent,
       state.lists,
       autonomy,
@@ -1217,8 +1263,7 @@ export function ChatView({
   const controls = useMemo(
     () => (
       <Pickers
-        agents={agents}
-        onChooseAgent={transport.conversation ? chooseAgent : undefined}
+        agentControl={agentPill}
         agent={agent}
         lists={state.lists}
         autonomy={autonomy}
@@ -1256,9 +1301,7 @@ export function ChatView({
       state.session?.account_id,
       state.session?.queue_held,
       onManageAccounts,
-      agents,
-      transport.conversation,
-      chooseAgent,
+      agentPill,
       transport.setControl,
       agent,
       state.lists,
@@ -1276,6 +1319,41 @@ export function ChatView({
       rolePicker,
     ],
   );
+
+  // A switch under way or refused, above the message box or in the Terminal view's bar.
+  const switchNotice = switching ? (
+    <p
+      className="conversation-notice"
+      role={switching.error ? "alert" : "status"}
+      data-testid="switch-progress"
+    >
+      {switching.error
+        ? `Could not switch to ${nameOf(switching.to)}: ${switching.error}`
+        : switching.text}
+      {switching.error ? (
+        <>
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-24"
+            onClick={() => {
+              const to = switching.to;
+              setSwitching(null);
+              void runSwitch(to);
+            }}
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-24"
+            onClick={() => setSwitching(null)}
+          >
+            Dismiss
+          </button>
+        </>
+      ) : null}
+    </p>
+  ) : null;
 
   if (state.chat === null) {
     return (
@@ -1504,7 +1582,26 @@ export function ChatView({
                   </button>
                 </div>
               ) : null}
-              {interfaceView === "terminal" ? (
+              {interfaceView === "terminal" && switching !== null && switching.error === null ? (
+                // Switching from the Terminal view: the old agent's terminal has closed and the
+                // new one opens once the switch is saved. Nothing is shown in its frame meanwhile.
+                <section
+                  className="terminal-chat"
+                  aria-label={`${agent?.name ?? state.chat.agent_name} in the terminal`}
+                  data-testid="terminal-chat-switching"
+                >
+                  <div className="terminal-chat-frame">
+                    <p className="terminal-chat-starting">
+                      <span className="ui-pulse" aria-hidden="true" />
+                      {switching.text}
+                    </p>
+                  </div>
+                  <div className="terminal-chat-bar">
+                    {agentPill}
+                    {switchNotice}
+                  </div>
+                </section>
+              ) : interfaceView === "terminal" ? (
                 <TerminalChat
                   chatId={chatId}
                   agentName={agent?.name ?? state.chat.agent_name}
@@ -1513,6 +1610,12 @@ export function ChatView({
                     chatInterfaces.set(chatId, "chat");
                     void terminalChats.close(chatId);
                   }}
+                  bar={
+                    <>
+                      {agentPill}
+                      {switchNotice}
+                    </>
+                  }
                 />
               ) : (
                 <>
@@ -1613,39 +1716,7 @@ export function ChatView({
                         </button>
                       </p>
                     ) : null}
-                    {switching ? (
-                      <p
-                        className="conversation-notice"
-                        role={switching.error ? "alert" : "status"}
-                        data-testid="switch-progress"
-                      >
-                        {switching.error
-                          ? `Could not switch to ${nameOf(switching.to)}: ${switching.error}`
-                          : switching.text}
-                        {switching.error ? (
-                          <>
-                            <button
-                              type="button"
-                              className="g-button g-button-ghost g-button-24"
-                              onClick={() => {
-                                const to = switching.to;
-                                setSwitching(null);
-                                void runSwitch(to);
-                              }}
-                            >
-                              Try again
-                            </button>
-                            <button
-                              type="button"
-                              className="g-button g-button-ghost g-button-24"
-                              onClick={() => setSwitching(null)}
-                            >
-                              Dismiss
-                            </button>
-                          </>
-                        ) : null}
-                      </p>
-                    ) : null}
+                    {switchNotice}
                     {handoff && switching === null ? (
                       <PendingHandoffBanner
                         handoff={handoff}

@@ -477,7 +477,6 @@ pub fn assemble(facts: &PluginFacts) -> PluginLibrary {
             }
         };
         library.agents.push(AgentPlugins {
-            management: ghost_agents::plugins::management(id, version.as_deref()),
             agent_id: id.into(),
             name: name.into(),
             installed,
@@ -590,7 +589,7 @@ impl SessionManager {
     ) -> Result<PluginLibrary, SessionError> {
         let agents = self.deps().detector.cached();
         let listings = self.deps().detector.cached_plugin_listings();
-        let roots = self.config_library_roots(None).await?;
+        let roots = self.config_library_roots().await?;
         let env = self.deps().env.get().await;
         let opencode = opencode_root(&env.vars);
         let extra_roots = [

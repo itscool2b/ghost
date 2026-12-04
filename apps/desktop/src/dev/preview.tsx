@@ -32,6 +32,7 @@ import {
   numbered,
   sessionInfo,
 } from "../lib/chat/testing";
+import { chatInterfaces } from "../lib/chatInterface";
 import type { RoleCatalog } from "../lib/roles";
 import { NO_ROLES } from "../lib/roles";
 import { speechPlayer } from "../lib/speech";
@@ -185,8 +186,28 @@ const LINEUP: readonly AgentEntry[] = [
     }),
   ),
 ];
-const CHAT_AGENTS: readonly AgentEntry[] =
-  new URLSearchParams(location.search).get("agents") === "lineup" ? LINEUP : [AGENT];
+/**
+ * The chat's agent pill (AgentPill): `agent=signin` is a chat stopped on a sign-in (the session
+ * says `auth_required`, and Ghost can open the agent's own sign-in); `agent=missing` is a chat
+ * whose agent is no longer installed. `terminal=1` gives every agent its own interface and opens
+ * the chat in its Terminal view, where the pill sits in the bar under the terminal.
+ */
+const PILL_CASE = new URLSearchParams(location.search).get("agent");
+const TERMINAL_VIEW = new URLSearchParams(location.search).has("terminal");
+const CHAT_AGENTS: readonly AgentEntry[] = (
+  new URLSearchParams(location.search).get("agents") === "lineup" ? LINEUP : [AGENT]
+).map((entry) => ({
+  ...entry,
+  ...(TERMINAL_VIEW ? { terminal: true } : {}),
+  ...(PILL_CASE === "missing" && entry.id === AGENT.id
+    ? {
+        availability: {
+          state: "missing" as const,
+          reason: "Claude Code is not installed on this computer.",
+        },
+      }
+    : {}),
+}));
 
 /** What the Plan and build part lists for another agent: Claude's preview models, a few of Codex's. */
 const ROLE_CATALOG: RoleCatalog = {
@@ -1083,23 +1104,26 @@ function Preview() {
   // Earlier turns without auracode checkpoints, in a chat whose agent keeps its own (Claude).
   const nativeRewind =
     mode === "settled" && new URLSearchParams(location.search).has("native-rewind");
+  const signedOut = mode === "settled" && PILL_CASE === "signin";
   const status: SessionStatus =
     queued?.status ??
-    (stopped
-      ? "stopped"
-      : mode === "thinking" ||
-          mode === "streaming" ||
-          mode === "permission" ||
-          mode === "plan" ||
-          mode === "history-question" ||
-          mode === "focus-group" ||
-          mode === "tasks" ||
-          mode === "tasks-many" ||
-          mode === "working-long"
-        ? "running"
-        : mode === "error" || mode === "missing-worktree"
-          ? "failed"
-          : "ready");
+    (signedOut
+      ? "auth_required"
+      : stopped
+        ? "stopped"
+        : mode === "thinking" ||
+            mode === "streaming" ||
+            mode === "permission" ||
+            mode === "plan" ||
+            mode === "history-question" ||
+            mode === "focus-group" ||
+            mode === "tasks" ||
+            mode === "tasks-many" ||
+            mode === "working-long"
+          ? "running"
+          : mode === "error" || mode === "missing-worktree"
+            ? "failed"
+            : "ready");
   const chat = useMemo(
     () =>
       chatSummary("preview", {
@@ -1246,6 +1270,8 @@ function Preview() {
     const initialHistory = before === null ? history : history.slice(before);
     let receive: ((batch: EventBatch) => void) | null = null;
     let currentStatus: SessionStatus = status;
+    // The agent a switch in this fixture handed the chat to, once it is saved.
+    let switchedTo: { agent_id: string; agent_name: string } | null = null;
     let choices = lists(1, {
       // A plan comes from Claude Code, which takes a plan back as the person edited it;
       // `&edits=none` is an agent that does not.
@@ -1440,7 +1466,14 @@ function Preview() {
               cut_turn_id: mode.startsWith("partial-") ? "long" : null,
             }),
             {
-              chat: { ...chat, status: currentStatus },
+              // A switch saved in this fixture shows as the chat's agent, as Rust's apply makes it.
+              chat: { ...chat, status: currentStatus, ...switchedTo },
+              auth: signedOut
+                ? {
+                    message: "Claude Code needs you to sign in again.",
+                    commands: [{ label: "Sign in", argv: ["claude", "login"], env: [] }],
+                  }
+                : null,
               session: header(),
               queue,
               tasks:
@@ -1512,13 +1545,42 @@ function Preview() {
       }),
       { nativeRewind },
     );
+    // A switch saved here makes the other agent the chat's, as Rust's apply does, so the agent
+    // pill names it once the store joins again.
+    const conversation = context.conversation;
+    let asked: string | null = null;
+    Object.assign(context, {
+      conversation: {
+        ...conversation,
+        preview: async (...args: Parameters<typeof conversation.preview>) => {
+          const preview = await conversation.preview(...args);
+          asked = args[1].type === "switch_agent" ? preview.agent_id : null;
+          return preview;
+        },
+        apply: async (...args: Parameters<typeof conversation.apply>) => {
+          const result = await conversation.apply(...args);
+          const to = CHAT_AGENTS.find((entry) => entry.id === asked);
+          if (to) switchedTo = { agent_id: to.id, agent_name: to.name };
+          return result;
+        },
+      },
+    });
+    // `agent=…`: Ghost can open the agent's own sign-in here.
+    if (PILL_CASE !== null)
+      Object.assign(context, {
+        agentMaintenance: async () => ({
+          auth_status: false,
+          login_available: true,
+          update_unavailable: null,
+        }),
+      });
     // `?preview=terminal-panel&run=1`: a worktree chat whose folder setup saved a Run command.
     if (mode === "terminal-panel" && new URLSearchParams(location.search).has("run"))
       Object.assign(context, { run: runFixture() });
     return shown === "missing-worktree"
       ? Object.assign(context, { git: missingWorktreeGit() })
       : context;
-  }, [mode, shown, queued, status, chat, nativeRewind]);
+  }, [mode, shown, queued, status, chat, nativeRewind, signedOut]);
   return (
     // Mirrors ChatsScreen's frame: the drag bands, the sidebar toggle, the panes.
     <div
@@ -1626,6 +1688,10 @@ function Preview() {
             roles={roles}
             roleCatalog={ROLE_CATALOG}
             onSetRole={async (role, choice) => setRoles((value) => ({ ...value, [role]: choice }))}
+            onOpenAgents={() => {
+              document.body.dataset.openedAgents = "";
+            }}
+            onRefreshAgents={async () => true}
           />
         )}
       </main>
@@ -1654,6 +1720,8 @@ function Preview() {
 }
 
 export function mountPreview(container: HTMLElement): void {
+  // `terminal=1`: the chat opens in its Terminal view, as a person who chose it last time finds it.
+  if (TERMINAL_VIEW) chatInterfaces.set("preview", "terminal");
   // Read aloud's stand-in: a voice that is built in and makes no sound.
   window.speechFixture = speechFixture();
   speechPlayer.use(window.speechFixture.api);

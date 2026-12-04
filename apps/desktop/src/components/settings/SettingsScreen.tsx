@@ -360,7 +360,7 @@ export function SettingsScreen({
     ["New terminal", `${key} Shift \``],
     ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
     ["Collapse the sidebar", `${key} \\`],
-    ["Choose agent, model and effort", `${key} .`],
+    ["Choose model and thinking", `${key} .`],
     ["Open settings", `${key} ,`],
     ["Send message", "Enter"],
     ["New line", "Shift Enter"],

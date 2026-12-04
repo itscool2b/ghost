@@ -4,6 +4,7 @@ import type { AgentPlugins } from "../../bindings";
 import { pluginFixture } from "../../dev/pluginLibraryPreview";
 import { terminalTransport } from "../../lib/terminal";
 import { AgentRows } from "./AgentCustomize";
+import { customizePlaces } from "./PluginLibraryScreen";
 
 function rows(mode: string, override: (agent: AgentPlugins) => Partial<AgentPlugins> = () => ({})) {
   const agents = pluginFixture(mode).agents.map((agent) => ({ ...agent, ...override(agent) }));
@@ -58,6 +59,59 @@ describe("Customize's agents", () => {
     expect(html).not.toContain('data-agent="codex"');
     expect(html).toContain("Not on this computer: Codex.");
     expect(html).toContain("Install from Agents");
+  });
+
+  it("offers Home or a project's folder, and only with projects", () => {
+    const places = customizePlaces([
+      {
+        id: "p1",
+        name: "Aura",
+        folders: [
+          { id: "f1", display_name: "aura", folder_state: "ok", worktree_of: null },
+          { id: "f2", display_name: "aura-fix", folder_state: "ok", worktree_of: "/aura" },
+          { id: "f3", display_name: "gone", folder_state: "missing", worktree_of: null },
+        ],
+      },
+      {
+        id: "p2",
+        name: "Site",
+        folders: [
+          { id: "f4", display_name: "web", folder_state: "ok", worktree_of: null },
+          { id: "f5", display_name: "api", folder_state: "ok", worktree_of: null },
+        ],
+      },
+      { id: "p3", name: "Elsewhere" },
+    ]);
+    expect(places.map((place) => [place.folderId, place.label])).toEqual([
+      ["f1", "Aura"],
+      ["f4", "Site / web"],
+      ["f5", "Site / api"],
+    ]);
+    const agents = pluginFixture("plugins").agents;
+    const scoped = (scope: string | null) =>
+      renderToStaticMarkup(
+        <AgentRows
+          agents={agents}
+          open={null}
+          onOpen={() => {}}
+          onClose={() => {}}
+          transport={() => terminalTransport}
+          places={places}
+          scope={scope}
+          onScope={() => {}}
+        />,
+      );
+    const home = scoped(null);
+    expect(home).toContain('data-testid="customize-scope"');
+    expect(home).toMatch(/aria-pressed="true"[^>]*>Home</);
+    expect(home).not.toContain("Project folder");
+    expect(home).toContain("Agents open in your home folder");
+    const project = scoped("f5");
+    expect(project).toMatch(/aria-pressed="true"[^>]*>Project</);
+    expect(project).toContain('aria-label="Project folder"');
+    expect(project).toContain("Agents open in Site / api");
+    // No projects: nothing to choose.
+    expect(rows("plugins")).not.toContain("customize-scope");
   });
 
   it("says so when no agent is installed", () => {

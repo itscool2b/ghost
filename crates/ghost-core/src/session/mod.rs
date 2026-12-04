@@ -22,7 +22,6 @@ mod changes;
 mod cloning;
 mod composer;
 mod config_library;
-mod config_vendor;
 mod conversation;
 mod coordinator;
 mod editors;
@@ -57,7 +56,6 @@ mod worktree_run;
 mod worktree_setup;
 
 pub use config_library::LibraryRoots;
-pub use config_vendor::{PreparedVendor, VendorLaunch};
 pub use plugin_library::{PluginFacts, PluginRefreshPause, assemble as assemble_plugin_library};
 pub use project_tools::{EditorLaunch, EditorOpen, UrlTarget};
 pub use stopping::{StopReport, StopScope, still_stopping};

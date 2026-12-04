@@ -2408,14 +2408,6 @@ ul.chat-user-memory-changed {
   line-height: var(--g-leading-meta);
 }
 
-/* Why an agent in the menu cannot be chosen, said on its row instead of in a tooltip. */
-.chat-agent-state {
-  flex: none;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
 .chat-handoff-body {
   max-height: min(420px, 50vh);
   padding: var(--g-space-12) var(--g-space-16) var(--g-space-16);
@@ -3998,8 +3990,8 @@ ul.chat-user-memory-changed {
 }
 
 /*
- * Agent, model and thinking share one menu. It reads top down: the current model and agent, the
- * thinking level (always in view), then the model and agent lists, which scroll on their own, and
+ * Model and thinking share one menu. It reads top down: the current model, the
+ * thinking level (always in view), then the model list, which scrolls on its own, and
  * More options. Only a window too short for all of that scrolls the menu itself.
  */
 .chat-model-popover > .chat-popover-panel {
@@ -4161,6 +4153,91 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   overflow-wrap: anywhere;
 }
 
+/*
+ * The chat's agent, its own pill before the account and the model: the agent's mark and name in
+ * fg-2, and a 6px status dot only when it cannot answer yet (the warning colour while it is signed
+ * out, red when it is not installed or cannot start). Its menu says why, with the way on, and
+ * lists the agents to switch to. Narrow windows keep the mark alone; the name stays its label.
+ */
+.chat-agent-pill-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-6);
+  min-width: 0;
+}
+.chat-agent-pill-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+.chat-pill-agent {
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-agent-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-warning);
+}
+.chat-agent-dot:is([data-state="missing"], [data-state="broken"]) {
+  background-color: var(--g-red);
+}
+.chat-agent-dot[data-state="checking"] {
+  background-color: var(--g-fg-4);
+}
+.chat-pickers-end > .chat-agent-pill,
+.terminal-chat-bar > .chat-agent-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.chat-agent-pill > summary {
+  min-width: 0;
+  overflow: hidden;
+}
+.chat-agent-pill > .chat-popover-panel {
+  bottom: calc(100% + 8px);
+  width: min(320px, calc(100vw - 80px));
+  padding: var(--g-space-4);
+  gap: var(--g-space-2);
+}
+.chat-agent-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-2);
+  min-width: 0;
+}
+.chat-agent-way {
+  display: flex;
+  gap: var(--g-space-8);
+  padding: var(--g-space-2) var(--g-space-8) var(--g-space-8);
+}
+.chat-agent-list {
+  padding-top: var(--g-space-4);
+  box-shadow: inset 0 1px var(--g-line);
+}
+.chat-agent-error {
+  margin: 0 var(--g-space-8) var(--g-space-4);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
+}
+/* Narrow: the mark alone shows; the name stays the pill's name, read but not drawn. */
+@media (max-width: 1100px) {
+  .chat-pickers-end .chat-pill-agent {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* The pill always names the thinking level beside the model: "Opus 5.5 · High". */
 .chat-pill-effort {
   display: inline-flex;
@@ -4271,22 +4348,16 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 }
 
 /*
- * The model list and the agents are fixed parts: the folded list (five models and "More models")
- * fits without scrolling, an opened one scrolls on its own, and the agents never leave the view.
+ * The model list is a fixed part: the folded list (five models and "More models") fits without
+ * scrolling, and an opened one scrolls on its own.
  */
-.chat-picker-models,
-.chat-picker-agents {
+.chat-picker-models {
   display: flex;
   flex: none;
   flex-direction: column;
   gap: var(--g-space-2);
   min-width: 0;
   padding: 0 0 var(--g-space-4);
-}
-
-.chat-picker-agents {
-  padding-top: var(--g-space-4);
-  box-shadow: inset 0 1px var(--g-line);
 }
 
 /* Six one-line rows: a folded list never scrolls; an opened one does, inside this frame. */
@@ -4298,13 +4369,13 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   scrollbar-color: var(--g-line-strong) transparent;
 }
 
-.chat-model-scroll :is(.picker-choices, .chat-agent-choices) {
+.chat-model-scroll .picker-choices {
   max-height: none;
   overflow: visible;
 }
 
 /* A part's name: one quiet line in fg-3, sentence case, so the rows under it lead. */
-:is(.chat-picker-models, .chat-picker-agents) > h3 {
+.chat-picker-models > h3 {
   margin: 0;
   padding: var(--g-space-6) var(--g-space-8) var(--g-space-2);
   color: var(--g-fg-3);
@@ -4364,7 +4435,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   gap: var(--g-space-4);
 }
 
-.chat-agent-choices,
 .picker-choices {
   display: flex;
   flex-direction: column;
@@ -4379,8 +4449,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   scrollbar-color: var(--g-line-strong) transparent;
 }
 
-/* Rows: 32px agents, 40px choices that carry a line of description under their name. */
-.chat-agent-choices > button,
+/* Rows: 40px choices that carry a line of description under their name. */
 .picker-choices:not([data-layout]) > button {
   position: relative;
   display: flex;
@@ -4426,23 +4495,23 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 }
 
 @media (hover: hover) {
-  :is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:hover:not(:disabled) {
+  .picker-choices:not([data-layout]) > button:hover:not(:disabled) {
     background-color: var(--g-glass-control);
   }
 }
 
 /* The chosen row carries a white check; the fill belongs to the hand and the keyboard. */
-:is(.chat-agent-choices, .picker-choices:not([data-layout])) > button[aria-pressed="true"] {
+.picker-choices:not([data-layout]) > button[aria-pressed="true"] {
   color: var(--g-fg-1);
 }
 
 /* Inside a list the highlight and a 2px rail are the focus, not a ring (3.7). */
-:is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:focus-visible {
+.picker-choices:not([data-layout]) > button:focus-visible {
   outline: none;
   background-color: var(--g-glass-control-hover);
 }
 
-:is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:focus-visible::before {
+.picker-choices:not([data-layout]) > button:focus-visible::before {
   content: "";
   position: absolute;
   top: 10px;
@@ -4453,15 +4522,15 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   background-color: var(--g-fg-1);
 }
 
-:is(.chat-agent-choices, .picker-choices) > button:disabled {
+.picker-choices > button:disabled {
   cursor: not-allowed;
 }
 
-:is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:disabled :is(strong, small) {
+.picker-choices:not([data-layout]) > button:disabled :is(strong, small) {
   color: var(--g-fg-4);
 }
 
-:is(.chat-agent-choices, .picker-choices) > button > svg {
+.picker-choices > button > svg {
   flex: none;
   color: var(--g-fg-1);
 }
@@ -4566,23 +4635,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 
 .picker-choices-lines .picker-choice-copy small {
   flex: 1 1 0;
-}
-
-/* Every agent at once, three to a row, each its mark and name; the chosen one carries a check. */
-.chat-picker-agents > .chat-agent-choices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--g-space-2);
-  max-height: none;
-  overflow: visible;
-}
-
-.chat-picker-agents > .chat-agent-choices > button {
-  min-height: var(--g-row);
-}
-
-.chat-picker-agents > .chat-agent-choices > .chat-picker-empty {
-  grid-column: 1 / -1;
 }
 
 .chat-autonomy-select {
@@ -4795,15 +4847,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   gap: var(--g-space-8);
 }
 
-.chat-current-agent {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-8);
-  min-height: 36px;
-  padding: 0 var(--g-space-8);
-  font-weight: var(--g-weight-medium);
-}
-
 /* ---------- Reduced motion (3.8) ---------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -4867,12 +4910,12 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 
 /* On a lit row the grey details step up a tone, so they keep 4.5:1 on the fill. */
 @media (hover: hover) {
-  :is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:hover:not(:disabled) small {
+  .picker-choices:not([data-layout]) > button:hover:not(:disabled) small {
     color: var(--g-fg-2);
   }
 }
 
-:is(.chat-agent-choices, .picker-choices:not([data-layout])) > button:focus-visible small {
+.picker-choices:not([data-layout]) > button:focus-visible small {
   color: var(--g-fg-2);
 }
 

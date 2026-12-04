@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { AGENT_KEYS } from "./Pickers";
+import { AGENT_KEYS } from "./AgentPill";
 
 it("names every agent by the id the agents list uses, one letter each", () => {
   // Rust's catalog ids (crates/ghost-agents/src/catalog.rs): Grok Build is `grok`, oh-my-pi `omp`.

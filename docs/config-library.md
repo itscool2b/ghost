@@ -1,8 +1,10 @@
 # Local configuration Library
 
 The app shows this inventory through the per-agent [Plugin library](plugin-library.md). Instruction
-files are still inventoried and copied by this crate for its other callers, but the Plugin library no
-longer lists them: they belong to the separate Instructions surface.
+files are still inventoried by this crate for its other callers, but the Plugin library no longer
+lists them: they belong to the separate Instructions surface. Copying an item between agents, with
+its journals, history and rollback, and sharing an agent's MCP server from it were removed in
+December 2026 with the page that used them; what follows about copies is history.
 
 `ghost-config` is the Rust adapter boundary. The host supplies approved user or project roots; callers
 select logical item IDs, never arbitrary paths. Inspection is explicit and local. It does not run an

@@ -1,12 +1,9 @@
-//! Library roots come from the same resolved environment as agents and persisted project folders.
-//! Configuration mutation stays owned through its journal even after the webview caller leaves.
+//! Library roots: where each agent keeps its personal configuration, from the same resolved
+//! environment agents start with. The plugin library reads them; shared MCP adds a project's.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::path::{Path, PathBuf};
 
-use ghost_config::{CopyResult, Library, PreparedCopy, Provider, Scope, Source};
+use ghost_config::{Provider, Scope, Source};
 use ghost_process::{EnvKey, EnvMap};
 
 use super::{SessionError, SessionManager};
@@ -17,63 +14,11 @@ pub struct LibraryRoots {
 }
 
 impl SessionManager {
-    pub async fn config_library_roots(
-        &self,
-        folder_id: Option<&str>,
-    ) -> Result<LibraryRoots, SessionError> {
-        let folder = match folder_id {
-            Some(id) => {
-                let preview = self.chat_create_preview(id).await?;
-                Some((
-                    id.to_owned(),
-                    PathBuf::from(preview.folder.path.ok_or_else(|| {
-                        SessionError::Organization(
-                            "This project's local folder is unavailable.".into(),
-                        )
-                    })?),
-                ))
-            }
-            None => None,
-        };
+    /// Each agent's personal configuration roots.
+    pub async fn config_library_roots(&self) -> Result<LibraryRoots, SessionError> {
         let env = self.deps().env.get().await;
-        Ok(roots(
-            &env.vars,
-            folder
-                .as_ref()
-                .map(|(id, path)| (id.as_str(), path.as_path())),
-        ))
+        Ok(roots(&env.vars, None))
     }
-
-    pub async fn config_library_apply(
-        &self,
-        library: Arc<Library>,
-        prepared: PreparedCopy,
-    ) -> Result<CopyResult, SessionError> {
-        let manager = self.clone();
-        self.deps().rt.spawn_blocking(move || {
-            let _owner = manager.shared().live.try_maintenance().ok_or(SessionError::ShuttingDown)?;
-            if manager.shared().is_shutting_down() { return Err(SessionError::ShuttingDown); }
-            library.apply_copy(prepared).map_err(config_error)
-        }).await.map_err(|_| SessionError::Internal("The configuration copy stopped unexpectedly. Its recovery journal is retained.".into()))?
-    }
-
-    pub async fn config_library_rollback(
-        &self,
-        library: Arc<Library>,
-        source_id: String,
-        id: String,
-    ) -> Result<CopyResult, SessionError> {
-        let manager = self.clone();
-        self.deps().rt.spawn_blocking(move || {
-            let _owner = manager.shared().live.try_maintenance().ok_or(SessionError::ShuttingDown)?;
-            if manager.shared().is_shutting_down() { return Err(SessionError::ShuttingDown); }
-            library.rollback_copy(&source_id, &id).map_err(config_error)
-        }).await.map_err(|_| SessionError::Internal("Configuration recovery stopped unexpectedly. All retained files remain available.".into()))?
-    }
-}
-
-fn config_error(error: ghost_config::Error) -> SessionError {
-    SessionError::Organization(error.to_string())
 }
 
 pub(super) fn roots(env: &EnvMap, folder: Option<(&str, &Path)>) -> LibraryRoots {

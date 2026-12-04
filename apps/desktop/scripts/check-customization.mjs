@@ -77,7 +77,7 @@ for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
       await page.getByRole("button", { name: /Approve and execute/ }).click();
       await page.getByLabel("Execute. Working mode", { exact: true }).waitFor();
       await model.click();
-      await page.getByRole("searchbox", { name: "Search agents and models" }).fill("Haiku");
+      await page.getByRole("searchbox", { name: "Search models" }).fill("Haiku");
       await page.locator('[data-picker-value="haiku"]').waitFor();
       await capture("model-search");
       await page.keyboard.press("Escape");

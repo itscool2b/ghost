@@ -882,3 +882,56 @@ async fn a_chats_roles_are_checked_and_kept_as_agents() {
         .expect("clear");
     assert_eq!(cleared.roles.plan, None);
 }
+
+/// Customize starts an agent in a project's folder only by that folder's ID among Ghost's
+/// projects: a known folder resolves to its path here, an ID Ghost does not keep is refused, and
+/// so is a folder that left the disk.
+#[tokio::test]
+async fn customize_starts_only_in_a_known_project_folder() {
+    let rig = rig(vec![], WriterConfig::STANDARD, Knobs::STANDARD);
+    let here = project(&rig, "Here").await;
+    let folder = rig
+        .manager
+        .customize_folder(&here.folders[0].id)
+        .await
+        .expect("a project folder");
+    assert_eq!(
+        folder.canonicalize().unwrap(),
+        rig.folder.canonicalize().unwrap()
+    );
+    assert!(
+        rig.manager
+            .customize_folder("no-such-folder")
+            .await
+            .is_err()
+    );
+    assert!(rig.manager.customize_folder("").await.is_err());
+    // A path is never taken for an ID.
+    assert!(
+        rig.manager
+            .customize_folder(&rig.folder.to_string_lossy())
+            .await
+            .is_err()
+    );
+    let gone = rig._dir.path().join("gone");
+    std::fs::create_dir(&gone).unwrap();
+    let gone_project = rig
+        .manager
+        .project_create(ProjectCreate {
+            project: input("Gone"),
+            folder: gone.to_string_lossy().into_owned(),
+        })
+        .await
+        .expect("gone project");
+    std::fs::remove_dir(&gone).unwrap();
+    let refused = rig
+        .manager
+        .customize_folder(&gone_project.folders[0].id)
+        .await
+        .expect_err("refused");
+    assert!(
+        refused.to_string().contains("not on this computer"),
+        "{refused}"
+    );
+    let _ = rig.manager.shutdown_all(Duration::from_secs(5)).await;
+}
