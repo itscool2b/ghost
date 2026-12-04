@@ -1041,7 +1041,7 @@
 
 /* Branch names are machine data: mono in both fields, on the panel's surface as the picker's. */
 .new-chat-worktree-field :is(.g-select, .g-input) {
-  height: 32px;
+  height: var(--g-control-lg);
   background-color: var(--g-surface-2);
   font-family: var(--g-mono);
   font-size: var(--g-text-code);

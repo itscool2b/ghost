@@ -2028,14 +2028,14 @@ ul.chat-user-memory-changed {
 
 /* Cards take 28px actions (6.8); in the permission dock they keep the default 32 (6.6). */
 .chat-block:not(.chat-permission-dock *) .ui-row .g-button {
-  --g-button-h: 28px;
+  --g-button-h: var(--g-control);
   gap: var(--g-space-4);
   padding: 0 var(--g-space-12);
 }
 
-/* Beside a 36px field the actions take its height, so the row shares one top and one bottom. */
+/* Beside a field the actions take its height (32px), so the row shares one top and one bottom. */
 .chat-block .ui-row:has(> .g-input) > .g-button {
-  --g-button-h: 36px;
+  --g-button-h: var(--g-control-lg);
 }
 
 .chat-block[data-resolved="true"] {
@@ -2124,7 +2124,7 @@ ul.chat-user-memory-changed {
   background-color: var(--g-glass-control-active);
 }
 
-.chat-question-option input {
+.chat-question-option input:where([type="checkbox"], [type="radio"]) {
   appearance: none;
   display: grid;
   flex: none;
@@ -3711,7 +3711,7 @@ ul.chat-user-memory-changed {
 }
 
 .chat-send-group[data-split] > .chat-send {
-  --g-button-h: 24px;
+  --g-button-h: var(--g-control-sm);
 }
 
 .chat-steer {
@@ -4539,7 +4539,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 }
 
 .chat-picker-field .g-select {
-  height: 32px;
+  height: var(--g-control-lg);
   background-color: var(--g-surface-2);
 }
 
@@ -4749,7 +4749,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 .chat-picker-role-controls .g-select {
   flex: 1 1 140px;
   width: auto;
-  height: 32px;
+  height: var(--g-control-lg);
   background-color: var(--g-surface-2);
 }
 
@@ -5109,7 +5109,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 .chat-find-input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: var(--g-control);
   padding: 0;
   border: 0;
   background: none;
