@@ -72,6 +72,8 @@ export function SharedMcpPanel({
   const [document, setDocument] = useState<{ mode: "import" | "export"; text: string } | null>(
     null,
   );
+  /** The export was copied: said under the JSON until the dialog closes. */
+  const [copied, setCopied] = useState(false);
   const alive = useRef(true);
   function openEditor(definition: McpDefinition) {
     setExplicitScope(scope);
@@ -147,6 +149,7 @@ export function SharedMcpPanel({
               label: "Import",
               onSelect: () => {
                 setExplicitScope(scope);
+                setCopied(false);
                 setDocument({ mode: "import", text: "" });
               },
             },
@@ -155,7 +158,9 @@ export function SharedMcpPanel({
               onSelect: () =>
                 void run(async () => {
                   const text = await api.export();
-                  if (alive.current) setDocument({ mode: "export", text });
+                  if (!alive.current) return;
+                  setCopied(false);
+                  setDocument({ mode: "export", text });
                 }),
             },
             { label: "Refresh", onSelect: () => void run(() => api.snapshot()) },
@@ -395,73 +400,94 @@ export function SharedMcpPanel({
       ) : null}
       {document && snapshot ? (
         <Modal
-          title={
-            document.mode === "import"
-              ? "Import shared MCP definitions"
-              : "Export shared MCP definitions"
-          }
+          title={document.mode === "import" ? "Import servers" : "Export servers"}
           size="lg"
           onClose={() => setDocument(null)}
         >
-          <p>
-            Portable definitions include credential names only. Authentication values stay on this
-            device. Imported definitions retain their Ghost IDs and scopes.
-          </p>
-          {document.mode === "import" ? (
+          <div className="shared-mcp-document">
+            <p>
+              {document.mode === "import"
+                ? "Paste servers exported from Ghost, or an agent's mcpServers JSON."
+                : "Every shared server as JSON, to paste into another Ghost."}
+            </p>
+            <p className="shared-mcp-document-note">
+              Sign-ins and secret values stay on this computer; only their names travel.
+            </p>
+            {document.mode === "import" ? (
+              <label className="shared-mcp-field">
+                Format
+                <Select
+                  className="g-input"
+                  value={nativeImport ? "native" : "aura"}
+                  aria-label="Format"
+                  onChange={(e) => setNativeImport(e.currentTarget.value === "native")}
+                >
+                  <option value="aura">Exported from Ghost</option>
+                  <option value="native">An agent's mcpServers</option>
+                </Select>
+              </label>
+            ) : null}
             <label className="shared-mcp-field">
-              Import format
-              <Select
+              JSON
+              <textarea
                 className="g-input"
-                value={nativeImport ? "native" : "aura"}
-                aria-label="Import format"
-                onChange={(e) => setNativeImport(e.currentTarget.value === "native")}
-              >
-                <option value="aura">Ghost portable definitions</option>
-                <option value="native">Native mcpServers JSON</option>
-              </Select>
+                aria-label="JSON"
+                rows={14}
+                spellCheck={false}
+                readOnly={document.mode === "export"}
+                value={document.text}
+                onChange={(e) => setDocument({ ...document, text: e.currentTarget.value })}
+              />
             </label>
-          ) : null}
-          <label className="shared-mcp-field">
-            Definition JSON
-            <textarea
-              className="g-input"
-              aria-label="Definition JSON"
-              rows={16}
-              readOnly={document.mode === "export"}
-              value={document.text}
-              onChange={(e) => setDocument({ ...document, text: e.currentTarget.value })}
-            />
-          </label>
-          {document.mode === "import" ? (
-            <button
-              type="button"
-              className="g-button g-button-primary"
-              disabled={busy || !document.text.trim()}
-              onClick={() =>
-                void run(async () => {
-                  const result = nativeImport
-                    ? await api.importNative(snapshot.revision, scope || null, document.text)
-                    : await api.import(snapshot.revision, document.text);
-                  if (alive.current) setDocument(null);
-                  return result;
-                })
-              }
-            >
-              Import definitions
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="g-button g-button-outline"
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(document.text)
-                  .catch((e) => setError(errorMessage(e)))
-              }
-            >
-              Copy export
-            </button>
-          )}
+            {error ? (
+              <p className="shared-mcp-document-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            {copied ? (
+              <p className="shared-mcp-document-note" role="status">
+                Copied.
+              </p>
+            ) : null}
+            <div className="g-dialog-actions">
+              <button type="button" className="g-button" onClick={() => setDocument(null)}>
+                {document.mode === "import" ? "Cancel" : "Close"}
+              </button>
+              {document.mode === "import" ? (
+                <button
+                  type="button"
+                  className="g-button g-button-primary"
+                  disabled={busy || !document.text.trim()}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = nativeImport
+                        ? await api.importNative(snapshot.revision, scope || null, document.text)
+                        : await api.import(snapshot.revision, document.text);
+                      if (alive.current) setDocument(null);
+                      return result;
+                    })
+                  }
+                >
+                  {busy ? "Importing…" : "Import"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="g-button g-button-primary"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(document.text)
+                      .then(() => {
+                        if (alive.current) setCopied(true);
+                      })
+                      .catch((e) => setError(errorMessage(e)))
+                  }
+                >
+                  Copy
+                </button>
+              )}
+            </div>
+          </div>
         </Modal>
       ) : null}
     </div>
