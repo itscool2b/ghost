@@ -80,8 +80,11 @@ async function checkDrawing(page, engine, open) {
     // A runner's window can refresh far below 60 a second (GitHub's macOS runner: 19 to 28): the
     // timing bounds grow with its frame time there and are the plain ones at 60. Painting every
     // frame in turn still fails by far (884 ms from arrival to paint).
-    const frameMs = 1000 / Math.min(...runs.map((run) => run.refresh));
-    const stallMs = Math.max(250, 10 * frameMs);
+    // Under 45 a second (no GPU), WebKit's software decoder pauses once now and then (499 ms at
+    // 20 a second), so a stall there is 20 frames; falling behind still shows in arrival to paint.
+    const refresh = Math.min(...runs.map((run) => run.refresh));
+    const frameMs = 1000 / refresh;
+    const stallMs = Math.max(250, (refresh < 45 ? 20 : 10) * frameMs);
     for (const run of runs) {
       // Half the stream or the window: a runner without a GPU decodes H.264 in software and
       // paints fewer (GitHub's macOS runner: 18.7 a second at 30). Falling behind the stream shows
