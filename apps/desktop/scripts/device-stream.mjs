@@ -51,15 +51,17 @@ async function prepare({ kind, width, height, count }) {
       width,
       height,
       bitrate: 6_000_000,
-      latencyMode: "realtime",
+      framerate: 30,
+      latencyMode: "quality",
       avc: { format: "annexb" },
     });
-    // One frame at a time: a realtime encoder may drop frames that come faster than it encodes
-    // and the still scenes at the end would then be missing (WebKit's answer run on a Mac once
-    // sent nothing at all, as a missing scene would).
+    // Every frame is kept: a realtime encoder drops frames that come faster than its rate, and
+    // frames a millisecond apart look like a thousand a second (WebKit's on a Mac kept 10 of 62,
+    // so the still scenes at the end were missing). Here they are a 30th of a second apart, in
+    // quality mode, one at a time.
     for (const [index, scene] of scenes.entries()) {
       draw(scene);
-      const frame = new VideoFrame(canvas, { timestamp: index * 1000 });
+      const frame = new VideoFrame(canvas, { timestamp: index * 33_333 });
       encoder.encode(frame, { keyFrame: true });
       frame.close();
       await encoder.flush();
