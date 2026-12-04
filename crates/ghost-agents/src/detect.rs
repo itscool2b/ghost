@@ -776,8 +776,8 @@ impl Detector {
                 .map(|error| error.to_string())
         };
         AgentMaintenance {
-            auth_status: crate::maintenance::auth_command(&installation).is_ok(),
-            login_available: crate::maintenance::login_command(&installation).is_ok(),
+            auth_status: crate::maintenance::auth_command(&installation, &env.vars).is_ok(),
+            login_available: crate::maintenance::login_command(&installation, &env.vars).is_ok(),
             update_unavailable,
         }
     }
@@ -1043,7 +1043,8 @@ impl Detector {
                 reason: "The agent installation is not ready.".into(),
             };
         };
-        let command = match crate::maintenance::auth_command(&installation) {
+        let env = live.env.get().await;
+        let command = match crate::maintenance::auth_command(&installation, &env.vars) {
             Ok(command) => command,
             Err(_) => return AgentAuthStatus::Unsupported,
         };
@@ -1052,12 +1053,7 @@ impl Detector {
                 reason: "The installation changed. Refresh agents.".into(),
             };
         }
-        match crate::maintenance::run(
-            command,
-            live.env.get().await,
-            &live.registry,
-            crate::PROBE_TIMEOUT,
-        )
+        match crate::maintenance::run(command, env, &live.registry, crate::PROBE_TIMEOUT)
         .await
         {
             Ok(output) => crate::maintenance::auth_status(&installation.provider, &output),

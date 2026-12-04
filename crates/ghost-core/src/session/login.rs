@@ -14,8 +14,11 @@ impl SessionManager {
     /// Resolve only the already-detected native installation. The terminal owner must invoke this
     /// for an explicit user action, then launch the returned argv without shell interpolation.
     pub async fn prepare_login(&self, agent_id: &str) -> Result<SpawnSpec, SessionError> {
-        self.prepare_vendor_terminal(agent_id, "sign-in", login_command)
-            .await
+        let env = self.deps().env.get().await;
+        self.prepare_vendor_terminal(agent_id, "sign-in", |installation| {
+            login_command(installation, &env.vars)
+        })
+        .await
     }
 
     /// `claude setup-token` for an account added in Ghost: the browser sign-in that prints the

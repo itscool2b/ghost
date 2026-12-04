@@ -94,7 +94,11 @@ const PLAN_PROMPT = `Ghost has put this session in Plan mode. Do not change anyt
 - After approval, carry out the plan you submitted.`;
 
 function text(value: string, terminate = false): ToolText {
-  return { content: [{ type: "text", text: value }], details: undefined, ...(terminate ? { terminate } : {}) };
+  return {
+    content: [{ type: "text", text: value }],
+    details: undefined,
+    ...(terminate ? { terminate } : {}),
+  };
 }
 
 /** The input with long strings cut, so a question stays small. */
@@ -138,17 +142,16 @@ export default function (pi: GhostPiApi) {
 
   const report = (ctx: GhostContext, seq: string) => {
     if (!token) return;
-    ctx.ui.setStatus(
-      STATUS,
-      JSON.stringify({ token, seq, access, workflow, plan: planSupported }),
-    );
+    ctx.ui.setStatus(STATUS, JSON.stringify({ token, seq, access, workflow, plan: planSupported }));
   };
 
   const applyTools = () => {
     if (!planSupported || !pi.getActiveTools || !pi.setActiveTools) return;
     const active = pi.getActiveTools();
     if (workflow === "plan") {
-      switchedOff = [...new Set([...switchedOff, ...EDITS.filter((name) => active.includes(name))])];
+      switchedOff = [
+        ...new Set([...switchedOff, ...EDITS.filter((name) => active.includes(name))]),
+      ];
       pi.setActiveTools([
         ...active.filter((name) => !EDITS.includes(name) && name !== PLAN_TOOL),
         PLAN_TOOL,
@@ -167,9 +170,15 @@ export default function (pi: GhostPiApi) {
     return tool?.annotations?.readOnlyHint === true;
   };
 
-  const ask = async (event: ToolCallEvent, ctx: GhostContext): Promise<ToolCallResult | undefined> => {
+  const ask = async (
+    event: ToolCallEvent,
+    ctx: GhostContext,
+  ): Promise<ToolCallResult | undefined> => {
     if (!token || !ctx.hasUI) {
-      return { block: true, reason: "Ghost could not ask the person about this tool call, so it did not run." };
+      return {
+        block: true,
+        reason: "Ghost could not ask the person about this tool call, so it did not run.",
+      };
     }
     const question = JSON.stringify({
       toolCallId: event.toolCallId,
@@ -180,7 +189,8 @@ export default function (pi: GhostPiApi) {
     });
     let allowed = false;
     try {
-      allowed = (await ctx.ui.confirm(`${APPROVAL}${token}`, question, { signal: ctx.signal })) === true;
+      allowed =
+        (await ctx.ui.confirm(`${APPROVAL}${token}`, question, { signal: ctx.signal })) === true;
     } catch {
       allowed = false;
     }
@@ -251,18 +261,24 @@ export default function (pi: GhostPiApi) {
           answer = {};
         }
         if (answer.decision === "approve") {
-          const approved = typeof answer.plan === "string" && answer.plan.trim() ? answer.plan : plan;
+          const approved =
+            typeof answer.plan === "string" && answer.plan.trim() ? answer.plan : plan;
           workflow = "execute";
           applyTools();
           report(ctx, "plan");
-          return text(`The person approved the plan. Plan mode is off. Carry it out now:\n\n${approved}`);
+          return text(
+            `The person approved the plan. Plan mode is off. Carry it out now:\n\n${approved}`,
+          );
         }
         if (answer.decision === "revise" && typeof answer.note === "string" && answer.note.trim()) {
           return text(
             `The person sent the plan back with this note:\n\n${answer.note}\n\nRevise the plan and submit it again with ${PLAN_TOOL}.`,
           );
         }
-        return text("The person declined the plan. Stop here and wait for their next message.", true);
+        return text(
+          "The person declined the plan. Stop here and wait for their next message.",
+          true,
+        );
       },
     });
   }
@@ -270,7 +286,9 @@ export default function (pi: GhostPiApi) {
   pi.registerCommand("ghost-control", {
     description: "Ghost's session controls. Ghost sends it; typing it does nothing.",
     handler: async (args, ctx) => {
-      const [given, seq, key, value] = String(args ?? "").trim().split(/\s+/);
+      const [given, seq, key, value] = String(args ?? "")
+        .trim()
+        .split(/\s+/);
       if (!token || given !== token || !seq) return;
       if (key === "access" && ACCESS.includes(value)) access = value;
       if (key === "workflow" && planSupported && (value === "plan" || value === "execute")) {

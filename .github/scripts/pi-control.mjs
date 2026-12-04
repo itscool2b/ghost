@@ -6,8 +6,9 @@
 //
 //   node .github/scripts/pi-control.mjs --entry <pi's cli.js> --extension <ghost-control.ts>
 //
-// It prints the facts and exits 0 when every expected fact holds, 1 when one is missing (it says
-// which), and 2 when Pi did not start. The harness watch runs it on the newest Pi every day.
+// It prints the facts and exits 0 when every expected fact holds, 1 when one is gone (it says
+// which), and 2 when Pi did not start. The harness watch runs it on the newest Pi every day
+// (harness-watch.sh, docs/harness-watch.md). It is not part of CI: it needs a real Pi.
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -178,7 +179,8 @@ export async function run({ entry, extension, wait = 30_000 }) {
   questions.length = 0;
   await turn("Create it now: aura-perm.txt");
   const first = questions.find((one) => one.title === `ghost-approval:${token}`);
-  if (first && first.method === "confirm") facts.add("approval: Pi asks Ghost before a write under Ask");
+  if (first && first.method === "confirm")
+    facts.add("approval: Pi asks Ghost before a write under Ask");
   try {
     const asked = JSON.parse(first?.message ?? "");
     if (asked.toolName === "write" && asked.input?.path === "aura-perm.txt" && asked.toolCallId)
@@ -186,7 +188,8 @@ export async function run({ entry, extension, wait = 30_000 }) {
   } catch {
     // Not a question Ghost reads.
   }
-  if (first && !existsSync(file("aura-perm.txt"))) facts.add("approval: a refused write does not run");
+  if (first && !existsSync(file("aura-perm.txt")))
+    facts.add("approval: a refused write does not run");
   answer = () => ({ confirmed: true });
   await turn("Create it now: aura-perm.txt");
   if (existsSync(file("aura-perm.txt"))) facts.add("approval: an allowed write runs");
@@ -266,13 +269,17 @@ async function main(argv) {
     console.error("usage: pi-control.mjs --entry <pi's cli.js> --extension <ghost-control.ts>");
     return 2;
   }
-  const result = await run({ entry: resolve(options.entry), extension: resolve(options.extension) });
+  const result = await run({
+    entry: resolve(options.entry),
+    extension: resolve(options.extension),
+  });
   if (!result.started) {
     console.error("Pi did not answer get_state: it never started in RPC mode.");
     return 2;
   }
   const missing = EXPECTED.filter((fact) => !result.facts.includes(fact));
-  for (const fact of EXPECTED) console.log(`  ${missing.includes(fact) ? "missing" : "ok     "} ${fact}`);
+  // `gone` as in the contract's comparison, so the harness watch's issue names it the same way.
+  for (const fact of EXPECTED) console.log(`  ${missing.includes(fact) ? "gone" : "ok  "} ${fact}`);
   return missing.length === 0 ? 0 : 1;
 }
 
