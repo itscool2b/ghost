@@ -69,6 +69,11 @@ async function checkDrawing(page, engine, open) {
         }
       },
     });
+    // A runner's window can refresh far below 60 a second (GitHub's macOS runner: 19 to 28): the
+    // timing bounds grow with its frame time there and are the plain ones at 60. Painting every
+    // frame in turn still fails by far (884 ms from arrival to paint).
+    const frameMs = 1000 / Math.min(...runs.map((run) => run.refresh));
+    const stallMs = Math.max(250, 10 * frameMs);
     for (const run of runs) {
       // Half the stream or the window: a runner without a GPU decodes H.264 in software and
       // paints fewer (GitHub's macOS runner: 18.7 a second at 30). Falling behind the stream shows
@@ -82,13 +87,13 @@ async function checkDrawing(page, engine, open) {
       );
       assert.ok(run.fps >= floor, `${label} at ${run.rate}/s: ${run.fps} painted/s < ${floor}`);
       assert.ok(
-        run.longestGapMs < 250,
+        run.longestGapMs < stallMs,
         `${label} at ${run.rate}/s: a ${run.longestGapMs} ms stall`,
       );
       // Decoding and waiting for the next paint: a frame decoded or drawn on the page's own
       // thread, or held for more than a paint or two, shows here.
       assert.ok(
-        median(run.inPaneMs) < 60,
+        median(run.inPaneMs) < Math.max(60, 3 * frameMs),
         `${label} at ${run.rate}/s: ${median(run.inPaneMs)} ms from arrival to paint`,
       );
     }
@@ -99,8 +104,14 @@ async function checkDrawing(page, engine, open) {
     );
     assert.equal(delays.length, 10, `${label}: every input answered: ${JSON.stringify(answer)}`);
     assert.equal(answer.unanswered, 0, `${label}: no input left unanswered`);
-    assert.ok(median(delays) < 100, `${label}: median input delay ${median(delays)} ms`);
-    assert.ok(Math.max(...delays) < 250, `${label}: worst input delay ${Math.max(...delays)} ms`);
+    assert.ok(
+      median(delays) < Math.max(100, 4 * frameMs),
+      `${label}: median input delay ${median(delays)} ms`,
+    );
+    assert.ok(
+      Math.max(...delays) < stallMs,
+      `${label}: worst input delay ${Math.max(...delays)} ms`,
+    );
   }
 }
 
