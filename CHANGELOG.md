@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-04
+
+- Pi works like the other agents now, and each chat's agent has its own button. Pi asks before it edits files or runs commands unless the chat is on Full auto, and it has Plan mode, a sign-in card and updates. The agent button sits beside the model, says when it needs signing in or installing, and switches agents, in Terminal view too. If your computer has no Node.js new enough, Ghost downloads its own and checks it. Customize can open an agent in a project's folder, and several windows and Settings > Agents are shorter and cleaner. ([#274](https://github.com/itscool2b/ghost/pull/274))
+
 ## 2026-12-03
 
 - Customize never answers a question for you. When Claude Code first asks whether you trust a folder, Ghost waits for your answer before it takes you to MCP servers or plugins. ([#273](https://github.com/itscool2b/ghost/pull/273))
