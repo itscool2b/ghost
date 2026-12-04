@@ -159,7 +159,7 @@ Times are when the frame was painted on the canvas; the window shows it at its n
 **Fixture evidence** (`check-device.mjs`, `checkDrawing`, with `device-stream.mjs`). The page makes
 its own stream before timing anything: H.264 key frames from its own encoder in Chromium, JPEG
 pictures in both engines, 576 by 1280. It pushes them at a fixed rate and asserts, per engine:
-painted a second at least 85% of the stream's rate or the window's, whichever is lower; no wait
+painted a second at least half the stream's rate or the window's, whichever is lower (a runner without a GPU decodes H.264 in software: GitHub's macOS runner painted 18.7 a second at 30); no wait
 between paints of 250 ms or more; arrival to paint under 60 ms (median); every input answered,
 under 100 ms (median) and 250 ms (worst). Painting every frame in turn (the lag fixed above) fails
 it: with that put back by hand, a 120-a-second stream measured 884 ms from arrival to paint. A run
