@@ -210,7 +210,11 @@ mod tests {
 
     #[test]
     fn hard_links_and_devices_are_refused() {
-        for kind in [tar::EntryType::Link, tar::EntryType::Char, tar::EntryType::Fifo] {
+        for kind in [
+            tar::EntryType::Link,
+            tar::EntryType::Char,
+            tar::EntryType::Fifo,
+        ] {
             let folder = tempfile::tempdir().unwrap();
             let tgz = archive(folder.path(), |builder| {
                 file(builder, "real", 0o644, b"x");

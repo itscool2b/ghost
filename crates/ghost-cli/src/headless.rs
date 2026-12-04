@@ -45,6 +45,8 @@ pub const RUN_DIR: &str = "run";
 
 /// `<machine root>/adapters`: the npm adapters, one folder per package version.
 pub const ADAPTERS_DIR: &str = "adapters";
+/// Ghost's own Node.js and its npm prefix, when the app fetched them (`ghost_agents::node_runtime`).
+pub const RUNTIME_DIR: &str = "runtime";
 
 /// How long the agents get to stop at the end of a run, as when the app quits.
 pub const SESSIONS_DEADLINE: Duration = Duration::from_secs(8);
@@ -157,6 +159,12 @@ impl Headless {
             EnvChoice::LoginShell => EnvResolver::start(
                 EnvResolverConfig {
                     redactor: Some(Arc::clone(&redactor)),
+                    // The Node.js the app fetched, when this computer has no usable one. The CLI
+                    // never fetches one itself.
+                    finish: Some(ghost_agents::node_runtime::env_finish(
+                        roots.machine.join(RUNTIME_DIR),
+                        Arc::clone(&registry),
+                    )),
                     ..EnvResolverConfig::standard()
                 },
                 Arc::clone(&registry),

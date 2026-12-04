@@ -188,7 +188,14 @@ pub struct EnvResolverConfig {
     /// any caller sees that env: the shared redactor of protocol logs and sessions. `None` leaves
     /// redaction to the caller (tests).
     pub redactor: Option<Arc<Redactor>>,
+    /// The last step of every resolution, before any caller (or the redactor) sees the env: Ghost's
+    /// own Node.js goes first on `PATH` here when this computer has no usable one
+    /// (`ghost_agents::node_runtime`). `None` leaves the env as resolved.
+    pub finish: Option<EnvFinish>,
 }
+
+/// See [`EnvResolverConfig::finish`].
+pub type EnvFinish = Arc<dyn Fn(EnvMap) -> BoxFuture<'static, EnvMap> + Send + Sync>;
 
 /// Prints `base` names only: values hold API keys.
 impl fmt::Debug for EnvResolverConfig {
@@ -208,6 +215,7 @@ impl fmt::Debug for EnvResolverConfig {
             .field("home", &self.home)
             .field("known_dirs", &self.known_dirs)
             .field("redactor", &self.redactor)
+            .field("finish", &self.finish.is_some())
             .finish()
     }
 }
@@ -224,6 +232,7 @@ impl EnvResolverConfig {
             home: None,
             known_dirs: None,
             redactor: None,
+            finish: None,
         }
     }
 }
@@ -385,7 +394,10 @@ impl EnvResolver {
                 return Arc::new(empty_env());
             };
             let started = tokio::time::Instant::now();
-            let env = resolve(&live.config, &live.registry).await;
+            let mut env = resolve(&live.config, &live.registry).await;
+            if let Some(finish) = &live.config.finish {
+                env.vars = finish(std::mem::take(&mut env.vars)).await;
+            }
             if let Some(redactor) = &live.config.redactor {
                 redactor.set_secrets(secret_values(&env.vars));
             }
@@ -1385,6 +1397,33 @@ mod tests {
             "401: bad key <SECRET>"
         );
         assert!(!format!("{resolver:?}").contains("sk-proj"));
+    }
+
+    #[tokio::test]
+    async fn the_finish_step_shapes_every_resolution_before_anyone_sees_it() {
+        let config = EnvResolverConfig {
+            finish: Some(Arc::new(|mut vars: EnvMap| {
+                async move {
+                    vars.insert(EnvKey::from("GHOST_FINISHED"), "yes".into());
+                    vars
+                }
+                .boxed()
+            })),
+            ..unstartable(map(&[("PATH", "/usr/bin")]))
+        };
+        assert!(format!("{config:?}").contains("finish: true"));
+        let resolver = EnvResolver::start(config, LeftoverRegistry::disabled(), Handle::current());
+        let env = resolver.get().await;
+        assert_eq!(
+            env.vars.get(&EnvKey::from("GHOST_FINISHED")),
+            Some(&OsString::from("yes"))
+        );
+        resolver.refresh();
+        let again = resolver.get().await;
+        assert_eq!(
+            again.vars.get(&EnvKey::from("GHOST_FINISHED")),
+            Some(&OsString::from("yes"))
+        );
     }
 
     /// An attempt whose task never answers (its runtime shut down first) still hands its env's

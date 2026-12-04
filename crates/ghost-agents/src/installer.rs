@@ -58,6 +58,29 @@ fn package(agent: &str) -> Result<(&'static str, &'static str), InstallError> {
     }
 }
 
+/// Whether Ghost offers a reviewed installation of `agent` on this computer.
+pub fn offered(agent: &str) -> bool {
+    cfg!(any(windows, target_os = "macos")) && package(agent).is_ok()
+}
+
+/// Says so in the review when the reviewed Node is Ghost's own (`node_folder`, see
+/// [`crate::node_runtime`]).
+pub fn note_own_node(plan: &mut InstallPlan, node_folder: &Path) {
+    let Ok(folder) = std::fs::canonicalize(node_folder).map(plain) else {
+        return;
+    };
+    if plan.program.starts_with(&folder) {
+        plan.review.notices.insert(
+            0,
+            format!(
+                "This computer has no Node.js {} or newer with npm, so this uses Ghost's own Node.js {}: downloaded from nodejs.org and checked against the checksum built into Ghost. npm installs into Ghost's own folder, not a global npm folder of yours.",
+                crate::node_runtime::FLOOR_TEXT,
+                crate::node_runtime::VERSION,
+            ),
+        );
+    }
+}
+
 pub fn prepare(agent: &str, env: &EnvMap) -> Result<InstallPlan, InstallError> {
     if !cfg!(any(windows, target_os = "macos")) {
         return Err(InstallError::Unsupported);
@@ -161,7 +184,7 @@ pub(crate) fn hash_file(hash: &mut Sha256, path: &Path) -> Result<(), InstallErr
 }
 
 /// Resolve the documented npm package entry without ever evaluating npm.cmd or npm.ps1.
-fn npm_entry(npm: &Path) -> Option<PathBuf> {
+pub(crate) fn npm_entry(npm: &Path) -> Option<PathBuf> {
     let entry = if crate::npm_entry::is_shim(npm) {
         if !npm.file_stem()?.eq_ignore_ascii_case("npm") || !npm.is_file() {
             return None;
@@ -188,6 +211,40 @@ fn npm_entry(npm: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_review_says_when_the_node_is_ghosts_own() {
+        let temp = tempfile::tempdir().unwrap();
+        let ours = temp.path().join("runtime/node/v24.23.0");
+        let theirs = temp.path().join("theirs");
+        for (folder, ghosts) in [(&ours, true), (&theirs, false)] {
+            let node = folder.join("node.exe");
+            let npm = folder.join("node_modules/npm/bin/npm-cli.js");
+            std::fs::create_dir_all(npm.parent().unwrap()).unwrap();
+            std::fs::write(&node, "synthetic executable").unwrap();
+            std::fs::write(&npm, "synthetic npm entry").unwrap();
+            std::fs::write(
+                folder.join("node_modules/npm/package.json"),
+                r#"{"name":"npm"}"#,
+            )
+            .unwrap();
+            let mut plan = plan("pi", &node, &npm, temp.path()).unwrap();
+            let before = plan.review.revision.clone();
+            note_own_node(&mut plan, &ours);
+            assert_eq!(
+                plan.review.notices[0].contains("Ghost's own Node.js 24.23.0"),
+                ghosts,
+                "{folder:?}"
+            );
+            assert_eq!(
+                plan.review.revision, before,
+                "a notice is not what was reviewed"
+            );
+        }
+        assert!(!offered("hermes"));
+        assert_eq!(offered("pi"), cfg!(any(windows, target_os = "macos")));
+    }
+
     #[test]
     fn reviewed_argv_is_pinned_shim_free_and_replacement_invalidates_review() {
         let temp = tempfile::tempdir().unwrap();

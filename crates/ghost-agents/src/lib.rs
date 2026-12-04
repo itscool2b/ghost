@@ -32,6 +32,7 @@ pub mod installation;
 pub mod installer;
 mod launch;
 pub mod maintenance;
+pub mod node_runtime;
 mod npm_entry;
 pub mod plugins;
 mod preferences;
