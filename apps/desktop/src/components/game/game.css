@@ -722,7 +722,7 @@ button.game-log-where:focus-visible {
   border-radius: var(--g-radius-4);
   box-shadow:
     0 0 0 1.5px var(--g-volt),
-    0 0 0 3px rgb(0 0 0 / 0.45);
+    0 0 0 3px var(--g-scrim);
   pointer-events: none;
 }
 
@@ -1171,7 +1171,7 @@ button.game-log-where:focus-visible {
 
 .game-asset-field > input {
   width: 48px;
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-6);
   border: 0;
   border-radius: var(--g-radius-6);

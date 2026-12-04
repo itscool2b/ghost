@@ -1,7 +1,11 @@
-/* Export and debug bundle dialogs on the Graphite dialog shell. */
+/*
+ * Export and debug bundle dialogs on the dialog shell (Main): one sentence in fg-2, what to know in
+ * 12/16 fg-3, a card of rows or a quiet field for what was made, then the dialog's answers.
+ */
 .chat-export-content {
   display: grid;
-  gap: var(--g-space-16);
+  gap: var(--g-space-12);
+  min-width: 0;
   color: var(--g-fg-2);
 }
 
@@ -9,24 +13,20 @@
   margin: 0;
 }
 
-.chat-export-content .settings-error {
+.chat-export-content .chat-export-note {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
+}
+
+.chat-export-content .chat-export-error {
   color: var(--g-red);
+  overflow-wrap: anywhere;
 }
 
-.chat-export-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--g-space-8);
-  margin-top: var(--g-space-4);
-}
-
-.debug-bundle-preview {
-  display: grid;
-  gap: var(--g-space-8);
-  min-width: 0;
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
+.chat-export-content .g-dialog-actions {
+  margin-top: var(--g-space-8);
 }
 
 /* The bundle is machine output: mono at the terminal size. */

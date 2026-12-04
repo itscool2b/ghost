@@ -71,7 +71,7 @@ export function ProfilePicker({
                 </span>
                 <div>
                   <strong>{profile.display_name}</strong>
-                  <p>On this computer{current ? " · Open" : ""}</p>
+                  <p>On this computer</p>
                 </div>
               </div>
               <button

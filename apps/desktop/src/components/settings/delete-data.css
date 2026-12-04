@@ -1,12 +1,12 @@
 /*
- * "Delete all Ghost data" (6.19): the consequence in one fg-2 sentence, what goes as key and
- * value rows on hairlines, the worktrees with unsaved work in a well with a red edge (the risk
- * said in words), what stays in 12/16 fg-3, DELETE typed, then Cancel and the red pill.
+ * "Delete all Ghost data" (Main): the consequence in one fg-2 sentence, what goes as a card of rows
+ * (its name, its size at the right, where it is in mono under them; shell.css, `.ui-rows`), the
+ * worktrees with unsaved work as a second card under the risk said in words, what stays in 12/16
+ * fg-3, DELETE typed in a quiet field, then Cancel as a ghost beside the red pill.
  */
 .delete-data {
   display: grid;
   gap: var(--g-space-16);
-  margin-top: calc(var(--g-space-4) * -1);
   min-width: 0;
 }
 
@@ -18,69 +18,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Hairlines are inset shadows, so every row stays on the 4px grid. */
-.delete-data-rows {
-  display: grid;
-  margin: 0;
-  box-shadow: inset 0 1px 0 var(--g-glass-rim);
-}
-
-.delete-data-rows > div {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: var(--g-space-16);
-  padding: var(--g-space-8) 0;
-  box-shadow: inset 0 -1px 0 var(--g-glass-rim);
-}
-
-.delete-data-rows dt {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
 .delete-data-rows dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--g-space-4) var(--g-space-12);
   margin: 0;
-  min-width: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  overflow-wrap: anywhere;
 }
 
-.delete-data-path,
-.delete-data-branch {
-  min-width: 0;
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-ui);
-  font-variant-ligatures: none;
-  overflow-wrap: anywhere;
-}
-
-.delete-data-size {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-variant-numeric: tabular-nums;
-}
-
-.delete-data-worktrees {
-  display: grid;
-  gap: var(--g-space-12);
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-control);
-  box-shadow:
-    inset 2px 0 0 var(--g-red),
-    inset 0 0 0 1px var(--g-glass-rim);
-}
-
-.delete-data-worktrees > h3 {
+/* The risk is said in words, at the weight of a row's name, over the worktrees it is about. */
+.delete-data-worktrees > h3.delete-data-risk {
   margin: 0;
   color: var(--g-fg-1);
   font-size: var(--g-text-ui);
@@ -88,34 +31,13 @@
   font-weight: var(--g-weight-medium);
 }
 
-.delete-data-worktrees > ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* What would be lost reads a step brighter than where the worktree is. */
+.delete-data-worktrees .ui-rows-detail.delete-data-loss {
+  color: var(--g-fg-2);
 }
 
-.delete-data-worktrees li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 var(--g-space-16);
-  padding: var(--g-space-8) 0;
-  box-shadow: inset 0 1px 0 var(--g-glass-rim);
-}
-
-.delete-data-worktrees li .delete-data-branch {
-  color: var(--g-fg-1);
-}
-
-.delete-data-loss {
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.delete-data-worktrees li .delete-data-path {
-  grid-column: 1 / -1;
-  color: var(--g-fg-3);
+.delete-data-worktrees > .settings-check {
+  margin-top: var(--g-space-6);
 }
 
 .delete-data-note {
@@ -126,19 +48,6 @@
   overflow-wrap: anywhere;
 }
 
-.delete-data-confirm {
-  display: grid;
-  gap: var(--g-space-8);
-}
-
 .delete-data .g-dialog-actions {
   margin-top: var(--g-space-4);
-}
-
-@media (max-width: 560px) {
-  .delete-data-rows > div,
-  .delete-data-worktrees li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--g-space-2);
-  }
 }

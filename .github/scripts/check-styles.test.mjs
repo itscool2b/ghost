@@ -40,6 +40,74 @@ test("raw hex colours fail, including ones encoded in data URLs", () => {
   assert.deepEqual(problems("#add { color: var(--g-fg-1); }"), []);
 });
 
+test("raw colour functions and named colours fail outside the token files", () => {
+  assert.equal(problems(".a { color: rgb(0 0 0 / 0.4); }").length, 1);
+  assert.equal(problems(".a { background: hsl(210 20% 50%); }").length, 1);
+  assert.equal(problems(".a { --tone: oklch(0.7 0.1 30); }").length, 1, "custom properties too");
+  assert.equal(problems(".a { --tone: #fff; }").length, 1);
+  assert.equal(problems(".a { border: 1px solid white; }").length, 1);
+  assert.deepEqual(
+    problems(
+      ".a { color: color-mix(in srgb, var(--g-red) 40%, transparent); mask-image: linear-gradient(black, transparent); border-color: currentColor; }",
+    ),
+    [],
+  );
+  // The token files define the palette.
+  assert.deepEqual(problems(".a { --g-fg-1: #ededed; }", "ui-tokens.css"), []);
+});
+
+test("a soft shadow must be a shadow token; hairline rings pass", () => {
+  assert.match(problems(".a { box-shadow: 0 4px 12px var(--g-glass-rim); }")[0], /soft shadow/);
+  assert.equal(problems(".a { box-shadow: var(--ui-thing); }").length, 1);
+  assert.deepEqual(
+    problems(
+      ".a { box-shadow: inset 0 0 0 1px var(--g-glass-rim), 0 1px 0 var(--g-line), var(--g-shadow-pop); } .b { box-shadow: var(--ui-pane-shadow); } .c { box-shadow: none; }",
+    ),
+    [],
+  );
+});
+
+test("controls take one of Main's three heights", () => {
+  assert.equal(problems(".x .g-button { height: 36px; }").length, 1);
+  assert.equal(problems(".x { --g-button-h: 30px; }").length, 1);
+  assert.equal(problems(".palette-input { height: 52px; }", "chat.css").length, 1);
+  assert.equal(problems(".x > select { min-height: 32px; }").length, 1, "on-scale px is raw too");
+  assert.deepEqual(
+    problems(
+      [
+        ".g-input { height: var(--g-control-lg); }",
+        ".x { --g-button-h: var(--g-control-sm); }",
+        ".x input[type='checkbox'] { height: 16px; }",
+        '.x input:where([type="radio"]) { height: 16px; }',
+        ".g-textarea, .g-input:where(textarea) { min-height: 72px; }",
+        ".x .g-button::before { height: 6px; }",
+        ".agent-row { min-height: 60px; }",
+        ".x .g-button-icon { height: 18px; }",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("inline styles in components take no raw colour", async () => {
+  const { lintInlineColours } = await import("./check-styles.mjs");
+  const inline = (source) => lintInlineColours(source, "x.tsx", []).map((found) => found.line);
+  assert.deepEqual(inline('<div style={{ color: "#fff", gap: 4 }} />'), [1]);
+  assert.deepEqual(inline('<div\n  style={{ background: "rgb(0 0 0)" }} />'), [2]);
+  assert.deepEqual(
+    inline('Object.assign(frame.style, { border: "0", background: "white" });'),
+    [1],
+  );
+  assert.deepEqual(inline('node.style.backgroundColor = "#000";'), [1]);
+  assert.deepEqual(inline('node.style.setProperty("--tone-color", "hsl(0 0% 0%)");'), [1]);
+  assert.deepEqual(
+    inline(
+      '<div style={{ color: "var(--g-fg-1)", "--x": project.color }} />\nconst project = { color: "#8c9c88" };',
+    ),
+    [],
+  );
+});
+
 test("spacing must use --g-space-* tokens", () => {
   assert.match(problems(".a { padding: 10px 14px; }")[0], /10px in padding/);
   assert.equal(problems(".a { padding: 10px 14px; }").length, 2);
