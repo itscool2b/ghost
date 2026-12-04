@@ -311,8 +311,9 @@ pub async fn usable(vars: &EnvMap, registry: &LeftoverRegistry) -> bool {
 }
 
 /// The last step of every environment resolution (see `EnvResolverConfig::finish`): when
-/// Ghost's Node is unpacked and the computer's own is not usable, Ghost's goes first. When
-/// Ghost's is not unpacked nothing runs at all.
+/// Ghost's Node is unpacked and the computer's own is not usable, Ghost's goes first. Otherwise
+/// agents npm installed with Ghost's Node stay findable after everything else on `PATH`, run by
+/// the computer's own Node once it has a good one. When Ghost's is not unpacked no Node runs.
 pub fn env_finish(runtime: PathBuf, registry: Arc<LeftoverRegistry>) -> EnvFinish {
     Arc::new(move |vars| {
         let runtime = runtime.clone();
@@ -322,13 +323,42 @@ pub fn env_finish(runtime: PathBuf, registry: Arc<LeftoverRegistry>) -> EnvFinis
 }
 
 async fn finish(runtime: &Path, registry: &LeftoverRegistry, mut vars: EnvMap) -> EnvMap {
-    let (Some(release), Some(folder)) = (release(), installed(runtime)) else {
+    let Some(release) = release() else {
         return vars;
     };
-    if !usable(&vars, registry).await {
+    if let Some(folder) = installed(runtime)
+        && !usable(&vars, registry).await
+    {
         put_first(&mut vars, runtime, &folder, release.windows());
+        return vars;
+    }
+    let installed_agents = bin_dir(&npm_prefix(runtime), release.windows());
+    if installed_agents.is_dir() {
+        put_last(&mut vars, &installed_agents, release.windows());
     }
     vars
+}
+
+/// Adds `dir` at the end of `PATH` unless it is there already.
+fn put_last(vars: &mut EnvMap, dir: &Path, windows: bool) {
+    let key = EnvKey::from("PATH");
+    let mut dirs: Vec<PathBuf> = vars
+        .get(&key)
+        .map(|path| std::env::split_paths(path).collect())
+        .unwrap_or_default();
+    let present = dirs.iter().any(|present| {
+        if windows {
+            present.as_os_str().eq_ignore_ascii_case(dir.as_os_str())
+        } else {
+            present == dir
+        }
+    });
+    if !present {
+        dirs.push(dir.to_owned());
+        if let Ok(path) = std::env::join_paths(&dirs) {
+            vars.insert(key, path);
+        }
+    }
 }
 
 /// Why Ghost's Node could not be put in place. Each is a sentence for the person.
@@ -725,6 +755,34 @@ mod tests {
         assert_eq!(
             finished.get(&EnvKey::from("PATH")),
             vars.get(&EnvKey::from("PATH"))
+        );
+    }
+
+    /// Agents installed with Ghost's Node stay findable once Ghost's Node is not the one in use,
+    /// after everything else on `PATH`, and npm's own prefix is left to npm.
+    #[tokio::test]
+    async fn agents_installed_with_ghosts_node_stay_on_path_after_the_rest() {
+        let Some(release) = release() else {
+            return;
+        };
+        let runtime = tempfile::tempdir().unwrap();
+        let installed_agents = bin_dir(&npm_prefix(runtime.path()), release.windows());
+        std::fs::create_dir_all(&installed_agents).unwrap();
+        let mut vars = EnvMap::new();
+        vars.insert(EnvKey::from("PATH"), "/nowhere".into());
+        let finish = env_finish(runtime.path().to_owned(), LeftoverRegistry::disabled());
+        let finished = finish(vars).await;
+        let path: Vec<PathBuf> =
+            std::env::split_paths(finished.get(&EnvKey::from("PATH")).unwrap()).collect();
+        assert_eq!(
+            path,
+            vec![PathBuf::from("/nowhere"), installed_agents.clone()]
+        );
+        assert!(!finished.contains_key(&EnvKey::from("NPM_CONFIG_PREFIX")));
+        let again = finish(finished.clone()).await;
+        assert_eq!(
+            again.get(&EnvKey::from("PATH")),
+            finished.get(&EnvKey::from("PATH"))
         );
     }
 

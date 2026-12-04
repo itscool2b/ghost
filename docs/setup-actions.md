@@ -94,7 +94,8 @@ Now Ghost brings its own when it has to (`crates/ghost-agents/src/node_runtime.r
   in `<data>/runtime/npm`, so they outlive a newer pin. `<data>` is Ghost's data folder (the one
   holding `profiles`). Every environment Ghost resolves then puts these two first on `PATH` and
   sets `NPM_CONFIG_PREFIX`, so installs, adapters, npm-entry launches and the agents' own `node`
-  all find the same Node.
+  all find the same Node. If the computer later gets a good Node of its own, that one is used
+  again, and agents installed into `<data>/runtime/npm` stay findable at the end of `PATH`.
 - **When it downloads.** Reviewing an installation (the review then names Ghost's Node as the
   program and says so in a notice), or starting an ACP adapter for the first time, where the
   chat's progress shows "Downloading Node.js 24.23.0 from nodejs.org for Ghost" and then each
