@@ -1570,6 +1570,97 @@ async fn a_prompt_during_pis_own_work_is_a_follow_up_and_is_sent_again_if_pi_mis
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_stopped_compacts_late_answer_does_not_end_the_next_turn() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.tx.send(DriverCommand::Prompt {
+        turn: TurnRef {
+            turn_id: "compact".into(),
+        },
+        parts: vec![PromptPart::Text {
+            text: "/compact".into(),
+        }],
+    })
+    .unwrap();
+    let compact = h.wire().await;
+    assert_eq!(compact["type"], "compact");
+    h.tx.send(DriverCommand::Interrupt).unwrap();
+    let clear = h.wire_until("clear_queue").await;
+    h.reply(&clear, json!({"steering":[],"followUp":[]}));
+    let abort = h.wire_until("abort").await;
+    h.reply(&abort, json!({}));
+    loop {
+        if let DriverEvent::TurnEnded {
+            turn_id,
+            stop_reason,
+            ..
+        } = h.event().await
+        {
+            assert_eq!(
+                (turn_id.as_str(), stop_reason),
+                ("compact", StopReason::Cancelled)
+            );
+            break;
+        }
+    }
+    h.prompt();
+    let prompt = h.wire_until("prompt").await;
+    h.reply(&prompt, json!({"disposition":"started"}));
+    h.send(json!({"type":"agent_start"}));
+    // Pi answers the aborted compaction only now.
+    h.send(json!({"type":"response","id":compact["id"],"command":"compact","success":false,"error":"Compaction aborted"}));
+    h.send(json!({"type":"agent_settled"}));
+    loop {
+        if let DriverEvent::TurnEnded {
+            turn_id,
+            stop_reason,
+            error,
+            ..
+        } = h.event().await
+        {
+            assert_eq!(turn_id, "turn");
+            assert_eq!(stop_reason, StopReason::EndTurn, "{error:?}");
+            break;
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_follow_up_taken_back_after_a_stop_is_not_sent_again() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"type":"agent_start"}));
+    loop {
+        if matches!(h.event().await, DriverEvent::RunState { idle: false }) {
+            break;
+        }
+    }
+    h.prompt();
+    let prompt = h.wire().await;
+    h.reply(&prompt, json!({"disposition":"queued"}));
+    h.send(json!({"type":"queue_update","steering":[],"followUp":["hello"]}));
+    h.send(json!({"type":"agent_settled"}));
+    let take_back = h.wire_until("clear_queue").await;
+    // The person stops before Pi hands the follow-up back.
+    h.tx.send(DriverCommand::Interrupt).unwrap();
+    let clear = h.wire_until("clear_queue").await;
+    h.reply(&take_back, json!({"steering":[],"followUp":["hello"]}));
+    h.reply(&clear, json!({"steering":[],"followUp":[]}));
+    // Only the abort follows: the stopped message never runs.
+    let abort = h.wire().await;
+    assert_eq!(abort["type"], "abort");
+    h.reply(&abort, json!({}));
+    loop {
+        if let DriverEvent::TurnEnded { stop_reason, .. } = h.event().await {
+            assert_eq!(stop_reason, StopReason::Cancelled);
+            break;
+        }
+    }
+    h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_follow_up_pi_reads_in_its_run_ends_with_that_run() {
     let mut h = Harness::start().await;
     h.ready().await;

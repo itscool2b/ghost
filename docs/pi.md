@@ -24,8 +24,9 @@ The chat's access level works for Pi as for every agent:
 "Can change something" is every tool except Pi's `read`, `grep`, `find` and `ls`, and except an MCP
 tool its server marks read-only (`readOnlyHint`, as Pi's own docs suggest for permission
 extensions). The question is a confirm dialog of Pi's extension UI. Ghost turns it into its usual
-approval card, tied to the tool's block in the chat, and sends the answer back. Allow runs the
-call once. Deny, Stop, closing the chat, or no answer at all blocks it.
+approval card, tied to the tool's block in the chat, and sends the answer back. A command of
+several lines says how many more lines it has, and a call whose arguments were too long to send
+whole (over 16 KiB in one string) says it holds more than the card shows. Allow runs the call once. Deny, Stop, closing the chat, or no answer at all blocks it.
 
 A change of level while Pi runs goes to the extension at once, as one of Pi's extension commands,
 and counts only when the extension reports that it took the new level. If it does not say so in
@@ -50,7 +51,8 @@ note keeps Pi planning with that note. Declining without a note stops the turn.
 
 ## Sign-in
 
-- A chat whose model has no key or sign-in (Pi's "No API key found for ...") shows Ghost's
+- A chat whose model has no key or sign-in (Pi's "No API key found for ..." or "No model
+  selected.") shows Ghost's
   sign-in card instead of an error. It offers `pi auth login <provider>` for the provider the
   model needed (Pi 1.5.1 and newer), and Pi itself, where `/login` works on every version.
 - When Pi starts with no usable model at all, the card comes before the first prompt.

@@ -101,18 +101,31 @@ function text(value: string, terminate = false): ToolText {
   };
 }
 
-/** The input with long strings cut, so a question stays small. */
-function shortened(input: unknown): unknown {
-  if (typeof input === "string")
-    return input.length > ARGUMENT_CHARS ? `${input.slice(0, ARGUMENT_CHARS)} [cut]` : input;
-  if (Array.isArray(input)) return input.slice(0, 256).map(shortened);
-  if (input && typeof input === "object")
-    return Object.fromEntries(
-      Object.entries(input as Record<string, unknown>)
-        .slice(0, 256)
-        .map(([key, value]) => [key, shortened(value)]),
-    );
-  return input;
+/**
+ * The input with long strings and long lists cut, so a question stays small, and whether anything
+ * was cut: the card then says the call holds more than it shows.
+ */
+function shortened(input: unknown): { value: unknown; cut: boolean } {
+  let cut = false;
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      if (value.length <= ARGUMENT_CHARS) return value;
+      cut = true;
+      return `${value.slice(0, ARGUMENT_CHARS)} [cut]`;
+    }
+    if (Array.isArray(value)) {
+      if (value.length > 256) cut = true;
+      return value.slice(0, 256).map(walk);
+    }
+    if (value && typeof value === "object") {
+      const entries = Object.entries(value as Record<string, unknown>);
+      if (entries.length > 256) cut = true;
+      return Object.fromEntries(entries.slice(0, 256).map(([key, item]) => [key, walk(item)]));
+    }
+    return value;
+  };
+  const value = walk(input);
+  return { value, cut };
 }
 
 export default function (pi: GhostPiApi) {
@@ -180,11 +193,13 @@ export default function (pi: GhostPiApi) {
         reason: "Ghost could not ask the person about this tool call, so it did not run.",
       };
     }
+    const input = shortened(event.input);
     const question = JSON.stringify({
       toolCallId: event.toolCallId,
       parentToolCallId: event.parentToolCallId ?? null,
       toolName: event.toolName,
-      input: shortened(event.input),
+      input: input.value,
+      cut: input.cut,
       plan: workflow === "plan",
     });
     let allowed = false;

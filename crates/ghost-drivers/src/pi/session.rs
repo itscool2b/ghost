@@ -116,9 +116,12 @@ fn provider_id(provider: &str) -> bool {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
-/// Pi's words when the model it would use has no credentials (`No API key found for ...`).
+/// Pi's words when the model it would use has no credentials (`No API key found for ...`), or
+/// when it has no model because nothing is signed in (`No model selected.`, followed by Pi's
+/// sign-in help).
 fn missing_key(text: &str) -> bool {
-    text.trim_start().starts_with("No API key found")
+    let text = text.trim_start();
+    text.starts_with("No API key found") || text.starts_with("No model selected")
 }
 /// The sign-in card for Pi: `pi auth login <provider>` (Pi 1.5.1 and newer) when the provider is
 /// known, and Pi itself, where `/login` signs in to any provider on every version.
@@ -268,8 +271,11 @@ enum Purpose {
         want: Want,
         reply: ControlReply,
     },
-    /// Ghost's `/compact`, run as Pi's `compact` command for the turn that asked for it.
-    Compact,
+    /// Ghost's `/compact`, run as Pi's `compact` command for the turn that asked for it. Its
+    /// answer ends that turn only: a Stop may have ended it and let the next one start first.
+    Compact {
+        turn: String,
+    },
     /// Takes back a follow-up Pi queued as its run ended, to send it again as a prompt.
     Requeue,
 }
@@ -1118,17 +1124,19 @@ impl Session {
                                 self.control_done(&seq, want, reply, false);
                             }
                         }
-                        Purpose::Compact => {
-                            self.run_active = false;
-                            self.finish(
-                                StopReason::Error,
-                                Some(DriverError {
-                                    kind: ErrorKind::AgentError,
-                                    message: "Pi could not compact the conversation.".into(),
-                                    detail: err.detail,
-                                }),
-                            );
-                            self.idle(!self.compacting);
+                        Purpose::Compact { turn } => {
+                            if self.turn.as_deref() == Some(turn.as_str()) {
+                                self.run_active = false;
+                                self.finish(
+                                    StopReason::Error,
+                                    Some(DriverError {
+                                        kind: ErrorKind::AgentError,
+                                        message: "Pi could not compact the conversation.".into(),
+                                        detail: err.detail,
+                                    }),
+                                );
+                                self.idle(!self.compacting);
+                            }
                         }
                         // Pi may still hold the follow-up: it must not open a later prompt.
                         Purpose::Requeue => self.failure = Some(err),
@@ -1273,7 +1281,12 @@ impl Session {
                             let handled = wire::text(&data, "disposition") == Some("handled");
                             self.control_done(&seq, want, reply, handled);
                         }
-                        Purpose::Compact => {
+                        Purpose::Compact { turn }
+                            if self.turn.as_deref() != Some(turn.as_str()) =>
+                        {
+                            // Stopped already; the turn ended with the abort.
+                        }
+                        Purpose::Compact { .. } => {
                             self.run_active = false;
                             if let (Some(before), Some(after)) = (
                                 data["tokensBefore"].as_u64(),
@@ -1298,10 +1311,16 @@ impl Session {
                         Purpose::Requeue => {
                             self.queued_steering = 0;
                             self.queued_follow_ups = 0;
+                            if data["steering"].as_array().is_some_and(|s| !s.is_empty()) {
+                                self.notice(STEER_DROPPED);
+                            }
                             let taken = data["followUp"]
                                 .as_array()
                                 .is_some_and(|messages| !messages.is_empty());
-                            match self.follow_up.take().filter(|_| taken) {
+                            // A Stop or a close since: the follow-up is not sent again, and the
+                            // abort that follows ends the turn.
+                            let wanted = !self.interrupted && !self.stopping;
+                            match self.follow_up.take().filter(|_| taken && wanted) {
                                 // Pi's run ended before it read the follow-up: send it again,
                                 // now that Pi is idle, for the same turn.
                                 Some(mut prompt) => {
@@ -1311,6 +1330,7 @@ impl Session {
                                     }
                                     self.request(prompt, Purpose::Prompt, false, None);
                                 }
+                                None if self.interrupted => {}
                                 None => {
                                     self.finish(self.translator.reason(), None);
                                     self.idle(!self.run_active && !self.compacting);
@@ -1320,6 +1340,8 @@ impl Session {
                         Purpose::Prompt => match wire::text(&data, "disposition") {
                             Some("started" | "queued") => {}
                             Some("handled") => {
+                                // Nothing waits in Pi's queue for this turn any more.
+                                self.follow_up = None;
                                 self.finish(StopReason::EndTurn, None);
                                 self.idle(!self.run_active && !self.compacting);
                                 if !self.stopping {
@@ -1647,7 +1669,9 @@ impl Session {
                     }
                     self.request(
                         request,
-                        Purpose::Compact,
+                        Purpose::Compact {
+                            turn: self.turn.clone().unwrap_or_default(),
+                        },
                         false,
                         Some(Instant::now() + COMPACT_DEADLINE),
                     );
@@ -1814,7 +1838,8 @@ impl Session {
                             "Ghost's Pi extension did not answer in time. Restart the chat.",
                         ));
                     }
-                    Purpose::Compact => {
+                    Purpose::Compact { turn } if self.turn.as_deref() != Some(turn.as_str()) => {}
+                    Purpose::Compact { .. } => {
                         self.run_active = false;
                         self.finish(
                             StopReason::Error,
@@ -2138,7 +2163,7 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
             && !s.pending.values().any(|p| {
                 matches!(
                     p.purpose,
-                    Purpose::Prompt | Purpose::Compact | Purpose::Steer { .. }
+                    Purpose::Prompt | Purpose::Compact { .. } | Purpose::Steer { .. }
                 )
             })
             && matches!(s.held.front(), Some((_, DriverCommand::Prompt { parts, .. })) if s.compact_focus(parts).is_none())
@@ -2333,6 +2358,7 @@ mod startup_tests {
         }
         assert!(provider_id("openai-codex") && provider_id("google.vertex"));
         assert!(missing_key("No API key found for anthropic."));
+        assert!(missing_key("No model selected.\n\nUse /login"));
         assert!(!missing_key("Rate limited"));
     }
 }

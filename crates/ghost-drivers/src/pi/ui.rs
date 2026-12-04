@@ -74,12 +74,29 @@ pub fn approval(
     let tool = text(&question, "toolName").filter(|name| name.chars().count() <= 128)?;
     let input = question.get("input").cloned().unwrap_or(Value::Null);
     let path = text(&input, "path").or_else(|| text(&input, "file_path"));
-    let command = text(&input, "command").map(|command| command.lines().next().unwrap_or(""));
+    // A command of several lines says so: its first line alone could look harmless.
+    let command = text(&input, "command").map(|command| {
+        let mut lines = command.lines().filter(|line| !line.trim().is_empty());
+        let first = crate::acp::options::truncate(lines.next().unwrap_or("").trim(), 120);
+        match lines.count() {
+            0 => first,
+            more => format!(
+                "{first} (and {more} more line{})",
+                if more == 1 { "" } else { "s" }
+            ),
+        }
+    });
     let title = match (tool, path, command) {
         ("write", Some(path), _) => format!("Write {path}"),
         ("edit", Some(path), _) => format!("Edit {path}"),
         (_, _, Some(command)) if !command.is_empty() => format!("Run {command}"),
         _ => format!("Use {tool}"),
+    };
+    // The extension cut what it sent: the card says the call holds more than it shows.
+    let title = if question["cut"] == true {
+        format!("{title} (shortened; the call holds more)")
+    } else {
+        title
     };
     // A call another tool made (`parentToolCallId`) has an id of Pi's own that no block shows.
     let tool_call_id = text(&question, "toolCallId")
@@ -337,7 +354,7 @@ mod tests {
         let frame = json!({"id":"q","method":"confirm","title":"ghost-approval:tok",
             "message":"{\"toolCallId\":\"call_1\",\"parentToolCallId\":null,\"toolName\":\"bash\",\"input\":{\"command\":\"rm -rf build\\necho done\"},\"plan\":false}"});
         let card = approval("q", &frame, |id| id == "call_1").unwrap();
-        assert_eq!(card.title, "Run rm -rf build");
+        assert_eq!(card.title, "Run rm -rf build (and 1 more line)");
         assert_eq!(card.kind, Some(ghost_protocol::ToolKind::Execute));
         assert_eq!(card.tool_call_id.as_deref(), Some("call_1"));
         assert_eq!(
@@ -355,6 +372,13 @@ mod tests {
             "message":"{\"toolCallId\":\"c/1\",\"parentToolCallId\":\"c\",\"toolName\":\"write\",\"input\":{\"path\":\"a.txt\",\"content\":\"x\"}}"});
         let card = approval("w", &write, |_| true).unwrap();
         assert_eq!(card.title, "Write a.txt");
+        // What the extension cut is said on the card.
+        let cut = json!({"id":"c","method":"confirm","title":"ghost-approval:tok",
+            "message":"{\"toolCallId\":\"c\",\"toolName\":\"write\",\"input\":{\"path\":\"a.txt\",\"content\":\"x [cut]\"},\"cut\":true}"});
+        assert_eq!(
+            approval("c", &cut, |_| true).unwrap().title,
+            "Write a.txt (shortened; the call holds more)"
+        );
         assert_eq!(card.kind, Some(ghost_protocol::ToolKind::Edit));
         assert!(
             card.tool_call_id.is_none(),
