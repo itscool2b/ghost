@@ -17,10 +17,20 @@ const AT_MOST_MS = 8_000;
  */
 const ASKING = /\btrust\b|safety check|do you want to|\(y\/n\)|\[y\/n\]|press enter to continue/i;
 
+const ESC = String.fromCharCode(27);
+const BEL = String.fromCharCode(7);
+
 /** What the agent has printed, as words: escape sequences and box drawing taken out. */
 export function plainText(raw: string): string {
+  // Built from strings, since the escape and bell characters are the point of the pattern.
   return raw
-    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]|\r/g, "")
+    .replace(
+      new RegExp(
+        String.raw`${ESC}\[[0-9;?]*[ -/]*[@-~]|${ESC}\][^${BEL}]*${BEL}|${ESC}[()][A-Z0-9]|\r`,
+        "g",
+      ),
+      "",
+    )
     .replace(/[\u2500-\u257f\u2800-\u28ff]/g, " ")
     .replace(/\s+/g, " ");
 }
