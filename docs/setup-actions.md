@@ -125,12 +125,16 @@ browser, a device code or a key prompt) happens in that visible terminal:
   which opens the browser);
 - Grok Build `grok login` ([CLI reference](https://docs.x.ai/build/cli/reference));
 - OpenCode `opencode auth login` (choose a provider, then sign in or paste its key);
-- Hermes `hermes auth` (its interactive provider sign-in; `hermes login` was removed).
+- Hermes `hermes auth` (its interactive provider sign-in; `hermes login` was removed);
+- Pi `pi auth login <provider>` (Pi 1.5.1 and newer), for the provider Pi starts with
+  (`defaultProvider` in its settings). With no default provider Pi has no Sign in here, and a chat
+  that finds no key shows a sign-in card naming the provider it needed ([pi.md](pi.md)).
 
-Pi, oh-my-pi and Antigravity sign in inside their own interface (`/login`, or the first run), so
-Ghost offers no Sign in for them and says nothing it cannot run. Status checks (Check sign-in)
-stay limited to Claude Code and Codex, whose status commands report a coarse state without
-account data.
+oh-my-pi and Antigravity sign in inside their own interface (`/login`, or the first run), so Ghost
+offers no Sign in for them and says nothing it cannot run. Status checks (Check sign-in) are
+limited to Claude Code, Codex and Pi (`pi auth check --provider <provider> --json --no-refresh`,
+which prints `ready` or `not_ready` and refreshes nothing), whose status commands report a coarse
+state without account data.
 
 #### The sheet finishes by itself
 
