@@ -18,8 +18,8 @@ pub enum UnzipError {
     Io(#[from] std::io::Error),
 }
 
-const BAD: &str = "The downloaded archive could not be unpacked.";
-const PATH_LEAVES: &str = "The downloaded archive holds a path that leaves its folder.";
+pub(crate) const BAD: &str = "The downloaded archive could not be unpacked.";
+pub(crate) const PATH_LEAVES: &str = "The downloaded archive holds a path that leaves its folder.";
 const LINK_LEAVES: &str = "The downloaded archive holds a link that leaves its folder.";
 const LINK_IN_LINK: &str = "The downloaded archive holds a link inside a link.";
 
@@ -91,7 +91,7 @@ pub fn unzip(archive: &Path, into: &Path, limit: u64) -> Result<(), UnzipError> 
 }
 
 /// Makes the archive's links, then checks where each really leads.
-fn make_links(into: &Path, links: &[(PathBuf, String)]) -> Result<(), UnzipError> {
+pub(crate) fn make_links(into: &Path, links: &[(PathBuf, String)]) -> Result<(), UnzipError> {
     if links.is_empty() {
         return Ok(());
     }
@@ -181,7 +181,7 @@ fn create_link(_link: &Path, _target: &Path) -> Result<bool, UnzipError> {
 }
 
 #[cfg(unix)]
-fn make_runnable(target: &Path, mode: Option<u32>) -> Result<(), UnzipError> {
+pub(crate) fn make_runnable(target: &Path, mode: Option<u32>) -> Result<(), UnzipError> {
     use std::os::unix::fs::PermissionsExt;
     if let Some(mode) = mode {
         // The owner can always read and write what Ghost fetched; nothing is set-id.
@@ -192,7 +192,7 @@ fn make_runnable(target: &Path, mode: Option<u32>) -> Result<(), UnzipError> {
 }
 
 #[cfg(not(unix))]
-fn make_runnable(_target: &Path, _mode: Option<u32>) -> Result<(), UnzipError> {
+pub(crate) fn make_runnable(_target: &Path, _mode: Option<u32>) -> Result<(), UnzipError> {
     Ok(())
 }
 
