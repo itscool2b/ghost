@@ -1426,6 +1426,39 @@ async fn a_prompt_pi_refuses_for_a_missing_key_is_the_sign_in_card() {
     h.stop().await;
 }
 
+/// Pi's own sign-in expired and the provider refused to renew it (seen with a real Pi 1.0.2 on
+/// Windows): the turn ends on the sign-in card for the provider Pi named, not on Pi's raw error.
+#[tokio::test(start_paused = true)]
+async fn an_expired_sign_in_pi_cannot_renew_is_the_sign_in_card() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.prompt();
+    let prompt = h.wire().await;
+    h.reply(&prompt, json!({"disposition":"started"}));
+    h.send(json!({"type":"agent_start"}));
+    h.send(json!({"type":"message_end","message":{"role":"assistant","content":[],
+        "stopReason":"error",
+        "errorMessage":"OAuth refresh failed for openai: OpenAI OAuth token request failed (400): {\n  \"error\": \"invalid_grant\"\n}"}}));
+    h.send(json!({"type":"agent_settled"}));
+    let mut auth = None;
+    loop {
+        match h.event().await {
+            DriverEvent::AuthRequired(prompt) => auth = Some(prompt),
+            DriverEvent::TurnEnded { error, .. } => {
+                assert_eq!(error.unwrap().kind, ghost_protocol::ErrorKind::AuthRequired);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let auth = auth.expect("the card comes before the turn ends");
+    assert_eq!(
+        auth.commands[0].argv,
+        ["/bin/pi", "auth", "login", "openai"]
+    );
+    h.stop().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn compact_runs_pis_compact_command_for_its_turn() {
     let mut h = Harness::start().await;

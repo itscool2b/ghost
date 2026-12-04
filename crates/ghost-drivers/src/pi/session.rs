@@ -121,7 +121,31 @@ fn provider_id(provider: &str) -> bool {
 /// sign-in help).
 fn missing_key(text: &str) -> bool {
     let text = text.trim_start();
-    text.starts_with("No API key found") || text.starts_with("No model selected")
+    text.starts_with("No API key found")
+        || text.starts_with("No model selected")
+        || expired_sign_in(text).is_some()
+}
+/// The provider whose sign-in Pi could not renew because the provider refused it
+/// (`OAuth refresh failed for openai: ... (400): {"error": "invalid_grant"}`): the person has to
+/// sign in again. A refresh that failed on the way (offline, a timeout) has no refusal in it and
+/// stays an ordinary error, since trying again may work.
+fn expired_sign_in(text: &str) -> Option<&str> {
+    let rest = text
+        .trim_start()
+        .strip_prefix("OAuth refresh failed for ")?;
+    let provider = rest.split(|c: char| c == ':' || c.is_whitespace()).next()?;
+    let refused = [
+        "invalid_grant",
+        "(400)",
+        "(401)",
+        "(403)",
+        "HTTP 400",
+        "HTTP 401",
+        "HTTP 403",
+    ]
+    .iter()
+    .any(|sign| rest.contains(sign));
+    (refused && provider_id(provider)).then_some(provider)
 }
 /// The sign-in card for Pi: `pi auth login <provider>` (Pi 1.5.1 and newer) when the provider is
 /// known, and Pi itself, where `/login` signs in to any provider on every version.
@@ -384,6 +408,8 @@ struct Session {
     models_seen: bool,
     /// The open turn failed because the model has no credentials.
     auth_failed: bool,
+    /// The provider Pi named when its sign-in expired, for the sign-in card.
+    auth_provider: Option<String>,
     /// Pi has a command of its own named `compact`, so Ghost does not run `/compact` itself.
     native_compact: bool,
     /// Status and widget text of Pi's extensions, by key, and the line made of them.
@@ -620,12 +646,14 @@ impl Session {
     }
     /// The model has no credentials: Ghost's sign-in card, with the provider when Pi named one.
     fn sign_in(&mut self) -> DriverError {
-        let provider = self
-            .metadata
-            .model
-            .as_ref()
-            .map(|model| model.provider.clone())
-            .filter(|provider| provider_id(provider));
+        // The provider Pi named in an expired sign-in comes first: it is the one to sign in to.
+        let provider = std::mem::take(&mut self.auth_provider).or_else(|| {
+            self.metadata
+                .model
+                .as_ref()
+                .map(|model| model.provider.clone())
+                .filter(|provider| provider_id(provider))
+        });
         self.outbox.push_back(DriverEvent::AuthRequired(auth_prompt(
             &self.setup.launch,
             provider.as_deref(),
@@ -1109,6 +1137,11 @@ impl Session {
                         Purpose::Prompt => {
                             // No credentials for the model: the sign-in card, not Pi's words.
                             let err = if err.detail.as_deref().is_some_and(missing_key) {
+                                self.auth_provider = err
+                                    .detail
+                                    .as_deref()
+                                    .and_then(expired_sign_in)
+                                    .map(str::to_owned);
                                 self.sign_in()
                             } else {
                                 err
@@ -1523,6 +1556,11 @@ impl Session {
             Some("message_end") if frame["message"]["role"] == "assistant" => {
                 self.last_error = frame["message"]["errorMessage"].as_str().map(str::to_owned);
                 self.auth_failed = self.last_error.as_deref().is_some_and(missing_key);
+                self.auth_provider = self
+                    .last_error
+                    .as_deref()
+                    .and_then(expired_sign_in)
+                    .map(str::to_owned);
             }
             Some("thinking_level_changed") => {
                 if let Some(level) = wire::text(&frame, "level") {
@@ -1656,6 +1694,7 @@ impl Session {
                     self.last_error = None;
                     self.run_failed = false;
                     self.auth_failed = false;
+                    self.auth_provider = None;
                     self.turn = Some(turn.turn_id);
                     self.interrupted = false;
                     // Compaction is work of its own: busy until Pi answers.
@@ -1694,6 +1733,7 @@ impl Session {
                 self.last_error = None;
                 self.run_failed = false;
                 self.auth_failed = false;
+                self.auth_provider = None;
                 self.turn = Some(turn.turn_id);
                 self.interrupted = false;
                 self.follow_up = None;
@@ -2073,6 +2113,7 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
         initial_workflow: initial_workflow.into(),
         models_seen: false,
         auth_failed: false,
+        auth_provider: None,
         native_compact: false,
         agent_lines: BTreeMap::new(),
         agent_line: None,
@@ -2360,5 +2401,23 @@ mod startup_tests {
         assert!(missing_key("No API key found for anthropic."));
         assert!(missing_key("No model selected.\n\nUse /login"));
         assert!(!missing_key("Rate limited"));
+        // An expired sign-in the provider refused needs a new one, for the provider Pi named.
+        let refused = "OAuth refresh failed for openai: OpenAI OAuth token request failed (400): {\n  \"error\": \"invalid_grant\"\n}";
+        assert!(missing_key(refused));
+        assert_eq!(expired_sign_in(refused), Some("openai"));
+        assert_eq!(
+            expired_sign_in(
+                "OAuth refresh failed for anthropic: User OAuth refresh failed (HTTP 401): no"
+            ),
+            Some("anthropic")
+        );
+        // A renewal that failed on the way (offline, a timeout) may work next time: not a sign-in.
+        for transient in [
+            "OAuth refresh failed for openai: fetch failed",
+            "OAuth refresh failed for openai: The operation was aborted due to timeout",
+            "OAuth refresh failed for a;rm: invalid_grant",
+        ] {
+            assert!(!missing_key(transient), "{transient}");
+        }
     }
 }

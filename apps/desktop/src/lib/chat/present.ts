@@ -239,8 +239,28 @@ function shellWord(word: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 }
 
-/** A sign-in command as the user types it: its variables, then its words. */
-export function authCommandText(command: AuthCommand): string {
+/** A word as PowerShell reads it: single quotes, a quote inside them doubled. */
+function powerShellWord(word: string): string {
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "''")}'`;
+}
+
+const onWindows = (): boolean =>
+  typeof navigator !== "undefined" && /\bWindows\b/.test(navigator.userAgent);
+
+/**
+ * A sign-in command as the user types it: its variables, then its words. On Windows it is
+ * written for PowerShell, the terminal Windows opens (`$env:NAME='value'; & 'program' words`),
+ * since `NAME=value program` only works in a POSIX shell.
+ */
+export function authCommandText(command: AuthCommand, windows: boolean = onWindows()): string {
+  if (windows) {
+    const env = command.env.map(([name, value]) => `$env:${name}=${powerShellWord(value)};`);
+    const [program = "", ...words] = command.argv;
+    const run = powerShellWord(program);
+    // A quoted program is a string to PowerShell until `&` calls it; a bare name runs as it is.
+    const call = run === program ? [run] : ["&", run];
+    return [...env, ...call, ...words.map(powerShellWord)].join(" ");
+  }
   const env = command.env.map(([name, value]) => `${name}=${shellWord(value)}`);
   return [...env, ...command.argv.map(shellWord)].join(" ");
 }
