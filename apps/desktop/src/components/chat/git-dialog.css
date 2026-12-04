@@ -549,3 +549,72 @@ form.git-section > :is(h3, p, fieldset, .ui-field, .git-actions) {
   min-height: 88px;
   resize: vertical;
 }
+
+/*
+ * A worktree's setup (Main): three groups (the files to copy, the command that prepares it, what
+ * Run starts), each quiet fields with one grey line under them, a program and its arguments side by
+ * side. The review and the result list files and arguments as cards of rows (shell.css).
+ */
+.worktree-setup-form {
+  gap: var(--g-space-20);
+}
+
+.worktree-setup .ui-field {
+  margin-bottom: 0;
+}
+
+.worktree-setup-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.worktree-setup-group > .git-help {
+  margin: 0;
+}
+
+.worktree-setup-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--g-space-12);
+}
+
+/* A list of lines starts at its rows' height and grows by hand. */
+.worktree-setup-lines {
+  min-height: 0;
+  resize: vertical;
+}
+
+.worktree-setup-form > .git-actions {
+  margin-top: 0;
+}
+
+.worktree-setup-review > :is(.ui-rows, .ui-rows-group),
+.worktree-setup-result > .ui-rows {
+  margin-top: var(--g-space-12);
+}
+
+.worktree-setup-review > h4:first-child {
+  margin-top: 0;
+}
+
+.worktree-setup-review .ui-rows-group > .ui-rows-label {
+  margin: 0;
+  font-weight: var(--g-weight-regular);
+}
+
+.worktree-setup-review .ui-rows-aside {
+  font-family: var(--g-sans);
+}
+
+.worktree-setup-result > p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .worktree-setup-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

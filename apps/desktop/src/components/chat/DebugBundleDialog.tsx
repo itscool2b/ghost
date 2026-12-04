@@ -8,6 +8,11 @@ import "./chat-export.css";
 const prepareBundle = (chatId: string) => settle(commands.chatDebugBundle(chatId));
 const copyBundle = (text: string) => navigator.clipboard.writeText(text);
 
+/**
+ * Copy debug bundle (Main): what it holds and that nothing leaves the computer, then one filled
+ * answer that first prepares the preview and then copies it. The preview is a quiet field in mono
+ * at the terminal's size, editable before anything is copied.
+ */
 export function DebugBundleDialog({
   chatId,
   onClose,
@@ -43,13 +48,16 @@ export function DebugBundleDialog({
     <Modal title="Copy debug bundle" size="md" onClose={onClose}>
       <div className="chat-export-content">
         <p>
-          Prepare a local preview of this chat’s newest saved protocol log and app version. Known
-          tokens are redacted, but messages, code and file paths can remain. Review and edit the
-          preview before copying. Nothing is uploaded.
+          This chat's newest protocol log and Ghost's version, for a bug report. Nothing is
+          uploaded.
+        </p>
+        <p className="chat-export-note">
+          Known tokens are taken out, but messages, code and file paths can remain: read the
+          preview, and edit it, before you copy it.
         </p>
         {text !== null ? (
-          <label className="debug-bundle-preview">
-            Bundle preview
+          <label className="ui-field">
+            Preview
             <textarea
               className="g-textarea debug-bundle-text"
               value={text}
@@ -62,13 +70,17 @@ export function DebugBundleDialog({
             />
           </label>
         ) : null}
-        {copied ? <p role="status">Copied to clipboard. Review before sharing.</p> : null}
+        {copied ? (
+          <p role="status" className="chat-export-note">
+            Copied. Read it once more before you share it.
+          </p>
+        ) : null}
         {error ? (
-          <p role="alert" className="settings-error">
+          <p role="alert" className="chat-export-error">
             {error}
           </p>
         ) : null}
-        <div className="chat-export-actions">
+        <div className="g-dialog-actions">
           <button type="button" className="g-button" disabled={busy} onClick={onClose}>
             {copied ? "Done" : "Cancel"}
           </button>
@@ -78,7 +90,15 @@ export function DebugBundleDialog({
             disabled={busy || text === ""}
             onClick={() => void run()}
           >
-            {busy ? "Working…" : text === null ? "Prepare preview" : "Copy reviewed bundle"}
+            {busy
+              ? text === null
+                ? "Preparing…"
+                : "Copying…"
+              : text === null
+                ? "Prepare preview"
+                : copied
+                  ? "Copy again"
+                  : "Copy bundle"}
           </button>
         </div>
       </div>

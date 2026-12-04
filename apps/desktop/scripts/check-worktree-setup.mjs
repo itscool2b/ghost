@@ -22,15 +22,13 @@ export async function checkWorktreeSetup(browser, url, out, engine) {
     const prepare = async (scenario = "") => {
       await page.goto(`${url}/?preview=worktree-setup&case=${scenario}`);
       await page
-        .getByLabel("Files to copy, one relative path per line")
+        .getByLabel("Files to copy", { exact: true })
         .fill(".env.local\nconfig/development.json");
       await page.getByLabel("Setup program", { exact: true }).fill("node");
-      await page
-        .getByLabel("Arguments, one per line", { exact: true })
-        .fill("scripts/setup.mjs\n--local");
+      await page.getByLabel("Arguments", { exact: true }).fill("scripts/setup.mjs\n--local");
       // Run: what the Run button starts in a worktree of this folder, saved with the rest.
       await page.getByLabel("Run program", { exact: true }).fill("pnpm");
-      await page.getByLabel("Run arguments, one per line", { exact: true }).fill("dev");
+      await page.getByLabel("Run arguments", { exact: true }).fill("dev");
       assert.equal(
         await page.getByRole("button", { name: "Review setup", exact: true }).isDisabled(),
         true,

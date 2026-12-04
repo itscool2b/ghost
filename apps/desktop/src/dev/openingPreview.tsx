@@ -3,7 +3,8 @@
  * command and no database: the two lists are invented and answer after `&late=<ms>` (600 when
  * absent). `&kept` starts from lists kept from the last launch, as lib/launchCache.ts hands them
  * over; one of their chats is gone from the database's own answer and one is new, so the checks
- * can watch the kept rows give way. `&fail` makes every read fail until Retry is pressed.
+ * can watch the kept rows give way. `&fail` makes every read fail until Retry is pressed, and
+ * `&empty` answers with no project and no chat, as a new profile does.
  */
 import { StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -138,10 +139,12 @@ export function mountOpeningPreview(container: HTMLElement) {
         } else resolve(value);
       }, late);
     });
+  // `&empty`: a new profile, whose database answers with no project and no chat.
+  const empty = params.has("empty");
   // The reads the stores repeat by themselves keep failing too: only Retry lets one through.
-  const app = new AppStore(new FakeTransport({ chatsList: () => after(live) }));
+  const app = new AppStore(new FakeTransport({ chatsList: () => after(empty ? [] : live) }));
   const workspace = new WorkspaceStore({
-    snapshot: () => after(liveWorkspace),
+    snapshot: () => after(empty ? { projects: [], chats: [] } : liveWorkspace),
   } as unknown as WorkspaceApi);
   if (params.has("kept")) {
     // Through the same reader the app uses, so the fixture's rows are at rest as the app's are.

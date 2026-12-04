@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   WorktreeSetup,
   WorktreeSetupInput,
@@ -103,8 +103,11 @@ export function WorktreeSetupPanel({
         setResult(null);
       }
     });
+  const id = useId();
+  // One filled answer: Save while the recipe has changes, then Review, which is what comes next.
+  const primary = dirty ? "save" : "review";
   return (
-    <section className="git-section" aria-labelledby="worktree-setup-title">
+    <section className="git-section worktree-setup" aria-labelledby="worktree-setup-title">
       <button
         className="g-button g-button-ghost g-button-28 git-back"
         type="button"
@@ -115,18 +118,27 @@ export function WorktreeSetupPanel({
       </button>
       <h3 id="worktree-setup-title">Setup for {branch}</h3>
       <p>
-        Choose files to copy from the project folder and an optional command. This recipe belongs to
-        this folder on this device.
+        What a new worktree of this folder gets: files copied from the project, a command to prepare
+        it, and what Run starts. Kept on this device.
       </p>
       {error ? (
         <p className="git-warning" role="alert">
           {error}
         </p>
       ) : null}
-      {notice ? <p role="status">{notice}</p> : null}
-      {!saved && !error ? <p role="status">Loading setup…</p> : null}
+      {notice ? (
+        <p className="git-note" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {!saved && !error ? (
+        <p className="git-note" role="status">
+          Loading setup…
+        </p>
+      ) : null}
       {saved && !review ? (
         <form
+          className="worktree-setup-form"
           onSubmit={(event) => {
             event.preventDefault();
             void run(async () => {
@@ -139,87 +151,91 @@ export function WorktreeSetupPanel({
             });
           }}
         >
-          <p className="git-path">Source: {saved.source}</p>
-          <label className="ui-field">
-            Files to copy, one relative path per line
-            <textarea
-              className="g-textarea git-pr-body"
-              value={files}
-              disabled={busy}
-              maxLength={32768}
-              placeholder={".env.local\nconfig/development.json"}
-              onChange={(event) => setFiles(event.currentTarget.value)}
-            />
-          </label>
-          <p className="git-help">
-            Only listed files are copied. Existing destination files are kept. File contents are
-            never saved in this recipe.
-          </p>
-          <label className="ui-field">
-            Setup program
-            <input
-              className="g-input"
-              value={program}
-              disabled={busy}
-              maxLength={4096}
-              placeholder="An executable name or full path"
-              onChange={(event) => setProgram(event.currentTarget.value)}
-            />
-          </label>
-          <label className="ui-field">
-            Arguments, one per line
-            <textarea
-              className="g-textarea git-pr-body"
-              value={args}
-              disabled={busy}
-              maxLength={32768}
-              onChange={(event) => setArgs(event.currentTarget.value)}
-            />
-          </label>
-          <p className="git-help">
-            Each line is one argument. For a script, choose its interpreter as the program and its
-            path as an argument.
-          </p>
-          <label className="ui-field">
-            Run program
-            <input
-              className="g-input"
-              value={runProgram}
-              disabled={busy}
-              maxLength={4096}
-              placeholder="What Run starts, such as a dev server"
-              onChange={(event) => setRunProgram(event.currentTarget.value)}
-            />
-          </label>
-          <label className="ui-field">
-            Run arguments, one per line
-            <textarea
-              className="g-textarea git-pr-body"
-              value={runArgs}
-              disabled={busy}
-              maxLength={32768}
-              onChange={(event) => setRunArgs(event.currentTarget.value)}
-            />
-          </label>
-          <p className="git-help">
-            Run starts this in the chat's worktree, in its terminal panel, until you stop it. Each
-            worktree keeps ten local ports: the first is in GHOST_PORT for setup, Run and the
-            worktree's terminals, and in PORT for Run. A server that reads neither can take it
-            through a shell: cmd.exe with <code>/c</code> and{" "}
-            <code>pnpm dev --port %GHOST_PORT%</code>, say.
-          </p>
+          <p className="git-path">From {saved.source}</p>
+          <div className="worktree-setup-group">
+            <label className="ui-field">
+              Files to copy
+              <textarea
+                className="g-textarea worktree-setup-lines"
+                value={files}
+                disabled={busy}
+                maxLength={32768}
+                rows={3}
+                placeholder={".env.local\nconfig/development.json"}
+                aria-describedby={`${id}-files`}
+                onChange={(event) => setFiles(event.currentTarget.value)}
+              />
+            </label>
+            <p className="git-help" id={`${id}-files`}>
+              One path per line, relative to the project. Files already in the worktree are kept,
+              and no file's contents are saved here.
+            </p>
+          </div>
+          <div className="worktree-setup-group">
+            <div className="worktree-setup-pair">
+              <label className="ui-field">
+                Setup program
+                <input
+                  className="g-input"
+                  value={program}
+                  disabled={busy}
+                  maxLength={4096}
+                  placeholder="A program name or full path"
+                  onChange={(event) => setProgram(event.currentTarget.value)}
+                />
+              </label>
+              <label className="ui-field">
+                Arguments
+                <textarea
+                  className="g-textarea worktree-setup-lines"
+                  value={args}
+                  disabled={busy}
+                  maxLength={32768}
+                  rows={2}
+                  aria-describedby={`${id}-args`}
+                  onChange={(event) => setArgs(event.currentTarget.value)}
+                />
+              </label>
+            </div>
+            <p className="git-help" id={`${id}-args`}>
+              One argument per line. For a script, its interpreter is the program and its path an
+              argument.
+            </p>
+          </div>
+          <div className="worktree-setup-group">
+            <div className="worktree-setup-pair">
+              <label className="ui-field">
+                Run program
+                <input
+                  className="g-input"
+                  value={runProgram}
+                  disabled={busy}
+                  maxLength={4096}
+                  placeholder="Such as a dev server"
+                  onChange={(event) => setRunProgram(event.currentTarget.value)}
+                />
+              </label>
+              <label className="ui-field">
+                Run arguments
+                <textarea
+                  className="g-textarea worktree-setup-lines"
+                  value={runArgs}
+                  disabled={busy}
+                  maxLength={32768}
+                  rows={2}
+                  aria-describedby={`${id}-run`}
+                  onChange={(event) => setRunArgs(event.currentTarget.value)}
+                />
+              </label>
+            </div>
+            <p className="git-help" id={`${id}-run`}>
+              Run starts it in the chat's worktree, in its terminal panel, until you stop it. Each
+              worktree has ten ports: the first is in GHOST_PORT for setup, Run and its terminals,
+              and in PORT for Run. A server that reads neither can take it through a shell, say
+              cmd.exe with <code>/c</code> and <code>pnpm dev --port %GHOST_PORT%</code>.
+            </p>
+          </div>
           <div className="git-actions">
-            <button className="g-button" type="submit" disabled={busy || !dirty}>
-              Save setup
-            </button>
-            <button
-              className="g-button"
-              type="button"
-              disabled={busy || dirty || (!input.files.length && !input.command)}
-              onClick={() => void prepare(false)}
-            >
-              Review setup
-            </button>
             <button
               className="g-button"
               type="button"
@@ -228,11 +244,26 @@ export function WorktreeSetupPanel({
             >
               Review command only
             </button>
+            <button
+              className={primary === "review" ? "g-button g-button-primary" : "g-button"}
+              type="button"
+              disabled={busy || dirty || (!input.files.length && !input.command)}
+              onClick={() => void prepare(false)}
+            >
+              Review setup
+            </button>
+            <button
+              className={primary === "save" ? "g-button g-button-primary" : "g-button"}
+              type="submit"
+              disabled={busy || !dirty}
+            >
+              Save setup
+            </button>
           </div>
         </form>
       ) : null}
       {review ? (
-        <section className="git-review" aria-label="Review worktree setup">
+        <section className="git-review worktree-setup-review" aria-label="Review worktree setup">
           <h4>Review setup</h4>
           <dl className="git-facts">
             <dt>From</dt>
@@ -240,23 +271,27 @@ export function WorktreeSetupPanel({
             <dt>To</dt>
             <dd>{review.destination}</dd>
           </dl>
-          <ul className="git-files">
-            {review.files.map((file) => (
-              <li key={file.path}>
-                <code>{file.path}</code>
-                <span>{file.bytes.toLocaleString()} bytes</span>
-              </li>
-            ))}
-          </ul>
+          {review.files.length ? (
+            <ul className="ui-rows">
+              {review.files.map((file) => (
+                <li key={file.path}>
+                  <code className="ui-rows-name ui-mono">{file.path}</code>
+                  <span className="ui-rows-aside">{file.bytes.toLocaleString()} bytes</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {review.command ? (
-            <div>
-              <h4>Command, started separately</h4>
-              <code className="git-path">{review.command.program}</code>
-              <ol className="git-files">
+            <div className="ui-rows-group">
+              <h4 className="ui-rows-label">Command, started separately</h4>
+              <ol className="ui-rows">
+                <li>
+                  <code className="ui-rows-name ui-mono">{review.command.program}</code>
+                </li>
                 {review.command.args.map((argument, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: Reviewed argv is immutable and duplicate arguments have distinct positions.
                   <li key={`${index}:${argument}`}>
-                    <code>{argument}</code>
+                    <code className="ui-rows-detail ui-mono">{argument}</code>
                   </li>
                 ))}
               </ol>
@@ -303,26 +338,32 @@ export function WorktreeSetupPanel({
         </section>
       ) : null}
       {result ? (
-        <div className="git-result" role="status">
+        <div className="git-result worktree-setup-result" role="status">
           <p>
             {result.copied.length
               ? `Copied ${result.copied.length} ${result.copied.length === 1 ? "file" : "files"}.`
               : "No files were copied."}
           </p>
           {result.copied.length ? (
-            <ul>
+            <ul className="ui-rows">
               {result.copied.map((path) => (
                 <li key={path}>
-                  <code>{path}</code>
+                  <code className="ui-rows-name ui-mono">{path}</code>
                 </li>
               ))}
             </ul>
           ) : null}
           {result.warning ? <p className="git-warning">{result.warning}</p> : null}
           {transport ? (
-            <button className="g-button" type="button" onClick={() => setTerminalOpen(true)}>
-              Open setup terminal
-            </button>
+            <div className="git-actions">
+              <button
+                className="g-button g-button-primary"
+                type="button"
+                onClick={() => setTerminalOpen(true)}
+              >
+                Open setup terminal
+              </button>
+            </div>
           ) : null}
         </div>
       ) : null}
