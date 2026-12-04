@@ -47,7 +47,15 @@ const called = (page, call, label) =>
 async function checkDrawing(page, engine, open) {
   const kinds = [["iphone", "jpeg", [12, 30], 30]];
   if (await page.evaluate(() => typeof VideoEncoder !== "undefined"))
-    kinds.unshift(["live", "h264", [30, 120], 120]);
+    // A window refreshing under 45 a second is a runner without a GPU, which decodes H.264 in
+    // software at about 40 frames a second (GitHub's macOS runner): at 120 a second the frames
+    // queue in its decoder and answers come seconds late. Inputs are measured at 30 there.
+    kinds.unshift([
+      "live",
+      "h264",
+      [30, 120],
+      (runs) => (Math.min(...runs.map((run) => run.refresh)) >= 45 ? 120 : 30),
+    ]);
   for (const [state, kind, rates, answerRate] of kinds) {
     const label = `${engine} ${kind}`;
     await open(state);
@@ -99,7 +107,7 @@ async function checkDrawing(page, engine, open) {
     }
     const delays = answer.delays;
     console.log(
-      `${label}: input to changed frame at ${answerRate}/s: median ${median(delays).toFixed(1)} ms, ` +
+      `${label}: input to changed frame at ${answer.rate}/s: median ${median(delays).toFixed(1)} ms, ` +
         `worst ${Math.max(...delays).toFixed(1)} ms, ${answer.unanswered} unanswered`,
     );
     assert.equal(delays.length, 10, `${label}: every input answered: ${JSON.stringify(answer)}`);

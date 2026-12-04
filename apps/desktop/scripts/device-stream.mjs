@@ -175,6 +175,7 @@ function refreshRate(ms) {
  * Measures the pane in `page`, which shows a live device for `chat` in the fixture: frames
  * painted a second at each rate in `rates`, then the delay from each of `inputs` to the first
  * changed frame. `input(index)` sends one input through the pane (a click or a key).
+ * `answerRate` is a rate, or a function of the runs that picks one.
  */
 export async function measureScreen(page, { chat, kind, rates, answerRate, inputs, input }) {
   const width = 576;
@@ -191,7 +192,8 @@ export async function measureScreen(page, { chat, kind, rates, answerRate, input
     const sent = await page.evaluate(stop);
     runs.push({ rate, refresh, sent, ...reading });
   }
-  await page.evaluate(play, { chat, rate: answerRate, mode: "answer" });
+  const rate = typeof answerRate === "function" ? answerRate(runs) : answerRate;
+  await page.evaluate(play, { chat, rate, mode: "answer" });
   await page.waitForTimeout(500);
   await page.evaluate(() => window.ghostScreenProbe.start());
   for (let index = 0; index < inputs; index += 1) {
@@ -200,7 +202,7 @@ export async function measureScreen(page, { chat, kind, rates, answerRate, input
   }
   const [answer] = await page.evaluate(() => window.ghostScreenProbe.stop());
   await page.evaluate(stop);
-  return { runs, answer };
+  return { runs, answer: { rate, ...answer } };
 }
 
 /** The middle of a list of numbers. */
