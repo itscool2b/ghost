@@ -4,13 +4,15 @@
  * a device starting, live and stopped, a phone and the question about its agent, the pane's own
  * input (a click, a drag, keys, text), the header's button and its shortcut, a narrow window, and
  * Mobile under Settings (`?preview=customize`), in both appearances, with axe. There is no device
- * here, so no video; the checks against a real emulator are recorded in the plan.
+ * here: the screen's drawing is measured against a made-up stream (`checkDrawing`), and the
+ * numbers against a real emulator come from `measure-device.mjs` (docs/mobile.md).
  */
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { measureScreen, median } from "./device-stream.mjs";
 
 async function axe(page, label, scope = "aside[aria-label=Device]") {
   const result = await new AxeBuilder({ page }).include(scope).analyze();
@@ -35,6 +37,69 @@ async function until(fn, label, ms = 5000) {
 const calls = (page) => page.evaluate(() => [...window.deviceFixture.calls]);
 const called = (page, call, label) =>
   until(async () => (await calls(page)).includes(call), `${label}: ${call}`);
+
+/**
+ * The pane's drawing, measured against a made-up stream (`device-stream.mjs`): an Android phone's
+ * H.264 where the engine has WebCodecs, and an iPhone's pictures everywhere. The floors are loose
+ * enough for a slow runner and tight enough that a drawing path which falls behind its stream (as
+ * painting every frame in turn did) or stalls fails. Fixture numbers, never a device's.
+ */
+async function checkDrawing(page, engine, open) {
+  const kinds = [["iphone", "jpeg", [12, 30], 30]];
+  if (await page.evaluate(() => typeof VideoEncoder !== "undefined"))
+    kinds.unshift(["live", "h264", [30, 120], 120]);
+  for (const [state, kind, rates, answerRate] of kinds) {
+    const label = `${engine} ${kind}`;
+    await open(state);
+    await called(page, "watch", label);
+    const canvas = page.getByTestId("device-panel").getByTestId("device-canvas");
+    const { runs, answer } = await measureScreen(page, {
+      chat: "device-fixture-chat",
+      kind,
+      rates,
+      answerRate,
+      inputs: 10,
+      input: async (index) => {
+        if (index % 2 === 0) {
+          const box = await canvas.boundingBox();
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        } else {
+          await canvas.focus();
+          await page.keyboard.press("x");
+        }
+      },
+    });
+    for (const run of runs) {
+      const floor = 0.85 * Math.min(run.rate, run.refresh);
+      console.log(
+        `${label}: ${run.sent} frames sent at ${run.rate}/s, window ${run.refresh.toFixed(0)}/s: ` +
+          `${run.fps.toFixed(1)} painted/s, ${run.decoded} decoded, ${run.skipped} skipped, ` +
+          `longest gap ${run.longestGapMs.toFixed(0)} ms, ` +
+          `arrival to paint median ${median(run.inPaneMs).toFixed(1)} ms`,
+      );
+      assert.ok(run.fps >= floor, `${label} at ${run.rate}/s: ${run.fps} painted/s < ${floor}`);
+      assert.ok(
+        run.longestGapMs < 250,
+        `${label} at ${run.rate}/s: a ${run.longestGapMs} ms stall`,
+      );
+      // Decoding and waiting for the next paint: a frame decoded or drawn on the page's own
+      // thread, or held for more than a paint or two, shows here.
+      assert.ok(
+        median(run.inPaneMs) < 60,
+        `${label} at ${run.rate}/s: ${median(run.inPaneMs)} ms from arrival to paint`,
+      );
+    }
+    const delays = answer.delays;
+    console.log(
+      `${label}: input to changed frame at ${answerRate}/s: median ${median(delays).toFixed(1)} ms, ` +
+        `worst ${Math.max(...delays).toFixed(1)} ms, ${answer.unanswered} unanswered`,
+    );
+    assert.equal(delays.length, 10, `${label}: every input answered: ${JSON.stringify(answer)}`);
+    assert.equal(answer.unanswered, 0, `${label}: no input left unanswered`);
+    assert.ok(median(delays) < 100, `${label}: median input delay ${median(delays)} ms`);
+    assert.ok(Math.max(...delays) < 250, `${label}: worst input delay ${Math.max(...delays)} ms`);
+  }
+}
 
 export async function checkDevice(browser, url, out, engine) {
   for (const theme of ["light", "dark"]) {
@@ -425,6 +490,10 @@ export async function checkDevice(browser, url, out, engine) {
       }
       await axe(page, `${label} iPhone`);
       await shot("iphone");
+
+      // How the pane draws a stream it is given, once per engine (the appearance does not change
+      // it): frames painted a second, and the delay from an input to the first changed frame.
+      if (theme === "light") await checkDrawing(page, engine, open);
 
       // The header's button and Ctrl+Shift+D close and open the pane; the browser takes its side.
       await open("chooser");

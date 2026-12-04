@@ -9,6 +9,7 @@ import {
   ScreenPlayer,
   type ScreenState,
   SUMMON_QUIET_MS,
+  screenProbe,
   videoPoint,
 } from "./mobile";
 
@@ -428,6 +429,61 @@ describe("the video", () => {
         player.push(Uint8Array.from(packet));
       expect(player.size()).toBeNull();
       expect(decoders).toHaveLength(0);
+    });
+
+    it("measures paints, each frame's time in the pane, and an input's delay only while asked", () => {
+      install();
+      // The screen as the probe samples it: what the canvas shows now.
+      let shown = 0;
+      vi.stubGlobal("document", {
+        createElement: () => {
+          const sample = { width: 0, height: 0 };
+          return Object.assign(sample, {
+            getContext: () => ({
+              canvas: sample,
+              drawImage: () => {},
+              getImageData: () => ({ data: new Uint8ClampedArray(16).fill(shown) }),
+            }),
+          });
+        },
+      });
+      const player = new ScreenPlayer(canvas(), () => {});
+      player.push(Uint8Array.from([2, ...CONFIG]));
+      const decoded = (pts: number) =>
+        decoders[0]?.init.output({ displayWidth: 4, displayHeight: 4, timestamp: pts, close() {} });
+      // Before a measurement nothing is kept.
+      player.push(frame(3, 10, [1]));
+      decoded(10);
+      paint();
+      expect(screenProbe.read()).toEqual([]);
+      screenProbe.input();
+
+      screenProbe.start();
+      player.push(frame(4, 20, [2]));
+      player.push(frame(4, 30, [3]));
+      decoded(20);
+      decoded(30);
+      paint();
+      // An input, then a frame that looks the same, then one that changed.
+      screenProbe.input();
+      player.push(frame(4, 40, [4]));
+      decoded(40);
+      paint();
+      shown = 200;
+      player.push(frame(4, 50, [5]));
+      decoded(50);
+      paint();
+      // An input the screen never answers.
+      screenProbe.input();
+      // Players other tests left open are measured too; this one's reading is its own.
+      const reading = player.measured();
+      expect(screenProbe.stop().map((one) => one.drawn)).toContain(3);
+      expect(reading).toMatchObject({ decoded: 4, drawn: 3, skipped: 1, unanswered: 1 });
+      expect(reading?.delays).toHaveLength(1);
+      expect(reading?.inPaneMs).toHaveLength(3);
+      expect(screenProbe.read()).toEqual([]);
+      expect(player.measured()).toBeNull();
+      player.close();
     });
   });
 });
