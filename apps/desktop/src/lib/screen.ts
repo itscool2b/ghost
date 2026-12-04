@@ -156,10 +156,13 @@ class Measure {
     this.#longest = Math.max(this.#longest, now - this.#last);
     this.#last = now;
     const arrived = this.#arrivals.get(key);
-    if (arrived !== undefined) this.#through.push(now - arrived);
-    for (const [earlier] of this.#arrivals) {
-      this.#arrivals.delete(earlier);
-      if (earlier === key) break;
+    if (arrived !== undefined) {
+      this.#through.push(now - arrived);
+      // Frames that came before it were skipped, and are forgotten with it.
+      for (const [earlier] of this.#arrivals) {
+        this.#arrivals.delete(earlier);
+        if (earlier === key) break;
+      }
     }
     if (this.#waiting && differs(this.#waiting.before, fingerprint(this.#canvas))) {
       this.#delays.push(now - this.#waiting.at);
