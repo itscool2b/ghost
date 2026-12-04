@@ -378,8 +378,7 @@ pub fn update_command(
         // (`pi update --help`, 1.0.2 to 1.8.0: with no target it updates Pi only). It must run as
         // Pi's launcher runs it, with the install root set, or Pi does not know its own install.
         InstallChannel::VendorStandalone if provider == "pi" => {
-            pi_command(installation, env, &["update"])
-                .map_err(|_| MaintenanceError::UnknownChannel)
+            pi_command(installation, env, &["update"]).map_err(|_| MaintenanceError::UnknownChannel)
         }
         InstallChannel::VendorStandalone => Err(MaintenanceError::Unsupported),
         InstallChannel::Npm { package } => {
@@ -533,8 +532,8 @@ pub fn auth_status(provider: &str, output: &HelperOutput) -> AgentAuthStatus {
         // an expired one it refreshes when a chat starts: not a reason to say "Sign in".
         // A provider Pi does not know (`provider_not_found`) is not fixed by signing in either.
         "pi" => {
-            let value = serde_json::from_slice::<serde_json::Value>(&output.stdout)
-                .unwrap_or_default();
+            let value =
+                serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap_or_default();
             match (code, value["status"].as_str(), value["reason"].as_str()) {
                 (Some(0), Some("ready"), _) => AgentAuthStatus::CredentialsPresent,
                 (Some(1), Some("not_ready"), None | Some("credentials_not_configured")) => {

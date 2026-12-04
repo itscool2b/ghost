@@ -1053,9 +1053,7 @@ impl Detector {
                 reason: "The installation changed. Refresh agents.".into(),
             };
         }
-        match crate::maintenance::run(command, env, &live.registry, crate::PROBE_TIMEOUT)
-        .await
-        {
+        match crate::maintenance::run(command, env, &live.registry, crate::PROBE_TIMEOUT).await {
             Ok(output) => crate::maintenance::auth_status(&installation.provider, &output),
             Err(error) => AgentAuthStatus::Unknown {
                 reason: error.to_string(),

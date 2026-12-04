@@ -29,8 +29,9 @@ type Reply = oneshot::Sender<Result<(), DriverError>>;
 type AutonomyReply = oneshot::Sender<Result<AutonomyState, DriverError>>;
 /// How long a `/compact` may take: Pi summarizes the conversation with the model first.
 const COMPACT_DEADLINE: Duration = Duration::from_secs(30 * 60);
-/// The longest status line kept from Pi's extensions, and how many entries are tracked.
-const STATUS_CHARS: usize = 160;
+/// The longest status line kept from Pi's extensions (with its ellipsis, the 80 characters the
+/// chat's status row shows), and how many entries are tracked.
+const STATUS_CHARS: usize = 79;
 const STATUS_ENTRIES: usize = 32;
 /// Said when Pi settled or stopped with a steering message it had queued but not yet read: the
 /// queue is cleared so the message cannot open the next prompt.

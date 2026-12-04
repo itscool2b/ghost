@@ -5589,9 +5589,10 @@ The person continues this conversation here, in your terminal. Reply only that y
                 }
             }
             DriverEvent::AgentStatus(line) => {
-                // One short line: the header has room for nothing more.
+                // One short line (the first, at most 80 characters, as a title): the header has
+                // room for nothing more.
                 let line = line
-                    .map(|line| first_line(&line).chars().take(160).collect::<String>())
+                    .map(|line| first_line(&line))
                     .filter(|line| !line.is_empty());
                 if self.agent_status != line {
                     self.agent_status = line;
