@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { decide, lastNumber, MODEL, start, textOf, writeTool } from "./fake-model.mjs";
+import {
+  decide,
+  lastNumber,
+  MODEL,
+  PLAN,
+  PLAN_TOOL,
+  start,
+  textOf,
+  writeTool,
+} from "./fake-model.mjs";
 
 const HERMES_TOOLS = [
   { type: "function", function: { name: "terminal", parameters: { properties: { command: {} } } } },
@@ -73,6 +82,18 @@ test("each smoke prompt gets its scripted answer", () => {
   );
   assert.deepEqual(decide({ messages: [user("Summarise this chat")] }), {
     rule: "default",
+    text: "ok",
+  });
+});
+
+test("a plan prompt calls Ghost's plan tool only when the request offers it", () => {
+  const planTool = { type: "function", function: { name: PLAN_TOOL, parameters: {} } };
+  assert.deepEqual(
+    decide({ messages: [user("Plan aura-plan.txt")], tools: [...HERMES_TOOLS, planTool] }),
+    { rule: "plan", tool: { name: PLAN_TOOL, args: { plan: PLAN } } },
+  );
+  assert.deepEqual(decide({ messages: [user("Plan aura-plan.txt")], tools: HERMES_TOOLS }), {
+    rule: "plan-no-tool",
     text: "ok",
   });
 });

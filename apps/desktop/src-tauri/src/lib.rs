@@ -33,7 +33,6 @@ pub mod clone_commands;
 pub mod commands;
 pub mod composer_commands;
 pub mod config_library;
-pub mod config_vendor;
 pub mod conversation_commands;
 pub mod coordinator_commands;
 pub mod data_cleanup_commands;
@@ -268,7 +267,6 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
     app.manage(Arc::new(
         instructions_commands::InstructionsService::default(),
     ));
-    app.manage(Arc::new(config_vendor::VendorService::default()));
     app.manage(Arc::new(clones));
     browser::setup(app.handle());
     mobile::setup(app.handle());
@@ -389,9 +387,6 @@ fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
             for (chat_id, generation) in ended {
                 chats.manager.terminal_ended(&chat_id, generation);
             }
-        }
-        if let Some(vendor) = webview.try_state::<Arc<config_vendor::VendorService>>() {
-            vendor.drop_owner(owner);
         }
         if let Some(clones) = webview.try_state::<Arc<ghost_core::cloning::Clones>>() {
             clones.drop_owner(owner);

@@ -181,7 +181,26 @@ impl ChatActor {
             if self.controls.access.is_some() {
                 access.effective = None;
             }
-            access.choices = self.known_levels().iter().map(|v| { let (id,name) = legacy(*v); SessionControlChoice { value: id.into(), name: name.into(), description: Some(match v { Autonomy::FullAuto => "Use this connection full native access setting; native restrictions remain in effect.", Autonomy::AutoEdit => "Allow native file edits, with other operations governed by this connection approval policy.", Autonomy::Ask => "Use this connection approval policy for access requests." }.into()), legacy_autonomy: Some(*v) } }).collect();
+            access.choices = self
+                .known_levels()
+                .iter()
+                .map(|v| {
+                    let (id, name) = legacy(*v);
+                    SessionControlChoice {
+                        value: id.into(),
+                        name: name.into(),
+                        description: Some(
+                            match v {
+                                Autonomy::FullAuto => "Never asks. The agent's own limits apply.",
+                                Autonomy::AutoEdit => "Edits without asking; asks for the rest.",
+                                Autonomy::Ask => "Asks before it changes files or runs commands.",
+                            }
+                            .into(),
+                        ),
+                        legacy_autonomy: Some(*v),
+                    }
+                })
+                .collect();
         }
         access.native_mode = self.autonomy_state.native_mode.clone();
         access.note = access.note.or_else(|| self.autonomy_state.note.clone());

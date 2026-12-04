@@ -176,6 +176,54 @@ async fn project_folders_are_saved_in_their_plain_spelling() {
 }
 
 #[tokio::test]
+async fn the_agents_status_line_fills_the_chats_status_until_it_is_cleared() {
+    let (driver, handle) = waiting_driver("status");
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let chat = rig
+        .manager
+        .create_chat("mock", &rig.folder)
+        .await
+        .expect("chat");
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    // The driver forwards what it is given on its own task: wait until the chat shows it.
+    let shows = |wanted: Option<String>| {
+        let rig = &rig;
+        let chat = &chat.id;
+        async move {
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+            loop {
+                let detail = rig
+                    .manager
+                    .attach(chat, Arc::new(Sink::default()))
+                    .await
+                    .expect("attach")
+                    .snapshot
+                    .session
+                    .detail;
+                if detail == wanted {
+                    return;
+                }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "the status shows {detail:?}, not {wanted:?}"
+                );
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    };
+    // One line, at most 80 characters: the header has room for nothing more.
+    handle.emit(DriverEvent::AgentStatus(Some(format!(
+        "{}\nsecond line",
+        "x".repeat(200)
+    ))));
+    shows(Some("x".repeat(80))).await;
+    handle.emit(DriverEvent::AgentStatus(Some("Indexing 3 of 9".into())));
+    shows(Some("Indexing 3 of 9".into())).await;
+    handle.emit(DriverEvent::AgentStatus(None));
+    shows(None).await;
+}
+
+#[tokio::test]
 async fn manual_titles_survive_late_agent_titles_and_archived_chats_remain_addressable() {
     let (driver, handle) = waiting_driver("rename");
     let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
@@ -833,4 +881,57 @@ async fn a_chats_roles_are_checked_and_kept_as_agents() {
         .await
         .expect("clear");
     assert_eq!(cleared.roles.plan, None);
+}
+
+/// Customize starts an agent in a project's folder only by that folder's ID among Ghost's
+/// projects: a known folder resolves to its path here, an ID Ghost does not keep is refused, and
+/// so is a folder that left the disk.
+#[tokio::test]
+async fn customize_starts_only_in_a_known_project_folder() {
+    let rig = rig(vec![], WriterConfig::STANDARD, Knobs::STANDARD);
+    let here = project(&rig, "Here").await;
+    let folder = rig
+        .manager
+        .customize_folder(&here.folders[0].id)
+        .await
+        .expect("a project folder");
+    assert_eq!(
+        folder.canonicalize().unwrap(),
+        rig.folder.canonicalize().unwrap()
+    );
+    assert!(
+        rig.manager
+            .customize_folder("no-such-folder")
+            .await
+            .is_err()
+    );
+    assert!(rig.manager.customize_folder("").await.is_err());
+    // A path is never taken for an ID.
+    assert!(
+        rig.manager
+            .customize_folder(&rig.folder.to_string_lossy())
+            .await
+            .is_err()
+    );
+    let gone = rig._dir.path().join("gone");
+    std::fs::create_dir(&gone).unwrap();
+    let gone_project = rig
+        .manager
+        .project_create(ProjectCreate {
+            project: input("Gone"),
+            folder: gone.to_string_lossy().into_owned(),
+        })
+        .await
+        .expect("gone project");
+    std::fs::remove_dir(&gone).unwrap();
+    let refused = rig
+        .manager
+        .customize_folder(&gone_project.folders[0].id)
+        .await
+        .expect_err("refused");
+    assert!(
+        refused.to_string().contains("not on this computer"),
+        "{refused}"
+    );
+    let _ = rig.manager.shutdown_all(Duration::from_secs(5)).await;
 }

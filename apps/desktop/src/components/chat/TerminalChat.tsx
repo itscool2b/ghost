@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { type TerminalChats, terminalChats } from "./terminalChatRuntime";
 import "./terminal-chat.css";
 
@@ -6,6 +6,8 @@ import "./terminal-chat.css";
  * A terminal chat: its agent's own interface in Ghost's terminal, in place of the transcript
  * and composer. The terminal keeps running while another chat is open; leaving the view only
  * detaches it. Once the agent exits, its output stays readable above Start again and Back to Chat.
+ * A quiet bar under the terminal holds the chat's agent pill, so the agent can be changed here
+ * too (ChatView closes this terminal first and opens the new agent's).
  */
 export function TerminalChat({
   chatId,
@@ -13,6 +15,7 @@ export function TerminalChat({
   runtimes = terminalChats,
   setupPending = false,
   onChat,
+  bar = null,
 }: {
   readonly chatId: string;
   readonly agentName: string;
@@ -21,6 +24,8 @@ export function TerminalChat({
   readonly setupPending?: boolean;
   /** Back to Ghost's chat for this chat. */
   readonly onChat: () => void;
+  /** What sits under the terminal: the agent pill and a switch's progress. */
+  readonly bar?: ReactNode;
 }) {
   const runtime = runtimes.get(chatId, agentName);
   const snapshot = useSyncExternalStore(
@@ -107,6 +112,7 @@ export function TerminalChat({
           </button>
         </div>
       ) : null}
+      {bar ? <div className="terminal-chat-bar">{bar}</div> : null}
     </section>
   );
 }

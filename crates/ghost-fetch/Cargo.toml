@@ -16,6 +16,9 @@ flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] 
 reqwest.workspace = true
 # SHA-256 and SHA-512: a pin is whichever digest the publisher lists.
 sha2.workspace = true
+# Node.js's macOS and Linux builds are .tar.gz. The version the updater already locks; gzip is
+# the flate2 above, so no other decompressor comes in.
+tar = { version = "0.4.46", default-features = false }
 thiserror.workspace = true
 tokio.workspace = true
 # The version the updater and ghost-devices already lock, inflating with the zlib-rs the

@@ -20,7 +20,6 @@
 
 mod candidates;
 pub mod catalog;
-pub mod config_vendor;
 mod connection_choices;
 mod cursor_entry;
 mod detect;
@@ -32,6 +31,7 @@ pub mod installation;
 pub mod installer;
 mod launch;
 pub mod maintenance;
+pub mod node_runtime;
 mod npm_entry;
 pub mod plugins;
 mod preferences;

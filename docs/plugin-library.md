@@ -30,8 +30,8 @@ changes what they want and closes it; a new chat uses the change, an open one af
   `grok mcp` outside a session). Every other agent gets Open, and `/` there lists what it has. A
   wrong command typed for the person is worse than none.
 - **What runs** is what typing the agent's name in a terminal starts: its detected program (an
-  npm shim through Node, never its shell script) with no arguments (Hermes: `chat`), in the home
-  folder, with the person's environment (`maintenance::customize_command`,
+  npm shim through Node, never its shell script) with no arguments (Hermes: `chat`), in the
+  folder the page names (below), with the person's environment (`maintenance::customize_command`,
   `SessionManager::prepare_customize`, the `agent_customize_start` command). The agent is
   detected again first, as for sign-in. Nothing is reviewed or hashed: those checks guard
   installs and updates, which replace files. Until 2 December this went through the reviewed
@@ -41,18 +41,40 @@ changes what they want and closes it; a new chat uses the change, an open one af
 - **Agents that are not here** are one line under the card ("Not on this computer: ...") with
   Install from Agents.
 
+### Home or a project
+
+Where the agent's program starts decides what it changes: in the home folder an agent keeps
+what applies to every project, in a project's folder what applies to that project only (Claude
+Code's project MCP servers in `.mcp.json`, for one). With projects, the head of Your agents has
+**Home** and **Project** as one segmented pill and, with Project, the project's folder in a
+dropdown (a project with several folders names each after it, "Site / api"; a worktree Ghost made is
+not listed, and neither is a folder missing on this device), over one grey line saying what that
+place holds. Customize opened from a project (the sidebar's Customize while a project or one of
+its chats is selected) starts on that project's folder; otherwise it starts on Home. Without
+projects there is nothing to choose and the agents open at home. The opened terminal says where
+it opened ("Opened in Site / api.").
+
+The page never sends a path. It names the folder by its ID (`agent_customize_start`'s
+`folder_id`), and Rust (`SessionManager::customize_folder`) looks the ID up among Ghost's
+projects, takes that folder's path on this device, checks it is a folder there now within the
+folder check's short wait, and only then starts the agent in it. An ID Ghost does not keep, a
+folder that left the disk, or a share that does not answer is refused and starts nothing.
+
 What this replaced, on this page: the per-agent sections that listed plugins, marketplaces,
 skills, commands, hooks and the agent's own MCP servers from its CLI listings and its files; the
 menus that installed, updated, removed, enabled and disabled them through reviewed commands;
 copying an item to another agent, with its history; the harness update line, which the Agents
 page has; and, for 1 December only, a page for each agent with a tip to read and Open. Their
-components (`VendorDialog.tsx`, `LibraryItems.tsx`) and the Rust behind them
-(`ghost-agents/src/plugins.rs`, `config_vendor.rs`, `ghost-config`) are still in the tree and
-no longer reached from here; they go in a later change, once nothing else calls them. The sections
-below describe them as they were.
+code went in December 2026 once nothing called it: `VendorDialog.tsx`, `LibraryItems.tsx`, the
+renderer's `lib/config-vendor` and `lib/library`, the `config_vendor_*`, `library_*` and
+`plugin_management_capabilities` commands, the reviewed vendor recipes
+(`ghost-agents/src/config_vendor.rs`, `ghost-core/src/session/config_vendor.rs`), the
+`management` field of each agent's listing, and ghost-config's copies (`copy.rs`, with its
+journals and the MCP share). ghost-config keeps the inventory the plugin listings and shared MCP
+read. The sections below describe the old page as it was.
 
-Not built yet: opening the agent in a project's folder, for settings a project keeps; and taking
-the commands from what an agent advertises when it starts, in place of a table.
+Not built yet: taking the commands from what an agent advertises when it starts, in place of a
+table.
 
 ### A chat still starts when the agent's files cannot be read
 
@@ -103,8 +125,8 @@ machine-readable listing, and from the agent's files where it does not. It also 
 harness's update status. Every change ran the
 agent's own reviewed command in a terminal after the person read it (see
 [vendor-integrations.md](vendor-integrations.md)). Instruction files (`CLAUDE.md`, `AGENTS.md`)
-left this surface for the separate Instructions surface. ghost-config keeps their inventory and copy
-code for its other callers. The complete customization behavior is described in [desktop-customization.md](desktop-customization.md).
+left this surface for the separate Instructions surface. ghost-config keeps their inventory for its
+other callers; its copy code went with the page in December 2026. The complete customization behavior is described in [desktop-customization.md](desktop-customization.md).
 
 Plugins stay with their agent. Shared MCP applies to every compatible agent, or the ones a server is for, in the selected scope.
 Everything here is this device's: nothing syncs between devices (Ghost's accounts and their sync
@@ -169,11 +191,10 @@ again keeps the agents chosen for them. A connection test from a chat whose agen
 says so. A definition for every agent omits the field; one limited to some agents carries it, and an
 older build cannot read that definition from an export.
 
-An agent's own MCP server can be shared with every agent from its preview (Preview and copy, then Share
-with every agent): its entry, checked against the reviewed revision, goes through the native import
-as an all-projects definition. Its command, arguments or address and the names of its environment
-variables and headers are shared; their values become this device's local credentials. Commands,
-arguments or addresses that look like they carry a secret, and vendor options, are refused.
+Until December 2026 an agent's own MCP server could also be shared with every agent from the old
+page's item preview (Preview and copy, then Share with every agent). That press went with the page;
+pasting the server's `mcpServers` entry into the import here does the same, with its values kept as
+this device's local credentials.
 
 CRUD, explicit Aura/native JSON import, portable export, local credential setup, enable/disable,
 connection tests, session status, supported OAuth and idle restart are available from Shared MCP.

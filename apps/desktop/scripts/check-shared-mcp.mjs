@@ -61,12 +61,12 @@ async function checkDelayedScope(page) {
   await page.goto(delayed);
   await more(page, "Import");
   dialog = page.getByRole("dialog");
-  await choose(dialog.getByLabel("Import format", { exact: true }), "native");
+  await choose(dialog.getByLabel("Format", { exact: true }), "native");
   await dialog
-    .getByLabel("Definition JSON", { exact: true })
+    .getByLabel("JSON", { exact: true })
     .fill('{"mcpServers":{"docs":{"command":"node"}}}');
   await page.evaluate(() => window.pluginsFixture.supplyProjects());
-  await dialog.getByRole("button", { name: "Import definitions", exact: true }).click();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await page.waitForFunction(() => window.pluginsFixture.calls.includes("mcp:import-native:all"));
   await page.keyboard.press("Escape");
   assert.equal(await chosen(scope), "", "an open import keeps its chosen scope");
@@ -161,16 +161,16 @@ for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
       assert.equal(await localRow.getByTestId("shared-mcp-agents").textContent(), "Every agent");
       await more(page, "Export");
       dialog = page.getByRole("dialog");
-      const document = await dialog.getByLabel("Definition JSON", { exact: true }).inputValue();
+      const document = await dialog.getByLabel("JSON", { exact: true }).inputValue();
       assert.equal(document.includes("synthetic-private-local-value"), false);
       assert.equal(JSON.parse(document).definitions.length, 2);
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       await more(page, "Import");
       dialog = page.getByRole("dialog");
-      await choose(dialog.getByLabel("Import format", { exact: true }), "native");
+      await choose(dialog.getByLabel("Format", { exact: true }), "native");
       await dialog
-        .getByLabel("Definition JSON", { exact: true })
+        .getByLabel("JSON", { exact: true })
         .fill('{"mcpServers":{"docs":{"command":"node"}}}');
       assert.deepEqual(
         (await new AxeBuilder({ page }).analyze()).violations,

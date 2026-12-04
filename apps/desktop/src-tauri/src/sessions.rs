@@ -291,6 +291,11 @@ impl Outside {
         let env = EnvResolver::start(
             EnvResolverConfig {
                 redactor: Some(Arc::clone(redactor)),
+                // Ghost's own Node.js goes first when this computer has none that will do.
+                finish: Some(ghost_agents::node_runtime::env_finish(
+                    data_dir.join(RUNTIME_DIR),
+                    Arc::clone(registry),
+                )),
                 ..EnvResolverConfig::standard()
             },
             Arc::clone(registry),
@@ -300,6 +305,7 @@ impl Outside {
         outside
             .detector
             .enable_release_checks(data_dir.join("catalog-releases.json"));
+        outside.detector.enable_own_node(data_dir.join(RUNTIME_DIR));
         outside
     }
 
@@ -335,6 +341,9 @@ pub const RUN_DIR: &str = "run";
 
 /// `<data root>/adapters`: the npm adapters, one folder per package version.
 pub const ADAPTERS_DIR: &str = "adapters";
+/// Ghost's own Node.js (`<data>/runtime/node`) and its npm prefix (`<data>/runtime/npm`), fetched
+/// only when this computer has no usable Node (`ghost_agents::node_runtime`).
+pub const RUNTIME_DIR: &str = "runtime";
 
 /// Starts the chat store and the session manager on what [`crate::boot::boot`] opened: the store
 /// and the profile's owner lock move into the chat store's writer thread. `None` when startup did

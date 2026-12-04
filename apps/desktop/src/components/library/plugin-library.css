@@ -519,6 +519,33 @@
   line-height: var(--g-leading-meta);
 }
 
+/* Where the agents open: Home or Project as one segmented pill, the project's folder beside it,
+   and one grey line saying what that place holds. */
+.customize-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8) var(--g-space-12);
+}
+
+.customize-scope .g-segmented {
+  margin: 0;
+  border: 0;
+}
+
+.customize-scope-folder {
+  min-width: 180px;
+  max-width: 320px;
+}
+
+.customize-scope-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
 .customize-card {
   overflow: hidden;
   border-radius: var(--g-radius-16);

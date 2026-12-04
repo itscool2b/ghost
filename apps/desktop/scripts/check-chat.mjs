@@ -1581,15 +1581,130 @@ async function inspect(engine, launcher) {
       [],
       "the opened project memory",
     );
-    // Switching the chat's agent is one step when nothing is under way: choose it in the model
-    // menu and it is done, with one line that says so and offers Preview and Undo. No review
-    // dialog, no "Stop session to continue" (owner, 1 December 2026).
+    // The chat's agent is its own pill beside the model (December 2026), in three states, each
+    // with its way on: ready, signed out (Sign in opens the agent's own sign-in, as Settings
+    // does) and not installed (Install). The model menu no longer lists agents.
+    const pill = page.locator(".chat-composer .chat-agent-pill");
+    const pillFace = pill.getByTestId("agent-pill");
+    const pillState = async () => ({
+      state: await pillFace.getAttribute("data-state"),
+      label: `${await pill.locator(".chat-pill-agent").textContent()}${await pill.getByTestId("agent-pill-words").textContent()}`,
+      dot: await pill.locator(".chat-agent-dot").count(),
+    });
+    for (const theme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(`${url}/?preview=settled&agents=lineup`);
+      await page.locator('[data-test-phase="live"]').waitFor();
+      assert.deepEqual(await pillState(), {
+        state: "ready",
+        label: "Claude Code, ready. Agent",
+        dot: 0,
+      });
+      await pill.locator("summary").click();
+      await page.getByTestId("agent-pill-state").waitFor();
+      await settled(page);
+      await page.screenshot({ path: resolve(out, `${engine}-agent-pill-ready-${theme}.png`) });
+      await page.keyboard.press("Escape");
+
+      await page.goto(`${url}/?preview=settled&agents=lineup&agent=signin`);
+      await page.locator('[data-test-phase="live"]').waitFor();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector('.chat-composer [data-testid="agent-pill"]')
+            ?.getAttribute("data-state") === "signin",
+      );
+      assert.deepEqual(await pillState(), {
+        state: "signin",
+        label: "Claude Code, needs sign-in. Agent",
+        dot: 1,
+      });
+      await pill.locator("summary").click();
+      await page.getByTestId("agent-pill-sign-in").waitFor();
+      assert.equal(
+        await page.getByTestId("agent-pill-state").textContent(),
+        "Claude Code is signed out. Sign in and the chat carries on.",
+      );
+      await settled(page);
+      assert.deepEqual(
+        (await new AxeBuilder({ page }).include(".chat-composer .chat-agent-pill").analyze())
+          .violations,
+        [],
+        `${theme}: the signed-out agent pill`,
+      );
+      await page.screenshot({ path: resolve(out, `${engine}-agent-pill-signin-${theme}.png`) });
+      // Sign in opens the agent's own sign-in in Ghost's terminal sheet, as Settings > Agents does.
+      await page.getByTestId("agent-pill-sign-in").click();
+      const sheet = page.locator("dialog[open]").filter({ hasText: "Claude Code" });
+      await sheet.waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+
+      await page.goto(`${url}/?preview=settled&agents=lineup&agent=missing`);
+      await page.locator('[data-test-phase="live"]').waitFor();
+      assert.deepEqual(await pillState(), {
+        state: "missing",
+        label: "Claude Code, not installed. Agent",
+        dot: 1,
+      });
+      await pill.locator("summary").click();
+      assert.equal(
+        await page.getByTestId("agent-pill-state").textContent(),
+        "Claude Code is not installed on this computer.",
+      );
+      // Ghost installs Claude Code itself (the Agents page's own Install); on Linux, where it
+      // keeps the guides, the button opens the Agents page instead.
+      await pill.getByRole("button", { name: /^Install( Claude Code| from Agents)$/u }).waitFor();
+      await settled(page);
+      assert.deepEqual(
+        (await new AxeBuilder({ page }).include(".chat-composer .chat-agent-pill").analyze())
+          .violations,
+        [],
+        `${theme}: the not-installed agent pill`,
+      );
+      await page.screenshot({ path: resolve(out, `${engine}-agent-pill-missing-${theme}.png`) });
+      await page.keyboard.press("Escape");
+    }
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+
+    // Switching the chat's agent is one step when nothing is under way: choose it on the pill
+    // and it is done, with one line that says so and offers Preview and Undo. No review dialog,
+    // no "Stop session to continue" (owner, 1 December 2026).
     await page.goto(`${url}/?preview=settled&agents=lineup`);
     await page.locator('[data-test-phase="live"]').waitFor();
+    // The model menu holds no agents now.
     await page.keyboard.press("Control+.");
-    const agentRows = page.locator(".chat-agent-choices > button");
+    await page.locator(".chat-model-popover[open]").waitFor();
+    assert.equal(await page.locator(".chat-model-popover [data-agent-key]").count(), 0);
+    await settled(page);
+    await page.keyboard.press("Escape");
+    await page.locator(".chat-model-popover:not([open])").waitFor();
+    // The pill's menu opens on the chat's agent, and Escape gives focus back to the pill.
+    await pill.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    const agentRows = pill.getByTestId("agent-pill-choice");
     await agentRows.first().waitFor();
-    // A letter jumps to its agent: X is Codex, P is Pi.
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("data-picker-value") === "claude",
+    );
+    await page.keyboard.press("Escape");
+    assert.equal(
+      await pill.locator("summary").evaluate((node) => node === document.activeElement),
+      true,
+      "Escape did not give focus back to the agent pill",
+    );
+    await page.locator(".chat-composer .chat-agent-pill:not([open])").waitFor();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("data-picker-value") === "claude",
+    );
+    // The arrow keys move through the agents; a letter jumps to its agent: X is Codex, P is Pi.
+    await page.keyboard.press("ArrowDown");
+    assert.notEqual(
+      await page.evaluate(() => document.activeElement?.getAttribute("data-picker-value")),
+      "claude",
+      "ArrowDown did not move in the agent list",
+    );
     await page.keyboard.press("p");
     assert.match(
       await page.evaluate(() => document.activeElement?.textContent ?? ""),
@@ -1598,6 +1713,13 @@ async function inspect(engine, launcher) {
     );
     await page.keyboard.press("x");
     assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ""), /^Codex/u);
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".chat-composer .chat-agent-pill").analyze())
+        .violations,
+      [],
+      "the agent pill's menu",
+    );
     await page.keyboard.press("Enter");
     const pending = page.getByTestId("pending-handoff");
     await pending.waitFor();
@@ -1605,6 +1727,10 @@ async function inspect(engine, launcher) {
     assert.equal(
       await pending.locator(".chat-handoff-text").textContent(),
       "Switched to Codex. Your next message brings it up to speed.",
+    );
+    // The pill names the agent the chat now has.
+    await page.waitForFunction(
+      () => document.querySelector(".chat-composer .chat-pill-agent")?.textContent === "Codex",
     );
     await settled(page);
     assert.deepEqual(
@@ -1627,7 +1753,7 @@ async function inspect(engine, launcher) {
     // While the agent works the switch asks first, and "After this turn" is its filled answer.
     await page.goto(`${url}/?preview=thinking&agents=lineup`);
     await page.locator('[data-test-phase="live"]').waitFor();
-    await page.keyboard.press("Control+.");
+    await pill.locator("summary").click();
     await agentRows.filter({ hasText: "Codex" }).click();
     const ask = page.getByRole("dialog", { name: "Switch to Codex?" });
     await ask.waitFor();
@@ -1649,6 +1775,33 @@ async function inspect(engine, launcher) {
     assert.equal(await pending.count(), 0, "the switch happened while the turn still ran");
     await later.getByRole("button", { name: "Cancel", exact: true }).click();
     assert.equal(await later.count(), 0);
+
+    // In the Terminal view the pill sits in the bar under the terminal and switches there too:
+    // the old agent's terminal closes, the switch is saved, and the new agent's terminal opens.
+    await page.goto(`${url}/?preview=settled&agents=lineup&terminal=1`);
+    const terminalPill = page.locator(".terminal-chat-bar .chat-agent-pill");
+    await terminalPill.waitFor();
+    assert.equal(await page.locator(".chat-composer").count(), 0, "Terminal view showed Chat");
+    await terminalPill.locator("summary").click();
+    await terminalPill.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".terminal-chat-bar .chat-pill-agent")?.textContent === "Codex",
+    );
+    assert.equal(
+      await page.locator('[data-testid="terminal-chat"]').getAttribute("aria-label"),
+      "Codex in the terminal",
+    );
+    await settled(page);
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include(".terminal-chat-bar").analyze()).violations,
+      [],
+      "the Terminal view's agent bar",
+    );
+    await terminalPill.locator("summary").click();
+    await page.screenshot({ path: resolve(out, `${engine}-agent-pill-terminal-dark.png`) });
+    await page.keyboard.press("Escape");
+    // Back to Chat for the checks that follow.
+    await page.evaluate(() => localStorage.removeItem("auracode.chat-interface.preview"));
 
     await page.goto(`${url}/?preview=long-output`);
     const output = page.getByTestId("terminal-output");
@@ -1992,10 +2145,11 @@ async function inspect(engine, launcher) {
       .analyze();
     assert.deepEqual(foldScan.violations, [], "Worked for and changed files accessibility");
 
-    // The agent, model and thinking menu, on Claude Code's dozen models in a 900px window. It
-    // opens on the current model; the preview answers a change with the old lists and sends the
-    // new ones after, as the real drivers do, and the choice must never snap back. It reads model,
-    // thinking, then agents (owner, 4 November 2026), and none of them needs a scroll to reach.
+    // The model and thinking menu, on Claude Code's dozen models in a 900px window. It opens on
+    // the current model; the preview answers a change with the old lists and sends the new ones
+    // after, as the real drivers do, and the choice must never snap back. It reads model, then
+    // thinking (owner, 4 November 2026), neither needs a scroll to reach, and it holds no agents:
+    // they have their own pill since December 2026.
     await page.goto(`${url}/?preview=settled`);
     await page.locator('[data-test-phase="live"]').waitFor();
     await page.keyboard.press("Control+.");
@@ -2029,8 +2183,8 @@ async function inspect(engine, launcher) {
       ["Haiku 5.5|haiku"],
       `${engine}: the model switch snapped back or flickered: ${states.join(" > ")}`,
     );
-    // The thinking level and every agent are in view without scrolling: no part of the menu has
-    // scrolled, and the folded model list (five, the chosen one and "More models") fits whole.
+    // The thinking level is in view without scrolling: no part of the menu has scrolled, and the
+    // folded model list (five, the chosen one and "More models") fits whole.
     const inView = () =>
       page.evaluate(() => {
         const panel = document.querySelector(".chat-model-popover > .chat-popover-panel");
@@ -2042,12 +2196,12 @@ async function inspect(engine, launcher) {
           );
         };
         const list = document.querySelector(".chat-model-scroll");
-        const order = [".chat-picker-models", ".chat-picker-thinking", ".chat-picker-agents"].map(
+        const order = [".chat-picker-models", ".chat-picker-thinking"].map(
           (selector) => document.querySelector(selector)?.getBoundingClientRect().top ?? -1,
         );
         return {
           thinking: inside(".chat-picker-thinking"),
-          agents: inside(".chat-picker-agents"),
+          agents: !!panel?.querySelector(".chat-agent-list, [data-agent-key]"),
           ordered: order.every((top, index) => top >= 0 && (index === 0 || top > order[index - 1])),
           panelScrolled: panel?.scrollTop ?? -1,
           listScrolls: !!list && list.scrollHeight > list.clientHeight + 1,
@@ -2055,16 +2209,16 @@ async function inspect(engine, launcher) {
       });
     assert.deepEqual(
       await inView(),
-      { thinking: true, agents: true, ordered: true, panelScrolled: 0, listScrolls: false },
-      `${engine}: the thinking level or the agents are not in view below a folded model list`,
+      { thinking: true, agents: false, ordered: true, panelScrolled: 0, listScrolls: false },
+      `${engine}: the thinking level is not in view below a folded model list, or agents came back`,
     );
     // "More models" opens the rest in place: the list scrolls on its own, the rest stay put.
     await page.getByTestId("picker-more-models").click();
     await page.locator('[data-picker-value="claude-sonnet-4-6"]').waitFor();
     assert.deepEqual(
       await inView(),
-      { thinking: true, agents: true, ordered: true, panelScrolled: 0, listScrolls: true },
-      `${engine}: an opened model list pushed the thinking level or the agents out of view`,
+      { thinking: true, agents: false, ordered: true, panelScrolled: 0, listScrolls: true },
+      `${engine}: an opened model list pushed the thinking level out of view`,
     );
     await page.locator('[data-picker-value="haiku"]').focus();
     await page.keyboard.press("4");

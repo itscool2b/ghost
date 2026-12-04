@@ -789,7 +789,11 @@ export async function checkGame(browser, url, out, engine) {
       );
       const sheetFrames = detail.getByTestId("game-asset-frames");
       await sheetFrames.waitFor();
-      assert.equal(await sheetFrames.getAttribute("width"), "32");
+      // The canvas takes a frame's size in an effect after it mounts.
+      await until(
+        async () => (await sheetFrames.getAttribute("width")) === "32",
+        `${label}: the frames canvas is one frame wide`,
+      );
       // Less motion was asked for: the frames wait for the person.
       const playFrames = detail.getByTestId("game-asset-play-frames");
       assert.equal(await playFrames.getAttribute("aria-pressed"), "false");

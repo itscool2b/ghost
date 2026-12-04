@@ -347,13 +347,14 @@ pub(crate) async fn detect_at(
     registry: &LeftoverRegistry,
     adapters_dir: &Path,
     candidate: Option<&Path>,
+    own_node: bool,
 ) -> Detection {
     if let Some(path) = candidate
         && (!path.is_absolute() || !path.is_file())
     {
         return Detection::missing("The selected executable is no longer available. Choose another installation or use the default.".into());
     }
-    let mut detected = detect_inner(spec, env, registry, adapters_dir, candidate).await;
+    let mut detected = detect_inner(spec, env, registry, adapters_dir, candidate, own_node).await;
     if let Availability::Ready {
         version: Some(version),
         path,
@@ -378,6 +379,7 @@ async fn detect_inner(
     registry: &LeftoverRegistry,
     adapters_dir: &Path,
     candidate: Option<&Path>,
+    own_node: bool,
 ) -> Detection {
     match &spec.recipe {
         Recipe::Builtin => Detection {
@@ -601,23 +603,32 @@ async fn detect_inner(
             let node_required = |found: &str| {
                 format!("Node.js {min_node_major} or newer is required (found {found}).")
             };
-            let Some(node) = find_program("node", &env.vars) else {
-                return Detection::missing(node_required("none"));
+            // `None`: no Node here will do, and Ghost fetches its own before the first start
+            // (`own_node`; see node_runtime).
+            let mut node = match find_program("node", &env.vars) {
+                None if own_node => None,
+                None => return Detection::missing(node_required("none")),
+                Some(node) => match probe(registry, env, &node, &["--version"], &probe_dir).await {
+                    Err(_) if own_node => None,
+                    Err(reason) => return Detection::broken(reason),
+                    Ok(printed) => {
+                        let node_version = parse_version(&printed);
+                        let major = node_version
+                            .as_deref()
+                            .and_then(|found| found.split('.').next())
+                            .and_then(|major| major.parse::<u32>().ok());
+                        match major {
+                            Some(major) if major >= *min_node_major => Some(node),
+                            _ if own_node => None,
+                            _ => {
+                                return Detection::missing(node_required(
+                                    node_version.as_deref().unwrap_or("an unknown version"),
+                                ));
+                            }
+                        }
+                    }
+                },
             };
-            let printed = match probe(registry, env, &node, &["--version"], &probe_dir).await {
-                Ok(printed) => printed,
-                Err(reason) => return Detection::broken(reason),
-            };
-            let node_version = parse_version(&printed);
-            let major = node_version
-                .as_deref()
-                .and_then(|found| found.split('.').next())
-                .and_then(|major| major.parse::<u32>().ok());
-            if major.is_none_or(|major| major < *min_node_major) {
-                return Detection::missing(node_required(
-                    node_version.as_deref().unwrap_or("an unknown version"),
-                ));
-            }
             let user = match user_lookup(candidate, user_binary, env) {
                 UserBinaryLookup::Found(path) => path,
                 // The adapter starts an executable itself, so only a package whose bin is one
@@ -658,10 +669,14 @@ async fn detect_inner(
                 ));
             }
             let installed = installed_entry(&folder, package, version).is_some();
-            if !installed && find_program("npm", &env.vars).is_none() {
-                return Detection::missing(
-                    "npm was not found; Ghost needs it once to download the adapter.".into(),
-                );
+            if !installed && node.is_some() && find_program("npm", &env.vars).is_none() {
+                if !own_node {
+                    return Detection::missing(
+                        "npm was not found; Ghost needs it once to download the adapter.".into(),
+                    );
+                }
+                // Ghost's own Node brings its npm.
+                node = None;
             }
             Detection {
                 installation: None,
@@ -673,11 +688,11 @@ async fn detect_inner(
                     )),
                     path: user.display().to_string(),
                 },
-                needs_download: !installed,
+                needs_download: !installed || node.is_none(),
                 located: Some(Located {
                     program: user,
                     prefix_args: Vec::new(),
-                    node: Some(node),
+                    node,
                     set_env: Vec::new(),
                 }),
             }

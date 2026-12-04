@@ -284,7 +284,13 @@ export const devicePanels = new DevicePanels(
 
 // The player that draws a device's video, and the mapping from the pane to the picture, are
 // shared with the Game pane (lib/screen.ts).
-export { avcCodec, ScreenPlayer, type ScreenState, videoPoint } from "./screen";
+export {
+  avcCodec,
+  ScreenPlayer,
+  type ScreenState,
+  screenProbe,
+  videoPoint,
+} from "./screen";
 
 /** The device key a keyboard key stands for, or `null` for one that is text or not forwarded. */
 export function deviceKey(key: string): DeviceKey | null {

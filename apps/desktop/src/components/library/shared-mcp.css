@@ -91,6 +91,40 @@
   width: 100%;
   font-family: var(--g-mono);
 }
+/*
+ * Import and export (Main, as the export and debug bundle dialogs): one sentence in fg-2, what to
+ * know in 12/16 fg-3, the field, then Cancel and one filled answer.
+ */
+.shared-mcp-document {
+  display: grid;
+  gap: var(--g-space-12);
+  min-width: 0;
+  color: var(--g-fg-2);
+}
+.shared-mcp-document p {
+  margin: 0;
+}
+.shared-mcp-document .shared-mcp-field {
+  margin-block: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+}
+.shared-mcp-document textarea {
+  font-size: var(--g-text-term);
+  line-height: var(--g-leading-term);
+}
+.shared-mcp-document-note {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+.shared-mcp-document-error {
+  color: var(--g-red);
+  overflow-wrap: anywhere;
+}
+.shared-mcp-document .g-dialog-actions {
+  margin-top: var(--g-space-8);
+}
 .plugins-screen[data-embedded] {
   min-height: 0;
   height: auto;

@@ -240,16 +240,11 @@ export const commands = {
 	whatsNewSeen: (changes: number[]) => typedError<null, AppError>(__TAURI_INVOKE("whats_new_seen", { changes })),
 	setupSnapshot: () => typedError<SetupSnapshot, AppError>(__TAURI_INVOKE("setup_snapshot")),
 	setupApply: (revision: number, action: SetupAction) => typedError<SetupSnapshot, AppError>(__TAURI_INVOKE("setup_apply", { revision, action })),
-	librarySnapshot: (folderId: string | null) => typedError<LibraryInventory, AppError>(__TAURI_INVOKE("library_snapshot", { folderId })),
-	configVendorReview: (request: VendorRequest) => typedError<VendorReview, AppError>(__TAURI_INVOKE("config_vendor_review", { request })),
-	configVendorCancel: (token: string) => __TAURI_INVOKE<void>("config_vendor_cancel", { token }),
-	configVendorStart: (token: string, terminalId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("config_vendor_start", { token, terminalId, rows, cols })),
 	/**
 	 *  One section per agent. `refresh` is the explicit Refresh: agents are probed again and every
 	 *  listing reruns. Otherwise a listing is reused until its agent's installed version changes.
 	 */
 	pluginLibrarySnapshot: (refresh: boolean, channel: Channel<PluginLibrary>) => typedError<PluginLibrary, AppError>(__TAURI_INVOKE("plugin_library_snapshot", { refresh, channel })),
-	pluginManagementCapabilities: () => typedError<PluginManagement[], AppError>(__TAURI_INVOKE("plugin_management_capabilities")),
 	sharedMcpSnapshot: () => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_snapshot")),
 	sharedMcpTest: (expected: number, id: string, projectId: string | null, chatId: string | null) => typedError<McpTestResult, AppError>(__TAURI_INVOKE("shared_mcp_test", { expected, id, projectId, chatId })),
 	sharedMcpSessionAction: (chatId: string, serverName: string, action: McpSessionAction) => typedError<McpActionResult, AppError>(__TAURI_INVOKE("shared_mcp_session_action", { chatId, serverName, action })),
@@ -290,18 +285,6 @@ export const commands = {
 	 *  whether they can still be undone, so a later edit is never taken with them.
 	 */
 	undoMemoryEdit: (projectId: string, first: string, last: string) => typedError<ProjectMemory, AppError>(__TAURI_INVOKE("undo_memory_edit", { projectId, first, last })),
-	libraryCopyHistory: (folderId: string | null) => typedError<LibraryCopyReceipt[], AppError>(__TAURI_INVOKE("library_copy_history", { folderId })),
-	libraryItemPreview: (folderId: string | null, item: LibraryItemRef, revision: string) => typedError<LibraryItemPreview, AppError>(__TAURI_INVOKE("library_item_preview", { folderId, item, revision })),
-	libraryCopyPreview: (folderId: string | null, item: LibraryItemRef, revision: string, toSource: string) => typedError<LibraryCopyPreview, AppError>(__TAURI_INVOKE("library_copy_preview", { folderId, item, revision, toSource })),
-	/**
-	 *  Shares an agent's MCP server with every agent: its entry, checked against the revision the
-	 *  person reviewed, becomes a shared definition for all projects through the same import as pasted
-	 *  native JSON. Values from its `env` and `headers` stay on this device as local credentials.
-	 */
-	libraryMcpShare: (folderId: string | null, item: LibraryItemRef, revision: string, expected: number) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("library_mcp_share", { folderId, item, revision, expected })),
-	libraryCopyCancel: (id: string) => __TAURI_INVOKE<void>("library_copy_cancel", { id }),
-	libraryCopyApply: (id: string) => typedError<LibraryCopyResult, AppError>(__TAURI_INVOKE("library_copy_apply", { id })),
-	libraryCopyRollback: (folderId: string | null, sourceId: string, id: string) => typedError<LibraryCopyResult, AppError>(__TAURI_INVOKE("library_copy_rollback", { folderId, sourceId, id })),
 	instructionsSnapshot: (target: InstructionsTarget) => typedError<InstructionsSnapshot, AppError>(__TAURI_INVOKE("instructions_snapshot", { target })),
 	instructionsReview: (target: InstructionsTarget, change: InstructionsChange) => typedError<InstructionsReview, AppError>(__TAURI_INVOKE("instructions_review", { target, change })),
 	instructionsCancel: (id: string) => __TAURI_INVOKE<void>("instructions_cancel", { id }),
@@ -398,11 +381,13 @@ export const commands = {
 	terminalReserve: () => typedError<string, AppError>(__TAURI_INVOKE("terminal_reserve")),
 	agentLoginStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_login_start", { terminalId, agentId, rows, cols })),
 	/**
-	 *  An agent's own program, from Customize: what typing its name in a terminal starts. The page
-	 *  asked for it with one press (Open, MCP servers or Plugins), so it starts at once; closing the
-	 *  terminal ends it, and nothing else does.
+	 *  An agent's own program, from Customize: what typing its name in a terminal starts, in the
+	 *  person's home folder or, with `folder_id`, in one of their projects' folders. Rust finds that
+	 *  folder by its ID among Ghost's projects; the page never sends a path. The page asked for it
+	 *  with one press (Open, MCP servers or Plugins), so it starts at once; closing the terminal ends
+	 *  it, and nothing else does.
 	 */
-	agentCustomizeStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, rows, cols })),
+	agentCustomizeStart: (terminalId: string, agentId: string, folderId: string | null, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, folderId, rows, cols })),
 	/**
 	 *  `claude setup-token` in the terminal sheet, for Add account: the vendor's browser sign-in that
 	 *  prints the token the person pastes. Like the sign-in, only the sheet's Start runs it.
@@ -1148,7 +1133,6 @@ export type AgentMemoryEdit = {
 
 /**  One agent's section of the Plugin library. */
 export type AgentPlugins = {
-	management?: PluginManagement | null,
 	/**  The provider namespace (`claude`, `codex`, `pi`, `opencode`), not a launch dialect. */
 	agent_id: string,
 	name: string,
@@ -3359,86 +3343,6 @@ export type LaunchCache = {
  */
 export type LaunchMode = { type: "normal" } | { type: "smoke"; plan: SmokePlan } | { type: "stress"; config: StressConfig };
 
-export type LibraryCopyFile = {
-	path: string,
-	before_revision: string | null,
-	after_revision: string,
-	bytes: number,
-};
-
-export type LibraryCopyPreview = {
-	id: string,
-	from: LibraryItemRef,
-	to_source: string,
-	files: LibraryCopyFile[],
-	before_text: string | null,
-	after_text: string,
-	notices: string[],
-};
-
-export type LibraryCopyReceipt = {
-	id: string,
-	source_id: string,
-	kind: LibraryItemKind,
-	files: string[],
-	state: LibraryCopyState,
-};
-
-export type LibraryCopyResult = {
-	id: string,
-	source_id: string,
-	applied: string[],
-	recovery_required: boolean,
-	message: string | null,
-};
-
-export type LibraryCopyState = "complete" | "recovery_required" | "rolled_back";
-
-export type LibraryInventory = {
-	sources: LibrarySourceStatus[],
-	items: LibraryItem[],
-	notices: string[],
-};
-
-export type LibraryItem = {
-	item: LibraryItemRef,
-	provider: LibraryProvider,
-	scope: LibraryScope,
-	label: string,
-	relative_path: string,
-	revision: string,
-	bytes: number,
-	copy_blocked: string | null,
-};
-
-export type LibraryItemKind = "skill" | "instructions" | "mcp_server" | "plugin" | "package";
-
-export type LibraryItemPreview = {
-	item: LibraryItem,
-	text: string,
-	files: string[],
-	notices: string[],
-};
-
-export type LibraryItemRef = {
-	source_id: string,
-	kind: LibraryItemKind,
-	/**  A logical key, never a caller-selected filesystem path. */
-	key: string,
-};
-
-export type LibraryProvider = "claude" | "codex" | "pi" | "shared";
-
-export type LibraryScope = "user" | "project";
-
-export type LibrarySourceStatus = {
-	id: string,
-	provider: LibraryProvider,
-	scope: LibraryScope,
-	available: boolean,
-	message: string | null,
-};
-
 /**  One account rate-limit window (Claude's five-hour/weekly windows, Codex's primary/secondary). */
 export type LimitWindow = {
 	label: string,
@@ -3678,12 +3582,6 @@ export type MotionPreference =
 /**  Full motion still honors the operating system's reduced-motion setting. */
 "full" | "reduced" | "off";
 
-export type NativeCustomizationRoute = {
-	id: string,
-	label: string,
-	instructions: string,
-};
-
 /**
  *  Files an agent's own checkpoints restore (Claude's file rewind), to before a sent message.
  *  A preview changes nothing. They cover only the files the agent's edit tools changed; a real
@@ -3842,19 +3740,6 @@ export type PluginLibraryRef = {
 	kind: string,
 	key: string,
 	revision: string,
-};
-
-export type PluginManagement = {
-	version: number,
-	provider: VendorProvider,
-	actions: PluginManagementAction[],
-	native_routes: NativeCustomizationRoute[],
-};
-
-export type PluginManagementAction = {
-	feature: PluginFeature,
-	kind: VendorKind,
-	actions: VendorAction[],
 };
 
 /**  Whether the agent has a plugin system of its own. */
@@ -5159,33 +5044,6 @@ export type UsageScope =
 "session";
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
-
-export type VendorAction = "install" | "update" | "remove" | "enable" | "disable" | "open";
-
-export type VendorKind = "plugin" | "marketplace" | "package" | "native";
-
-export type VendorProvider = "claude" | "codex" | "pi" | "open_code" | "hermes" | "cursor" | "grok" | "antigravity";
-
-export type VendorRequest = {
-	provider: VendorProvider,
-	kind: VendorKind,
-	action: VendorAction,
-	target: string,
-	/**  An optional Library item revision, checked against personal configuration only. */
-	item_revision: string | null,
-};
-
-export type VendorReview = {
-	token: string,
-	request: VendorRequest,
-	program: string,
-	arguments: string[],
-	working_directory: string,
-	config_directory: string,
-	revision: string,
-	timeout_seconds: number,
-	notices: string[],
-};
 
 /**  The installed version changed since the previous listing, so the listing was read again. */
 export type VersionChange = {

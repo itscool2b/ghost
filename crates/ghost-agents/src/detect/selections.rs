@@ -54,12 +54,14 @@ impl Detector {
                         .into(),
                 );
             }
+            let own_node = lock(&live.state).own_node.is_some();
             let detected = probe::detect_at(
                 &spec,
                 &env,
                 &live.registry,
                 &live.adapters_dir,
                 Some(selected),
+                own_node,
             )
             .await;
             if !matches!(detected.availability, Availability::Ready { .. }) {
@@ -130,6 +132,7 @@ async fn inventory(live: &Arc<Live>, spec: &AgentSpec) -> Result<AgentInstallati
             source: "Saved choice",
         });
     }
+    let own_node = lock(&live.state).own_node.is_some();
     let candidates = stream::iter(paths.into_iter().map(|candidate| {
         let env = Arc::clone(&env);
         async move {
@@ -139,6 +142,7 @@ async fn inventory(live: &Arc<Live>, spec: &AgentSpec) -> Result<AgentInstallati
                 &live.registry,
                 &live.adapters_dir,
                 Some(&candidate.path),
+                own_node,
             )
             .await;
             AgentInstallationCandidate {

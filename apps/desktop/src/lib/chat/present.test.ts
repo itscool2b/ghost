@@ -146,19 +146,52 @@ describe("words for protocol values", () => {
   });
 
   it("writes sign-in commands as the user types them, variables first", () => {
-    expect(authCommandText({ label: "Sign in", argv: ["codex", "login"], env: [] })).toBe(
+    expect(authCommandText({ label: "Sign in", argv: ["codex", "login"], env: [] }, false)).toBe(
       "codex login",
     );
     expect(
-      authCommandText({
-        label: "Sign in",
-        argv: ["claude", "/login", "--name", "my machine"],
-        env: [
-          ["CODEX_HOME", "/tmp/codex home"],
-          ["MODE", "it's"],
-        ],
-      }),
+      authCommandText(
+        {
+          label: "Sign in",
+          argv: ["claude", "/login", "--name", "my machine"],
+          env: [
+            ["CODEX_HOME", "/tmp/codex home"],
+            ["MODE", "it's"],
+          ],
+        },
+        false,
+      ),
     ).toBe("CODEX_HOME='/tmp/codex home' MODE='it'\\''s' claude /login --name 'my machine'");
+  });
+
+  it("writes sign-in commands for PowerShell on Windows", () => {
+    // A bare program runs as it is, as everywhere.
+    expect(authCommandText({ label: "Sign in", argv: ["codex", "login"], env: [] }, true)).toBe(
+      "codex login",
+    );
+    // Pi from its own installer, as a real sign-in card showed it: variables through $env:, a
+    // quoted program called with &, quotes doubled inside quotes.
+    expect(
+      authCommandText(
+        {
+          label: "Sign in to openai",
+          argv: [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "C:\\Users\\me\\.pi\\agent\\install\\releases\\1.0.2\\cli.js",
+            "auth",
+            "login",
+            "openai",
+          ],
+          env: [
+            ["PI_MANAGED_INSTALL_ROOT", "C:\\Users\\me\\.pi\\agent\\install"],
+            ["MODE", "it's"],
+          ],
+        },
+        true,
+      ),
+    ).toBe(
+      "$env:PI_MANAGED_INSTALL_ROOT='C:\\Users\\me\\.pi\\agent\\install'; $env:MODE='it''s'; & 'C:\\Program Files\\nodejs\\node.exe' 'C:\\Users\\me\\.pi\\agent\\install\\releases\\1.0.2\\cli.js' auth login openai",
+    );
   });
 
   it("labels tokens with their scope, and context and cost when known", () => {

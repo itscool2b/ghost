@@ -135,7 +135,74 @@ developing." Three causes were found, the first by far the largest.
    emulator does on its own processor cores, and for the window to decode.
 
 Not changed: an iPhone simulator's pictures (at most 12 a second, as AXe gives them) gain only
-the second point. Not measured: frames a second in the pane before and after, on any computer.
+the second point. The pane's numbers since then are in "Measuring the pane"; there are none from
+before these changes.
+
+### Measuring the pane
+
+`screenProbe` (`apps/desktop/src/lib/screen.ts`) measures how a screen draws. Nothing is counted
+or sampled until it is started, and a development build puts it on `window.ghostScreenProbe`
+(`start()`, `read()`, `stop()`); there is nothing to see in the app. While it runs, each screen
+keeps:
+
+- **Frames painted a second**, with the frames decoded and skipped (a newer one came before the
+  window painted) and the longest wait between two paints.
+- **Arrival to paint**: for each painted frame, the time from its packet reaching the pane to its
+  paint. This is the pane's own share: decoding, and waiting for the window's next paint.
+- **Input to changed frame**: for each input the pane sends (a touch going down, a key, text, a
+  button, the wheel), the time to the first painted frame that differs from the screen as it was
+  when the input went. The screen is sampled 160 pixels wide (nearest pixel) at the input and at
+  each paint after it; a change is at least two samples moving by more than 32 in a colour.
+
+Times are when the frame was painted on the canvas; the window shows it at its next refresh.
+
+**Fixture evidence** (`check-device.mjs`, `checkDrawing`, with `device-stream.mjs`). The page makes
+its own stream before timing anything: H.264 key frames from its own encoder in Chromium, JPEG
+pictures in both engines, 576 by 1280. It pushes them at a fixed rate and asserts, per engine:
+painted a second at least half the stream's rate or the window's, whichever is lower (a runner without a GPU decodes H.264 in software: GitHub's macOS runner painted 18.7 a second at 30); no wait
+between paints of 250 ms or more; arrival to paint under 60 ms (median); every input answered within a second (the next input waits for it),
+under 100 ms (median) and 250 ms (worst). Where the window refreshes below 60 a second (GitHub's macOS runner: 19 to 28), the stall, input and paint bounds grow to 10, 4 and 3 of its frames. Below 45 a second, a runner without a GPU, a stall is 20 frames (WebKit's software decoder paused 499 ms once at 20 a second), and inputs on H.264 are timed at 30 frames a second instead of 120: such a runner decodes about 40 a second in software, and at 120 the frames queue in its decoder (4 s behind after 6 s). Painting every frame in turn (the lag fixed above) fails
+it: with that put back by hand, a 120-a-second stream measured 884 ms from arrival to paint. A run
+on 4 December 2026 (Windows 11, Playwright's Chromium and WebKit, headless, window at 47 to 60 a
+second), fixture numbers only:
+
+| Stream | Painted a second | Arrival to paint (median) | Input to changed frame (median, worst) |
+| --- | --- | --- | --- |
+| Chromium, H.264 at 30/s | 29.8 | 17.6 ms | |
+| Chromium, H.264 at 120/s | 57.5 (129 of 245 skipped) | 9.9 ms | 28.9 ms, 32.2 ms |
+| Chromium, JPEG at 30/s | 30.1 | 1.6 ms | 18.3 ms, 30.8 ms |
+| WebKit, JPEG at 30/s | 30.3 | 24.0 ms | 34.0 ms, 66.0 ms |
+
+**Native evidence** (`apps/desktop/scripts/measure-device.mjs`, run by hand). The pane's own code
+(the fixture page) draws a real device's video, and its input goes to the device. The stream is
+Ghost's: the same pinned scrcpy server with the same options (1280 on the longer side, 6 Mbit/s,
+at most 60 a second), its packets turned into the pane's as `Viewer` does. Two things differ from
+the app: adb's `forward` carries the sockets, and the packets reach the page over a local HTTP
+stream in Edge driven by Playwright, not over Tauri's channel in Windows' web view. So the channel's
+own cost is not in these numbers. The device shows a page of the script's own in its Chrome: a bar
+moving every frame (for frames a second), then a still page that turns from dark to light the
+moment a finger lands or a key arrives (for the delay; 20 taps on the pane's canvas, then 20 keys).
+
+Run on 4 December 2026: Windows 11 with WHPX and a GeForce RTX 5080 (display at 240 Hz), emulator
+37.3.10 with `-gpu host` (its log: `OpenGL ES Translator (NVIDIA GeForce RTX 5080)`), a scratch
+virtual device like Ghost's own (Android 37 Google APIs x86_64, 1080 by 2400, 4 cores, 2 GB), video
+576 by 1280, Edge 158 drawing on the RTX 5080 (ANGLE, Direct3D 11). Five runs, two in a window and
+three headless (arrival to paint from the last four only):
+
+| | Range over the runs |
+| --- | --- |
+| Frames the device sent a second | 46.9 to 53.2 |
+| Frames the pane painted a second | 45.9 to 52.3 (96 to 98% of those sent; 2 to 10 skipped in 5 s) |
+| Arrival to paint, median (worst) | 2.4 to 2.9 ms (4.8 to 6.6 ms) |
+| Tap to changed frame, median (range) | 57 to 66 ms (15 to 120 ms) |
+| Key to changed frame, median (range) | 59 to 70 ms (37 to 203 ms) |
+
+What it says: the pane paints nearly every frame the device sends and spends about 3 ms on each;
+the rest of the 60 ms from a tap to its answer is the device's (Android delivering the touch, the
+app drawing, the emulator composing and encoding, adb) and was not broken down further. The
+emulator sent about 50 frames a second of a page animating at 60. No change to the pane's drawing
+was made, as nothing in it was slow. Not measured: the app itself (Tauri's channel, Windows' web
+view), a phone on a cable, an iPhone simulator, and a 60 Hz display.
 
 ### Where things are
 
@@ -303,7 +370,10 @@ Limits, said plainly:
 - `cargo test -p ghost-core mobile_service`: the grant, its token, the switch, the tool list.
 - `node apps/desktop/scripts/check-device.mjs` (in the fixture suite): every state of the pane,
   its input, the phone's question and Settings > Mobile, in two browser engines and both
-  appearances, with axe. There is no device there, so no video.
+  appearances, with axe. There is no device there; the screen's drawing is measured against a
+  made-up stream (see "Measuring the pane").
+- `node apps/desktop/scripts/measure-device.mjs --serial <serial> --server <fixture server>`: the
+  pane against a running emulator or phone, by hand (see "Measuring the pane").
 - A real emulator needs a development build: start it with a scratch `GHOST_DATA_DIR`, and use the
   development-only `mobile_agent_call` command to run a tool as an agent would.
 - A real iPhone simulator needs a Mac. The manual workflow **iPhone simulator**

@@ -340,26 +340,6 @@ function main(argv) {
       return problem ? { problem } : checkPlugins(r.stdout);
     },
   );
-  check(
-    "skills-tap",
-    "used",
-    "adding a skill source (config_vendor.rs)",
-    ["skills", "tap", "--help"],
-    (r) => ({
-      problem: exited(r) ?? mentions(r.stdout + r.stderr, ["add", "remove"]),
-    }),
-  );
-  check(
-    "plugins-help",
-    "used",
-    "plugin actions (config_vendor.rs)",
-    ["plugins", "--help"],
-    (r) => ({
-      problem:
-        exited(r) ??
-        mentions(r.stdout + r.stderr, ["install", "update", "remove", "enable", "disable"]),
-    }),
-  );
   check("auth", "used", "the sign-in command (maintenance.rs)", ["auth", "--help"], (r) => ({
     problem: exited(r),
   }));

@@ -1,11 +1,4 @@
-import type {
-  HarnessStatus,
-  ListingState,
-  PluginFeature,
-  VendorAction,
-  VendorKind,
-  VendorProvider,
-} from "../../bindings";
+import type { HarnessStatus, ListingState, PluginFeature } from "../../bindings";
 
 /** Each harness state as one calm sentence. Rust decides the state; this only words it. */
 export function harnessText(name: string, harness: HarnessStatus): string {
@@ -78,49 +71,4 @@ export function ago(at: number, now = Date.now()): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-/** What the vendor dialog asks for: the field's name and an example of what each agent accepts. */
-export function vendorTargetCopy(
-  provider: VendorProvider | undefined,
-  kind: VendorKind,
-  action: VendorAction,
-): { readonly label: string; readonly placeholder: string } {
-  const source = "owner/repository, an https Git address or a local folder";
-  if (kind === "native") return { label: "Native customization route", placeholder: "" };
-  if (kind === "package")
-    return { label: "Package source", placeholder: "npm:@team/package@1.2.3" };
-  if (kind === "marketplace") {
-    if (provider === "hermes")
-      return {
-        label: action === "install" ? "Skill source (GitHub repository)" : "Skill source",
-        placeholder: "owner/repository",
-      };
-    return action === "install"
-      ? { label: "Marketplace source", placeholder: source }
-      : { label: "Marketplace name", placeholder: "marketplace-name" };
-  }
-  if (provider === "grok")
-    return action === "install"
-      ? { label: "Plugin source", placeholder: source }
-      : { label: "Plugin name", placeholder: "plugin-name" };
-  if (provider === "hermes")
-    return action === "install"
-      ? { label: "Plugin", placeholder: "catalog name or owner/repository" }
-      : { label: "Plugin name", placeholder: "plugin-name" };
-  return { label: "Plugin and marketplace", placeholder: "plugin@marketplace" };
-}
-
-/** Whether the agent's reviewed operations include adding a marketplace (or skill source). */
-export function addsMarketplaces(
-  management:
-    | { readonly actions: readonly { kind: VendorKind; actions: readonly VendorAction[] }[] }
-    | null
-    | undefined,
-): boolean {
-  return (
-    management?.actions.some(
-      (action) => action.kind === "marketplace" && action.actions.includes("install"),
-    ) ?? false
-  );
 }

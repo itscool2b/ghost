@@ -615,7 +615,7 @@ describe("the pickers", () => {
     expect(ready).not.toMatch(/disabled/);
   });
 
-  it("read model, then thinking in plain words, then agents, and put the level on the pill", () => {
+  it("read model, then thinking in plain words, with no agents, and put the level on the pill", () => {
     const html = renderToStaticMarkup(
       <Pickers
         lists={lists(1, { options: [model, effort, toggle] })}
@@ -626,12 +626,13 @@ describe("the pickers", () => {
         onSetOption={noop}
       />,
     );
-    // Owner, 4 November 2026: "model and thinking mode then harnesses".
+    // Owner, 4 November 2026: "model and thinking mode then harnesses". The agents have their
+    // own pill since December 2026 (AgentPill), so the model menu holds none.
     const thinking = html.indexOf(">Thinking</h3>");
     expect(thinking).toBeGreaterThan(-1);
     expect(html.indexOf('data-picker-value="fast"')).toBeLessThan(thinking);
-    expect(thinking).toBeLessThan(html.indexOf(">Agent</h3>"));
-    expect(html.indexOf(">Agent</h3>")).toBeLessThan(html.indexOf("More options"));
+    expect(thinking).toBeLessThan(html.indexOf("More options"));
+    expect(html).not.toContain(">Agent</h3>");
     // The big title over the menu is gone; the pill names the model.
     expect(html).not.toContain("chat-model-head");
     expect(html).not.toContain(">Effort<");
@@ -639,7 +640,7 @@ describe("the pickers", () => {
     expect(html).toMatch(/data-picker-value="low"[^>]*><span>Low</);
     expect(html).toContain('class="chat-pill-level">Extra high</span>');
     expect(html).toContain('class="chat-pill-level-short">X-high</span>');
-    expect(html).toContain('aria-label="Fast, Extra high thinking. Agent, model and thinking"');
+    expect(html).toContain('aria-label="Fast, Extra high thinking. Model and thinking"');
     // A model without levels says so where the levels would be.
     const plain = renderToStaticMarkup(
       <Pickers
@@ -751,7 +752,7 @@ describe("the pickers", () => {
     expect(html).toMatch(/data-testid="picker-current-model">Opus 5\.5</);
     expect(html).not.toContain("chat-pill-effort");
     // Readers still hear the level in effect.
-    expect(html).toContain('aria-label="Opus 5.5, Default thinking. Agent, model and thinking"');
+    expect(html).toContain('aria-label="Opus 5.5, Default thinking. Model and thinking"');
     // A description naming no listed model leaves the alias's own name.
     if (alias.kind.type !== "select") throw new Error("select");
     const unlisted = { ...alias.kind.choices[0], description: "Mythos · Unreleased" };
@@ -775,7 +776,7 @@ describe("the pickers", () => {
       /role="alert" data-testid="picker-option-error">That model isn&#x27;t available on your plan\./,
     );
     expect(html).toContain(
-      'aria-label="A change was refused. Open the agent, model and thinking picker for details."',
+      'aria-label="A change was refused. Open the model and thinking picker for details."',
     );
   });
 

@@ -15,8 +15,23 @@
  * `var(--g-space-10)` with no such step makes the browser drop the whole declaration, silently
  * (the Update pill lost its padding that way, 19 November 2026).
  *
- * Custom property definitions are not checked: a value given a name is a token by definition. The
- * allowlist below holds the few justified exceptions, each with its reason.
+ * In the app's stylesheets and the shared primitives (packages/ui/src/graphite), outside the token
+ * files themselves, it fails on what breaks a theme (Main, 4 December 2026):
+ *
+ * - a raw colour: hex, rgb(), hsl() and the other colour functions, or a named colour in a colour
+ *   property, custom property definitions included (a colour named in a component is a second
+ *   palette that no theme or appearance reaches);
+ * - a soft shadow that is not a shadow token: a box-shadow layer that blurs must be
+ *   var(--g-shadow-*) or var(--ui-*-shadow*); hairline rings (no blur) pass;
+ * - a control height off Main's three (24, 28 and 32px, with the 30px row): a height on a button,
+ *   field or select, or a --g-button-h, must be var(--g-control-sm), var(--g-control),
+ *   var(--g-control-lg) or var(--g-row).
+ *
+ * And in the app's and the shared primitives' components, on a raw colour in an inline style.
+ *
+ * Other custom property definitions are not checked: a value given a name is a token by
+ * definition. The allowlist below holds the few justified exceptions, each with its reason; an
+ * entry that no longer matches anything fails too, so the list only shrinks.
  *
  * Usage: node .github/scripts/check-styles.mjs [repository root]
  */
@@ -24,7 +39,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Justified exceptions: the file, a fragment of the declaration, and why it stays. */
+/**
+ * Justified exceptions: the file, a fragment of the declaration (or of the line, in a component),
+ * and why it stays. Desktop stylesheets are named from apps/desktop/src, as the reports name them;
+ * everything else from the repository's root. An entry without a fragment covers its whole file.
+ */
 export const ALLOWLIST = [
   {
     file: "components/chat/canvas.css",
@@ -39,26 +58,37 @@ export const ALLOWLIST = [
       "The canvas's text box lines up with the drawing's text, which the SVG and the export set at 1.3 of its size.",
   },
   {
-    file: "shell.css",
-    fragment: "stroke='%23000'",
-    reason: "The checkbox's check is an SVG data URL, which cannot read a custom property.",
-  },
-  {
-    file: "components/settings/settings.css",
-    fragment: "stroke='%23000'",
-    reason:
-      "Settings draws the chat's checkbox; its check is an SVG data URL, which cannot read a custom property.",
-  },
-  {
-    file: "components/TerminalSheet.css",
-    fragment: "fill='%23ededed'",
-    reason:
-      "The passed status's pixel check is an SVG data URL, which cannot read a custom property.",
-  },
-  {
     file: "components/setup/setup.css",
     fragment: "0.01ms !important",
     reason: "The app's reduced-motion switch ends every animation at once and still fires its end.",
+  },
+  {
+    file: "dev/glass-preview.css",
+    reason:
+      "A development fixture that paints a colourful desktop wallpaper behind the window, to test the window material; it is the world outside Ghost, not Ghost.",
+  },
+  {
+    file: "apps/desktop/src/dev/browserPreview.tsx",
+    fragment: 'background: "#fafafa"',
+    reason:
+      "The fixture's stand-in for a web page, which the native browser draws in the page's own colours, not Ghost's.",
+  },
+  {
+    file: "shell.css",
+    fragment: "height: 52px",
+    reason:
+      "The command palette's query is the palette's header line, set at its title's scale, not a form field (visual-language, Main: the command palette's rows).",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "--g-button-h: 36px",
+    reason:
+      "Setup's full-window pages (onboarding, cloning a first project) keep their larger answers, set before Main and not a dialog's or a toolbar's.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "--g-button-h: 44px",
+    reason: "The remote page's answers on a phone, 44px touch targets.",
   },
 ];
 
@@ -69,10 +99,139 @@ const HEX = /#[0-9a-fA-F]{3,8}\b|%23[0-9a-fA-F]{3,8}\b/;
 const TIME = /(?<![\w-])(\d*\.?\d+)(ms|s)\b/g;
 const WEIGHTS = new Set(["inherit"]);
 
+/** The files that define the palette and the shadows: raw values belong here and nowhere else. */
+export const TOKEN_FILES = new Set([
+  "packages/ui/src/graphite/tokens.css",
+  "packages/ui/src/graphite/themes.css",
+  "apps/desktop/src/ui-tokens.css",
+]);
+
+const COLOUR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const COLOUR_PROPERTY =
+  /^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-start|-end)?)?(?:-color)?|outline(?:-color)?|fill|stroke|caret-color|accent-color|text-decoration(?:-color)?|column-rule(?:-color)?|box-shadow|text-shadow)$/;
+const NAMED_COLOUR =
+  /(?<![\w-])(?:white|black|red|green|blue|gray|grey|silver|orange|yellow|purple|pink|navy|teal)(?![\w-])/i;
+const SHADOW_TOKEN = /^var\(--(?:g-shadow[\w-]*|ui-[\w-]*shadow[\w-]*)\)$/;
+const CONTROL_HEIGHT =
+  /^(?:var\(--g-(?:control-sm|control|control-lg|row|button-h)\)|auto|none|inherit|0|100%|fit-content)$/;
+const HEIGHT = /^(?:height|min-height|block-size|min-block-size)$/;
+
 /** Comments become spaces, so offsets and line numbers stay true. */
 function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
 }
+
+/** Splits at commas outside parentheses and brackets: a selector list, or a shadow's layers. */
+function splitTop(value) {
+  const parts = [];
+  let depth = 0;
+  let current = "";
+  for (const character of value) {
+    if (character === "(" || character === "[") depth++;
+    if (character === ")" || character === "]") depth--;
+    if (character === "," && depth === 0) {
+      parts.push(current.trim());
+      current = "";
+    } else current += character;
+  }
+  parts.push(current.trim());
+  return parts.filter(Boolean);
+}
+
+/** Every block's opening offset, closing offset and prelude (its selector or at-rule). */
+function blocksOf(text) {
+  const blocks = [];
+  const open = [];
+  let start = 0;
+  for (let at = 0; at < text.length; at++) {
+    const character = text[at];
+    if (character === "{") {
+      open.push({ open: at, prelude: text.slice(start, at).trim() });
+      start = at + 1;
+    } else if (character === "}") {
+      const block = open.pop();
+      if (block) blocks.push({ ...block, close: at });
+      start = at + 1;
+    } else if (character === ";") start = at + 1;
+  }
+  return blocks;
+}
+
+/** The selector of the innermost rule around an offset. */
+function selectorAt(blocks, offset) {
+  let inner = null;
+  for (const block of blocks)
+    if (block.open < offset && offset < block.close && (!inner || block.open > inner.open))
+      inner = block;
+  return inner?.prelude ?? "";
+}
+
+/**
+ * Whether a selector list styles a control that takes one of Main's heights: a button, a field or a
+ * select (by Graphite's class, by tag, or by a class named "-input"). Pseudo-elements, text areas,
+ * check boxes, radios, switches and ranges are not.
+ */
+export function stylesControl(selector) {
+  return splitTop(selector).some((one) => {
+    const compounds = one.split(/\s*[>+~]\s*|\s+(?![^[(]*[\])])/);
+    const subject = compounds[compounds.length - 1] ?? "";
+    // A pseudo-element and a text area (as tall as its lines) are not controls of one height.
+    if (subject.includes("::") || /textarea/.test(subject)) return false;
+    if (
+      /\[(?:type=["']?(?:checkbox|radio|range|color|file|hidden)|role=["']?switch)\b/.test(subject)
+    )
+      return false;
+    return (
+      /\.g-(?:button|input|select)(?![\w-])/.test(subject) ||
+      /^(?:input|select)(?![\w-])/.test(subject) ||
+      /\.[\w-]+-input(?![\w-])/.test(subject)
+    );
+  });
+}
+
+/** What breaks a theme in one declaration: a raw colour, a soft shadow, an off-scale control. */
+function themeProblems(property, value, selector) {
+  const problems = [];
+  const bare = withoutVars(value);
+  if (HEX.test(value)) problems.push("raw hex colour; use a --g-* colour token");
+  else if (COLOUR_FUNCTION.test(bare.replace(/color-mix\(/gi, "(")))
+    problems.push("raw colour function; use a --g-* colour token (color-mix of tokens passes)");
+  else if (
+    (COLOUR_PROPERTY.test(property) || property.startsWith("--")) &&
+    !/url\(/i.test(value) &&
+    NAMED_COLOUR.test(bare)
+  )
+    problems.push("named colour; use a --g-* colour token");
+  if (property === "box-shadow") {
+    for (const layer of splitTop(value)) {
+      if (/^(?:none|inherit|initial|unset)$/.test(layer) || SHADOW_TOKEN.test(layer)) continue;
+      const lengths = [
+        ...withoutVars(layer).matchAll(/(?<![\w-])-?\d*\.?\d+(?:px|rem|em)?(?![\w%-])/g),
+      ];
+      const blur = lengths[2] ? Number.parseFloat(lengths[2][0]) : 0;
+      if (blur !== 0)
+        problems.push(`a soft shadow (${layer}); use var(--g-shadow-*) or a hairline ring`);
+      else if (lengths.length === 0)
+        problems.push(`box-shadow ${layer} is not a shadow token; use var(--g-shadow-*)`);
+    }
+  }
+  const control = property === "--g-button-h" || (HEIGHT.test(property) && stylesControl(selector));
+  if (control && !CONTROL_HEIGHT.test(value.trim()))
+    problems.push(
+      `${property}: ${value.trim()} on a control; use var(--g-control-sm), var(--g-control) or var(--g-control-lg) (24, 28, 32px)`,
+    );
+  return problems;
+}
+
+/** Whether an allowlist entry covers a declaration (or a line) in a file. */
+function allowedBy(allowlist, file, text) {
+  return allowlist.find(
+    (entry) => entry.file === file && (!entry.fragment || text.includes(entry.fragment)),
+  );
+}
+
+/** The entries that covered something, so a stale one can be reported. */
+const usedEntries = new Set();
 
 /** Removes var(...) references (with nesting), so token names never read as values. */
 function withoutVars(value) {
@@ -87,7 +246,6 @@ function withoutVars(value) {
 function problemsIn(property, value) {
   const problems = [];
   const bare = withoutVars(value);
-  if (HEX.test(value)) problems.push("raw hex colour; use a --g-* colour token");
   if (SPACING.test(property)) {
     for (const [, number, unit] of bare.matchAll(LENGTH)) {
       if (Number(number) === 0 || (unit === "px" && Math.abs(Number(number)) === 1)) continue;
@@ -127,24 +285,126 @@ function problemsIn(property, value) {
  * The problems in one stylesheet. `file` is its path relative to apps/desktop/src, with forward
  * slashes, as the allowlist names it.
  */
-export function lintStylesheet(css, file, allowlist = ALLOWLIST) {
+export function lintStylesheet(css, file, allowlist = ALLOWLIST, { scales = true } = {}) {
   const text = stripComments(css);
+  const blocks = blocksOf(text);
+  const tokens = TOKEN_FILES.has(file) || TOKEN_FILES.has(`apps/desktop/src/${file}`);
   const found = [];
   for (const match of text.matchAll(
     /(?<=[{;]\s*)(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]+)(?=[;}])/g,
   )) {
-    const [declaration, property, value] = match;
-    if (property.startsWith("--")) continue;
-    const allowed = allowlist.some(
-      (entry) => entry.file === file && declaration.includes(entry.fragment),
-    );
-    if (allowed) continue;
+    const [declaration, rawProperty, value] = match;
+    const property = rawProperty.toLowerCase();
+    const custom = property.startsWith("--");
+    const problems = [
+      ...(scales && !custom ? problemsIn(property, value) : []),
+      ...(tokens ? [] : themeProblems(property, value, selectorAt(blocks, match.index))),
+    ];
+    if (problems.length === 0) continue;
+    const entry = allowedBy(allowlist, file, declaration);
+    if (entry) {
+      usedEntries.add(entry);
+      continue;
+    }
     const line = text.slice(0, match.index).split("\n").length;
-    for (const problem of problemsIn(property.toLowerCase(), value)) {
+    for (const problem of problems) {
       found.push({ file, line, declaration: declaration.replace(/\s+/g, " ").trim(), problem });
     }
   }
   return found;
+}
+
+/**
+ * A raw colour in a component's inline style: `style={{ color: "#fff" }}`, a style object handed to
+ * Object.assign, `.style.color = "..."` or setProperty. Data that happens to be a colour (a
+ * project's chosen colour) is not a style and passes.
+ */
+export function lintInlineColours(source, file, allowlist = ALLOWLIST) {
+  const found = [];
+  const report = (offset, text) => {
+    if (!(HEX.test(text) || COLOUR_FUNCTION.test(text) || NAMED_COLOUR.test(text))) return;
+    const entry = allowedBy(allowlist, file, text);
+    if (entry) {
+      usedEntries.add(entry);
+      return;
+    }
+    found.push({
+      file,
+      line: source.slice(0, offset).split("\n").length,
+      declaration: text.trim(),
+      problem: "raw colour in an inline style; use a --g-* colour token (var(--g-...))",
+    });
+  };
+  /** The object literal that opens at `start` (its "{"), to its matching brace. */
+  const objectAt = (start) => {
+    let depth = 0;
+    for (let at = start; at < source.length; at++) {
+      if (source[at] === "{") depth++;
+      else if (source[at] === "}" && --depth === 0) return source.slice(start, at + 1);
+    }
+    return source.slice(start);
+  };
+  const STYLE_OBJECT = /style=\{\{|Object\.assign\([\w.?]*\.style,\s*\{/g;
+  for (const match of source.matchAll(STYLE_OBJECT)) {
+    const open = match.index + match[0].length - 1;
+    const body = objectAt(open);
+    for (const entry of body.matchAll(/([\w$"'-]+)\s*:\s*(["'`])([^"'`]*)\2/g)) {
+      const property = entry[1].replace(/["']/g, "");
+      if (!/color|background|border|outline|fill|stroke|shadow|caret|accent/i.test(property))
+        continue;
+      report(open + entry.index, `${property}: ${entry[2]}${entry[3]}${entry[2]}`);
+    }
+  }
+  for (const match of source.matchAll(
+    /\.style\.(\w*(?:[cC]olor|[bB]ackground|[bB]order|[sS]hadow|fill|stroke)\w*)\s*=\s*(["'`])([^"'`]*)\2/g,
+  ))
+    report(match.index, match[0]);
+  for (const match of source.matchAll(
+    /setProperty\(\s*(["'])([\w-]*(?:color|background|border|shadow|fill|stroke)[\w-]*)\1\s*,\s*(["'`])([^"'`]*)\3/g,
+  ))
+    report(match.index, match[0]);
+  return found;
+}
+
+/**
+ * What breaks a theme in the shared primitives (packages/ui/src/graphite), whose other values are
+ * the primitives' own scale: their colours, shadows and control heights, and their components'
+ * inline styles.
+ */
+export function lintShared(root) {
+  const folder = resolve(root, "packages/ui/src/graphite");
+  if (!existsSync(folder)) return [];
+  return sources(folder, [".css", ".tsx"]).flatMap((path) => {
+    const file = relative(root, path).split(sep).join("/");
+    const text = readFileSync(path, "utf8");
+    return path.endsWith(".css")
+      ? lintStylesheet(text, file, ALLOWLIST, { scales: false })
+      : lintInlineColours(text, file);
+  });
+}
+
+/** Raw colours in the desktop app's inline styles. */
+export function lintDesktopInline(root) {
+  const folder = resolve(root, "apps/desktop/src");
+  if (!existsSync(folder)) return [];
+  return sources(folder, [".tsx", ".ts"])
+    .filter((path) => !/\.test\.tsx?$/.test(path))
+    .flatMap((path) =>
+      lintInlineColours(readFileSync(path, "utf8"), relative(root, path).split(sep).join("/")),
+    );
+}
+
+/**
+ * The allowlist's entries that covered nothing in this run, in a tree that holds their file: stale,
+ * so they must go.
+ */
+export function staleEntries(root, allowlist = ALLOWLIST) {
+  return allowlist.filter(
+    (entry) =>
+      !usedEntries.has(entry) &&
+      (existsSync(resolve(root, entry.file)) ||
+        existsSync(resolve(root, "apps/desktop/src", entry.file))),
+  );
 }
 
 function stylesheets(dir) {
@@ -275,16 +535,30 @@ export function lintUndefinedIn(root) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] ?? process.cwd());
   try {
-    const problems = lintDesktop(root);
+    const problems = [
+      ...lintDesktop(root).map((found) => ({ ...found, file: `apps/desktop/src/${found.file}` })),
+      ...lintShared(root),
+      ...lintDesktopInline(root),
+    ];
     if (problems.length === 0) {
-      console.log("Desktop stylesheets use Graphite tokens only.");
+      console.log(
+        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control.",
+      );
     } else {
       for (const { file, line, declaration, problem } of problems) {
-        console.error(`apps/desktop/src/${file}:${line}: ${problem}\n    ${declaration}`);
+        console.error(`${file}:${line}: ${problem}\n    ${declaration}`);
       }
       console.error(
-        `${problems.length} declaration(s) leave Graphite's scales. Use the --g-* tokens (docs/design/visual-language.md, section 3), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
+        `${problems.length} declaration(s) leave Graphite's scales. Use the --g-* tokens (docs/design/visual-language.md, "Main" and "Shared foundation"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
       );
+      process.exitCode = 1;
+    }
+    const stale = staleEntries(root);
+    if (stale.length) {
+      for (const entry of stale)
+        console.error(
+          `ALLOWLIST: ${entry.file}${entry.fragment ? ` "${entry.fragment}"` : ""} covers nothing any more; remove it.`,
+        );
       process.exitCode = 1;
     }
     const eyebrows = lintEyebrowsIn(root);

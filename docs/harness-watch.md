@@ -12,7 +12,7 @@ no key for any agent** and reaches no real model, so it costs nothing and cannot
 | Agent | Installed from | What is watched | Contract |
 |---|---|---|---|
 | Grok Build | `@xai-official/grok@latest` (npm) | What its ACP server advertises (`initialize` only: its model cannot be replaced, so no turn runs) | `.github/harness/contract-grok.json` |
-| Pi | `@earendil-works/pi-coding-agent@latest` (npm, without install scripts, as Ghost installs it) | The RPC commands Ghost sends, a text turn and a turn that writes a file, against the scripted model; and that Ghost's session extension registers | `.github/harness/contract-pi.json` |
+| Pi | `@earendil-works/pi-coding-agent@latest` (npm, without install scripts, as Ghost installs it) | The RPC commands Ghost sends, a text turn and a turn that writes a file, against the scripted model; that Ghost's session extension registers; and Ghost's approvals and Plan mode in that Pi | `.github/harness/contract-pi.json`, and the facts in `pi-control.mjs` |
 
 ## Pi: two whole turns for nothing
 
@@ -31,6 +31,18 @@ Run it by hand against any Pi (nothing of your own Pi is read or written):
 
 ```sh
 node .github/scripts/pi-contract.mjs --entry <path to pi's dist/bundle/cli.js>   --extension crates/ghost-drivers/src/pi/shared-mcp.ts --against .github/harness/contract-pi.json
+```
+
+The same run then starts the newest Pi again with Ghost's control extension
+(`crates/ghost-drivers/src/pi/ghost-control.ts`, [pi.md](pi.md)) and plays Ghost's part with
+`pi-control.mjs`: it refuses, allows and dismisses a write under Ask, writes on Full auto without
+a question, checks that a command without the session's secret changes nothing, and walks Plan
+mode (no write tool, the plan reaches Ghost, approval brings the write tool back). Each of its
+facts prints as `ok` or `gone`; a `gone` fact makes the run drift and joins the contract's lines
+in the issue. By hand:
+
+```sh
+node .github/scripts/pi-control.mjs --entry <path to pi's dist/bundle/cli.js>   --extension crates/ghost-drivers/src/pi/ghost-control.ts
 ```
 
 Recorded on 1 December 2026 with Pi 1.7.0. Pi 1.0.2, the version Ghost was built against, differs
@@ -90,7 +102,9 @@ works; Ghost keeps both entries. What changed for Ghost is what Grok Build reads
 - **Skills and hooks from Cursor and Claude Code** appear as Grok's commands and hooks.
 - **Sign-in.** `initialize` offers `cached_token` only when `~/.grok/auth.json` holds a sign-in,
   beside `grok.com` (the browser sign-in) which is always there. A session opens with no
-  `authenticate` call when the token is cached.
+  `authenticate` call when the token is cached. Without one, `session/new` answers -32000
+  "Authentication required" (1.0.100, 4 December 2026, from a scratch home), which Ghost shows as
+  its sign-in card with `grok login`. Grok Build has no command that reports a sign-in.
 - **A session's reply** has `models`, `configOptions` (`model`, and `reasoning_effort` in the
   category `thought_level` with `low`, `medium`, `high`, `xhigh`) and no `modes`: Grok Build
   advertises no plan or permission modes over ACP.

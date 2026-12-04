@@ -497,9 +497,27 @@ export function ChatList({
           {sectionFolded ? null : (
             <>
               {chats !== null && all.length === 0 && (archived || projects.length === 0) ? (
-                <p className="chat-sidebar-empty">
-                  {archived ? "No archived chats." : "Your projects and chats will appear here."}
-                </p>
+                archived ? (
+                  <p className="chat-sidebar-empty">No archived chats.</p>
+                ) : (
+                  // A new profile: what a project is, and the one way to make one.
+                  <div className="chat-sidebar-start" data-testid="chats-empty">
+                    <p>No projects yet</p>
+                    <p className="chat-sidebar-start-note">
+                      A project is a folder your agents work in. It and its chats will appear here.
+                    </p>
+                    {onNewProject ? (
+                      <button
+                        type="button"
+                        className="g-button g-button-outline g-button-28"
+                        onClick={onNewProject}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        New project
+                      </button>
+                    ) : null}
+                  </div>
+                )
               ) : null}
               {query && filtered.length === 0 ? (
                 <p className="chat-sidebar-empty">No chats match “{query}”.</p>

@@ -51,6 +51,8 @@ export const MODES = [
   // with Retry beside it.
   "opening&late=600000",
   "opening&fail&late=50",
+  // A new profile's sidebar: no project and no chat yet, and New project offered in their place.
+  "opening&empty&late=50",
   // The tour: its offer at the sidebar's foot, and a stop beside an open chat's header.
   "tour&offer",
   "tour&go&open",
@@ -72,7 +74,15 @@ export const MODES = [
   "questions&case=group#question-step",
   "steering",
   "worktree-setup",
+  "worktree-setup#worktree-review",
   "profiles",
+  // The chat menu's Export and Copy debug bundle: each asking, done, and failed.
+  "chat-dialogs&dialog=export",
+  "chat-dialogs&dialog=export#export-saved",
+  "chat-dialogs&dialog=export&case=fail#export-saved",
+  "chat-dialogs&dialog=debug",
+  "chat-dialogs&dialog=debug#debug-preview",
+  "chat-dialogs&dialog=debug&case=fail#debug-preview",
   "project-tools",
   "git",
   "git&changes",
@@ -383,6 +393,26 @@ const OPENERS = {
     // The folder button reads "Choose a folder", or names the folder a clone used last.
     await page.locator(".clone-parent").click();
     await page.locator(".clone-command-text").waitFor();
+  },
+  // The chat menu's Export: saved (Done takes the answer) or failed (Try again).
+  "export-saved": async (page) => {
+    await page.getByRole("button", { name: "Choose where to save", exact: true }).click();
+    await page.getByRole("button", { name: /^(Done|Try again)$/ }).waitFor();
+  },
+  // Copy debug bundle: the preview to read before copying, or why there is none.
+  "debug-preview": async (page) => {
+    await page.getByRole("button", { name: "Prepare preview", exact: true }).click();
+    await page.getByRole("button", { name: /^(Copy bundle|Prepare preview)$/ }).waitFor();
+    await page.locator(".debug-bundle-text, .chat-export-error").first().waitFor();
+  },
+  // A folder's worktree setup filled in, saved and reviewed: the files and the command as rows.
+  "worktree-review": async (page) => {
+    await page.getByLabel("Files to copy", { exact: true }).fill(".env.local\nconfig/dev.json");
+    await page.getByLabel("Setup program", { exact: true }).fill("node");
+    await page.getByLabel("Arguments", { exact: true }).fill("scripts/setup.mjs");
+    await page.getByRole("button", { name: "Save setup", exact: true }).click();
+    await page.getByRole("button", { name: "Review setup", exact: true }).click();
+    await page.getByRole("region", { name: "Review worktree setup" }).waitFor();
   },
   resized: async (page) => {
     await terminalReady(page);

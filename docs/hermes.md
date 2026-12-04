@@ -77,7 +77,6 @@ Rule 2 is a direction, not yet the whole truth. These are the places that still 
 | The mode ids behind Ask, Auto-edit and Full auto, followed by name when Hermes renames an id | `crates/ghost-drivers/src/acp/dialect.rs`, `options.rs` | contract, probe step 4, smoke `full-auto` |
 | The plugin list's fields | `crates/ghost-agents/src/plugins.rs` | `plugins-list` |
 | The session export's fields and flags | `crates/ghost-core/src/session/terminal_import.rs` | `sessions-export-*` |
-| Plugin and skill-source commands | `crates/ghost-agents/src/config_vendor.rs` | `plugins-help`, `skills-tap` |
 | The `mcp_servers` block of Hermes' `config.yaml`, in the block form | `crates/ghost-config/src/extensions.rs`, `crates/ghost-core/src/session/shared_mcp.rs` | `config-yaml-form`, against what `hermes mcp add` really wrote |
 | The sign-in command, `hermes auth`, and the update command, `hermes update` | `crates/ghost-agents/src/maintenance.rs` | `auth`, `update-check` |
 | Where Hermes' installer puts Hermes, and its release feed | `crates/ghost-agents/src/installation.rs`, `releases.rs` | `version`, the probe's `detect` |

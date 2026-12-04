@@ -88,6 +88,9 @@ struct LiveState {
     preference_error: Option<String>,
     configuration_revision: u64,
     release_checks_enabled: bool,
+    /// `<data>/runtime`, where Ghost may put its own Node.js (node_runtime). `None`: Ghost never
+    /// fetches one (tests, the CLI).
+    own_node: Option<PathBuf>,
     releases: HashMap<String, ghost_protocol::agents::LatestRelease>,
     /// The last Plugin library listing of each provider, with the version it was read from.
     listings: HashMap<String, crate::plugins::AgentListings>,
@@ -190,6 +193,7 @@ impl Live {
             .get(crate::installation::provider_namespace(spec.id))
             .cloned();
         let preference_error = state.preference_error.clone();
+        let own_node = state.own_node.is_some();
         let probe = SharedTask::spawn(&self.rt, async move {
             let env = live.env.get().await;
             let detection = match preference_error {
@@ -203,6 +207,7 @@ impl Live {
                         &live.registry,
                         &live.adapters_dir,
                         selected.as_deref(),
+                        own_node,
                     )
                     .await
                 }
@@ -360,9 +365,10 @@ impl Live {
                         reason: format!("The {short} adapter can't start here."),
                     });
                 };
-                let node = located.node.clone().ok_or_else(|| LaunchError::Missing {
-                    reason: "Node.js was not found on your PATH.".into(),
-                })?;
+                let node = match located.node.clone() {
+                    Some(node) => node,
+                    None => self.ensure_node(&progress).await?,
+                };
                 let folder = self
                     .adapters_dir
                     .join(install::folder_name(package, version));
@@ -406,6 +412,67 @@ impl Live {
                 ))
             }
         }
+    }
+
+    /// Ghost's own Node.js, fetched first when it is not unpacked yet, with the environment
+    /// resolved again so that it (and its npm) come first on `PATH`. Its progress goes to
+    /// `progress` a quarter at a time.
+    async fn ensure_node(
+        &self,
+        progress: &mpsc::UnboundedSender<String>,
+    ) -> Result<PathBuf, LaunchError> {
+        use crate::node_runtime;
+        let Some(runtime) = lock(&self.state).own_node.clone() else {
+            return Err(LaunchError::Missing {
+                reason: format!(
+                    "Node.js {} or newer was not found on your PATH.",
+                    node_runtime::FLOOR_TEXT
+                ),
+            });
+        };
+        let release = node_runtime::release().ok_or_else(|| LaunchError::Missing {
+            reason: node_runtime::NodeError::Unsupported.to_string(),
+        })?;
+        let folder = match node_runtime::installed(&runtime) {
+            Some(folder) => folder,
+            None => {
+                let _ = progress.send(format!(
+                    "Downloading Node.js {} from nodejs.org for Ghost. This happens once.",
+                    node_runtime::VERSION
+                ));
+                let quarter = std::sync::atomic::AtomicU64::new(0);
+                let sender = progress.clone();
+                let report = move |step: ghost_fetch::Progress| {
+                    let reached = step.received.saturating_mul(4) / step.total.max(1);
+                    let seen = quarter.fetch_max(reached, std::sync::atomic::Ordering::AcqRel);
+                    if (1..4).contains(&reached) && reached > seen {
+                        let _ = sender.send(format!("Downloading Node.js: {}%", reached * 25));
+                    }
+                };
+                let cancel = std::sync::atomic::AtomicBool::new(false);
+                node_runtime::ensure(&runtime, &report, &cancel)
+                    .await
+                    .map_err(|error| LaunchError::InstallFailed {
+                        reason: error.to_string(),
+                    })?
+            }
+        };
+        // A resolution already under way may have started before Node was in place: one more
+        // then, so npm is found beside it. A computer whose own Node is usable keeps its own.
+        let ours = node_runtime::bin_dir(&folder, release.windows());
+        for _ in 0..2 {
+            self.env.refresh();
+            let env = self.env.get().await;
+            if find_program("npm", &env.vars).is_some()
+                && env
+                    .vars
+                    .get(&ghost_process::EnvKey::from("PATH"))
+                    .is_some_and(|path| std::env::split_paths(path).any(|dir| dir == ours))
+            {
+                break;
+            }
+        }
+        Ok(node_runtime::program_in(&folder, release.windows()))
     }
 
     /// The install of this adapter version in flight, or a new one; waits for it.
@@ -747,6 +814,60 @@ impl Detector {
             }
         });
     }
+    /// Desktop opt-in at real startup: when this computer has no usable Node.js, Ghost may fetch
+    /// its own into `runtime` (`<data>/runtime`) for npm installs and adapters
+    /// ([`crate::node_runtime`]). The resolver that serves this detector must finish with
+    /// [`crate::node_runtime::env_finish`] over the same folder. Detection runs again.
+    pub fn enable_own_node(&self, runtime: PathBuf) {
+        let Mode::Live(live) = &self.mode else {
+            return;
+        };
+        {
+            let mut state = lock(&live.state);
+            if state.own_node.as_ref() == Some(&runtime) {
+                return;
+            }
+            state.own_node = Some(runtime);
+            state.configuration_revision += 1;
+        }
+        let live = Arc::clone(live);
+        live.rt
+            .clone()
+            .spawn(async move { live.detect_every(true).await });
+    }
+
+    /// Ghost's Node folder, when Ghost may fetch one and it is unpacked.
+    pub fn own_node_folder(&self) -> Option<PathBuf> {
+        let Mode::Live(live) = &self.mode else {
+            return None;
+        };
+        let runtime = lock(&live.state).own_node.clone()?;
+        crate::node_runtime::installed(&runtime)
+    }
+
+    /// Before an npm installation: when the Node first on `PATH` is not usable (missing, older
+    /// than [`crate::node_runtime::FLOOR`], or without npm), fetches Ghost's own and resolves
+    /// the environment again so it comes first. Nothing happens when the Node in use is usable
+    /// (Ghost's own or the computer's) or Ghost may not fetch one here.
+    pub async fn prepare_node(&self) -> Result<(), String> {
+        use crate::node_runtime;
+        let Mode::Live(live) = &self.mode else {
+            return Ok(());
+        };
+        if lock(&live.state).own_node.is_none() {
+            return Ok(());
+        }
+        let env = live.env.get().await;
+        if node_runtime::usable(&env.vars, &live.registry).await {
+            return Ok(());
+        }
+        let (sender, _ignored) = mpsc::unbounded_channel();
+        live.ensure_node(&sender)
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     /// Reviewed actions for the currently detected installation, without running those actions.
     pub async fn maintenance(&self, id: &str) -> ghost_protocol::agents::AgentMaintenance {
         use ghost_protocol::agents::AgentMaintenance;
@@ -776,8 +897,8 @@ impl Detector {
                 .map(|error| error.to_string())
         };
         AgentMaintenance {
-            auth_status: crate::maintenance::auth_command(&installation).is_ok(),
-            login_available: crate::maintenance::login_command(&installation).is_ok(),
+            auth_status: crate::maintenance::auth_command(&installation, &env.vars).is_ok(),
+            login_available: crate::maintenance::login_command(&installation, &env.vars).is_ok(),
             update_unavailable,
         }
     }
@@ -1043,7 +1164,8 @@ impl Detector {
                 reason: "The agent installation is not ready.".into(),
             };
         };
-        let command = match crate::maintenance::auth_command(&installation) {
+        let env = live.env.get().await;
+        let command = match crate::maintenance::auth_command(&installation, &env.vars) {
             Ok(command) => command,
             Err(_) => return AgentAuthStatus::Unsupported,
         };
@@ -1052,14 +1174,7 @@ impl Detector {
                 reason: "The installation changed. Refresh agents.".into(),
             };
         }
-        match crate::maintenance::run(
-            command,
-            live.env.get().await,
-            &live.registry,
-            crate::PROBE_TIMEOUT,
-        )
-        .await
-        {
+        match crate::maintenance::run(command, env, &live.registry, crate::PROBE_TIMEOUT).await {
             Ok(output) => crate::maintenance::auth_status(&installation.provider, &output),
             Err(error) => AgentAuthStatus::Unknown {
                 reason: error.to_string(),
@@ -1644,6 +1759,35 @@ mod tests {
 
     fn needs_download(detector: &Detector) -> bool {
         detector.cached()[0].needs_download
+    }
+
+    /// When Ghost may fetch its own Node, a computer without one is no reason an adapter cannot
+    /// start: what is still missing is the agent itself. Nothing is fetched by detection.
+    #[tokio::test]
+    async fn with_ghosts_own_node_a_missing_node_no_longer_blocks_an_adapter() {
+        let detector = live();
+        let runtime = tempfile::tempdir().unwrap();
+        detector.enable_own_node(runtime.path().to_owned());
+        detector.detect_all(true).await;
+        let spec = detector.spec("claude-acp").expect("claude-acp");
+        match detector.detect(&spec).await {
+            Availability::Missing { reason } => {
+                assert!(!reason.contains("Node.js"), "{reason}");
+                assert!(
+                    reason.contains("Claude Code") || reason.contains("claude"),
+                    "{reason}"
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(detector.own_node_folder(), None);
+        assert_eq!(
+            std::fs::read_dir(runtime.path()).unwrap().count(),
+            0,
+            "detection fetches nothing"
+        );
+        // A fixed detector never fetches.
+        assert_eq!(Detector::fixed(Vec::new()).prepare_node().await, Ok(()));
     }
 
     /// With nothing on `PATH`, detection finds nothing to run and probes nothing.

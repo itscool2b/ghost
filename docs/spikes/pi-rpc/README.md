@@ -34,12 +34,16 @@ timeout closes the session rather than releasing a prompt with unknown settings.
 An initial state reply cannot overwrite lifecycle events observed since its request. Extension
 dialog timeout zero means no timeout, matching the native runtime.
 
-Only Full auto is offered because Pi RPC has no native Ask/Auto edit permission policy. All
-extension select/confirm/input dialogs require a user answer. Unsupported editor prefills are
-cancelled explicitly; terminal widgets, titles and composer replacements have no product surface.
+Pi RPC has no native Ask/Auto edit permission policy. Since 4 December 2026 Ghost's control
+extension (`crates/ghost-drivers/src/pi/ghost-control.ts`, [docs/pi.md](../../pi.md)) asks before
+tool calls and keeps Plan mode, so every access level is offered; without it, only Full auto. All
+other extensions' select/confirm/input/editor dialogs require a user answer (an editor is a
+question with its text shown). Status and widget lines show in the chat's status row; terminal
+titles and composer replacements have no product surface.
 Dialogs that exceed the UI's message, option-label, placeholder or event-size limits are cancelled
 with a notice before display. The adapter never asks for approval with shortened native text.
-The driver does not advertise rewind or permission-policy enforcement. Since 2026-11-05 it
+The driver does not advertise rewind; it advertises permissions and plans only when Ghost's control
+extension loaded. Since 2026-11-05 it
 advertises steering and native fork (images were already sent). A steer is Pi's `steer` command for
 the running turn: Pi reads it after the current tool calls, before its next model call, and runs
 again for it rather than settle. It counts as delivered only when Pi queues it while that turn

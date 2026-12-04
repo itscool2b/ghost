@@ -24,13 +24,25 @@ impl SessionManager {
         {
             return Err(SessionError::AgentUnavailable("Installation is only offered for a missing native agent. Refresh detection before trying again.".into()));
         }
+        // With no usable Node.js here, Ghost fetches its own (pinned and checked) before the
+        // review, so the review shows the Node that will really run npm.
+        if ghost_agents::installer::offered(agent_id) {
+            self.deps()
+                .detector
+                .prepare_node()
+                .await
+                .map_err(SessionError::AgentUnavailable)?;
+        }
         let env = self.deps().env.get().await;
         let inspected = std::sync::Arc::clone(&env);
         let agent_id = agent_id.to_owned();
-        let plan = tokio::task::spawn_blocking(move || prepare(&agent_id, &inspected.vars))
+        let mut plan = tokio::task::spawn_blocking(move || prepare(&agent_id, &inspected.vars))
             .await
             .map_err(|_| SessionError::Internal("The installer inspection failed.".into()))?
             .map_err(|error| SessionError::AgentUnavailable(error.to_string()))?;
+        if let Some(folder) = self.deps().detector.own_node_folder() {
+            ghost_agents::installer::note_own_node(&mut plan, &folder);
+        }
         Ok((plan, env))
     }
 

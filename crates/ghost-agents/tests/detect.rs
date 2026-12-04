@@ -175,10 +175,15 @@ async fn pis_own_installer_launches_its_current_release_through_node() {
         .unwrap();
     assert_eq!(installed.channel, InstallChannel::VendorStandalone);
     check_unchanged(&installed).unwrap();
-    assert!(matches!(
-        update_command(&installed, &env.vars),
-        Err(MaintenanceError::Unsupported)
-    ));
+    // Pi's own installer updates with `pi update`, run as its launcher runs Pi: through Node,
+    // with the install root set.
+    let update = update_command(&installed, &env.vars).unwrap();
+    assert_eq!(update.program, machine.tool("node"));
+    assert_eq!(
+        update.args.last(),
+        Some(&std::ffi::OsString::from("update"))
+    );
+    assert_eq!(update.set_env, launch.set_env);
     // A new release the version file names is a changed installation.
     let newer = install
         .join("releases")

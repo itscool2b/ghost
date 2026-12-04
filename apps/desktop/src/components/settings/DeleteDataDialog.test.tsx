@@ -73,10 +73,10 @@ function render(
 describe("Delete all Ghost data", () => {
   it("lists exactly what Rust reviewed, with sizes and the agent tokens", () => {
     const html = render(REVIEW);
-    expect(html).toContain("<dt>Chats and settings</dt>");
+    expect(html).toContain(">Chats and settings</dt>");
     expect(html).toContain("C:\\Users\\you\\AppData\\Local\\si.auracode.desktop");
     expect(html).toContain("1.2 GB");
-    expect(html).toContain("<dt>Window and web data</dt>");
+    expect(html).toContain(">Window and web data</dt>");
     expect(html).toContain(
       "Sign-in tokens of agent accounts you added in Ghost, kept in Windows Credential Manager.",
     );

@@ -141,6 +141,13 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "+ adds files, images or a drawing. Dictate, and choose the model and how hard it thinks. A message sent while the agent works can wait its turn or steer it.",
   },
   {
+    id: "chat-agent",
+    place: "chat",
+    side: "above",
+    title: "The chat's agent",
+    body: "Which agent answers here, and a dot when it is signed out or missing, with the way to fix it. Switch to another and it gets a summary of the chat, in Chat or Terminal.",
+  },
+  {
     id: "read-aloud",
     place: "chat",
     side: "above",

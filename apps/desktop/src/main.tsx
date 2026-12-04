@@ -183,6 +183,10 @@ void appearanceReady.then((setUp) => {
         void import("./dev/profilesPreview").then(({ mountProfilesPreview }) =>
           mountProfilesPreview(container),
         );
+      else if (mode === "chat-dialogs")
+        void import("./dev/chatDialogsPreview").then(({ mountChatDialogsPreview }) =>
+          mountChatDialogsPreview(container),
+        );
       else if (mode === "project-tools")
         void import("./dev/projectToolsPreview").then(({ mountProjectToolsPreview }) =>
           mountProjectToolsPreview(container),

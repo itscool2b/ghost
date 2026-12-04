@@ -4,24 +4,6 @@ use ghost_protocol::plugins::PluginLibrary;
 use tauri::{State, ipc::Channel};
 
 use crate::{error::AppError, state::AppState};
-#[tauri::command]
-#[specta::specta]
-pub async fn plugin_management_capabilities(
-    state: State<'_, AppState>,
-) -> Result<Vec<ghost_protocol::plugins::PluginManagement>, AppError> {
-    let sessions = state.sessions()?;
-    Ok(sessions
-        .agents(false)
-        .await
-        .into_iter()
-        .filter_map(|agent| {
-            ghost_agents::plugins::management(
-                &agent.id,
-                agent.installation.as_ref().map(|i| i.version.as_str()),
-            )
-        })
-        .collect())
-}
 
 /// One section per agent. `refresh` is the explicit Refresh: agents are probed again and every
 /// listing reruns. Otherwise a listing is reused until its agent's installed version changes.

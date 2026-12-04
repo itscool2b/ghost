@@ -882,6 +882,9 @@ pub(crate) struct ChatActor {
     /// The agent's last report that its usage limit is reached, until a turn completes or it
     /// starts again.
     usage_limit: Option<ghost_protocol::UsageLimit>,
+    /// The running agent's own status line (`DriverEvent::AgentStatus`), shown beside the chat's
+    /// status when Ghost has nothing of its own to say there. Cleared when the agent stops.
+    agent_status: Option<String>,
     folder_state: FolderState,
     replay_check: Option<ReplayCheck>,
     needs_attention: bool,
@@ -1074,6 +1077,7 @@ impl ChatActor {
             auth: None,
             account: None,
             usage_limit: None,
+            agent_status: None,
             folder_state: FolderState::Ok,
             replay_check,
             needs_attention: false,
@@ -4210,6 +4214,7 @@ The person continues this conversation here, in your terminal. Reply only that y
             .as_ref()
             .map(|account| (account.account_id.clone(), account.name.clone()));
         self.usage_limit = None;
+        self.agent_status = None;
         let mut native_start = native_start(spec.kind, self.continuation.as_ref());
         let resume = if let Some(source) = self
             .continuation
@@ -5583,6 +5588,18 @@ The person continues this conversation here, in your terminal. Reply only that y
                     self.schedule_flush();
                 }
             }
+            DriverEvent::AgentStatus(line) => {
+                // One short line (the first, at most 80 characters, as a title): the header has
+                // room for nothing more.
+                let line = line
+                    .map(|line| first_line(&line))
+                    .filter(|line| !line.is_empty());
+                if self.agent_status != line {
+                    self.agent_status = line;
+                    self.info_dirty = true;
+                    self.schedule_flush();
+                }
+            }
         }
         self.refresh_run_status();
     }
@@ -6305,6 +6322,10 @@ The person continues this conversation here, in your terminal. Reply only that y
         let Some(driver) = self.driver.take() else {
             return;
         };
+        // What the agent said about its work ended with it.
+        if self.agent_status.take().is_some() {
+            self.info_dirty = true;
+        }
         self.stop_deadline = None;
         self.force_wait = None;
         let exit = match result {
@@ -7487,7 +7508,12 @@ The person continues this conversation here, in your terminal. Reply only that y
         SessionInfo {
             worktree_setup: self.worktree_setup.clone(),
             status: self.status,
-            detail: self.detail.clone(),
+            // Ghost's own word on what is happening comes first; the agent's line fills in.
+            detail: self.detail.clone().or_else(|| {
+                matches!(self.status, SessionStatus::Ready | SessionStatus::Running)
+                    .then(|| self.agent_status.clone())
+                    .flatten()
+            }),
             native_session_id: self.native_session_id.clone(),
             agent_name: self.agent_name.clone(),
             agent_version: self.agent_version.clone(),

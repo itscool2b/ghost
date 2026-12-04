@@ -27,6 +27,7 @@ import {
   megabytes,
   ScreenPlayer,
   type ScreenState,
+  screenProbe,
   videoPoint,
 } from "../../lib/mobile";
 
@@ -119,7 +120,10 @@ export function DevicePanel({
   };
   const live = held?.live === true;
   const iphone = held?.kind === "simulator";
-  const press = (key: DeviceKey) => api.key(chatId, key).catch(fail);
+  const press = (key: DeviceKey) => {
+    screenProbe.input();
+    api.key(chatId, key).catch(fail);
+  };
 
   return (
     <aside
@@ -162,7 +166,10 @@ export function DevicePanel({
                   className="g-button g-button-ghost g-button-icon g-button-28"
                   aria-label="Turn the device"
                   title="Turn the device"
-                  onClick={() => api.rotate(chatId).catch(fail)}
+                  onClick={() => {
+                    screenProbe.input();
+                    api.rotate(chatId).catch(fail);
+                  }}
                 >
                   <RotateCw size={15} />
                 </button>
@@ -480,6 +487,7 @@ function Screen({
           event.currentTarget.focus();
           event.currentTarget.setPointerCapture(event.pointerId);
           pressed.current = true;
+          screenProbe.input();
           sender.edge("down", at.x, at.y);
         }}
         onPointerMove={(event) => {
@@ -504,6 +512,7 @@ function Screen({
           if (!at) return;
           // One notch of a wheel is about 100 pixels; the device scrolls the other way round.
           const notch = (delta: number) => Math.max(-16, Math.min(16, -delta / 100));
+          screenProbe.input();
           api.scroll(chatId, at.x, at.y, notch(event.deltaX), notch(event.deltaY)).catch(() => {});
         }}
         onKeyDown={(event) => {
@@ -511,9 +520,11 @@ function Screen({
           const key = deviceKey(event.key);
           if (key) {
             event.preventDefault();
+            screenProbe.input();
             api.key(chatId, key).catch(onError);
           } else if (event.key.length === 1 || [...event.key].length === 1) {
             event.preventDefault();
+            screenProbe.input();
             api.text(chatId, event.key).catch(onError);
           }
         }}
@@ -521,6 +532,7 @@ function Screen({
           const text = event.clipboardData.getData("text/plain");
           if (text) {
             event.preventDefault();
+            screenProbe.input();
             api.text(chatId, text).catch(onError);
           }
         }}

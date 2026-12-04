@@ -82,7 +82,7 @@ export function DeleteDataDialog({
   return (
     <Modal
       title={review?.scope === "data_folder" ? "Delete this data folder" : "Delete all Ghost data"}
-      size="lg"
+      size="md"
       className="delete-data-dialog"
       closeDisabled={busy}
       onClose={onClose}
@@ -174,57 +174,53 @@ export function DeleteDataBody({
           ? "Ghost quits, then deletes what it keeps in this data folder. Your own files in it, the installed app's data, your agents and your repositories are not touched."
           : "Ghost quits, then deletes everything below, so the next start is a fresh install. Your agents, their settings and your repositories are not touched."}
       </p>
-      <dl className="delete-data-rows">
+      <dl className="ui-rows delete-data-rows">
         {review.items.map((item) => (
           <div key={item.path}>
-            <dt>{itemLabel(item, review.scope)}</dt>
-            <dd>
-              <span className="delete-data-path">{item.path}</span>
-              {item.bytes !== null ? (
-                <span className="delete-data-size">{formatBytes(item.bytes)}</span>
-              ) : null}
-            </dd>
+            <dt className="ui-rows-name">{itemLabel(item, review.scope)}</dt>
+            {item.bytes !== null ? (
+              <dd className="ui-rows-aside">{formatBytes(item.bytes)}</dd>
+            ) : null}
+            <dd className="ui-rows-detail ui-mono">{item.path}</dd>
           </div>
         ))}
         {review.secure_store ? (
           <div>
-            <dt>Agent tokens</dt>
-            <dd>
+            <dt className="ui-rows-name">Agent tokens</dt>
+            <dd className="ui-rows-detail">
               {`Sign-in tokens of agent accounts you added in Ghost, kept in ${review.secure_store}.`}
             </dd>
           </div>
         ) : null}
         {review.items.length === 0 && !review.secure_store ? (
           <div>
-            <dt>Files</dt>
-            <dd>Nothing of Ghost's is left here.</dd>
+            <dt className="ui-rows-name">Files</dt>
+            <dd className="ui-rows-detail">Nothing of Ghost's is left here.</dd>
           </div>
         ) : null}
       </dl>
       {unsaved.length > 0 ? (
         <section
-          className="delete-data-worktrees"
+          className="ui-rows-group delete-data-worktrees"
           aria-labelledby={`${id}-worktrees`}
           data-testid="delete-data-worktrees"
         >
-          <h3 id={`${id}-worktrees`}>
+          <h3 id={`${id}-worktrees`} className="delete-data-risk">
             {unsaved.length === 1
               ? "1 worktree has work saved nowhere else"
               : `${unsaved.length} worktrees have work saved nowhere else`}
           </h3>
-          <ul>
+          <ul className="ui-rows">
             {unsaved.map((worktree) => (
               <li key={worktree.path}>
-                <span className="delete-data-branch">{worktreeName(worktree)}</span>
-                <span className="delete-data-loss">{worktree.summary}</span>
-                <span className="delete-data-path">{worktree.repository ?? worktree.path}</span>
+                <span className="ui-rows-name ui-mono">{worktreeName(worktree)}</span>
+                <span className="ui-rows-detail delete-data-loss">{worktree.summary}</span>
+                <span className="ui-rows-detail ui-mono">
+                  {worktree.repository ?? worktree.path}
+                </span>
               </li>
             ))}
           </ul>
-          <p className="delete-data-note">
-            Kept, they stay where they are with their branches; git worktree list in each repository
-            shows them.
-          </p>
           <label className="settings-check">
             <input
               type="checkbox"
@@ -236,6 +232,10 @@ export function DeleteDataBody({
             Delete these worktrees too. Their uncommitted files are lost; commits stay on their
             branches.
           </label>
+          <p className="delete-data-note">
+            Kept, they stay where they are with their branches; git worktree list in each repository
+            shows them.
+          </p>
         </section>
       ) : null}
       <p className="delete-data-note">
@@ -257,10 +257,8 @@ export function DeleteDataBody({
           Also move Ghost to the Trash
         </label>
       ) : null}
-      <div className="delete-data-confirm">
-        <label className="settings-field" htmlFor={`${id}-confirm`}>
-          Type {CONFIRM_WORD} to confirm
-        </label>
+      <label className="ui-field" htmlFor={`${id}-confirm`}>
+        Type {CONFIRM_WORD} to confirm
         <input
           id={`${id}-confirm`}
           className="g-input"
@@ -274,7 +272,7 @@ export function DeleteDataBody({
             if (event.key === "Enter" && confirmed(typed)) onDelete();
           }}
         />
-      </div>
+      </label>
       {error ? (
         <p className="settings-alert" role="alert">
           {error}
