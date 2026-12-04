@@ -52,13 +52,14 @@ async function prepare({ kind, width, height, count }) {
       height,
       bitrate: 6_000_000,
       framerate: 30,
-      latencyMode: "quality",
+      latencyMode: "realtime",
       avc: { format: "annexb" },
     });
     // Every frame is kept: a realtime encoder drops frames that come faster than its rate, and
     // frames a millisecond apart look like a thousand a second (WebKit's on a Mac kept 10 of 62,
-    // so the still scenes at the end were missing). Here they are a 30th of a second apart, in
-    // quality mode, one at a time.
+    // so the still scenes at the end were missing). Here they are a 30th of a second apart, one at
+    // a time. Realtime, as a device streams: in quality mode WebKit's decoder held about 12
+    // frames back (418 ms from arrival to paint).
     for (const [index, scene] of scenes.entries()) {
       draw(scene);
       const frame = new VideoFrame(canvas, { timestamp: index * 33_333 });
