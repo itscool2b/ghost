@@ -688,7 +688,11 @@ export function AgentRow({
             </span>
             <span>{STATUS[phase]}</span>
           </span>
-          {compact ? null : (
+          {compact ? null : phase === "missing" ? (
+            // An agent that is not here has nothing to test yet: the column keeps its width, so
+            // the rows' words stay aligned, and the details still say when Ghost verified it.
+            <span className="agent-row-verified" />
+          ) : (
             <span
               className="agent-row-verified"
               title={`Last verified: ${verifiedDate(agent.last_verified)}`}
@@ -922,13 +926,12 @@ function AgentDetail({
             ))}
           </Fact>
         ) : null}
-        <Fact label="Verified">
-          {verifiedDate(agent.last_verified)}
-          <span className="agent-facts-aside">
-            {" "}
-            · for the listed integration; a newer release may differ
-          </span>
-        </Fact>
+        {agent.last_verified.trim() ? (
+          <Fact label="Verified">
+            {verifiedDate(agent.last_verified)}
+            <span className="agent-facts-aside"> · a newer release may differ</span>
+          </Fact>
+        ) : null}
       </dl>
       {onConnection && agent.connections ? (
         <ConnectionSetting

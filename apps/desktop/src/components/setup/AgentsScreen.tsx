@@ -155,6 +155,37 @@ export function AgentsScreen({
       {state.agentsRefreshing ? "Refreshing…" : "Refresh"}
     </button>
   );
+  const row = (agent: AgentEntry, index: number) => (
+    <AgentRow
+      key={agent.id}
+      agent={agent}
+      transport={transport}
+      working={workingChats(state.chats, agent.id)}
+      onRefresh={refresh}
+      onConnection={(agentId, connection) => app.setAgentConnection(agentId, connection)}
+      index={index}
+      onPhase={onPhase}
+    />
+  );
+  // Settings puts what this computer has first and the agents it lacks under their own line, in
+  // catalog order, once detection has settled. One list, so a row that is installed from here
+  // moves up with its state instead of being drawn again.
+  const missing =
+    embedded && agents !== null && looking === 0
+      ? agents.filter((agent) => agent.availability.state === "missing")
+      : [];
+  const here = agents?.filter((agent) => !missing.includes(agent)) ?? [];
+  // One keyed array, so React moves a row between the parts instead of mounting it again.
+  const items =
+    missing.length > 0 && here.length > 0
+      ? [
+          ...here.map(row),
+          <li className="agent-list-label" key="agent-list-label">
+            <h2>Not installed</h2>
+          </li>,
+          ...missing.map((agent, index) => row(agent, here.length + index)),
+        ]
+      : (agents ?? []).map(row);
   const list =
     agents === null ? (
       <div className="agent-list-empty" role="status">
@@ -162,20 +193,7 @@ export function AgentsScreen({
         <p>Looking for agents…</p>
       </div>
     ) : (
-      <ul className="agent-list">
-        {agents.map((agent, index) => (
-          <AgentRow
-            key={agent.id}
-            agent={agent}
-            transport={transport}
-            working={workingChats(state.chats, agent.id)}
-            onRefresh={refresh}
-            onConnection={(agentId, connection) => app.setAgentConnection(agentId, connection)}
-            index={index}
-            onPhase={onPhase}
-          />
-        ))}
-      </ul>
+      <ul className="agent-list">{items}</ul>
     );
   if (embedded)
     return (

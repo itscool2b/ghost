@@ -2057,21 +2057,27 @@ details.setup-install-review[open] > summary::before {
  * Close, a list's own buttons) keeps the soft pill, so there is still a button to see.
  */
 .g-dialog
-  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(> :is(.g-button-primary, .g-button-danger))
+  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(
+    > :is(.g-button-primary, .g-button-danger)
+  )
   > .g-button:not(.g-button-primary, .g-button-danger, .g-button-outline) {
   background-color: transparent;
   color: var(--g-fg-2);
 }
 
 .g-dialog
-  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(> :is(.g-button-primary, .g-button-danger))
+  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(
+    > :is(.g-button-primary, .g-button-danger)
+  )
   > .g-button:not(.g-button-primary, .g-button-danger, .g-button-outline):disabled {
   color: var(--g-fg-4);
 }
 
 @media (hover: hover) {
   .g-dialog
-    :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(> :is(.g-button-primary, .g-button-danger))
+    :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(
+      > :is(.g-button-primary, .g-button-danger)
+    )
     > .g-button:not(.g-button-primary, .g-button-danger, .g-button-outline):hover:not(:disabled) {
     background-color: var(--g-glass-control);
     color: var(--g-fg-1);
@@ -2079,7 +2085,9 @@ details.setup-install-review[open] > summary::before {
 }
 
 .g-dialog
-  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(> :is(.g-button-primary, .g-button-danger))
+  :is(footer, .g-dialog-actions, .setup-actions, .git-actions):has(
+    > :is(.g-button-primary, .g-button-danger)
+  )
   > .g-button:not(.g-button-primary, .g-button-danger, .g-button-outline):active:not(:disabled) {
   background-color: var(--g-glass-control-hover);
   color: var(--g-fg-1);

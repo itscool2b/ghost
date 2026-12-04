@@ -99,11 +99,13 @@
 }
 
 .agent-row,
-.agent-list-more {
+.agent-list-more,
+.agent-list-label {
   position: relative;
 }
 
-:is(.agent-row, .agent-list-more) + :is(.agent-row, .agent-list-more)::before {
+:is(.agent-row, .agent-list-more) + :is(.agent-row, .agent-list-more)::before,
+.agent-row + .agent-list-label::before {
   content: "";
   position: absolute;
   top: 0;
@@ -325,6 +327,22 @@
 
 .agent-row-note[data-error] {
   color: var(--g-red);
+}
+
+/*
+ * Settings' line over the agents this computer lacks: the settings heading's quiet medium in the
+ * name column's start, and no hairline under it, so it heads the rows it names.
+ */
+.agent-list-label {
+  padding: var(--g-space-16) var(--g-space-16) var(--g-space-4);
+}
+
+.agent-list-label h2 {
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
 }
 
 .agent-list-empty {
