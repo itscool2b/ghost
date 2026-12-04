@@ -54,14 +54,19 @@ async function prepare({ kind, width, height, count }) {
       latencyMode: "realtime",
       avc: { format: "annexb" },
     });
+    // One frame at a time: a realtime encoder may drop frames that come faster than it encodes
+    // and the still scenes at the end would then be missing (WebKit's answer run on a Mac once
+    // sent nothing at all, as a missing scene would).
     for (const [index, scene] of scenes.entries()) {
       draw(scene);
       const frame = new VideoFrame(canvas, { timestamp: index * 1000 });
       encoder.encode(frame, { keyFrame: true });
       frame.close();
+      await encoder.flush();
     }
-    await encoder.flush();
     encoder.close();
+    if (chunks.length !== scenes.length)
+      throw new Error(`the encoder made ${chunks.length} frames of ${scenes.length}`);
     // The configuration is the first key frame's sequence and picture parameter sets.
     const first = chunks[0];
     const starts = [];
