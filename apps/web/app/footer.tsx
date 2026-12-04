@@ -26,7 +26,7 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
       { href: "/privacy", text: "Privacy" },
       { href: "/terms", text: "Terms" },
       { href: "/third-party-notices", text: "Notices" },
-      { href: "mailto:bashllc25@gmail.com", text: "Contact" },
+      { href: "mailto:ghostade.support@gmail.com", text: "Contact" },
     ],
   },
 ];
