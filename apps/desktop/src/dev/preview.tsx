@@ -19,7 +19,7 @@ import { ChatView } from "../components/chat/ChatView";
 import { CommandPalette, type PaletteCommand } from "../components/chat/CommandPalette";
 import { LaunchArt } from "../components/chat/LaunchArt";
 import { SidebarFooter } from "../components/chat/SidebarFooter";
-import { createXtermRuntime } from "../components/chat/terminalRuntime";
+import { createAgentXtermRuntime, createXtermRuntime } from "../components/chat/terminalRuntime";
 import {
   attachResult,
   chatSummary,
@@ -44,7 +44,7 @@ import type { NewChatScenario } from "./newChatWorktreeFixture";
 import { withPreviewContext } from "./previewContext";
 import { speechFixture } from "./speechFixture";
 import { taskPreviewEvents, taskPreviewRecords } from "./tasksPreview";
-import { runFixture, terminalPanelFixture } from "./terminalPanelFixture";
+import { agentTerminalFixture, runFixture, terminalPanelFixture } from "./terminalPanelFixture";
 
 /**
  * New chat in a project folder, with Rust's worktree review imitated: a Git folder (the default
@@ -1077,7 +1077,12 @@ function Preview() {
   useEffect(() => {
     if (mode !== "terminal-panel") return;
     const params = new URLSearchParams(location.search);
-    const count = Math.max(1, Math.min(8, Number(params.get("tabs") ?? "2") || 1));
+    // `&agent=1`: the agent's own commands join as tabs (docs/agent-terminal.md); `&tabs=0` with
+    // it shows only theirs.
+    const agents = params.has("agent") ? agentTerminalFixture() : null;
+    const asked = Number(params.get("tabs") ?? "2");
+    const count = Math.max(agents ? 0 : 1, Math.min(8, Number.isFinite(asked) ? asked : 1));
+    const disconnect = agents ? terminals.connectAgents(agents, createAgentXtermRuntime) : null;
     void (async () => {
       for (let index = 0; index < count; index++)
         await terminals.newTab("preview", index % 2 === 1 ? "command_prompt" : "power_shell");
@@ -1085,8 +1090,12 @@ function Preview() {
       if (first) terminals.select("preview", first);
       const height = Number(params.get("height"));
       if (height) terminals.setHeight("preview", height);
+      agents?.run("preview");
     })();
-    return () => void terminals.dispose();
+    return () => {
+      disconnect?.();
+      void terminals.dispose();
+    };
   }, [mode, terminals]);
   const scenario = NEW_CHAT_SCENARIOS[mode] ?? null;
   const [roles, setRoles] = useState<ChatRoles>(previewRoles);

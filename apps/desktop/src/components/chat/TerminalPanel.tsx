@@ -297,7 +297,8 @@ export function TerminalPanel({
                 <span className="terminal-panel-tab-title">{tab.title}</span>
                 {tab.agent ? (
                   <span className="sr-only">
-                    , run by {agent?.name ?? "the agent"} as {tab.agent.name}
+                    {" "}
+                    (run by {agent?.name ?? "the agent"} as {tab.agent.name})
                   </span>
                 ) : null}
                 {tab.status.state === "failed" ? <span className="sr-only"> (failed)</span> : null}
@@ -366,7 +367,11 @@ export function TerminalPanel({
             aria-label={`Stop ${active.title}`}
             title={`Stop ${active.title} and everything it started`}
             data-testid="terminal-panel-stop"
-            onClick={() => void panels.stopAgent(active.id)}
+            onClick={() => {
+              // The button goes once the command has ended: focus waits on its tab instead.
+              document.getElementById(`${base}-${active.id}`)?.focus();
+              void panels.stopAgent(active.id);
+            }}
           >
             <Square size={14} />
           </button>
