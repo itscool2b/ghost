@@ -4,7 +4,7 @@ export interface ChangelogEntry {
   readonly head: string;
   /** The rest of the line. May be empty. */
   readonly rest: string;
-  /** The pull request's number. The repository is private, so the page shows it without a link. */
+  /** The pull request's number; the page links it to the pull request in the public repository. */
   readonly pull: number;
 }
 

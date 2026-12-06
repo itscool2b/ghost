@@ -381,13 +381,13 @@ export function renderHtml(text, distribution = "desktop") {
     /[&<>"']/g,
     (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char],
   );
-  // Each document wears its own surface's colours: the website's page is always dark, as the
-  // site is (owner, 25 November 2026), and the desktop's follows System in Graphite's. Both
-  // remain script-free and leave the notice text unchanged.
+  // Each document wears its own surface's colours: the website's page is the site's black with
+  // its white and grey (owner, 25 November 2026: always dark), and the desktop's follows System
+  // in Graphite's. Both remain script-free and leave the notice text unchanged.
   const web = distribution === "web";
   const scheme = web ? "dark" : "light dark";
   const light = web
-    ? "--notice-bg:#0a0a0a;--notice-fg:#8f8f8f;--notice-title:#f2f2f2;--notice-line:#1c1c1c;--notice-selection:#333"
+    ? "--notice-bg:#000;--notice-fg:#9e9e9e;--notice-title:#fff;--notice-line:#1a1a1a;--notice-selection:#333"
     : "--notice-bg:#fafafa;--notice-fg:#52525b;--notice-title:#18181b;--notice-line:#e4e4e7;--notice-selection:#dde2ea";
   const dark = web
     ? ""

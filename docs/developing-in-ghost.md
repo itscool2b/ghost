@@ -295,10 +295,10 @@ in Ghost"). The reader uses the app and may not be a programmer:
 
 The website's changelog page is built from this file (`apps/web/scripts/changelog.ts`), and every
 push to `main` redeploys the site, so a merged line is public within minutes (owner, 10 November
-2026: the changelog "updates on the website as well"). The page shows a
-line's words and its pull request number, not the link (the page was built while the
-repository was private; it has been public since 19 November 2026). The headline
-is set in ink and the rest of the line follows it as the body.
+2026: the changelog "updates on the website as well"). The page groups
+the days by month and shows a line's words with its pull request's number as a link to it (since
+5 December 2026; the number was plain text while the page dated from the private repository). The
+headline is set in ink and the rest of the line follows it as the body.
 
 ## Terms and Privacy
 

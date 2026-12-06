@@ -11,5 +11,6 @@ export default {
     "/admin",
     "/plus",
     "/plus/done",
+    "/404",
   ],
 } satisfies Config;

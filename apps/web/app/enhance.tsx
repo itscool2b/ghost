@@ -43,6 +43,29 @@ export function Enhancements() {
       for (const target of targets) observer.observe(target);
     }
 
+    // The page's last block can stay inside the strip the observer leaves at the foot of the
+    // screen (the footer's name on a tall, narrow screen), so at the end of the page whatever is
+    // on screen arrives as well.
+    let frame = 0;
+    const atEnd = () => {
+      frame = 0;
+      if (window.innerHeight + window.scrollY < root.scrollHeight - 2) return;
+      for (const target of targets) {
+        if (target.hasAttribute("data-revealed")) continue;
+        const box = target.getBoundingClientRect();
+        if (box.bottom <= 0 || box.top >= window.innerHeight) continue;
+        target.setAttribute("data-revealed", "");
+        observer?.unobserve(target);
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(atEnd);
+    };
+    if (observer) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+    }
+
     // Zones with ambient motion (the hero's live window, the capability views) hold it while
     // offscreen, and the whole page holds it while its tab is hidden.
     let zones: IntersectionObserver | null = null;
@@ -58,6 +81,8 @@ export function Enhancements() {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       zones?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);

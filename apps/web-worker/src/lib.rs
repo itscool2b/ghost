@@ -141,9 +141,50 @@ pub fn plus_page(path: &str) -> bool {
     path == "/plus" || path.starts_with("/plus/")
 }
 
-/// The answer for a page that is not there.
-pub fn missing(method: &str, common: &[(&str, &str)]) -> ResponsePlan {
-    error(404, b"Not found\n", method == "HEAD", common)
+/// The route of the site's own page for a page that is not there (apps/web/app/pages/not-found.tsx).
+/// It is built like any page but is never one: every page the site does not have is answered with
+/// it, and so is its own address, all with status 404.
+const NOT_FOUND_ROUTE: &str = "/404";
+
+/// Whether `path` names a page rather than a file: its last part has no extension, or is HTML.
+fn page_path(path: &str) -> bool {
+    let last = path.rsplit('/').next().unwrap_or_default();
+    !last.contains('.') || last.ends_with(".html")
+}
+
+/// The answer for something that is not there, at `path`: the site's own page for a page, with
+/// status 404 and stored nowhere; one line for a file, or when the build has no such page.
+fn not_found(path: &str, head: bool, assets: &[Asset], common: &[(&str, &str)]) -> ResponsePlan {
+    let page = assets
+        .iter()
+        .find(|asset| asset.route == Some(NOT_FOUND_ROUTE))
+        .filter(|_| page_path(path));
+    let Some(page) = page else {
+        return error(404, b"Not found\n", head, common);
+    };
+    let mut headers: Vec<_> = page
+        .headers
+        .iter()
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+    header(&mut headers, "content-type", page.mime);
+    header(&mut headers, "cache-control", "no-store");
+    header(&mut headers, "content-length", &page.bytes.len().to_string());
+    ResponsePlan {
+        status: 404,
+        headers,
+        body: if head { b"" } else { page.bytes },
+    }
+}
+
+/// The answer for a page that is not there, at `path`: the site's page saying so ([`not_found`]).
+pub fn missing(
+    method: &str,
+    path: &str,
+    assets: &[Asset],
+    common: &[(&str, &str)],
+) -> ResponsePlan {
+    not_found(path, method == "HEAD", assets, common)
 }
 
 pub fn respond(
@@ -212,8 +253,8 @@ fn respond_with(
     {
         return moved(path, common);
     }
-    let Some(asset) = asset else {
-        return error(404, b"Not found\n", head, common);
+    let Some(asset) = asset.filter(|asset| asset.route != Some(NOT_FOUND_ROUTE)) else {
+        return not_found(path, head, assets, common);
     };
     let mut headers: Vec<_> = asset
         .headers
@@ -386,7 +427,7 @@ mod edge {
             }
         }
         let plan = if crate::plus_page(&path) && !crate::web_account::on(&env) {
-            crate::missing(method.as_ref(), COMMON)
+            crate::missing(method.as_ref(), &path, ASSETS, COMMON)
         } else {
             crate::respond(
                 method.as_ref(),
@@ -436,10 +477,18 @@ mod tests {
         ] {
             assert!(!super::plus_page(path), "{path}");
         }
-        let gone = super::missing("HEAD", &[("x-test", "1")]);
+        // Where accounts are off they are pages that are not there: the site's page saying so.
+        let gone = super::missing("HEAD", "/plus", ASSETS, &[("x-test", "1")]);
         assert_eq!(gone.status, 404);
         assert!(gone.body.is_empty());
-        assert_eq!(super::missing("GET", &[]).body, b"Not found\n");
+        assert_eq!(value(&gone, "content-type"), Some("text/html; charset=utf-8"));
+        assert_eq!(value(&gone, "cache-control"), Some("no-store"));
+        let page = super::missing("GET", "/plus/done/", ASSETS, &[]);
+        assert_eq!(page.status, 404);
+        assert_eq!(page.body, b"not found page");
+        assert_eq!(value(&page, "x-robots-tag"), Some("noindex"));
+        // A build without that page answers in one line.
+        assert_eq!(super::missing("GET", "/plus", &[], &[]).body, b"Not found\n");
     }
 
     use super::*;
@@ -470,6 +519,15 @@ mod tests {
             immutable: true,
             headers: &[],
             bytes: b"js",
+        },
+        Asset {
+            path: "/404/index.html",
+            route: Some("/404"),
+            mime: "text/html; charset=utf-8",
+            etag: "\"not-found\"",
+            immutable: false,
+            headers: &[("x-robots-tag", "noindex")],
+            bytes: b"not found page",
         },
     ];
     fn get(method: &str, path: &str, tag: Option<&str>) -> ResponsePlan {
@@ -657,7 +715,52 @@ mod tests {
             let response = get("GET", path, None);
             assert_eq!(response.status, 404, "{path}");
             assert_eq!(value(&response, "cache-control"), Some("no-store"));
+            assert_eq!(value(&response, "etag"), None);
             assert_ne!(response.body, b"home");
+        }
+        // A page that is not there gets the site's page saying so, its own address included; a
+        // file or an API path gets one line.
+        for path in [
+            "/missing",
+            "/missing/",
+            "/docs/setup",
+            "/_headers",
+            "/__spa-fallback.html",
+            "/404",
+            "/404/",
+            "/404/index.html",
+        ] {
+            let response = get("GET", path, Some("*"));
+            assert_eq!(response.status, 404, "{path}");
+            assert_eq!(response.body, b"not found page", "{path}");
+            assert_eq!(
+                value(&response, "content-type"),
+                Some("text/html; charset=utf-8")
+            );
+            assert_eq!(
+                value(&response, "content-length"),
+                Some("not found page".len().to_string().as_str())
+            );
+            assert_eq!(value(&response, "x-robots-tag"), Some("noindex"));
+            let head = get("HEAD", path, None);
+            assert_eq!(head.status, 404);
+            assert!(head.body.is_empty());
+            assert_eq!(head.headers, get("GET", path, None).headers);
+        }
+        for path in [
+            "/assets/missing.js",
+            "/missing.png",
+            "/Cargo.toml",
+            "/api",
+            "/api/missing",
+            "/API/remote/v1/health",
+        ] {
+            let response = get("GET", path, None);
+            assert_eq!(response.body, b"Not found\n", "{path}");
+            assert_eq!(
+                value(&response, "content-type"),
+                Some("text/plain; charset=utf-8")
+            );
         }
         assert_eq!(get("POST", "/api/remote/v1/mcp/host", None).status, 404);
         assert_eq!(

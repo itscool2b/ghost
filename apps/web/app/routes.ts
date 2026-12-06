@@ -9,4 +9,5 @@ export default [
   route("admin", "pages/admin.tsx"),
   route("plus", "pages/plus.tsx"),
   route("plus/done", "pages/plus-done.tsx"),
+  route("404", "pages/not-found.tsx"),
 ] satisfies RouteConfig;

@@ -117,6 +117,8 @@ test("every public byte is embedded with its MIME and content-addressed cache po
     webp: "image/webp",
     txt: "text/plain; charset=utf-8",
     md: "text/markdown; charset=utf-8",
+    xml: "application/xml",
+    jpg: "image/jpeg",
     woff: "font/woff",
     woff2: "font/woff2",
   };
@@ -151,7 +153,14 @@ test("every public byte is embedded with its MIME and content-addressed cache po
 });
 
 test("HEAD and conditional requests retain representation headers without response bytes", async () => {
-  for (const path of ["/", "/download", "/remote", "/images/desktop-dark.png", "/missing.js"]) {
+  for (const path of [
+    "/",
+    "/download",
+    "/remote",
+    "/images/desktop-dark.png",
+    "/missing.js",
+    "/missing",
+  ]) {
     const get = await request(path);
     const head = await request(path, { method: "HEAD" });
     assert.equal(head.status, get.status);
@@ -180,19 +189,39 @@ test("HEAD and conditional requests retain representation headers without respon
 });
 
 test("missing files, internal artifacts, API paths and methods do not get a homepage fallback", async () => {
+  // A page that is not there is the site's page saying so (pages/not-found.tsx), with status 404,
+  // stored and indexed nowhere; its own address answers the same.
+  const notFound = await readFile(new URL("404/index.html", publicRoot));
   for (const path of [
     "/missing",
-    "/assets/missing.js",
+    "/missing/",
     "/_headers",
     "/__spa-fallback.html",
+    "/signin",
+    "/account",
+    "/verify-device",
+    "/404",
+    "/404/",
+    "/404/index.html",
+  ]) {
+    const response = await request(path);
+    assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("etag"), null);
+    assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), notFound, path);
+    security(response);
+  }
+  // A file, or an API path, is one line.
+  for (const path of [
+    "/assets/missing.js",
     "/server/index.js",
     "/Cargo.toml",
     "/api",
     "/api/remote/v1/health",
     "/API/remote/v1/health",
-    "/signin",
-    "/account",
-    "/verify-device",
   ]) {
     const response = await request(path);
     assert.equal(response.status, 404, path);

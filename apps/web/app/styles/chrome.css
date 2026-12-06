@@ -1,10 +1,10 @@
-/* ------------------------------------------------------------------------------ sidebar */
+/* ------------------------------------------------------------------------------ top bar */
 
 /*
- * X Money's sidebar, from 1024px (header.tsx): fixed at the page's left, the wordmark at its top,
- * then the page's parts and pages as a list of 14px grey words with the one in view in ink on a
- * quiet pill that slides to it, and at its foot Download and GitHub. Under 1024px it is a bar
- * across the top with the wordmark, Download, GitHub's mark and a menu.
+ * The bar (header.tsx): at the top of every page as it scrolls, in the page's own black, with a
+ * hairline that draws in under it over the first 64px of scroll. The wordmark at left, the links
+ * in the middle, Download at right. Under 768px the links fold into a menu, a solid sheet over the
+ * page. No blur and no glow: the bar is opaque.
  */
 .site-nav {
   position: sticky;
@@ -12,28 +12,24 @@
   z-index: 60;
   box-sizing: border-box;
   height: var(--s-nav-h);
+  background-color: var(--s-bg);
   view-transition-name: site-nav;
 }
 
-/*
- * The bar's colour and blur sit on a layer of their own behind it, as dot.com's do: a blur on the
- * bar itself would hold the phone menu's fixed sheet inside the bar's own box.
- */
-.site-nav::before {
+.site-nav::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-bottom: 1px solid var(--s-line);
-  background-color: var(--s-nav);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background-color: var(--s-line);
   pointer-events: none;
 }
 
-/* At the very top the bar has no rule; it draws in over the first 64px of scroll. */
+/* At the very top the bar has no rule; it draws in as the page moves. */
 @supports (animation-timeline: scroll()) {
-  .site-nav::before {
+  .site-nav::after {
     animation: nav-rule linear both;
     animation-timeline: scroll(root);
     animation-range: 0 64px;
@@ -42,15 +38,16 @@
 
 @keyframes nav-rule {
   from {
-    border-bottom-color: transparent;
+    opacity: 0;
   }
 }
 
 .nav-bar {
   box-sizing: border-box;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: var(--sp-4);
   width: min(100% - 2 * var(--s-gutter), var(--s-max));
   height: 100%;
   margin: 0 auto;
@@ -58,178 +55,84 @@
 
 .nav-home {
   display: inline-flex;
-  flex: none;
   align-items: center;
+  justify-self: start;
   height: 40px;
   color: var(--s-ink);
   text-decoration: none;
 }
 
 .nav-links {
-  position: relative;
-  display: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
 
 .nav-links a {
-  position: relative;
-  z-index: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: var(--sp-2);
   height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
   color: var(--s-soft);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
   text-decoration: none;
-  transition: color 150ms var(--s-swift);
+  transition:
+    color var(--d-fast) var(--s-swift),
+    background-color var(--d-fast) var(--s-swift);
 }
 
-.nav-links a:hover,
+.nav-links a:hover {
+  background-color: var(--s-quiet-hover);
+  color: var(--s-ink);
+}
+
 .nav-links a[aria-current] {
   color: var(--s-ink);
 }
 
-/*
- * The quiet pill behind the link in view (header.tsx): it slides from link to link as the page
- * scrolls. Without scripts the link in view wears its own.
- */
-.nav-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 32px;
-  border-radius: 999px;
-  background-color: rgb(var(--s-k) / 0.08);
-  opacity: 0;
-  transition:
-    transform 420ms var(--s-glide),
-    opacity 200ms var(--s-swift);
-  pointer-events: none;
-}
-
-.nav-links[data-pill] .nav-pill {
-  opacity: 1;
-}
-
-.nav-links:not([data-pill]) a[aria-current] {
-  background-color: rgb(var(--s-k) / 0.08);
+.nav-links .github-mark {
+  flex: none;
 }
 
 .nav-end {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  justify-self: end;
+  gap: var(--sp-2);
 }
 
 .nav-menu {
   display: none;
 }
 
-/* The public repository: a quiet pill with GitHub's mark beside Download (header.tsx). */
-.nav-github .github-mark {
-  flex: none;
-}
-
-@media (min-width: 1024px) {
-  .site-nav {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: var(--s-side);
-    height: auto;
-  }
-
-  /* The sidebar is the page itself: no colour of its own, no rule, no blur. */
-  .site-nav::before {
-    border-bottom: 0;
-    background-color: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    animation: none;
-  }
-
+@media (max-width: 767px) {
   .nav-bar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    width: 100%;
-    padding: 20px 16px 24px;
-    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .nav-home {
-    align-self: flex-start;
-    height: 40px;
-    margin: 0 0 32px;
-    padding: 0 12px;
-  }
-
-  .nav-links {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .nav-links a:hover:not([aria-current]) {
-    background-color: rgb(var(--s-k) / 0.04);
-  }
-
-  /* At the sidebar's foot, as X Money's Sign In: Download, and GitHub as its mark on a disc. */
-  .nav-end {
-    gap: 8px;
-    margin: auto 0 0;
-    padding: 24px 4px 0;
-  }
-
-  .nav-end .btn-sm {
-    height: 32px;
-  }
-
-  .nav-end .nav-github {
-    width: 32px;
-    padding: 0;
-  }
-
-  .nav-github-text {
-    display: none;
-  }
-}
-
-@media (max-width: 1023px) {
-  .nav-end .btn-sm {
-    height: 36px;
-    padding: 0 16px;
-  }
-
-  /* Under 1024px it is GitHub's mark alone, on a 36px disc beside Download. */
-  .nav-end .nav-github {
-    width: 36px;
-    padding: 0;
-  }
-
-  .nav-github-text {
+  .nav-links,
+  .nav-cta-for {
     display: none;
   }
 
-  /* While the hero's own Download is in view, the bar's waits (header.tsx). */
   .nav-cta {
     transition:
-      opacity 200ms var(--s-swift),
+      opacity var(--d-fast) var(--s-swift),
       visibility 0s,
-      background-color 150ms var(--s-swift);
+      background-color var(--d-fast) var(--s-swift);
   }
 
+  /* While the opening's own Download is in view, the bar's waits (header.tsx). */
   .site-nav[data-hero-action] .nav-cta {
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity 200ms var(--s-swift),
-      visibility 0s 200ms;
+      opacity var(--d-fast) var(--s-swift),
+      visibility 0s var(--d-fast);
   }
 
   .nav-menu {
@@ -240,14 +143,14 @@
   .nav-menu-button {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 999px;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-pill);
     box-shadow: inset 0 0 0 1px var(--s-line-strong);
     color: var(--s-ink);
     list-style: none;
     cursor: pointer;
-    transition: background-color 150ms var(--s-swift);
+    transition: background-color var(--d-fast) var(--s-swift);
   }
 
   .nav-menu-button:hover {
@@ -264,7 +167,7 @@
     stroke-width: 1.5;
     stroke-linecap: round;
     transform-origin: 8px 8px;
-    transition: transform 400ms var(--s-glide);
+    transition: transform var(--d-base) var(--s-glide);
   }
 
   .nav-menu[open] .nav-menu-bar:first-child {
@@ -276,9 +179,8 @@
   }
 
   /*
-   * The menu is a solid sheet in the page's colour from under the bar to the screen's foot: its
-   * links as 18px rows between hairlines, and Download at the foot. The page behind it holds
-   * still while it is open.
+   * The menu: a solid sheet in the page's black from under the bar to the screen's foot, its
+   * links as rows between hairlines and Download at the foot. The page behind it holds still.
    */
   .nav-sheet {
     position: fixed;
@@ -286,10 +188,10 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding: 16px calc(var(--s-gutter) + 8px) max(24px, env(safe-area-inset-bottom));
+    padding: var(--sp-2) var(--s-gutter) max(var(--sp-6), env(safe-area-inset-bottom));
     overflow-y: auto;
     background-color: var(--s-bg);
-    animation: sheet-in 240ms var(--s-swift) both;
+    animation: sheet-in var(--d-base) var(--s-swift) both;
   }
 
   .nav-sheet nav {
@@ -299,15 +201,16 @@
   .nav-sheet nav a {
     display: flex;
     align-items: center;
-    height: 52px;
+    height: 56px;
     border-bottom: 1px solid var(--s-line);
     color: var(--s-soft);
-    font-size: 18px;
-    line-height: 28px;
+    font-size: var(--t-4);
+    line-height: var(--l-4);
     font-weight: 500;
     text-decoration: none;
   }
 
+  .nav-sheet nav a:hover,
   .nav-sheet nav a[aria-current] {
     color: var(--s-ink);
   }
@@ -317,9 +220,8 @@
   }
 
   .nav-sheet > .btn {
-    margin-top: auto;
     width: 100%;
-    height: 44px;
+    margin-top: auto;
   }
 
   html:has(.nav-menu[open]) {
@@ -338,32 +240,35 @@
     animation: none;
   }
 
+  .nav-links a,
   .nav-menu-bar,
   .nav-cta,
-  .nav-pill,
   .site-nav[data-hero-action] .nav-cta {
     transition: none;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .site-nav::before {
-    background-color: var(--s-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* The narrowest phones: the wing draws a little smaller so the bar's things still fit. */
+@media (max-width: 359px) {
+  .nav-bar {
+    gap: var(--sp-2);
+  }
+
+  .nav-home .g-logo {
+    width: 22px;
+    height: auto;
   }
 }
 
 /* ------------------------------------------------------------------------------- footer */
 
 /*
- * The foot (owner, 26 November 2026: the one part of the earlier site they liked, so it stays as
- * it was): a hairline across the column, the wordmark and one small line at left, and columns of
- * grey 13px links that take the ink under the hand. Under it, X Money's closing picture: the name
- * drawn very large in one hairline, cut off by the page's foot, drawing itself as it arrives.
+ * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
+ * its parts stay): a hairline across the column, the wordmark with one line and the operator's
+ * copyright at left, columns of grey links at right. Under it the name drawn very large in one
+ * hairline and cut off by the page's foot, drawing itself as it arrives.
  */
 .site-footer {
-  padding: 0;
   overflow: hidden;
 }
 
@@ -371,18 +276,18 @@
   box-sizing: border-box;
   width: min(100% - 2 * var(--s-gutter), var(--s-max));
   margin: 0 auto;
-  padding: 40px 0 64px;
+  padding: var(--sp-12) 0 var(--sp-16);
   border-top: 1px solid var(--s-line);
 }
 
 .footer-grid {
   display: flex;
-  gap: 64px;
+  gap: var(--sp-16);
 }
 
 .footer-home {
   flex: none;
-  width: 280px;
+  width: 320px;
 }
 
 .footer-home a {
@@ -392,21 +297,20 @@
 }
 
 .footer-statement {
-  margin-top: 16px;
+  margin-top: var(--sp-4);
   color: var(--s-soft);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
-/* The operator's copyright, quieter than the statement above it. */
+/* The operator's copyright, quieter than the line above it. */
 .footer-legal {
-  margin-top: 12px;
-  color: var(--s-soft);
-  font-size: 11px;
-  line-height: 16px;
+  margin-top: var(--sp-3);
+  color: var(--s-faint);
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
-/* The link columns sit at the right of the column. */
 .footer-links {
   display: flex;
   flex: 1;
@@ -416,21 +320,21 @@
 .footer-cols {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 48px;
-  width: min(100%, 640px);
+  gap: var(--sp-8) var(--sp-12);
+  width: min(100%, 560px);
 }
 
 .footer-heading {
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-3);
   color: var(--s-ink);
-  font-size: 13px;
-  line-height: 19.5px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
 }
 
 .footer-col ul {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -438,10 +342,10 @@
 
 .footer-col a {
   color: var(--s-soft);
-  font-size: 13px;
-  line-height: 21px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   text-decoration: none;
-  transition: color 150ms var(--s-swift);
+  transition: color var(--d-fast) var(--s-swift);
 }
 
 .footer-col a:hover {
@@ -449,9 +353,9 @@
 }
 
 /*
- * The name, drawn very large in one hairline of the ink at 22% across the column, its foot cut off
- * by the page's (X Money closes on its own name this way). Once scripts are in, it draws itself
- * when it arrives; without them, or where motion is not welcome, it is simply there.
+ * The name, drawn very large in one hairline across the column, its foot cut off by the page's.
+ * Once scripts are in, it draws itself when it arrives; without them, or where motion is not
+ * welcome, it is simply there.
  */
 .footer-mark {
   box-sizing: border-box;
@@ -479,7 +383,7 @@
 html.js .footer-mark[data-reveal] text {
   stroke-dasharray: 5000;
   stroke-dashoffset: 5000;
-  transition: stroke-dashoffset 2800ms var(--s-glide);
+  transition: stroke-dashoffset calc(var(--d-draw) + 400ms) var(--s-glide);
 }
 
 html.js .footer-mark[data-revealed] text {
@@ -496,7 +400,11 @@ html.js .footer-mark[data-revealed] text {
 @media (max-width: 1023px) {
   .footer-grid {
     flex-direction: column;
-    gap: 40px;
+    gap: var(--sp-10);
+  }
+
+  .footer-home {
+    width: auto;
   }
 
   .footer-links {
@@ -511,18 +419,6 @@ html.js .footer-mark[data-revealed] text {
 @media (max-width: 639px) {
   .footer-cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 32px 24px;
-  }
-}
-
-/* The narrowest phones: the wing draws a little smaller so the bar's things still fit. */
-@media (max-width: 359px) {
-  .nav-bar {
-    gap: 8px;
-  }
-
-  .nav-home .g-logo {
-    width: 22px;
-    height: auto;
+    gap: var(--sp-8) var(--sp-6);
   }
 }

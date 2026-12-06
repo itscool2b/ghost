@@ -13,6 +13,7 @@ import {
 import "@ghost/ui/graphite.css";
 import "./styles/index.css";
 import { BOOT_SCRIPT, Enhancements } from "./enhance";
+import { ErrorPage, FAILED_META, MISSING_META } from "./error-page";
 import { SiteFooter } from "./footer";
 import { SiteHeader } from "./header";
 
@@ -48,18 +49,24 @@ export function Layout({ children }: { children: ReactNode }) {
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        {/* Link previews: the opening of the home page in miniature (public/og.jpg, made by
+            scripts/product-images.mjs); each page adds its own title, line and address (meta.ts). */}
         <meta property="og:site_name" content="Ghost ADE" />
-        <meta property="og:image" content="https://onghost.dev/og.png" />
+        <meta property="og:type" content="website" />
+        <meta property="og:image" content="https://onghost.dev/og.jpg" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="The Ghost logo" />
+        <meta
+          property="og:image:alt"
+          content="Every coding agent, in one window: Ghost's window, a coding agent's chat beside the sidebar."
+        />
         <meta name="twitter:card" content="summary_large_image" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, hashed boot script. */}
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <Meta />
         <Links />
       </head>
-      {/* The public pages stand right of the sidebar (header.tsx, base.css). */}
+      {/* Every public page has the site's top bar and its foot (header.tsx, footer.tsx). */}
       <body className={tool ? undefined : "site"}>
         <a href="#main" className="skip">
           Skip to content
@@ -79,29 +86,13 @@ export default function App() {
   return <Outlet />;
 }
 
+/** Whether the router found nothing at the address. */
+const missing = (error: unknown) => isRouteErrorResponse(error) && error.status === 404;
+
+/** Nothing of its own for a page; for an error, what the error page says (error-page.tsx). */
+export const meta = ({ error }: { error?: unknown }) =>
+  error === undefined ? [] : missing(error) ? MISSING_META : FAILED_META;
+
 export function ErrorBoundary() {
-  const error = useRouteError();
-  const missing = isRouteErrorResponse(error) && error.status === 404;
-  return (
-    <main id="main" className="page error-page">
-      <div className="wrap page-column">
-        <div className="error-panel">
-          <h1 className="error-title">
-            {missing ? "This page does not exist." : "This page could not load."}{" "}
-            <span>{missing ? "It may have moved." : "Your local workspace is unaffected."}</span>
-          </h1>
-          <div className="error-actions">
-            <a className="btn btn-primary btn-lg" href="/">
-              Go home
-            </a>
-            {missing ? null : (
-              <a className="btn btn-quiet btn-lg" href="/download">
-                Downloads
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </main>
-  );
+  return <ErrorPage missing={missing(useRouteError())} />;
 }

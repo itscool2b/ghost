@@ -106,6 +106,8 @@ fn mime(path: &str) -> Option<&'static str> {
         "txt" => "text/plain; charset=utf-8",
         // The skill assistants read (`/skill.md`).
         "md" => "text/markdown; charset=utf-8",
+        // The sitemap search engines read (`/sitemap.xml`).
+        "xml" => "application/xml",
         "svg" => "image/svg+xml",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
@@ -283,6 +285,13 @@ mod tests {
         let first = generate(dir.path()).unwrap();
         assert_eq!(first, generate(dir.path()).unwrap());
         assert!(!first.contains("_headers") && !first.contains("__spa-fallback"));
+        // The sitemap is served as XML.
+        fs::write(dir.path().join("sitemap.xml"), "<urlset/>").unwrap();
+        assert!(
+            generate(dir.path())
+                .unwrap()
+                .contains("path:\"/sitemap.xml\", route:None, mime:\"application/xml\"")
+        );
         fs::write(dir.path().join("secret.key"), "not public").unwrap();
         assert!(generate(dir.path()).is_err());
     }

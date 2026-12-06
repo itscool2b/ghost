@@ -1,4 +1,5 @@
-// Build glue for the site's generated favicons, home-screen icon, and monochrome social card.
+// Build glue for the site's generated favicons and home-screen icon. The link-preview picture is a
+// picture of the app (public/og.jpg, scripts/product-images.mjs).
 import { deflateSync } from "node:zlib";
 import type { Plugin } from "vite";
 import {
@@ -184,44 +185,11 @@ export function logoPng(size: number, fill = 0.82): Buffer {
   return indexedPng(size, size, indices, inkRamp(16));
 }
 
-/** Encodes 8-bit RGB pixels as a truecolour PNG. */
-export function rgbPng(width: number, height: number, pixels: Uint8Array): Buffer {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.writeUInt8(8, 8); // bit depth
-  header.writeUInt8(2, 9); // truecolour
-  const stride = width * 3;
-  const raw = Buffer.alloc((stride + 1) * height);
-  for (let y = 0; y < height; y++)
-    raw.set(pixels.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(raw, { level: 9 })),
-    chunk("IEND", new Uint8Array()),
-  ]);
-}
-
-/** A quiet monochrome social card centered on the Aura mark. */
-export function socialPng(): Buffer {
-  const width = 1200;
-  const height = 630;
-  const logo = coverage(flatten(LOGO_PATH), width, height, logoPlace(0.72, width, height));
-  const pixels = new Uint8Array(width * height * 3);
-  for (let i = 0; i < width * height; i++) {
-    const mark = Math.min(1, logo[i] ?? 0);
-    for (let c = 0; c < 3; c++) pixels[i * 3 + c] = Math.round(16 + 234 * mark);
-  }
-  return rgbPng(width, height, pixels);
-}
-
 /** Emits the generated images into the build and serves them from the dev server. */
 export function siteImagesPlugin(): Plugin {
   const images = new Map<string, () => Buffer>([
     ["/favicon.png", () => logoPng(32)],
     ["/apple-touch-icon.png", () => logoPng(180, 0.72)],
-    ["/og.png", () => socialPng()],
   ]);
   const svgs = new Map<string, () => string>([
     ["/favicon.svg", () => logoSvg({ size: 24, padding: 0.06, radius: 0.2 })],
