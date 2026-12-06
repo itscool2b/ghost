@@ -651,7 +651,35 @@ impl std::fmt::Debug for Masker {
 
 impl Masker {
     pub fn new(env: &ChatEnv) -> Self {
-        let secrets = env.secrets();
+        Self::of(env.secrets())
+    }
+
+    /// This masker, hiding what `earlier` hid as well. An agent keeps the values it was given (its
+    /// process started with them, a command still running has them, they are in what it read),
+    /// so a secret replaced, removed or left behind in another project stays hidden in the chat.
+    pub fn keeping(&self, earlier: &Masker) -> Self {
+        let mut secrets: Vec<(String, Zeroizing<String>)> = self
+            .names
+            .iter()
+            .cloned()
+            .zip(self.values.iter().cloned())
+            .collect();
+        for (name, value) in earlier.names.iter().zip(earlier.values.iter()) {
+            if !secrets
+                .iter()
+                .any(|(_, kept)| kept.as_str() == value.as_str())
+            {
+                secrets.push((name.clone(), value.clone()));
+            }
+        }
+        if secrets.len() == self.values.len() {
+            return self.clone();
+        }
+        secrets.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
+        Self::of(secrets)
+    }
+
+    fn of(secrets: Vec<(String, Zeroizing<String>)>) -> Self {
         if secrets.is_empty() {
             return Self::default();
         }
@@ -1062,6 +1090,33 @@ mod tests {
         let mut json = serde_json::json!({"output": [format!("a{secret}b")], "n": 1});
         assert!(masker.mask_json(&mut json));
         assert_eq!(json["output"][0], "a[secret TOKEN]b");
+    }
+
+    /// A secret replaced or removed stays hidden: the running agent still has it until it starts
+    /// again, and has read it either way.
+    #[test]
+    fn a_replaced_or_removed_secret_stays_hidden() {
+        let old = value();
+        let new = format!("{}-new", value());
+        let gone = format!("gone-{}", value());
+        let before = Masker::new(&chat_env(&[("TOKEN", true, &old), ("GONE", true, &gone)]));
+        let now = Masker::new(&chat_env(&[("TOKEN", true, &new)])).keeping(&before);
+        assert_eq!(
+            now.mask(&format!("{old} {new} {gone}")).as_deref(),
+            Some("[secret TOKEN] [secret TOKEN] [secret GONE]")
+        );
+        assert_eq!(
+            now.keeping(&before).mask(&gone).as_deref(),
+            Some("[secret GONE]"),
+            "keeping what it keeps already changes nothing"
+        );
+        let (shown, held) = now.split_stream(&format!("say {}", &gone[..4]));
+        assert_eq!(
+            (shown.as_str(), held.as_str()),
+            ("say ", &gone[..4]),
+            "a kept secret is looked for in streamed pieces too"
+        );
+        assert!(Masker::default().keeping(&Masker::default()).is_empty());
     }
 
     /// An agent's reply streams in pieces, and a secret can arrive split between them: Claude Code

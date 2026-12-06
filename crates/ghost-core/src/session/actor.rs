@@ -3274,6 +3274,10 @@ impl ChatActor {
         }
         self.env_told = Some(applied.names.clone());
         self.env_stale = false;
+        // A resumed session still holds what it was given before.
+        if let Some(earlier) = &self.env {
+            applied.masker = applied.masker.keeping(&earlier.masker);
+        }
         self.normalizer.set_masker(applied.masker.clone());
         self.env = Some(applied);
     }
@@ -3289,7 +3293,9 @@ impl ChatActor {
         if applied.fingerprint == fingerprint {
             return;
         }
-        applied.masker = crate::project_env::Masker::new(&env);
+        // The agent keeps the values it had until it starts again, and has read them: they stay
+        // hidden too.
+        applied.masker = crate::project_env::Masker::new(&env).keeping(&applied.masker);
         self.normalizer.set_masker(applied.masker.clone());
         self.shared
             .deps
@@ -3324,17 +3330,18 @@ impl ChatActor {
 
     /// Starts the agent again for its project's new variables, resuming its session as an idle stop
     /// does, unless that would lose something: work it left running, or an open terminal. Whether
-    /// it did.
+    /// it did. The queue waits meanwhile and moves on once the agent is ready again; rows the
+    /// person held stay held.
     fn restart_for_env(&mut self) -> bool {
         if !self.starts_again_for_env() {
             return false;
         }
-        self.env_stale = false;
         tracing::info!(chat_id = %self.chat_id, "the project's variables changed: starting the agent again before the next message");
         if self.start(false, false).is_err() {
+            // Still stale: the next message tries again.
             return false;
         }
-        self.resume_queue();
+        self.env_stale = false;
         true
     }
 

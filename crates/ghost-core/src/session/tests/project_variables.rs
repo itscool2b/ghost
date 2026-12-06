@@ -59,8 +59,13 @@ fn check(value: &str) -> Vec<ProjectEnvInput> {
     vec![ProjectEnvInput {
         name: "CHECK".into(),
         value: value.into(),
-        secret: false,
+        secret: true,
     }]
+}
+
+/// A secret's value, built at run time so no scanner takes it for a real credential.
+fn secret(word: &str) -> String {
+    [word, "only", "for", "this", "test"].join("-")
 }
 
 fn prompts(handle: &ScriptHandle) -> usize {
@@ -81,6 +86,7 @@ fn turns_ended(sink: &Sink) -> usize {
 
 #[tokio::test]
 async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
+    let (old, new) = (secret("first"), secret("second"));
     let (first, h1) = ScriptedDriver::new(vec![
         ready("native-env", ResumeOutcome::New),
         Step::Expect(CommandMatch::Prompt),
@@ -94,6 +100,7 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
     let (second, h2) = ScriptedDriver::new(vec![
         ready("native-env", ResumeOutcome::Resumed),
         Step::Expect(CommandMatch::Prompt),
+        delta(&format!("It was {old}, now {new}.")),
         Step::EndTurn {
             stop_reason: StopReason::EndTurn,
             usage: None,
@@ -136,7 +143,7 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
         .await
         .expect("project");
     rig.manager
-        .set_project_env(&project.id, check("first"))
+        .set_project_env(&project.id, check(&old))
         .await
         .expect("first value");
     let chat = rig
@@ -166,7 +173,7 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
 
     // The change itself starts nothing: the agent is idle and nobody asked it anything.
     rig.manager
-        .set_project_env(&project.id, check("second"))
+        .set_project_env(&project.id, check(&new))
         .await
         .expect("second value");
     assert_eq!(lock(&starts).len(), 1, "a change alone restarts nothing");
@@ -192,14 +199,30 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
     assert_eq!(
         *lock(&starts),
         vec![
-            (Some("first".into()), None),
-            (Some("second".into()), Some("native-env".into())),
+            (Some(old.clone()), None),
+            (Some(new.clone()), Some("native-env".into())),
         ],
         "the new start has the new value and resumes the session"
     );
 
-    // Once it has them, a message goes straight to it again.
+    // The old value stays hidden as well as the new one: the agent had it and has read it.
     eventually("the second turn ended", || turns_ended(&sink) == 2).await;
+    let said: String = lock(&sink.frames)
+        .iter()
+        .flat_map(|frame| &frame.events)
+        .filter_map(|event| match event {
+            GhostEvent::MessageDelta { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(said, "It was [secret CHECK], now [secret CHECK].");
+    let frames = serde_json::to_string(&*lock(&sink.frames)).expect("frames");
+    assert!(
+        !frames.contains(&old) && !frames.contains(&new),
+        "no frame holds either value"
+    );
+
+    // Once it has them, a message goes straight to it again.
     let ack = rig
         .manager
         .send(&chat.id, "three".into())

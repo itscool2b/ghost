@@ -93,7 +93,9 @@ them is `session/project_env.rs` and the actor; the page is
 A per-chat masker replaces each secret value of six characters or more with `[secret NAME]` in
 everything the chat shows and keeps: the agent's messages and tool calls, permission cards, the
 rows stored in the database, frames sent to the window and to the phone, the agent terminal's
-output to the agent, and a Terminal-view session's handoff. The protocol logs hide the same
+output to the agent, and a Terminal-view session's handoff. A secret replaced or removed stays
+hidden in a chat whose agent was given it, until Ghost quits: the agent still has it until it starts
+again, and has read it either way. The protocol logs hide the same
 values (those of twelve characters or more, the log redactor's floor) wherever a frame holds one
 whole. The terminal panel is the exception: its tabs, the agent's included, show what a command
 printed as it printed it, as the person's own terminals do, and keep none of it.
@@ -111,6 +113,8 @@ characters while it streams.
 - Claude Code's script holds values on disk while its session runs: owner-only, removed after.
 - The protocol logs keep each frame as the agent sent it, so a secret the agent streamed in
   pieces stays there in pieces, and so does a debug bundle made from them.
+- Ghost keeps no copy of a secret once it is replaced or removed, so after Ghost starts again it
+  cannot hide one an agent repeats from its own history.
 - Agents other than Claude Code get a changed variable in their own shell at their next message,
   not mid-turn. Through the agent terminal they get it at once.
 - An agent other than Claude Code that is open in Terminal view keeps the values it started with
@@ -122,7 +126,7 @@ characters while it streams.
 - `cargo test -p ghost-core project_env`: sealing round trip, a value moved to another project or
   name fails to open, refused names, sizes, the script (exports, unsets, the person's own first),
   the stub that reads it anew at each command (run in bash on Linux and macOS), the note, masking
-  (a secret split between streamed pieces at every cut).
+  (a secret split between streamed pieces at every cut, one replaced or removed).
 - `cargo test -p ghost-core normalize`: a reply streamed in pieces is masked whole, and what waits
   shows when the text ends, the agent moves on or the turn ends.
 - `cargo test -p ghost-core project_variables`: after a change, an agent other than Claude Code
