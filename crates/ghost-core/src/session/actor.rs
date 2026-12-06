@@ -3257,7 +3257,10 @@ impl ChatActor {
 
     /// What a start was given of its project's variables. The agent is told their names with its
     /// next message: the first time, and whenever they changed since it was last told.
-    fn adopt_env(&mut self, applied: super::project_env::AppliedEnv) {
+    fn adopt_env(&mut self, mut applied: super::project_env::AppliedEnv) {
+        // The protocol log hides the project's secrets too, from before the agent's first frame.
+        let secrets = std::mem::take(&mut applied.log_secrets);
+        self.shared.deps.redactor.set_secrets(secrets.plain());
         let values = self
             .env
             .as_ref()
@@ -3284,6 +3287,10 @@ impl ChatActor {
             return;
         }
         applied.masker = crate::project_env::Masker::new(&env);
+        self.shared
+            .deps
+            .redactor
+            .set_secrets(super::project_env::LogSecrets::of(&env).plain());
         let Some(script) = applied.script.clone() else {
             self.env_stale = true;
             return;
@@ -4087,6 +4094,12 @@ The person continues this conversation here, in your terminal. Reply only that y
                 "Unchanged by Ghost; see the folder.",
                 "Not read for a terminal session.",
             );
+            // Kept until the next message, so the project's secrets are hidden in it too.
+            let handoff = self
+                .env
+                .as_ref()
+                .and_then(|env| env.masker.mask(&handoff))
+                .unwrap_or(handoff);
             match &mut self.continuation {
                 Some(continuation) if !continuation.handoff.is_empty() => {
                     continuation.handoff = format!(

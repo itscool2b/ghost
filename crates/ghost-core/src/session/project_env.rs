@@ -31,6 +31,29 @@ pub(crate) struct AppliedEnv {
     pub(crate) script: Option<Script>,
     /// Hides the project's secret values in what the chat shows and keeps.
     pub(crate) masker: crate::project_env::Masker,
+    /// The same values for the protocol log's redactor, handed over once the start is adopted.
+    pub(crate) log_secrets: LogSecrets,
+}
+
+/// Secret values on their way to the protocol log's redactor. Never printed.
+#[derive(Clone, Default)]
+pub(crate) struct LogSecrets(pub(crate) Vec<zeroize::Zeroizing<String>>);
+
+impl std::fmt::Debug for LogSecrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "LogSecrets({})", self.0.len())
+    }
+}
+
+impl LogSecrets {
+    pub(crate) fn of(env: &ChatEnv) -> LogSecrets {
+        LogSecrets(env.secrets().into_iter().map(|(_, value)| value).collect())
+    }
+
+    /// The values as the redactor takes them.
+    pub(crate) fn plain(&self) -> Vec<String> {
+        self.0.iter().map(|value| value.as_str().to_owned()).collect()
+    }
 }
 
 /// A chat's `CLAUDE_ENV_FILE`.
@@ -110,6 +133,7 @@ pub(crate) async fn apply(
         names: env.names(),
         script: None,
         masker: crate::project_env::Masker::new(env),
+        log_secrets: LogSecrets::of(env),
     };
     let scripts = keys.map(|keys| keys.scripts().to_path_buf());
     match scripts {

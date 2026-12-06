@@ -117,7 +117,7 @@ export function CommandPalette({
           (project): Result => ({
             id: `project:${project.id}`,
             title: project.name,
-            detail: "Open project settings",
+            detail: "Overview, chats and variables",
             kind: "project",
             run: () => {
               onProject(project.id);
