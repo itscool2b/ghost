@@ -18,7 +18,7 @@ import { InstallApiContext } from "../lib/setup-actions/api";
 import { WorkspaceStore } from "../lib/workspace";
 import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../lib/worktreeRecovery";
 import { createAccountsFixture } from "./accountsFixture";
-import { fakeAgentUpdates } from "./agentUpdateFixture";
+import { fakeAgentUpdates, fakeUpdateTerminal } from "./agentUpdateFixture";
 import { cloneFixture } from "./cloneFixture";
 import { fixtureFolderMatches } from "./folderMatches";
 import { installFixture } from "./installFixture";
@@ -222,6 +222,8 @@ const transport = new FakeTransport({
     ),
   pickFolder: async () => "C:/fixture/Orbit",
 });
+// A failed update's "Run in terminal": the vendor's output, then the newer release installed.
+transport.updateTerminal = fakeUpdateTerminal(updater, () => agents, "2.1.310", "2.1.314");
 // The phone page: Android not set up yet (`&phone=ready` has it set up). `window.deviceFixture`
 // records what the page asked for.
 const devices = (() => {

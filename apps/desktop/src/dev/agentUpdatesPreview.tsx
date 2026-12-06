@@ -24,8 +24,7 @@ import {
 import { AppStore } from "../lib/chat/appStore";
 import { chatSummary, FakeTransport } from "../lib/chat/testing";
 import { DEFAULT_GENERAL, type SetupApi } from "../lib/setup";
-import type { TerminalTransport } from "../lib/terminal";
-import { fakeAgentUpdates } from "./agentUpdateFixture";
+import { fakeAgentUpdates, fakeUpdateTerminal } from "./agentUpdateFixture";
 import { fakeUpdates } from "./appUpdateFixture";
 
 const NPM = "C:\\Users\\Example\\AppData\\Roaming\\npm";
@@ -184,41 +183,7 @@ export function mountAgentUpdatesPreview(container: HTMLElement): void {
     start: unavailable,
   });
   // The vendor's update, played in the terminal sheet: its output, then a passing exit.
-  let played = false;
-  const updateTerminal: TerminalTransport = {
-    reserve: async () => "update-fixture",
-    start: async (id, agentId) => {
-      // Rust forgets the background update's failure when this run starts.
-      updater.forget(agentId);
-      played = false;
-      return id;
-    },
-    read: async () => {
-      if (played) return { bytes: [], done: true, exit_code: 0, truncated: false };
-      played = true;
-      await new Promise((done) => setTimeout(done, 300));
-      const claude = agents.find((agent) => agent.id === "claude");
-      if (claude) {
-        claude.harness = { state: "up_to_date", version: "2.1.400", checked_at: Date.now() };
-        if (claude.installation)
-          claude.installation = { ...claude.installation, version: "2.1.400" };
-      }
-      return {
-        bytes: Array.from(
-          new TextEncoder().encode(
-            "Current version: 2.1.310\r\nChecking for updates...\r\nUpdating to 2.1.400...\r\nSuccessfully updated to 2.1.400\r\n",
-          ),
-        ),
-        done: false,
-        exit_code: null,
-        truncated: false,
-      };
-    },
-    write: async () => {},
-    resize: async () => {},
-    close: async () => {},
-  };
-  transport.updateTerminal = updateTerminal;
+  transport.updateTerminal = fakeUpdateTerminal(updater, () => agents, "2.1.310", "2.1.400");
   const app = new AppStore(transport);
   // `&app-update=<case>`: the app itself has a newer version too (appUpdateFixture.ts).
   const appUpdate = new URLSearchParams(location.search).get("app-update");

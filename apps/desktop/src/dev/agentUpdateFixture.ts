@@ -5,6 +5,7 @@
  * every change is announced as Rust's `auracode-agents-changed` is. Nothing runs.
  */
 import type { AgentEntry, AgentUpdateState } from "../bindings";
+import type { TerminalTransport } from "../lib/terminal";
 
 /** How one agent's updates go. */
 export interface FakeUpdatePlan {
@@ -123,5 +124,56 @@ export function fakeAgentUpdates(
       const agent = find(agentId);
       if (agent.update && !running(agent.update)) set(agent, null);
     },
+  };
+}
+
+/**
+ * A failed update's "Run in terminal", played in the terminal sheet: the vendor's output, then a
+ * passing exit that leaves the agent at `to`. Nothing runs.
+ */
+export function fakeUpdateTerminal(
+  updater: FakeUpdater,
+  agents: () => readonly AgentEntry[],
+  from: string,
+  to: string,
+): TerminalTransport {
+  let updating: string | null = null;
+  let played = false;
+  return {
+    reserve: async () => "update-fixture",
+    start: async (id, agentId) => {
+      // Rust forgets the background update's failure when this run starts.
+      updater.forget(agentId);
+      updating = agentId;
+      played = false;
+      return id;
+    },
+    read: async () => {
+      if (played) return { bytes: [], done: true, exit_code: 0, truncated: false };
+      played = true;
+      await new Promise((done) => setTimeout(done, 300));
+      const agent = agents().find((entry) => entry.id === updating);
+      if (agent) {
+        agent.harness = { state: "up_to_date", version: to, checked_at: Date.now() };
+        if (agent.installation) agent.installation = { ...agent.installation, version: to };
+      }
+      return {
+        bytes: Array.from(
+          new TextEncoder().encode(
+            `Current version: ${from}
+Checking for updates...
+Updating to ${to}...
+Successfully updated to ${to}
+`,
+          ),
+        ),
+        done: false,
+        exit_code: null,
+        truncated: false,
+      };
+    },
+    write: async () => {},
+    resize: async () => {},
+    close: async () => {},
   };
 }
