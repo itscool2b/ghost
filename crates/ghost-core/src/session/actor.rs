@@ -3330,18 +3330,50 @@ impl ChatActor {
 
     /// Starts the agent again for its project's new variables, resuming its session as an idle stop
     /// does, unless that would lose something: work it left running, or an open terminal. Whether
-    /// it did. The queue waits meanwhile and moves on once the agent is ready again; rows the
-    /// person held stay held.
+    /// it did. The queue waits meanwhile and moves on once the agent is ready again.
     fn restart_for_env(&mut self) -> bool {
         if !self.starts_again_for_env() {
             return false;
         }
         tracing::info!(chat_id = %self.chat_id, "the project's variables changed: starting the agent again before the next message");
+        // Stopping holds the whole queue ([`Self::stop`]): afterwards, what was waiting is released
+        // again, and what the person held (behind a prompt they sent on) stays held, as it was.
+        let waiting: Vec<String> = self
+            .queue
+            .iter()
+            .filter(|row| !row.held)
+            .map(|row| row.id.clone())
+            .collect();
+        let cause = self.hold_cause;
         if self.start(false, false).is_err() {
             // Still stale: the next message tries again.
             return false;
         }
         self.env_stale = false;
+        self.hold_cause = cause;
+        let released: Vec<QueuedRow> = self
+            .queue
+            .iter_mut()
+            .filter(|row| row.held && waiting.contains(&row.id))
+            .map(|row| {
+                row.held = false;
+                row.clone()
+            })
+            .collect();
+        for row in released {
+            self.push(
+                GhostEvent::PromptLifecycle {
+                    prompt_id: row.id.clone(),
+                    state: PromptState::Queued,
+                    preview: Some(cap_chars(row.text.clone(), PREVIEW_CHARS)),
+                    held: Some(false),
+                },
+                None,
+            );
+            self.queue_op(Op::QueuePut(row));
+        }
+        self.info_dirty = true;
+        self.schedule_flush();
         true
     }
 
