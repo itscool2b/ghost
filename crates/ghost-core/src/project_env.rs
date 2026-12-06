@@ -769,26 +769,29 @@ impl Masker {
     }
 }
 
+/// Secure storage in memory, for tests.
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct MemoryVault(Mutex<BTreeMap<String, String>>);
+
+#[cfg(test)]
+impl TokenVault for MemoryVault {
+    fn load(&self, account: &str) -> Result<Option<String>, String> {
+        Ok(lock(&self.0).get(account).cloned())
+    }
+    fn save(&self, account: &str, token: &str) -> Result<(), String> {
+        lock(&self.0).insert(account.into(), token.into());
+        Ok(())
+    }
+    fn remove(&self, account: &str) -> Result<(), String> {
+        lock(&self.0).remove(account);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[derive(Default)]
-    struct MemoryVault(Mutex<BTreeMap<String, String>>);
-
-    impl TokenVault for MemoryVault {
-        fn load(&self, account: &str) -> Result<Option<String>, String> {
-            Ok(lock(&self.0).get(account).cloned())
-        }
-        fn save(&self, account: &str, token: &str) -> Result<(), String> {
-            lock(&self.0).insert(account.into(), token.into());
-            Ok(())
-        }
-        fn remove(&self, account: &str) -> Result<(), String> {
-            lock(&self.0).remove(account);
-            Ok(())
-        }
-    }
 
     fn keys(dir: &Path) -> (ProjectEnv, Arc<MemoryVault>) {
         let vault = Arc::new(MemoryVault::default());

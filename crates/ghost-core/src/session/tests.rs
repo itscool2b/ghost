@@ -12,6 +12,7 @@ mod folder_resolution;
 mod memory;
 mod new_chat_defaults;
 mod project_tools;
+mod project_variables;
 mod queue_changes;
 mod rewind;
 mod steering;

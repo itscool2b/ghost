@@ -125,6 +125,9 @@ characters while it streams.
   (a secret split between streamed pieces at every cut).
 - `cargo test -p ghost-core normalize`: a reply streamed in pieces is masked whole, and what waits
   shows when the text ends, the agent moves on or the turn ends.
+- `cargo test -p ghost-core project_variables`: after a change, an agent other than Claude Code
+  starts again before its next message, resuming its session with the new value, and that message
+  goes to the new start, never to the old process.
 - `cargo test -p ghost-core agent_terminals`: commands get the variables at each call.
 - `corepack pnpm --filter @ghost/desktop test -- projectEnv`: names, the Secret switch, `.env`
   reading.

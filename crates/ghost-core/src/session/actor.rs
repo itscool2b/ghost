@@ -2132,7 +2132,9 @@ impl ChatActor {
         let prompt_id = new_id();
         let now = now_millis();
         // A prompt goes at once only with nothing queued before it: held prompts keep their place.
-        if self.queue.is_empty() && self.can_dispatch() {
+        // After a change to the project's variables it waits in the queue while the agent starts
+        // again ([`Self::dispatch_next`]).
+        if self.queue.is_empty() && self.can_dispatch() && !self.starts_again_for_env() {
             self.accept_prompt(&prompt_id, false);
             let queued = self.dispatch(Prompt {
                 id: prompt_id.clone(),
@@ -3324,7 +3326,7 @@ impl ChatActor {
     /// does, unless that would lose something: work it left running, or an open terminal. Whether
     /// it did.
     fn restart_for_env(&mut self) -> bool {
-        if self.works_in_background() || self.terminal.is_some() {
+        if !self.starts_again_for_env() {
             return false;
         }
         self.env_stale = false;
@@ -3334,6 +3336,12 @@ impl ChatActor {
         }
         self.resume_queue();
         true
+    }
+
+    /// Whether the next message starts the agent again first, for variables that changed since it
+    /// started ([`Self::restart_for_env`]).
+    fn starts_again_for_env(&self) -> bool {
+        self.env_stale && !self.works_in_background() && self.terminal.is_none()
     }
 
     /// `value` with the project's secret values hidden ([`crate::project_env::Masker`]).
