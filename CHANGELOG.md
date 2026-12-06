@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-06
+
+- Projects get their own page, and agents get a terminal. A project's page shows its chats, the agents you use most and what they got done, and keeps variables and secrets that its chats get without you restarting anything. Agents run commands in a terminal under the chat, which you can watch, type in or stop. Updating one agent no longer clears the other update notices, several agents can update at once, and each says when it is done. ([#275](https://github.com/itscool2b/ghost/pull/275))
+
 ## 2026-12-04
 
 - Pi works like the other agents now, and each chat's agent has its own button. Pi asks before it edits files or runs commands unless the chat is on Full auto, and it has Plan mode, a sign-in card and updates. The agent button sits beside the model, says when it needs signing in or installing, and switches agents, in Terminal view too. If your computer has no Node.js new enough, Ghost downloads its own and checks it. Customize can open an agent in a project's folder, and several windows and Settings > Agents are shorter and cleaner. ([#274](https://github.com/itscool2b/ghost/pull/274))
