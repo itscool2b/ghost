@@ -240,7 +240,7 @@ async fn two_agents_update_at_the_same_time_and_nothing_runs_them_meanwhile() {
         .unwrap();
     }
     let detector = machine.detector(machine.env_with_path(&[&claude, &codex], &[]));
-    let mut changes = detector
+    let changes = detector
         .changes()
         .expect("a live detector says when entries change");
     detector.detect_all(true).await;

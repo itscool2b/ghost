@@ -337,7 +337,7 @@ mod tests {
             checked_at: Some(1),
             stale: false,
         };
-        let mut changes = live.changes.subscribe();
+        let changes = live.changes.subscribe();
         {
             let mut state = lock(&live.state);
             state.release_checks_enabled = true;

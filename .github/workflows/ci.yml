@@ -457,7 +457,8 @@ jobs:
           cache-on-failure: true
       - name: Clippy
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        # --keep-going: a crate that fails does not hide the lints of the crates after it.
+        run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
       - name: Continue with remaining checks
         id: full
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}

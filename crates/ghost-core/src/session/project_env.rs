@@ -145,7 +145,7 @@ pub(crate) async fn apply(
             let path = scripts.join(format!(
                 "{}-{}.sh",
                 file_safe(chat_id),
-                uuid::Uuid::new_v4().simple()
+                uuid::Uuid::now_v7().simple()
             ));
             let own = resolved
                 .vars
