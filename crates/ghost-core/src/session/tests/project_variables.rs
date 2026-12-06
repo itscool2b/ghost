@@ -195,6 +195,7 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
         Step::Expect(CommandMatch::Prompt),
         end_turn(StopReason::EndTurn),
         Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
     ]);
     let (second, h2) = ScriptedDriver::new(vec![
         ready("native-env", ResumeOutcome::Resumed),
@@ -204,6 +205,7 @@ async fn a_changed_variable_starts_the_agent_again_before_its_next_message() {
         Step::Expect(CommandMatch::Prompt),
         end_turn(StopReason::EndTurn),
         Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
     ]);
     let Setup {
         rig,
@@ -299,12 +301,14 @@ async fn a_start_for_changed_variables_keeps_held_prompts_held() {
         Step::Expect(CommandMatch::Interrupt),
         end_turn(StopReason::Cancelled),
         Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
     ]);
     let (second, h2) = ScriptedDriver::new(vec![
         ready("native-held", ResumeOutcome::Resumed),
         Step::Expect(CommandMatch::Prompt),
         end_turn(StopReason::EndTurn),
         Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
     ]);
     let Setup {
         rig,
