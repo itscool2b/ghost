@@ -16,6 +16,12 @@ ghost-drivers.workspace = true
 ghost-process.workspace = true
 ghost-protocol.workspace = true
 base64 = "0.22.1"
+# Project variables: sealed with AES-256-GCM under a random key from secure storage, and their
+# secret values hidden in what chats show (project_env.rs).
+aes-gcm = { version = "0.11.1", default-features = false, features = ["alloc", "aes"] }
+aho-corasick = "1.1.5"
+getrandom = "0.4.3"
+zeroize = "1.9.1"
 dirs.workspace = true
 futures.workspace = true
 # Fallible (io::Result) instead of panicking when the OS refuses, so a broken hostname lookup

@@ -407,6 +407,10 @@ pub struct AgentEntry {
     /// terminal (Chat | Terminal).
     #[serde(default)]
     pub terminal: bool,
+    /// The agent's update in this run of Ghost: queued, running, or how the last one ended.
+    /// `None` until one is asked for.
+    #[serde(default)]
+    pub update: Option<crate::agents::AgentUpdateState>,
 }
 
 /// An agent's connections and the device's Connection setting for it.
@@ -745,6 +749,7 @@ mod tests {
             harness: None,
             connections: None,
             terminal: false,
+            update: None,
         };
         assert_eq!(round_trip(&entry), entry);
         let claude = AgentEntry {

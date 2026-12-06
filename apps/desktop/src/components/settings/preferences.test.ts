@@ -57,6 +57,8 @@ describe("a waiting preference shows as the backend will save it", () => {
       { type: "agent_memory_writes", enabled: false },
       { type: "browser", enabled: false },
       { type: "browser_passwords", enabled: false },
+      { type: "terminal", enabled: false },
+      { type: "terminal_opens", enabled: false },
     ] as const;
     const shown = changed.reduce(withAction, base);
     expect(shown).toMatchObject({
@@ -78,6 +80,8 @@ describe("a waiting preference shows as the backend will save it", () => {
       agent_memory_writes: false,
       browser: false,
       browser_passwords: false,
+      terminal: false,
+      terminal_opens: false,
     });
     expect(base.general.browser_passwords).toBe(true);
     expect(base.theme).toBe("claude");

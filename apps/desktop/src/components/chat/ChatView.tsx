@@ -173,6 +173,12 @@ export function ChatView({
     () => terminals?.panel(chatId).open ?? false,
     () => false,
   );
+  // An agent's command runs in the chat's panel: the header's button says so while it is hidden.
+  const agentCommandRunning = useSyncExternalStore(
+    terminals?.subscribe ?? noSubscribe,
+    () => terminals?.agentRunning(chatId) ?? false,
+    () => false,
+  );
   const [changesOpen, setChangesOpen] = useState(false);
   // The browser beside the chat (the Browser plugin): open or not, its width and Full view, per
   // chat on this device. It shares the side with Changes and the task panel.
@@ -1476,8 +1482,15 @@ export function ChatView({
             }
             onGit={transport.git ? () => setGitOpen(true) : undefined}
             onTools={() => setDialog("tools")}
-            onTerminal={terminals ? () => terminals.toggle(chatId) : undefined}
-            terminalOpen={terminalOpen}
+            terminal={
+              terminals
+                ? {
+                    open: terminalOpen,
+                    agent: agentCommandRunning && !terminalOpen ? agentName : null,
+                    onToggle: () => terminals.toggle(chatId),
+                  }
+                : undefined
+            }
             onExport={() => setDialog("export")}
             onDebug={() => setDialog("debug")}
             changesOpen={changesOpen}
@@ -1932,6 +1945,7 @@ export function ChatView({
                 <TerminalPanel
                   chatId={chatId}
                   panels={terminals}
+                  agent={{ id: state.chat.agent_id, name: agentName }}
                   onHidden={focusComposer}
                   onRun={run?.command ? startRun : undefined}
                   review={

@@ -131,6 +131,11 @@ export class AppStore {
 
   /** When polling last started, for `RELEASE_POLL_WINDOW_MS`. */
   #startedAt = 0;
+  /** Stops listening for Rust's word that the agents changed. */
+  #unlistenAgents: (() => void) | null = null;
+  /** A read of the agents on its way, and whether another was asked for meanwhile. */
+  #agentsRead: Promise<void> | null = null;
+  #agentsAgain = false;
 
   constructor(transport: Transport) {
     this.#transport = transport;
@@ -165,6 +170,11 @@ export class AppStore {
     void this.#pollStorage(run);
     void this.#pollEnv(run);
     void this.#pollAgents(run);
+    // Rust says when an agent's entry moves (an update queued, started or ended, a detection or
+    // a release check): read them then, so every notice and row follows at once. The polls stay
+    // as a fallback.
+    this.#unlistenAgents?.();
+    this.#unlistenAgents = this.#transport.onAgentsChanged?.(() => this.readAgents()) ?? null;
   }
 
   stop(): void {
@@ -173,6 +183,33 @@ export class AppStore {
     this.#statusGeneration += 1;
     for (const timer of this.#timers) clearTimeout(timer);
     this.#timers.clear();
+    this.#unlistenAgents?.();
+    this.#unlistenAgents = null;
+  }
+
+  /**
+   * Reads the agents as Rust knows them now, without detecting anything. Calls while a read is on
+   * its way make one more read after it, so the last change is never missed.
+   */
+  readAgents(): Promise<void> {
+    if (this.#agentsRead !== null) {
+      this.#agentsAgain = true;
+      return this.#agentsRead;
+    }
+    this.#agentsRead = (async () => {
+      do {
+        this.#agentsAgain = false;
+        try {
+          const agents = await this.#transport.agentsList();
+          this.#set({ ...this.#state, agents });
+        } catch {
+          // Agents stay as they were; the next change, poll or Refresh tries again.
+        }
+      } while (this.#agentsAgain);
+    })().finally(() => {
+      this.#agentsRead = null;
+    });
+    return this.#agentsRead;
   }
 
   /** Runs `next` after `delay`, unless run `run` has ended by then (or already has). */

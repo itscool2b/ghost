@@ -218,6 +218,7 @@ pub(super) async fn prepare_launch(
                     | "ghost_browser"
                     | "ghost_mobile"
                     | "ghost_game"
+                    | "ghost_terminal"
                     | "ghost_project"
             )
         });

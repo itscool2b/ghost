@@ -159,6 +159,33 @@ pub struct LatestRelease {
     pub stale: bool,
 }
 
+/// An agent's update in this run of Ghost, as detection runs it. The notifications panel and
+/// Settings > Agents both read this one account, so an update started in one shows in the other,
+/// and a row drawn again mid-update still says it is updating.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum AgentUpdateState {
+    /// Waiting for another agent's update that runs the same installer on the same folder (two
+    /// npm updates of one global folder, or Homebrew); `behind` is that agent's name.
+    Queued {
+        behind: String,
+        since: crate::Millis,
+    },
+    /// The vendor's update command is running.
+    Updating { since: crate::Millis },
+    /// The update finished and the new installation passed its version check.
+    Updated {
+        from: Option<String>,
+        to: String,
+        at: crate::Millis,
+    },
+    /// The update finished, but detection still finds the version it had: the newer release may
+    /// not be out for this installation yet, or another copy was updated.
+    Unchanged { version: String, at: crate::Millis },
+    /// The update did not finish; `message` says why.
+    Failed { message: String, at: crate::Millis },
+}
+
 /// A sign-in added in Ghost, beside the agent's own. Device-local: its token stays in this
 /// computer's secure storage and never becomes chat metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]

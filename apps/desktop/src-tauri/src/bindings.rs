@@ -63,6 +63,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<ghost_devices::manager::MobileStatus>()
         // The payload of `ghost-game` (game::EVENT).
         .typ::<ghost_game::GameStatus>()
+        // The payload of `ghost-agent-terminal` (agent_terminal::EVENT).
+        .typ::<crate::agent_terminal::AgentTerminalEvent>()
         .commands(tauri_specta::collect_commands![
             commands::app_info,
             crate::browser::commands::browser_status,
@@ -241,6 +243,14 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::pick_folder,
             crate::search_commands::workspace_search,
             crate::search_commands::dashboard_line_edits,
+            crate::search_commands::project_overview,
+            crate::project_env_commands::project_env,
+            crate::project_env_commands::project_env_set,
+            crate::project_env_commands::project_env_remove,
+            crate::agent_terminal::agent_terminals,
+            crate::agent_terminal::agent_terminal_read,
+            crate::agent_terminal::agent_terminal_write,
+            crate::agent_terminal::agent_terminal_stop,
             crate::conversation_commands::conversation_turns,
             crate::conversation_commands::conversation_pending,
             crate::conversation_commands::conversation_editable,

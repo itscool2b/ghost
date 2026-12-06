@@ -36,6 +36,13 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "A project is a folder on this computer. Its chats sit under it, and the plus beside a project starts a chat there.",
   },
   {
+    id: "project-page",
+    place: "window",
+    side: "right",
+    title: "A project's page",
+    body: "Every chat in the project, the agents it uses most and what they did, and its variables: keys and settings its agents get in their shells, the moment you add them.",
+  },
+  {
     id: "search",
     place: "window",
     side: "right",
@@ -113,6 +120,13 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "In a game's chat, the game runs here. You play it, and so does the agent, with time frozen while it thinks. Point at what is wrong, or send it the last 15 seconds you played.",
   },
   {
+    id: "terminal",
+    place: "chat",
+    side: "below",
+    title: "Terminals",
+    body: "Your own shells in this chat's folder, docked under the conversation. When the agent runs a command here, it opens beside you: watch it, type into it or stop it.",
+  },
+  {
     id: "run",
     place: "chat",
     side: "below",
@@ -131,7 +145,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "chat",
     side: "below",
     title: "More",
-    body: "A terminal docked under the chat, how much of the context is used, and the session's own controls.",
+    body: "How much of the context is used, the version that runs, and the session's own controls.",
   },
   {
     id: "composer",

@@ -694,7 +694,8 @@ pub fn tool_kind(name: &str) -> ToolKind {
         "Read" => ToolKind::Read,
         "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => ToolKind::Edit,
         "Glob" | "Grep" | "ToolSearch" => ToolKind::Search,
-        "Bash" => ToolKind::Execute,
+        // Claude Code on Windows runs commands through its PowerShell tool as well as Bash.
+        "Bash" | "PowerShell" => ToolKind::Execute,
         "WebFetch" | "WebSearch" => ToolKind::Fetch,
         "EnterPlanMode" | "ExitPlanMode" => ToolKind::SwitchMode,
         _ => ToolKind::Other,
@@ -741,7 +742,7 @@ fn builtin_title(name: &str, input: Option<&Value>) -> Option<String> {
         "WebFetch" => format!("Fetch {}", host(field("url")?)?),
         "WebSearch" => format!("Search the web for {}", subject(field("query")?)),
         "ToolSearch" => format!("Search tools for {}", subject(field("query")?)),
-        "Bash" => command_line(field("command")?),
+        "Bash" | "PowerShell" => command_line(field("command")?),
         "TodoWrite" => "Update the to-do list".to_owned(),
         "EnterPlanMode" => "Enter plan mode".to_owned(),
         "ExitPlanMode" => "Exit plan mode".to_owned(),
@@ -1227,6 +1228,12 @@ mod tests {
         );
         // Other tools never touch the plan.
         assert_eq!(todo_plan("Bash", Some(&json!({"todos":[]}))), None);
+        // Claude Code's PowerShell tool runs commands, as Bash does.
+        assert_eq!(tool_kind("PowerShell"), ToolKind::Execute);
+        assert_eq!(
+            tool_title("PowerShell", Some(&json!({"command": "Get-ChildItem"}))),
+            "Get-ChildItem"
+        );
     }
 
     #[test]

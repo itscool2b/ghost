@@ -191,6 +191,10 @@ pub(crate) enum Request {
         command: super::coordinator::Command,
         reply: oneshot::Sender<Result<super::coordinator::Reply, StoreError>>,
     },
+    ProjectEnv {
+        command: super::project_env::Command,
+        reply: oneshot::Sender<Result<super::project_env::Reply, StoreError>>,
+    },
     ReadSetupAttempt {
         chat_id: String,
         reply: oneshot::Sender<
@@ -585,6 +589,7 @@ fn work_bytes(work: &Work) -> usize {
         Work::Request(Request::Composer { command, .. }) => command.bytes(),
         Work::Request(Request::Memory { command, .. }) => command.bytes(),
         Work::Request(Request::Coordinator { command, .. }) => command.bytes(),
+        Work::Request(Request::ProjectEnv { command, .. }) => command.bytes(),
         Work::Request(Request::Search { query, .. }) => 256 + query.len(),
         Work::Request(Request::SaveTurnText { rows, .. }) => rows
             .iter()
@@ -818,6 +823,7 @@ fn work_name(work: &Work) -> &'static str {
         Work::Request(Request::Composer { .. }) => "composer",
         Work::Request(Request::Memory { .. }) => "memory",
         Work::Request(Request::Coordinator { .. }) => "coordinator",
+        Work::Request(Request::ProjectEnv { .. }) => "project_env",
         Work::Request(Request::CheckpointContext { .. }) => "checkpoint_context",
 
         Work::Request(Request::Conversation { .. }) => "conversation",
@@ -1606,6 +1612,16 @@ impl Writer {
                             }
                             reply
                         })
+                };
+                let _ = reply.send(result);
+            }
+            Request::ProjectEnv { command, reply } => {
+                let result = if command.read_only() {
+                    self.read(|conn| super::project_env::execute(conn, command))
+                } else if matches!(self.mode, Mode::Damaged) {
+                    Err(StoreError::Damaged(DAMAGED.into()))
+                } else {
+                    self.write_tx(|conn| super::project_env::execute(conn, command))
                 };
                 let _ = reply.send(result);
             }

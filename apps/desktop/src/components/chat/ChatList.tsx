@@ -1,6 +1,7 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
   Bot,
+  ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
   Ellipsis,
@@ -183,6 +184,7 @@ export function ChatList({
   organization,
   onNewProject,
   onProjectNewChat,
+  onProjectOpen,
   onCustomize,
   dashboardOpen = false,
   onDashboard,
@@ -214,6 +216,8 @@ export function ChatList({
   readonly organization?: WorkspaceSnapshot | null;
   readonly onNewProject?: () => void;
   readonly onProjectNewChat?: (project: ProjectSummary) => void;
+  /** Opens the project's page: its overview, its chats and its variables. */
+  readonly onProjectOpen?: (project: ProjectSummary) => void;
   readonly onCustomize?: () => void;
   /**
    * Opens the Dashboard; the row counts the chats whose agent works now, after a volt dot while
@@ -553,10 +557,25 @@ export function ChatList({
                           <span>{project.name}</span>
                           {open ? null : <FoldedState chats={project.chats} />}
                         </button>
+                        {onProjectOpen && project.project && !archived ? (
+                          <button
+                            type="button"
+                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-open"
+                            aria-label={`Open ${project.name}`}
+                            title={`${project.name}: overview, chats and variables`}
+                            data-testid="project-open"
+                            data-tour="project-page"
+                            onClick={() => {
+                              if (project.project) onProjectOpen(project.project);
+                            }}
+                          >
+                            <ChartNoAxesColumn size={14} />
+                          </button>
+                        ) : null}
                         {onProjectBoard && project.project && !archived ? (
                           <button
                             type="button"
-                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-new"
+                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-board"
                             aria-label={`Board for ${project.name}`}
                             title={`${project.name}: board, agents and Context`}
                             aria-pressed={boardProject === project.project.id}

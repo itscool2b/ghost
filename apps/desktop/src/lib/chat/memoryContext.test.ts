@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitMemoryContext } from "./memoryContext";
+import { splitMemoryContext, withoutEnvNote, withoutMemory } from "./memoryContext";
 
 /** The block as `visible_context` (crates/ghost-core/src/chatstore/memory.rs) writes it today. */
 const GUIDANCE =
@@ -81,5 +81,24 @@ describe("splitMemoryContext", () => {
       text: "Go",
       memory: { revision: "r-5", editedBy: null, markdown },
     });
+  });
+});
+
+describe("the note on a project's variables", () => {
+  const note =
+    "\n\nProject environment (Ghost reference context)\nThis project's environment variables changed (added A). Your shell has the current values now; use them by name and never print a secret's value.\n";
+
+  it("is folded away after the person's words, with or without memory before it", () => {
+    expect(splitMemoryContext(`Deploy it${note}`)).toEqual({ text: "Deploy it", memory: null });
+    expect(splitMemoryContext(`Go${block("r-6", "Memory")}${note}`)).toEqual({
+      text: "Go",
+      memory: { revision: "r-6", editedBy: null, markdown: "Memory" },
+    });
+    expect(withoutMemory(`Go${block("r-6", "Memory")}${note}`)).toBe("Go");
+  });
+
+  it("leaves a message that only mentions the heading whole", () => {
+    const quoted = "What is\n\nProject environment (Ghost reference context)\nabout?";
+    expect(withoutEnvNote(quoted)).toBe(quoted);
   });
 });

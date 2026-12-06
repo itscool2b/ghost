@@ -160,6 +160,32 @@ fn check_blob_request(sha256: &str, len: u32) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Sent, with no payload, whenever an agent's entry may read differently: a detection ended, a
+/// release check answered, an update was queued, started or ended. The window reads
+/// [`agents_list`] again.
+pub const AGENTS_CHANGED: &str = "auracode-agents-changed";
+
+/// Forwards the active profile's agent changes to the window, a burst of them as one. Call once
+/// a runtime is published; the task ends with its detector.
+pub(crate) fn forward_agent_changes(app: &AppHandle) {
+    use tauri::Emitter;
+    let Some(chats) = app.try_state::<AppState>().and_then(|state| state.chats()) else {
+        return;
+    };
+    let Some(mut changes) = chats.manager.agents_changes() else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while changes.changed().await.is_ok() {
+            // Startup's detections end within moments of each other: one read covers them.
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            changes.borrow_and_update();
+            let _ = app.emit(AGENTS_CHANGED, ());
+        }
+    });
+}
+
 /// Every agent Ghost knows, with its cached availability. Never waits: detection runs in the
 /// background, and an agent still being checked reads `checking`.
 #[tauri::command]

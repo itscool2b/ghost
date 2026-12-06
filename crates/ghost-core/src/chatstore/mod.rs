@@ -37,6 +37,8 @@ pub(crate) mod line_edits;
 pub(crate) mod memory;
 pub(crate) mod memory_notes;
 pub(crate) mod organization;
+pub(crate) mod project_env;
+pub(crate) mod project_overview;
 pub(crate) mod recover;
 pub(crate) mod rows;
 pub(crate) mod search;
@@ -175,6 +177,31 @@ impl ChatStore {
             .ok_or(StoreError::Closed)?;
         self.shared.push(
             Work::Request(Request::Coordinator { command, reply }),
+            Some(permits),
+        );
+        answer.await.map_err(|_| StoreError::Closed)?
+    }
+
+    /// A project's variables, sealed: reads answer at once, writes wait their turn on the writer.
+    pub(crate) async fn project_env(
+        &self,
+        command: project_env::Command,
+    ) -> Result<project_env::Reply, StoreError> {
+        let (reply, answer) = oneshot::channel();
+        if command.read_only() {
+            return self
+                .request(Request::ProjectEnv { command, reply }, answer)
+                .await?;
+        }
+        if self.is_paused() {
+            return Err(self.timed_out());
+        }
+        let permits = tokio::time::timeout(REQUEST_TIMEOUT, self.permits(command.bytes()))
+            .await
+            .map_err(|_| self.timed_out())?
+            .ok_or(StoreError::Closed)?;
+        self.shared.push(
+            Work::Request(Request::ProjectEnv { command, reply }),
             Some(permits),
         );
         answer.await.map_err(|_| StoreError::Closed)?
@@ -322,8 +349,18 @@ impl ChatStore {
         if self.is_paused() {
             return Err(self.timed_out());
         }
+        let complete = self.count_line_edits().await?;
+        let (reply, answer) = oneshot::channel();
+        let buckets = self
+            .request(Request::ReadLineEdits { since, reply }, answer)
+            .await??;
+        Ok(ghost_protocol::activity::LineEdits { buckets, complete })
+    }
+
+    /// Counts the turns that ended since the last count, newest first, for at most
+    /// [`LINE_EDITS_COUNTING`]; true once none waits.
+    async fn count_line_edits(&self) -> Result<bool, StoreError> {
         let started = Instant::now();
-        let mut complete = false;
         while started.elapsed() < LINE_EDITS_COUNTING {
             let db = self.db_path.clone();
             let attachments = files::Attachments::new(self.attachment_dir.clone());
@@ -341,15 +378,32 @@ impl ChatStore {
                     .await??;
             }
             if !more {
-                complete = true;
-                break;
+                return Ok(true);
             }
         }
-        let (reply, answer) = oneshot::channel();
-        let buckets = self
-            .request(Request::ReadLineEdits { since, reply }, answer)
-            .await??;
-        Ok(ghost_protocol::activity::LineEdits { buckets, complete })
+        Ok(false)
+    }
+
+    /// One project's page at `now` ([`project_overview`]): its line edits counted first, as the
+    /// Dashboard's are, then everything read on a connection of its own, off the writer.
+    pub(crate) async fn project_overview(
+        &self,
+        project_id: String,
+        now: Millis,
+    ) -> Result<ghost_protocol::activity::ProjectOverview, StoreError> {
+        if self.is_paused() {
+            return Err(self.timed_out());
+        }
+        let complete = self.count_line_edits().await?;
+        let db = self.db_path.clone();
+        let mut overview = self
+            .rt
+            .spawn_blocking(move || project_overview::read_pass(&db, &project_id, now))
+            .await
+            .map_err(|_| StoreError::Other("Reading the project stopped.".into()))?
+            .map_err(|error| StoreError::Other(format!("Couldn't read the project: {error}")))?;
+        overview.lines_complete = complete;
+        Ok(overview)
     }
     pub(crate) async fn search(
         &self,

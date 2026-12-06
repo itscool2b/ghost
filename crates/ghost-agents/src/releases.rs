@@ -175,7 +175,7 @@ impl ReleaseSource {
         crate::catalog::parse_version(raw).map(|_| raw.into())
     }
 
-    fn cache_key(&self) -> String {
+    pub(crate) fn cache_key(&self) -> String {
         match self.selector {
             Selector::AcpRegistry(id) => format!("{}#{id}", self.url),
             _ => self.url.clone(),

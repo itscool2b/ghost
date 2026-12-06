@@ -14,6 +14,7 @@ export type Page =
   | "browser"
   | "mobile"
   | "game"
+  | "terminal"
   | "instructions"
   | "memory"
   | "experiments"
@@ -23,7 +24,17 @@ export type Page =
 
 export const PAGE_GROUPS: readonly (readonly Page[])[] = [
   ["general", "appearance", "chats", "voice", "shortcuts"],
-  ["agents", "plugins", "browser", "mobile", "game", "instructions", "memory", "experiments"],
+  [
+    "agents",
+    "plugins",
+    "browser",
+    "mobile",
+    "game",
+    "terminal",
+    "instructions",
+    "memory",
+    "experiments",
+  ],
   ["remote", "privacy", "about"],
 ];
 
@@ -38,6 +49,7 @@ export const PAGE_LABELS: Readonly<Record<Page, string>> = {
   browser: "Browser",
   mobile: "Mobile",
   game: "Game",
+  terminal: "Terminal",
   instructions: "Instructions",
   memory: "Project memory",
   experiments: "Experiments",
@@ -172,6 +184,22 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     page: "game",
     title: "Other engines",
     words: "unity unreal roblox web three phaser engine connect",
+  },
+  {
+    page: "terminal",
+    title: "Terminal",
+    words:
+      "terminal universal plugin built-in agent commands shell run dev server agents tools turn off",
+  },
+  {
+    page: "terminal",
+    title: "Terminal tools for agents",
+    words: "terminal tools agents run start read write stop list env shell bash powershell wsl",
+  },
+  {
+    page: "terminal",
+    title: "Show the agent's commands",
+    words: "terminal panel open pop up automatically agent command watch",
   },
   { page: "instructions", title: "Instructions", words: "agents.md claude.md rules prompt" },
   { page: "instructions", title: "Applies to", words: "scope folder project global chat" },

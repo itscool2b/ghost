@@ -53,12 +53,13 @@ export async function checkAgentUpdates(browser, url, out, engine) {
       await page.goto(`${url}/?preview=agent-updates&theme=${theme}`);
       await bell.waitFor();
       await page.waitForFunction(
-        () => document.querySelectorAll('[data-testid="agent-update-banner"]').length === 3,
+        () => document.querySelectorAll('[data-testid="agent-update-banner"]').length === 6,
       );
       assert.equal(await page.locator(".ui-toasts").count(), 0, "no update floats over the pane");
       assert.equal(await notice("claude").isVisible(), false, "the notices wait in the panel");
       assert.equal(await attention(), "new");
-      assert.equal(await bell.getAttribute("aria-label"), "Notifications, 3, 3 new");
+      // Update all acts on the others: it is never counted as news.
+      assert.equal(await bell.getAttribute("aria-label"), "Notifications, 6, 6 new");
       await page.screenshot({ path: resolve(out, `${engine}-${theme}-bell.png`) });
       await bell.click();
       await notice("claude").waitFor();
@@ -69,14 +70,21 @@ export async function checkAgentUpdates(browser, url, out, engine) {
             .querySelector('[data-testid="notifications-bell"]')
             ?.hasAttribute("data-attention"),
       );
-      assert.equal(await bell.getAttribute("aria-label"), "Notifications, 3");
+      assert.equal(await bell.getAttribute("aria-label"), "Notifications, 6");
       await page.keyboard.press("Escape");
       await panel.waitFor({ state: "hidden" });
       await open();
       assert.equal(
         await page.getByTestId("agent-update-banner").count(),
-        3,
+        6,
         "up-to-date agents stay quiet",
+      );
+      // Four can update now: one row starts them all, first in the panel.
+      const all = page.getByTestId("agent-update-all");
+      await all.getByText("4 agent updates are available", { exact: true }).waitFor();
+      assert.equal(
+        await page.locator(".chat-inbox-list > li").first().getAttribute("data-testid"),
+        "agent-update-all",
       );
       await notice("claude")
         .getByText("Claude Code 2.1.400 is available", { exact: true })
@@ -116,10 +124,64 @@ export async function checkAgentUpdates(browser, url, out, engine) {
         .getByRole("button", { name: "Dismiss the Cursor update notice" })
         .click();
       assert.equal(await notice("cursor").count(), 0);
-      // Update: it reads as updating, then goes once detection finds the new version.
-      await notice("claude").getByRole("button", { name: "Update", exact: true }).click();
+      // Update, by keyboard: the row reads as updating while every other notice stays (owner,
+      // 5 December 2026: "whenever I update one, like all the notifications disappear"), then
+      // says it updated. The keyboard stays in the panel throughout.
+      await notice("claude").getByRole("button", { name: "Update", exact: true }).focus();
+      await page.keyboard.press("Enter");
       await notice("claude").getByRole("button", { name: "Updating…" }).waitFor();
-      await notice("claude").waitFor({ state: "detached" });
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.textContent),
+        "Updating…",
+        "the keyboard stays on the button it pressed",
+      );
+      for (const other of ["codex", "grok", "pi", "opencode"])
+        assert.equal(await notice(other).count(), 1, `${other}'s notice stays while one updates`);
+      await notice("claude").getByText("Claude Code updated to 2.1.400", { exact: true }).waitFor();
+      await notice("claude").getByText("From 2.1.310.", { exact: true }).waitFor();
+      for (const other of ["codex", "grok", "pi", "opencode"])
+        assert.equal(await notice(other).count(), 1, `${other}'s notice stays after one updated`);
+      assert.equal(
+        await page.evaluate(
+          () =>
+            document.activeElement !== document.body &&
+            document.querySelector(".chat-inbox-list")?.contains(document.activeElement),
+        ),
+        true,
+        "a row that changed under the keyboard leaves it in the panel",
+      );
+      await page.screenshot({ path: resolve(out, `${engine}-${theme}-updated.png`) });
+      // Closing the panel puts the finished update away; the rest wait as they were.
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      await bell.click();
+      await notice("grok").waitFor();
+      assert.equal(await notice("claude").count(), 0, "a seen finished update goes");
+      assert.equal(await notice("codex").count(), 1);
+
+      // Two at once: Claude Code and Grok Build update side by side; Pi and OpenCode share one
+      // npm folder, so OpenCode waits for Pi instead of failing.
+      await open();
+      await all.getByRole("button", { name: "Update all" }).click();
+      await notice("claude").getByRole("button", { name: "Updating…" }).waitFor();
+      await notice("grok").getByRole("button", { name: "Updating…" }).waitFor();
+      await notice("pi").getByRole("button", { name: "Updating…" }).waitFor();
+      await notice("opencode").getByRole("button", { name: "Waiting…" }).waitFor();
+      await notice("opencode")
+        .getByText("Starts when the Pi update finishes.", { exact: false })
+        .waitFor();
+      assert.equal(await all.count(), 0, "Update all goes once nothing more can start");
+      await page.screenshot({ path: resolve(out, `${engine}-${theme}-concurrent.png`) });
+      for (const [agent, title] of [
+        ["claude", "Claude Code updated to 2.1.400"],
+        ["grok", "Grok Build updated to 0.1.42"],
+        ["pi", "Pi updated to 0.10.1"],
+        ["opencode", "OpenCode updated to 1.0.4"],
+      ])
+        await notice(agent).getByText(title, { exact: true }).waitFor();
+      assert.equal(await notice("codex").count(), 1);
+      assert.equal(await attention(), null, "finished updates are news, not trouble");
+
       // A restart shows the dismissed notice again, as the agent is still not updated.
       await open();
       await notice("cursor").waitFor();
@@ -150,13 +212,18 @@ export async function checkAgentUpdates(browser, url, out, engine) {
       await notice("claude").getByRole("button", { name: "Update", exact: true }).click();
       await notice("claude").getByRole("alert").filter({ hasText: "The update failed" }).waitFor();
       await notice("claude").getByRole("button", { name: "Try again" }).click();
-      await notice("claude").waitFor({ state: "detached" });
+      await notice("claude").getByText("Claude Code updated to 2.1.400", { exact: true }).waitFor();
+      assert.notEqual(
+        await attention(),
+        "error",
+        "an update that passed on a second try settles it",
+      );
 
       // An update that finished while detection still finds the old version says so.
       await open("&case=unchanged");
       await notice("claude").getByRole("button", { name: "Update", exact: true }).click();
       await notice("claude")
-        .getByText(/still finds 2\.1\.310 at .*claude\.cmd/)
+        .getByText(/still finds 2\.1\.310 at .*claude\.exe/)
         .waitFor();
       assert.equal(
         await notice("claude")
@@ -199,13 +266,16 @@ export async function checkAgentRows(browser, url, out, engine) {
       assert.equal(await page.getByRole("menuitem", { name: "Update", exact: true }).count(), 0);
       await page.keyboard.press("Escape");
 
-      // A failed update: the reason in red, and the command's own words folded under it.
+      // A failed update: the reason in red, its command one press away in Ghost's terminal, and
+      // the command's own words folded under it.
       await page.goto(`${url}/?preview=agents&update=fail&theme=${theme}`);
       await update.click();
-      await row
-        .getByRole("alert")
-        .getByText("The vendor's command failed with exit code 1.")
+      const told = row.getByTestId("agent-update-note");
+      await told
+        .getByText("The update failed. The vendor's command failed with exit code 1.")
         .waitFor();
+      assert.equal(await told.getAttribute("data-error"), "true");
+      await told.getByRole("button", { name: "Run in terminal" }).waitFor();
       assert.equal(await printed.evaluate((node) => node.open), false);
       await printed.getByText("What the updater printed").click();
       const text = await printed.locator("pre").textContent();
@@ -217,10 +287,21 @@ export async function checkAgentRows(browser, url, out, engine) {
       );
       await page.screenshot({ path: resolve(out, `${engine}-${theme}-row-failed.png`) });
 
-      // An update that worked says the version it reached, with its output as available.
+      // An update that worked says the version it reached, with its output as available. Pressed
+      // from the keyboard, it keeps the keyboard in the row when Update goes.
       await page.goto(`${url}/?preview=agents&theme=${theme}`);
-      await update.click();
+      await update.focus();
+      await page.keyboard.press("Enter");
+      await row
+        .getByRole("button", { name: "Update Claude Code" })
+        .getByText("Updating…")
+        .waitFor();
       await row.getByRole("status").getByText("Updated to 2.1.314.").waitFor();
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.className),
+        "agent-row-toggle",
+        "the keyboard lands on the row once Update goes",
+      );
       await printed.getByText("What the updater printed").click();
       assert.equal(await printed.locator("pre").textContent(), "changed 1 package in 4s");
       assert.equal(await update.count(), 0, "an updated agent still offered Update");

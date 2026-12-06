@@ -397,6 +397,43 @@ describe("the app store", () => {
     store.stop();
   });
 
+  it("reads the agents when Rust says they changed, one read at a time, until it stops", async () => {
+    let version = "1";
+    let answer: (() => void) | null = null;
+    const fake = new FakeTransport({
+      agentsList: () =>
+        new Promise<AgentEntry[]>((resolve) => {
+          const value = [agent("mock", { state: "ready", version, path: "builtin" })];
+          answer = () => resolve(value);
+        }),
+    });
+    const store = new AppStore(fake);
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    (answer as (() => void) | null)?.();
+    await vi.advanceTimersByTimeAsync(0);
+    const before = fake.callsOf("agentsList").length;
+    // An update started: Rust says so twice while the first read is on its way.
+    version = "2";
+    fake.agentsChanged();
+    fake.agentsChanged();
+    fake.agentsChanged();
+    expect(fake.callsOf("agentsList")).toHaveLength(before + 1);
+    (answer as (() => void) | null)?.();
+    await vi.advanceTimersByTimeAsync(0);
+    // One more read after it, so the last change is not missed, and no more.
+    expect(fake.callsOf("agentsList")).toHaveLength(before + 2);
+    (answer as (() => void) | null)?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.callsOf("agentsList")).toHaveLength(before + 2);
+    expect(store.getSnapshot().agents?.[0]?.availability).toMatchObject({ version: "2" });
+    // A stopped store listens no more.
+    store.stop();
+    expect(fake.agentsListeners.size).toBe(0);
+    fake.agentsChanged();
+    expect(fake.callsOf("agentsList")).toHaveLength(before + 2);
+  });
+
   it("applies a Connection setting to the agents at once, without probing again", async () => {
     const adapter = {
       ...agent("claude", { state: "ready", version: "Claude Code 2.1.310", path: "/bin/claude" }),

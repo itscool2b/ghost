@@ -16,8 +16,10 @@ import type {
   AgentEntry,
   AgentInstallation,
   AgentMaintenance,
+  AgentUpdateState,
 } from "../../bindings";
 import { authSignedIn } from "../../lib/agentAuth";
+import { updateRunning } from "../../lib/agentUpdates";
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion } from "../../lib/format";
@@ -203,10 +205,42 @@ export function verifiedSummary(note: string): string {
   return versions ? `Tested on ${versions[versions.length - 1]}` : "";
 }
 
-/** The version detection read from the installed agent, when it is ready and reports one. */
-function installedVersion(agent: AgentEntry): string | null {
-  if (agent.availability.state !== "ready") return null;
-  return agent.installation?.version ?? agent.availability.version ?? null;
+/** When Rust last changed the agent's update: queued, started or ended. */
+function changedAt(run: AgentUpdateState | null): number | null {
+  if (run === null) return null;
+  return run.state === "queued" || run.state === "updating" ? run.since : run.at;
+}
+
+/**
+ * What the row says about the agent's update in this run of Ghost, wherever it was started (the
+ * notifications panel or this page), or `null` while there is nothing to say. A failure is not
+ * shown once the agent reads up to date: it was updated some other way since.
+ */
+export function updateNote(
+  agent: AgentEntry,
+  run: AgentUpdateState | null,
+): { readonly text: string; readonly failed: boolean } | null {
+  const current = agent.harness?.state === "up_to_date";
+  const latest = agent.harness?.state === "update_available" ? agent.harness.latest : null;
+  switch (run?.state) {
+    case "queued":
+      return { text: `Waiting for the ${run.behind} update to finish.`, failed: false };
+    case "updating":
+      return { text: latest ? `Updating to ${latest}…` : "Updating…", failed: false };
+    case "updated":
+      return { text: `Updated to ${run.to}.`, failed: false };
+    case "unchanged":
+      return current
+        ? null
+        : {
+            text: `${agent.name}'s updater ran and it is still ${run.version}. ${latest ?? "The newer release"} may not be out for this installation yet, or another copy of ${agent.name} was updated.`,
+            failed: true,
+          };
+    case "failed":
+      return current ? null : { text: `The update failed. ${run.message}`, failed: true };
+    default:
+      return null;
+  }
 }
 
 /** A newer release is known and the installed version does not mention it. */
@@ -402,28 +436,31 @@ export function AgentRow({
   const [error, setError] = useState<string | null>(null);
   const [signIn, setSignIn] = useState(false);
   // A failed Update offers its command in Ghost's terminal, where its output shows.
-  const [updateFailed, setUpdateFailed] = useState(false);
   const [updateTerminal, setUpdateTerminal] = useState(false);
   const updateExit = useRef<number | null>(null);
-  // What the updater printed, shown under what the update said until the next action.
+  // What the updater printed for the update the row shows, once it ended.
   const [printed, setPrinted] = useState<string | null>(null);
   // One action at a time, even from a menu that was opened before the last one started.
   const running = useRef(false);
-  // The newest entry, for reading what an update changed after detection ran again.
+  // The newest entry, for telling a refused click from an update that started and failed.
   const latest = useRef(agent);
   latest.current = agent;
-  // What an update said stays until the next action. Detection drops and finds the agent again
-  // while an update runs, and that must not wipe a failure and its Run in terminal with it.
-  const outcome = useRef(false);
+  // The update is Rust's, shared with the notifications panel: queued, running or how it ended.
+  const updateState = agent.update ?? null;
+  const updating = updateRunning(updateState);
+  const runKey = updateState ? JSON.stringify(updateState) : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: A different installation needs its own lookup.
   useEffect(() => {
-    setMaintenance(null);
     setAuth(null);
-    if (!outcome.current) {
-      setMessage(null);
-      setError(null);
-      setPrinted(null);
-    }
+    setMessage(null);
+    setError(null);
+  }, [installKey]);
+  // Asked again for a different installation and once an update lets go of the agent: while it
+  // updates, Rust answers only that it is updating.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A different installation needs its own lookup.
+  useEffect(() => {
+    if (updating) return;
+    setMaintenance(null);
     if (!ready) return;
     let live = true;
     void transport.agentMaintenance(agent.id).then(
@@ -437,15 +474,36 @@ export function AgentRow({
     return () => {
       live = false;
     };
-  }, [transport, agent.id, ready, installKey]);
+  }, [transport, agent.id, ready, installKey, updating]);
+  // Rust's account of the update replaces what the row said before, and brings what the updater
+  // printed once it ended.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new state of the update is the cue.
+  useEffect(() => {
+    if (runKey === "") return;
+    setError(null);
+    setMessage(null);
+    if (updateRunning(latest.current.update ?? null)) {
+      setPrinted(null);
+      return;
+    }
+    let live = true;
+    void transport.agentUpdateOutput?.(agent.id).then(
+      (text) => {
+        if (live) setPrinted(text?.trim() ? text : null);
+      },
+      // A failure to read it is not worth a second error.
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [transport, agent.id, runKey]);
   const run = async (kind: "auth" | "update", action: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
-    outcome.current = false;
     setBusy(kind);
     setError(null);
     setMessage(null);
-    setPrinted(null);
     try {
       await action();
     } catch (reason) {
@@ -454,11 +512,6 @@ export function AgentRow({
       running.current = false;
       setBusy(null);
     }
-  };
-  /** Reads what the updater printed. A failure to read it is not worth a second error. */
-  const readPrinted = async () => {
-    const text = await transport.agentUpdateOutput?.(agent.id).catch(() => null);
-    setPrinted(text?.trim() ? text : null);
   };
   const checkSignIn = () =>
     void run("auth", async () => {
@@ -476,36 +529,23 @@ export function AgentRow({
     autoChecked.current = installKey;
     checkSignIn();
   }, [maintenance, auth, installKey]);
+  // Rust runs the update, checks the version it left and says how it went on the agent's entry,
+  // which this row and the notifications panel both show. Only a refusal to start is the click's.
   const update = () =>
     void run("update", async () => {
-      setUpdateFailed(false);
-      const before = installedVersion(agent);
-      outcome.current = true;
+      const clicked = Date.now();
       try {
         await transport.agentUpdate(agent.id);
       } catch (reason) {
-        setUpdateFailed(true);
-        await readPrinted();
+        const changed = changedAt(latest.current.update ?? null);
+        if (changed !== null && changed >= clicked) return;
         throw reason;
       }
-      await readPrinted();
-      // The updater exiting cleanly proves nothing: say what the version did.
-      await onRefresh();
-      await new Promise((settled) => setTimeout(settled, 0));
-      const now = latest.current;
-      const after = installedVersion(now);
-      if (before !== null && after === before && now.harness?.state === "update_available") {
-        setUpdateFailed(true);
-        throw new Error(
-          `${agent.name}'s updater ran and it is still ${after}. ${now.harness.latest} may not be out for this installation yet, or another copy of ${agent.name} was updated.`,
-        );
-      }
-      setMessage(after !== null && after !== before ? `Updated to ${after}.` : "Update finished.");
     });
   const phase = agentPhase(agent, auth);
   useEffect(() => {
-    onPhase?.(agent.id, phase, busy !== null);
-  }, [onPhase, agent.id, phase, busy]);
+    onPhase?.(agent.id, phase, busy !== null || updating);
+  }, [onPhase, agent.id, phase, busy, updating]);
   const guide = INSTALL_GUIDES[agent.id];
   const newer = newerRelease(agent);
   const canUpdate = maintenance?.update_unavailable === null;
@@ -530,12 +570,12 @@ export function AgentRow({
         ? "why"
         : phase === "checking"
           ? null
-          : canUpdate && newer
+          : updating || (canUpdate && newer)
             ? "update"
             : phase === "signin" && canSignIn
               ? "signin"
               : null;
-  const disabled = busy !== null;
+  const disabled = busy !== null || updating;
   const primaryButton =
     primary === "install" ? (
       <InstallAgent
@@ -569,16 +609,28 @@ export function AgentRow({
         See why
       </button>
     ) : primary === "update" ? (
-      <button
-        type="button"
-        className="g-button g-button-outline g-button-28"
-        disabled={disabled || waits !== null}
-        title={waits ?? undefined}
-        aria-label={`Update ${agent.name}`}
-        onClick={update}
-      >
-        {busy === "update" ? "Updating…" : "Update"}
-      </button>
+      updating || busy === "update" ? (
+        // Off, but still focusable: the keyboard stays on the button it pressed.
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-28"
+          aria-disabled="true"
+          aria-label={`Update ${agent.name}`}
+        >
+          {updateState?.state === "queued" ? "Waiting…" : "Updating…"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-28"
+          disabled={disabled || waits !== null}
+          title={waits ?? undefined}
+          aria-label={`Update ${agent.name}`}
+          onClick={update}
+        >
+          Update
+        </button>
+      )
     ) : primary === "signin" ? (
       <button
         type="button"
@@ -599,7 +651,7 @@ export function AgentRow({
       label: busy === "auth" ? "Checking sign-in…" : "Check sign-in",
       onSelect: checkSignIn,
     });
-  if (canUpdate && primary !== "update" && waits === null)
+  if (canUpdate && primary !== "update" && waits === null && !updating)
     actions.push({ label: "Update", onSelect: update });
   const links: MenuItem[] = [];
   if (guide && primary !== "guide") links.push({ label: "Installation guide", href: guide });
@@ -624,6 +676,22 @@ export function AgentRow({
       ? agentVersion(agent.name, agent.availability.version)
       : "Built in"
     : null;
+  // The keyboard was on something in this row that went away (Update, once the agent is up to
+  // date): it lands on the row's own button, not on the page.
+  const focused = useRef<Element | null>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const last = focused.current;
+    if (last === null || last.isConnected) return;
+    focused.current = null;
+    const active = document.activeElement;
+    if (active === null || active === document.body) toggle.current?.focus({ preventScroll: true });
+  });
+  // Rust's account of the update, then what an action here said: two notes at most.
+  const told = updateNote(agent, updateState);
+  const said =
+    error ??
+    (busy === "auth" ? "Checking sign-in…" : busy === "update" && !told ? "Updating…" : message);
   // The Agents page says a newer release under the row; its details do not repeat the line.
   const updateLine = !compact && agent.harness?.state === "update_available";
   const style = { "--g-row-index": index } as CSSProperties;
@@ -633,11 +701,23 @@ export function AgentRow({
       data-phase={phase}
       data-open={open || undefined}
       style={style}
+      onFocus={(event) => {
+        focused.current = event.target;
+      }}
+      onBlur={(event) => {
+        // Focus that moved on; a button taken away moves it nowhere and is caught above.
+        if (
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          focused.current = null;
+      }}
     >
       <div className="agent-row-main">
         <button
           type="button"
           className="agent-row-toggle"
+          ref={toggle}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -714,23 +794,25 @@ export function AgentRow({
           <span>
             {harnessText(agent.name, agent.harness)}
             {/* No Update button is no explanation: say why Ghost cannot install it. */}
-            {maintenance && maintenance.update_unavailable !== null
-              ? ` ${maintenance.update_unavailable}`
-              : canUpdate && waits
-                ? ` ${waits}`
-                : null}
+            {updating
+              ? null
+              : maintenance && maintenance.update_unavailable !== null
+                ? ` ${maintenance.update_unavailable}`
+                : canUpdate && waits
+                  ? ` ${waits}`
+                  : null}
           </span>
         </p>
       ) : null}
-      {message || error || busy ? (
+      {told ? (
         <p
           className="agent-row-note"
-          role={error ? "alert" : "status"}
-          data-error={error ? true : undefined}
+          role="status"
+          data-error={told.failed ? true : undefined}
+          data-testid="agent-update-note"
         >
-          {error ??
-            (busy === "auth" ? "Checking sign-in…" : busy === "update" ? "Updating…" : message)}
-          {error && updateFailed && transport.updateTerminal ? (
+          {told.text}
+          {told.failed && !updating && busy === null && transport.updateTerminal ? (
             <>
               {" "}
               <button
@@ -745,6 +827,15 @@ export function AgentRow({
               </button>
             </>
           ) : null}
+        </p>
+      ) : null}
+      {said ? (
+        <p
+          className="agent-row-note"
+          role={error ? "alert" : "status"}
+          data-error={error ? true : undefined}
+        >
+          {said}
         </p>
       ) : null}
       {printed ? (
@@ -807,8 +898,8 @@ export function AgentRow({
           }}
           onClose={() => {
             setUpdateTerminal(false);
+            // Rust forgot the failed update when this run started: detection says what it did.
             if (updateExit.current === 0) {
-              setUpdateFailed(false);
               setError(null);
               setMessage("Update finished.");
               onRefresh();

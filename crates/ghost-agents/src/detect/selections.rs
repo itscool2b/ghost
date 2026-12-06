@@ -12,7 +12,16 @@ impl Detector {
         let spec = self
             .connection_for(id)
             .ok_or("The agent is not in the catalog.")?;
-        let _selection = live.selection_gate.lock().await;
+        // The list runs every candidate's version command: never while the agent's updater
+        // replaces one. The gate is not held while waiting, so other agents' updates go on.
+        let provider = crate::installation::provider_namespace(id);
+        let _selection = loop {
+            live.wait_for_update(provider).await;
+            let gate = live.selection_gate.lock().await;
+            if !live.is_updating(provider) {
+                break gate;
+            }
+        };
         inventory(live, &spec).await
     }
 
@@ -37,6 +46,12 @@ impl Detector {
             .clone()
             .ok_or("This detector does not persist executable choices.")?;
         let _selection = live.selection_gate.lock().await;
+        let provider = crate::installation::provider_namespace(id).to_owned();
+        // Before probing the choice: an update may be replacing it. Holding the gate, no update
+        // can start until the choice is saved.
+        if live.is_updating(&provider) {
+            return Err("This agent is being updated. Wait before changing its executable.".into());
+        }
         let env = live.env.get().await;
         let selected = selected.map(PathBuf::from);
         if let Some(selected) = &selected {
@@ -70,10 +85,6 @@ impl Detector {
                     _ => "The executable is not ready.".into(),
                 });
             }
-        }
-        let provider = crate::installation::provider_namespace(id).to_owned();
-        if lock(&live.state).maintenance.contains(&provider) {
-            return Err("This agent is being updated. Wait before changing its executable.".into());
         }
         let selections = tokio::task::spawn_blocking(move || {
             crate::preferences::save(&path, &provider, selected.as_deref())
@@ -178,18 +189,27 @@ pub(super) fn replace_selections(
         Ok(choices) => (choices, None),
         Err(error) => (Default::default(), Some(error)),
     };
-    let mut state = lock(&live.state);
-    if state.selections == choices && state.preference_error == error {
-        return false;
+    {
+        let mut state = lock(&live.state);
+        if state.selections == choices && state.preference_error == error {
+            return false;
+        }
+        state.selections = choices;
+        state.preference_error = error;
+        invalidate_installations(live, &mut state);
     }
-    state.selections = choices;
-    state.preference_error = error;
-    invalidate_installations(live, &mut state);
+    live.bump();
     true
 }
 
 /// A changed executable or preference invalidates every derived launch and listing together.
 /// The generation floor also prevents an older probe from restoring a stale result afterwards.
+///
+/// What the rows show stays: each agent's last detection until detection answers again, and the
+/// latest releases, which belong to release sources rather than to one executable (an entry
+/// shows a release only for the source of the installation it shows). Dropping them made every
+/// agent read "checking", and every update notice disappear, until the next release check up to
+/// 15 minutes later; an update changes the installations, so that followed every update.
 fn invalidate_installations(live: &Live, state: &mut LiveState) {
     state.configuration_revision += 1;
     state.listings.clear();
@@ -204,9 +224,13 @@ fn invalidate_installations(live: &Live, state: &mut LiveState) {
             floor,
         );
     }
-    state.results.clear();
+    let results = std::mem::take(&mut state.results);
+    state.shown.extend(
+        results
+            .into_iter()
+            .map(|(id, (_, detection))| (id, detection)),
+    );
     state.probes.clear();
-    state.releases.clear();
 }
 
 pub(super) async fn refresh_preferences(live: &Arc<Live>) -> bool {
@@ -244,8 +268,13 @@ async fn refresh_metadata(live: &Arc<Live>) {
         }
         changed
     };
+    if changed {
+        live.bump();
+    }
     if changed || preference_changed {
         live.detect_every(true).await;
+        // A new installation, or one on another channel, gets its release from the cache now.
+        live.refill_releases(None).await;
     }
 }
 
@@ -269,6 +298,88 @@ mod tests {
     use super::*;
     use ghost_process::{EnvKey, EnvMap, EnvResolverConfig, EnvSource, ResolvedEnv};
 
+    /// An update changes the installations, and so does any npm install into a folder on PATH:
+    /// the rows, their releases and so their update notices must stay through the detection that
+    /// follows (owner, 5 December 2026: "whenever I update one, like all the notifications
+    /// disappear").
+    #[tokio::test]
+    async fn invalidation_keeps_what_the_rows_show_but_no_launch_uses_it() {
+        let scratch = tempfile::tempdir().unwrap();
+        let spec = crate::get("claude").unwrap().clone();
+        let live = Arc::new(Live {
+            specs: vec![spec.clone()],
+            env: EnvResolver::fixed(ResolvedEnv {
+                // Empty PATH ensures no vendor process can be launched by this test.
+                vars: EnvMap::new(),
+                source: EnvSource::Fallback {
+                    reason: "isolated fixture".into(),
+                },
+                warnings: Vec::new(),
+                resolved_at_ms: 0,
+            }),
+            registry: LeftoverRegistry::disabled(),
+            adapters_dir: scratch.path().join("adapters"),
+            rt: Handle::current(),
+            state: Mutex::new(LiveState::default()),
+            preferences: None,
+            selection_gate: tokio::sync::Mutex::new(()),
+            listing_slots: tokio::sync::Semaphore::new(2),
+            changes: watch::Sender::new(0),
+            listing_admission_gate: Mutex::new(None),
+        });
+        let path = scratch.path().join("claude");
+        let installation =
+            crate::installation::native("claude", "2.1.310", path.to_str().unwrap()).unwrap();
+        let source = crate::releases::ReleaseSource::for_installation(&installation).unwrap();
+        let release = |version: &str| ghost_protocol::agents::LatestRelease {
+            version: Some(version.into()),
+            source: "npm latest".into(),
+            checked_at: Some(1),
+            stale: false,
+        };
+        let mut changes = live.changes.subscribe();
+        {
+            let mut state = lock(&live.state);
+            state.release_checks_enabled = true;
+            state.results.insert(
+                "claude".into(),
+                (
+                    1,
+                    Detection {
+                        availability: Availability::Ready {
+                            version: Some("2.1.310".into()),
+                            path: path.display().to_string(),
+                        },
+                        installation: Some(installation),
+                        needs_download: false,
+                        located: None,
+                    },
+                ),
+            );
+            state
+                .releases
+                .insert("claude".into(), (source.cache_key(), release("2.1.312")));
+            invalidate_installations(&live, &mut state);
+        }
+        assert!(live.cached(&spec).is_none(), "no launch uses the dropped result");
+        let entry = live.entry(&spec);
+        assert!(
+            matches!(&entry.harness, Some(ghost_protocol::plugins::HarnessStatus::UpdateAvailable { latest, .. }) if latest == "2.1.312"),
+            "{entry:?}"
+        );
+        // A release read from another source is not this installation's.
+        lock(&live.state)
+            .releases
+            .insert("claude".into(), ("another source".into(), release("9.9.9")));
+        assert_eq!(live.entry(&spec).latest_release, None);
+        // A changed choice says so to the window.
+        assert!(replace_selections(
+            &live,
+            Ok([("claude".into(), scratch.path().join("other"))].into())
+        ));
+        assert!(changes.has_changed().unwrap());
+    }
+
     #[tokio::test]
     async fn invalidation_drops_cached_launches_and_rejects_older_probes() {
         let scratch = tempfile::tempdir().unwrap();
@@ -291,6 +402,7 @@ mod tests {
             preferences: None,
             selection_gate: tokio::sync::Mutex::new(()),
             listing_slots: tokio::sync::Semaphore::new(2),
+            changes: watch::Sender::new(0),
             listing_admission_gate: Mutex::new(None),
         });
         let old_path = scratch.path().join("removed-node.exe");
@@ -370,6 +482,7 @@ mod tests {
             preferences: None,
             selection_gate: tokio::sync::Mutex::new(()),
             listing_slots: tokio::sync::Semaphore::new(2),
+            changes: watch::Sender::new(0),
             listing_admission_gate: Mutex::new(None),
         });
         let contains = |resolved: &ghost_process::ResolvedEnv| {

@@ -1,11 +1,14 @@
 /**
  * Agent update notices over the real chat screen (`?preview=agent-updates`). Nothing is installed:
- * the agents, their releases and the vendor update are synthetic.
+ * the agents, their releases and the vendor updates are synthetic, run as Rust runs them
+ * (agentUpdateFixture.ts).
  *
- * - Claude Code has a newer release and can update; Update succeeds and detection then finds it
- *   up to date. `&case=fail` makes the update fail once; `&case=unchanged` finishes it while
- *   detection still finds the old version (another copy first on PATH). After a failure, Run in
- *   terminal plays the vendor's output in the terminal sheet and the update then passes.
+ * - Claude Code and Grok Build have newer releases from their own installers: they update at the
+ *   same time. `&case=fail` makes Claude Code's update fail once; `&case=unchanged` finishes it
+ *   while detection still finds the old version (another copy first on PATH). After a failure,
+ *   Run in terminal plays the vendor's output in the terminal sheet and the update then passes.
+ * - Pi and OpenCode are npm installs in one folder: started together, one waits for the other.
+ * - Four can update, so the panel offers Update all.
  * - Codex has a newer release that another tool manages, so it points to Settings > Agents.
  * - Cursor has a newer release while one of its chats works, so its Update waits.
  */
@@ -22,9 +25,12 @@ import { AppStore } from "../lib/chat/appStore";
 import { chatSummary, FakeTransport } from "../lib/chat/testing";
 import { DEFAULT_GENERAL, type SetupApi } from "../lib/setup";
 import type { TerminalTransport } from "../lib/terminal";
+import { fakeAgentUpdates } from "./agentUpdateFixture";
 import { fakeUpdates } from "./appUpdateFixture";
 
-const entry = (id: string, name: string, harness: HarnessStatus): AgentEntry =>
+const NPM = "C:\\Users\\Example\\AppData\\Roaming\\npm";
+
+const entry = (id: string, name: string, harness: HarnessStatus, path: string): AgentEntry =>
   ({
     id,
     name,
@@ -32,18 +38,19 @@ const entry = (id: string, name: string, harness: HarnessStatus): AgentEntry =>
     availability: {
       state: "ready",
       version: harness.state === "update_available" ? harness.version : "1.0.0",
-      path: `C:\\bin\\${id}.exe`,
+      path,
     },
     launch: id,
     needs_download: false,
     last_verified: "2026-11-01",
     installation: {
-      launch_path: `C:\\Users\\Example\\AppData\\Roaming\\npm\\${id}.cmd`,
-      version: "x",
+      launch_path: path,
+      version: harness.state === "update_available" ? harness.version : "1.0.0",
     },
     latest_release: null,
     harness,
     connections: null,
+    update: null,
   }) as unknown as AgentEntry;
 
 const newer = (version: string, latest: string): HarnessStatus => ({
@@ -100,8 +107,6 @@ const setup: SetupApi = {
 
 export function mountAgentUpdatesPreview(container: HTMLElement): void {
   const kind = new URLSearchParams(location.search).get("case");
-  let claude: HarnessStatus = newer("2.1.310", "2.1.400");
-  let failures = kind === "fail" ? 1 : 0;
   const chats = [
     chatSummary("cursor-working", {
       title: "Port the settings page",
@@ -116,16 +121,54 @@ export function mountAgentUpdatesPreview(container: HTMLElement): void {
       status: "stopped",
     }),
   ];
-  const agents = () => [
-    entry("claude", "Claude Code", claude),
-    entry("codex", "Codex", newer("0.40.0", "0.41.2")),
-    entry("cursor", "Cursor", newer("1.4.0", "1.5.0")),
-    entry("pi", "Pi", { state: "up_to_date", version: "0.9.0", checked_at: Date.now() }),
+  // Changed in place by the updates, as detection would find them after each.
+  const agents = [
+    entry(
+      "claude",
+      "Claude Code",
+      newer("2.1.310", "2.1.400"),
+      "C:\\Users\\Example\\.local\\bin\\claude.exe",
+    ),
+    entry("codex", "Codex", newer("0.40.0", "0.41.2"), "C:\\Program Files\\Codex\\codex.exe"),
+    entry("cursor", "Cursor", newer("1.4.0", "1.5.0"), "C:\\Users\\Example\\.cursor\\agent.exe"),
+    entry(
+      "grok",
+      "Grok Build",
+      newer("0.1.40", "0.1.42"),
+      "C:\\Users\\Example\\.grok\\bin\\grok.exe",
+    ),
+    entry("pi", "Pi", newer("0.9.0", "0.10.1"), `${NPM}\\pi.cmd`),
+    entry("opencode", "OpenCode", newer("1.0.0", "1.0.4"), `${NPM}\\opencode.cmd`),
+    entry(
+      "hermes",
+      "Hermes",
+      { state: "up_to_date", version: "0.4.0", checked_at: Date.now() },
+      "C:\\Users\\Example\\.hermes\\hermes.exe",
+    ),
   ];
+  const npmLane = `npm:${NPM}`;
+  const updater = fakeAgentUpdates(
+    () => agents,
+    {
+      claude: {
+        lane: "vendor:claude",
+        outcomes: kind === "fail" ? ["fail"] : kind === "unchanged" ? ["unchanged"] : [],
+        failure: "The vendor's command failed with exit code 1.",
+        printed: {
+          pass: "Successfully updated to 2.1.400",
+          fail: "Error: EBUSY: resource busy or locked, rename 'claude.exe'",
+        },
+      },
+      grok: { lane: "vendor:grok", takes: 900 },
+      pi: { lane: npmLane, takes: 700 },
+      opencode: { lane: npmLane, takes: 700 },
+    },
+    () => transport.agentsChanged(),
+  );
   const transport = new FakeTransport({
     chatsList: async () => structuredClone(chats),
-    agentsList: async () => agents(),
-    agentsRefresh: async () => agents(),
+    agentsList: async () => structuredClone(agents),
+    agentsRefresh: async () => structuredClone(agents),
     agentMaintenance: async (agentId) => ({
       auth_status: false,
       login_available: false,
@@ -134,15 +177,8 @@ export function mountAgentUpdatesPreview(container: HTMLElement): void {
           ? "Homebrew manages this installation of Codex. Update it with brew upgrade codex."
           : null,
     }),
-    agentUpdate: async (agentId) => {
-      await new Promise((done) => setTimeout(done, 400));
-      if (failures > 0) {
-        failures -= 1;
-        throw new Error("npm could not replace claude.exe: it is in use.");
-      }
-      if (agentId === "claude" && kind !== "unchanged")
-        claude = { state: "up_to_date", version: "2.1.400", checked_at: Date.now() };
-    },
+    agentUpdate: (agentId) => updater.update(agentId),
+    agentUpdateOutput: (agentId) => updater.output(agentId),
     send: unavailable,
     chatCreate: unavailable,
     start: unavailable,
@@ -151,12 +187,22 @@ export function mountAgentUpdatesPreview(container: HTMLElement): void {
   let played = false;
   const updateTerminal: TerminalTransport = {
     reserve: async () => "update-fixture",
-    start: async (id) => id,
+    start: async (id, agentId) => {
+      // Rust forgets the background update's failure when this run starts.
+      updater.forget(agentId);
+      played = false;
+      return id;
+    },
     read: async () => {
       if (played) return { bytes: [], done: true, exit_code: 0, truncated: false };
       played = true;
       await new Promise((done) => setTimeout(done, 300));
-      claude = { state: "up_to_date", version: "2.1.400", checked_at: Date.now() };
+      const claude = agents.find((agent) => agent.id === "claude");
+      if (claude) {
+        claude.harness = { state: "up_to_date", version: "2.1.400", checked_at: Date.now() };
+        if (claude.installation)
+          claude.installation = { ...claude.installation, version: "2.1.400" };
+      }
       return {
         bytes: Array.from(
           new TextEncoder().encode(

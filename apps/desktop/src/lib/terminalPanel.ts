@@ -1,4 +1,10 @@
-import type { ProjectShell, ProjectShellChoice } from "../bindings";
+import type {
+  AgentTerminalEvent,
+  AgentTerminalInfo,
+  ProjectShell,
+  ProjectShellChoice,
+} from "../bindings";
+import { type AgentTerminalApi, commandLine } from "./agentTerminal";
 import { errorMessage } from "./errors";
 import type { ProjectToolsApi } from "./projectTools";
 import type { TerminalState, TerminalTransport } from "./terminal";
@@ -6,6 +12,11 @@ import { localTerminalMemory, type RememberedTab, type TerminalMemory } from "./
 
 /** Rust allows eight project shells in the app (ghost-core terminal.rs); the panel says so first. */
 export const PANEL_TERMINAL_LIMIT = 8;
+/**
+ * Commands closer together than this are one stretch of the agent's work: a panel the person
+ * hides during it stays hidden for the rest of it, as the Device pane does (lib/mobile.ts).
+ */
+export const AGENT_QUIET_MS = 60_000;
 /** A third of a 1440x900 window: room for a test run without hiding the conversation. */
 export const PANEL_HEIGHT_DEFAULT = 280;
 export const PANEL_HEIGHT_MIN = 120;
@@ -16,8 +27,22 @@ const TITLE_LIMIT = 40;
 
 export type TabStatus = { readonly state: "reviewing" } | TerminalState;
 
+/** A command the chat's agent runs in the agent terminal, as its tab knows it. */
+export interface AgentCommand {
+  /** Rust's id for it. */
+  readonly terminal: string;
+  /** How the agent names it: "t3". */
+  readonly name: string;
+  readonly command: string;
+  /** "Git Bash", "PowerShell". */
+  readonly shell: string;
+  /** Stopped by the person or the agent rather than ended on its own. */
+  readonly stopped: boolean;
+}
+
 export interface PanelTab {
-  readonly purpose?: "setup" | "run";
+  /** Setup and Run are the worktree's; an agent tab shows a command the chat's agent runs. */
+  readonly purpose?: "setup" | "run" | "agent";
   readonly id: string;
   readonly chatId: string;
   /** The shell's name ("PowerShell 2") or the name the user gave the tab. */
@@ -31,6 +56,8 @@ export interface PanelTab {
   readonly started?: boolean;
   /** A Run tab's address: the worktree's first port on this machine. */
   readonly url?: string;
+  /** An agent tab's command. */
+  readonly agent?: AgentCommand;
 }
 
 export interface ChatPanel {
@@ -73,6 +100,18 @@ export type RuntimeFactory = (options: {
   readonly onStatus: (status: TerminalState) => void;
 }) => TerminalRuntime;
 
+/**
+ * An agent tab's view: it reads the command's output from the start when it first shows (so a
+ * window that opens mid-run has all of it), and sends what the person types. Disposing it stops
+ * only the reading; the command is the chat's, not the window's.
+ */
+export type AgentRuntimeFactory = (options: {
+  readonly api: AgentTerminalApi;
+  readonly terminal: string;
+  readonly label: string;
+  readonly onStatus: (status: TerminalState) => void;
+}) => TerminalRuntime;
+
 export const CLOSED_PANEL: ChatPanel = {
   open: false,
   height: PANEL_HEIGHT_DEFAULT,
@@ -102,7 +141,26 @@ export function holdsShell(status: TabStatus): boolean {
  * until it is, so it holds no slot.
  */
 export function countsTowardLimit(tab: PanelTab): boolean {
+  // The agent's commands have a pool of their own in Rust (ghost-core agent_terminals.rs).
+  if (tab.purpose === "agent") return false;
   return tab.status.state === "reviewing" || (tab.started === true && holdsShell(tab.status));
+}
+
+/** An agent command's tab status, as Rust lists it. */
+export function agentStatus(info: AgentTerminalInfo): TabStatus {
+  return info.running
+    ? { state: "running" }
+    : { state: "finished", exitCode: info.exit_code, truncated: false };
+}
+
+function agentCommand(info: AgentTerminalInfo): AgentCommand {
+  return {
+    terminal: info.id,
+    name: info.name,
+    command: info.command,
+    shell: info.shell,
+    stopped: info.stopped,
+  };
 }
 
 /**
@@ -128,8 +186,9 @@ export function nextTitle(label: string, taken: readonly string[]): string {
  * The docked terminal panels, one per chat, owned by the chat screen so a chat's shells keep
  * running while another chat is open. Every tab is an explicit user action: a new tab asks Rust for
  * the chat's folder and shells, and the chosen shell opens in that folder when the tab first shows
- * (Rust checks both again then). Nothing runs a command; closing a tab, reloading or quitting
- * stops its shell.
+ * (Rust checks both again then). Nothing here runs a command; closing a tab, reloading or quitting
+ * stops its shell. The agent's own commands (connectAgents) show here too, as tabs of their own
+ * that the person can type into, stop and close.
  */
 export class TerminalPanels {
   #chats = new Map<string, ChatPanel>();
@@ -140,13 +199,153 @@ export class TerminalPanels {
   #sequence = 0;
   /** Chats whose remembered panel this run has looked at, so an offer comes once. */
   #restored = new Set<string>();
+  /** The agent terminal, once connected: its commands become tabs. */
+  #agents: { api: AgentTerminalApi; factory: AgentRuntimeFactory } | null = null;
+  /** Each agent command's tab, by Rust's id. */
+  #agentTabs = new Map<string, string>();
+  /** Agent commands whose tab the person closed: they do not come back. */
+  #dismissed = new Set<string>();
+  /** When the agent last started or ended a command in each chat. */
+  #agentActivity = new Map<string, number>();
+  /** Chats whose panel the person hid during the agent's current stretch of commands. */
+  #agentHeld = new Set<string>();
 
   constructor(
     private readonly api: ProjectToolsApi,
     private readonly factory: RuntimeFactory,
     private readonly limit = PANEL_TERMINAL_LIMIT,
     private readonly memory: TerminalMemory = localTerminalMemory,
+    private readonly now: () => number = Date.now,
   ) {}
+
+  /**
+   * Shows the commands agents run (docs/agent-terminal.md) as tabs: each new one as it starts,
+   * opening the chat's panel unless the person turned that off or hid the panel during the
+   * agent's current stretch of commands, and the ones already running or ended in every chat
+   * shown so far. Answers the disconnect.
+   */
+  connectAgents(api: AgentTerminalApi, factory: AgentRuntimeFactory): () => void {
+    this.#agents = { api, factory };
+    const stop = api.listen((event) => this.#agentEvent(event));
+    for (const chatId of this.#restored) void this.#agentBacklog(chatId);
+    return () => {
+      stop();
+      if (this.#agents?.api === api) this.#agents = null;
+    };
+  }
+
+  /** Whether an agent's command runs in the chat: the header's Terminal button says so. */
+  agentRunning(chatId: string): boolean {
+    return this.panel(chatId).tabs.some((id) => {
+      const tab = this.#tabs.get(id);
+      return tab?.purpose === "agent" && tab.status.state === "running";
+    });
+  }
+
+  /** Stops an agent tab's command and everything it started; its output stays in the tab. */
+  async stopAgent(tabId: string): Promise<void> {
+    const tab = this.#tabs.get(tabId);
+    if (!tab?.agent || !this.#agents) return;
+    try {
+      await this.#agents.api.stop(tab.agent.terminal);
+    } catch (error) {
+      if (this.#tabs.has(tabId))
+        this.#setPanel(tab.chatId, { ...this.panel(tab.chatId), notice: errorMessage(error) });
+    }
+  }
+
+  #agentEvent({ news, opens }: AgentTerminalEvent): void {
+    const info = news.terminal;
+    const chatId = info.chat_id;
+    const now = this.now();
+    if (news.started) {
+      // A command after a quiet spell starts a new stretch: a panel hidden in the last one may
+      // open again.
+      const last = this.#agentActivity.get(chatId);
+      if (last === undefined || now - last >= AGENT_QUIET_MS) this.#agentHeld.delete(chatId);
+    }
+    this.#agentActivity.set(chatId, now);
+    const known = this.#agentTabs.get(info.id);
+    if (known) {
+      this.#setAgent(known, info);
+      return;
+    }
+    if (this.#dismissed.has(info.id)) return;
+    this.#addAgentTab(info, news.started && opens && !this.#agentHeld.has(chatId));
+  }
+
+  /** The chat's commands from before this window saw them start: tabs, nothing opened. */
+  async #agentBacklog(chatId: string): Promise<void> {
+    const agents = this.#agents;
+    if (!agents) return;
+    let listed: AgentTerminalInfo[];
+    try {
+      listed = await agents.api.list(chatId);
+    } catch {
+      return;
+    }
+    if (this.#agents !== agents) return;
+    for (const info of listed) {
+      const known = this.#agentTabs.get(info.id);
+      if (known) this.#setAgent(known, info);
+      else if (!this.#dismissed.has(info.id)) this.#addAgentTab(info, false);
+    }
+  }
+
+  #addAgentTab(info: AgentTerminalInfo, pop: boolean): void {
+    const agents = this.#agents;
+    if (!agents) return;
+    const chatId = info.chat_id;
+    const id = `agent-${++this.#sequence}`;
+    const title = commandLine(info.command, TITLE_LIMIT);
+    this.#agentTabs.set(info.id, id);
+    this.#tabs.set(id, {
+      id,
+      chatId,
+      purpose: "agent",
+      title,
+      named: false,
+      shell: null,
+      folder: info.folder,
+      status: agentStatus(info),
+      started: true,
+      agent: agentCommand(info),
+    });
+    this.#runtimes.set(
+      id,
+      agents.factory({
+        api: agents.api,
+        terminal: info.id,
+        label: `${title} terminal`,
+        onStatus: (status) => {
+          // Rust's news says when the command ends; a read that failed says why nothing shows.
+          if (status.state === "failed" && this.#tabs.has(id)) this.#setTab(id, { status });
+        },
+      }),
+    );
+    const panel = this.panel(chatId);
+    const active = panel.active ? this.#tabs.get(panel.active) : undefined;
+    // The new command shows when the panel opens for it, or in place of an agent tab that has
+    // ended; never in place of the person's own shell, a command still running or the setup
+    // review. Focus stays where the person is typing.
+    const shows = panel.open
+      ? active?.purpose === "agent" && !holdsShell(active.status)
+      : pop || panel.active === null;
+    this.#setPanel(chatId, {
+      ...panel,
+      tabs: [...panel.tabs, id],
+      open: panel.open || pop,
+      active: shows ? id : panel.active,
+    });
+  }
+
+  #setAgent(tabId: string, info: AgentTerminalInfo): void {
+    const tab = this.#tabs.get(tabId);
+    if (!tab) return;
+    // A read that failed keeps its message.
+    const status = tab.status.state === "failed" ? tab.status : agentStatus(info);
+    this.#setTab(tabId, { status, agent: agentCommand(info) });
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
@@ -261,11 +460,17 @@ export class TerminalPanels {
   restore(chatId: string): void {
     if (this.#restored.has(chatId)) return;
     this.#restored.add(chatId);
+    void this.#agentBacklog(chatId);
     const panel = this.panel(chatId);
-    if (panel.tabs.length > 0) return;
+    // The agent's commands are not the person's terminals: they leave the offer standing.
+    if (panel.tabs.some((id) => this.#tabs.get(id)?.purpose !== "agent")) return;
     const remembered = this.memory.read(chatId);
     if (!remembered) return;
-    this.#setPanel(chatId, { ...panel, resume: remembered.tabs, open: remembered.open });
+    this.#setPanel(chatId, {
+      ...panel,
+      resume: remembered.tabs,
+      open: panel.open || remembered.open,
+    });
   }
 
   /** Starts the offered terminals again in their order: shells by name, and Run through `onRun`. */
@@ -315,6 +520,7 @@ export class TerminalPanels {
 
   show(chatId: string): void {
     const panel = this.panel(chatId);
+    this.#agentHeld.delete(chatId);
     this.#setPanel(chatId, {
       ...panel,
       active: panel.active ?? panel.tabs.at(-1) ?? null,
@@ -328,6 +534,10 @@ export class TerminalPanels {
 
   hide(chatId: string): void {
     const panel = this.panel(chatId);
+    // Hidden while the agent is at work: its next commands in this stretch leave it hidden.
+    const last = this.#agentActivity.get(chatId);
+    if (this.agentRunning(chatId) || (last !== undefined && this.now() - last < AGENT_QUIET_MS))
+      this.#agentHeld.add(chatId);
     if (panel.open) this.#setPanel(chatId, { ...panel, open: false, notice: null });
     this.#remember(chatId);
   }
@@ -436,13 +646,22 @@ export class TerminalPanels {
       notice: null,
     });
     this.#remember(tab.chatId);
-    await runtime?.dispose();
+    // Closing an agent's command stops it, as closing a shell does; it does not come back.
+    let stopping: Promise<void> | undefined;
+    if (tab.agent) {
+      this.#agentTabs.delete(tab.agent.terminal);
+      this.#dismissed.add(tab.agent.terminal);
+      if (holdsShell(tab.status))
+        stopping = this.#agents?.api.stop(tab.agent.terminal).catch(() => {});
+    }
+    await Promise.all([runtime?.dispose(), stopping]);
   }
 
   /** A name of up to 40 characters; an empty name gives the tab its shell's name back. */
   rename(tabId: string, title: string): void {
     const tab = this.#tabs.get(tabId);
-    if (!tab) return;
+    // The agent names its commands (t1, t2); their tabs show the command itself.
+    if (!tab || tab.purpose === "agent") return;
     const name = title.replace(/\s+/g, " ").trim().slice(0, TITLE_LIMIT).trim();
     if (name) {
       this.#setTab(tabId, { title: name, named: true });
@@ -471,12 +690,16 @@ export class TerminalPanels {
     if (next !== panel.height) this.#setPanel(chatId, { ...panel, height: next });
   }
 
-  /** Stops every shell. The panels stay usable, so a remount starts clean. */
+  /**
+   * Stops every shell. The agent's commands keep running (they are the chat's): a remount shows
+   * them again. The panels stay usable, so a remount starts clean.
+   */
   async dispose(): Promise<void> {
     const runtimes = [...this.#runtimes.values()];
     this.#runtimes.clear();
     this.#tabs.clear();
     this.#chats.clear();
+    this.#agentTabs.clear();
     this.#publish();
     await Promise.all(runtimes.map((runtime) => runtime.dispose()));
   }

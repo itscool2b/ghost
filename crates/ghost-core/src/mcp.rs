@@ -139,6 +139,7 @@ pub fn validate(def: &McpDefinition) -> Result<(), StoreError> {
                 | "ghost_browser"
                 | "ghost_mobile"
                 | "ghost_game"
+                | "ghost_terminal"
                 | "ghost_project"
         )
         || def.project_id.as_ref().is_some_and(|p| !valid_uuid(p))
@@ -884,6 +885,8 @@ pub(crate) mod tests {
             "ghost-mobile",
             "ghost_game",
             "ghost-game",
+            "ghost_terminal",
+            "ghost-terminal",
             "ghost_project",
             "ghost-project",
         ] {

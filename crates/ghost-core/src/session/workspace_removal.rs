@@ -146,6 +146,13 @@ impl SessionManager {
                     .iter()
                     .map(|(chat, _)| chat.clone())
                     .collect();
+                // The removed chats' commands in the agent terminal end first: they hold the
+                // folders this removal changes.
+                if let Some(terminals) = manager.shared().agent_terminals() {
+                    for chat in &removed {
+                        terminals.stop_chat(chat).await;
+                    }
+                }
                 // What would still be in the way is named before anything stops; the review
                 // stays usable for the retry.
                 let holders = match manager.exclusive_can_go(&folders, None, &removed).await {

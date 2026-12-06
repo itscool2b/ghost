@@ -19,6 +19,11 @@ pub fn managed_mobile(server: &ResolvedMcpServer) -> bool {
 pub fn managed_game(server: &ResolvedMcpServer) -> bool {
     server.definition.id == "ghost-game" && server.definition.name.replace('-', "_") == "ghost_game"
 }
+/// Ghost's terminal server (the agent terminal's tools, in the chat's folder).
+pub fn managed_terminal(server: &ResolvedMcpServer) -> bool {
+    server.definition.id == "ghost-terminal"
+        && server.definition.name.replace('-', "_") == "ghost_terminal"
+}
 /// Ghost's project server (a coordinated project's tools, for its coordinator and workers).
 pub fn managed_project(server: &ResolvedMcpServer) -> bool {
     server.definition.id == "aura-project"
@@ -30,6 +35,7 @@ pub fn managed(server: &ResolvedMcpServer) -> bool {
         || managed_browser(server)
         || managed_mobile(server)
         || managed_game(server)
+        || managed_terminal(server)
         || managed_project(server)
 }
 pub fn acp_session(
@@ -122,6 +128,11 @@ pub fn codex(servers: &[ResolvedMcpServer]) -> Value {
             McpTransport::Sse { .. } => continue,
         };
         value["enabled"] = json!(true);
+        // The agent terminal's calls can wait for the person's answer on Ghost's card, longer
+        // than Codex's minute for a tool.
+        if managed_terminal(server) {
+            value["tool_timeout_sec"] = json!(900);
+        }
         result.insert(server.definition.name.clone(), value);
     }
     Value::Object(result)
@@ -190,6 +201,13 @@ pub fn claude(servers: &[ResolvedMcpServer], launch: &mut ghost_process::LaunchS
             "--mcp-config".into(),
             json!({"mcpServers":result}).to_string().into(),
         ]);
+    }
+    // Ghost asks before each command of the agent terminal itself, by the chat's access, so
+    // Claude is not to ask a second time.
+    if servers.iter().any(managed_terminal) {
+        launch
+            .args
+            .extend(["--allowedTools".into(), "mcp__ghost_terminal".into()]);
     }
 }
 pub fn acp(servers: &[ResolvedMcpServer], http: bool, sse: bool) -> Result<Value, &'static str> {
@@ -270,6 +288,42 @@ pub(crate) mod tests {
         let (servers, omitted) = acp_session(&[mobile], false, false, false).unwrap();
         assert!(omitted);
         assert_eq!(servers, json!([]));
+    }
+    /// The terminal server is one of Ghost's own too, on the same terms; Claude is told not to
+    /// ask before its tools (Ghost asks), and Codex waits as long as Ghost's card may.
+    #[test]
+    fn the_terminal_server_is_optional_and_asked_about_once() {
+        let mut terminal = memory();
+        terminal.definition.id = "ghost-terminal".into();
+        terminal.definition.name = "ghost_terminal".into();
+        assert!(managed(&terminal) && managed_terminal(&terminal));
+        assert!(!managed_game(&terminal) && !managed_browser(&terminal));
+        let mut lookalike = server();
+        lookalike.definition.name = "ghost_terminal".into();
+        assert!(!managed(&lookalike), "the id must be Ghost's too");
+        let mut launch = ghost_process::LaunchSpec {
+            label: "claude".into(),
+            program: "claude".into(),
+            args: Vec::new(),
+            cwd: ghost_process::ProcessCwd::ChatFolder,
+            set_env: Vec::new(),
+            daemons: Vec::new(),
+            startup_timeout: std::time::Duration::from_secs(1),
+        };
+        claude(std::slice::from_ref(&terminal), &mut launch);
+        let args: Vec<String> = launch
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        let at = args.iter().position(|arg| arg == "--allowedTools").unwrap();
+        assert_eq!(args[at + 1], "mcp__ghost_terminal");
+        let mut plain = launch.clone();
+        plain.args.clear();
+        claude(std::slice::from_ref(&lookalike), &mut plain);
+        assert!(!plain.args.iter().any(|arg| arg == "--allowedTools"));
+        assert_eq!(codex(&[terminal])["ghost_terminal"]["tool_timeout_sec"], 900);
+        assert!(codex(&[memory()])["ghost_project_memory"].get("tool_timeout_sec").is_none());
     }
     /// The game server is one of Ghost's own too, on the same terms.
     #[test]

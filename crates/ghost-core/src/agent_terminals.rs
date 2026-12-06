@@ -1,0 +1,1029 @@
+//! The agent terminal (docs/agent-terminal.md): commands a chat's agent runs through Ghost's
+//! `ghost_terminal` tools, each in a process of its own, shown to the person in the chat's
+//! terminal panel while it runs.
+//!
+//! A command belongs to its chat, not to the agent's session: a dev server keeps running while
+//! the agent starts again. At most [`MAX_RUNNING_PER_CHAT`] run per chat and [`MAX_RUNNING`] in
+//! the app; the last [`KEPT_PER_CHAT`] stay listed after they end. Output is kept in a ring of
+//! [`RING_BYTES`] per command, which every reader reads at its own offset: the agent through its
+//! tools, and each window that shows the chat through its own reads.
+//!
+//! Plain pipes, not a pseudo-console: an agent reads text, not a screen being redrawn, and a
+//! command that insists on a terminal of its own fails at once instead of waiting on a prompt
+//! nobody sees. Each process runs in its own job (Windows) or process group (Unix), with the
+//! scrubbed environment every agent gets ([`ghost_process::Spawner::spawn_raw`]); ending it ends
+//! everything it started.
+
+use std::collections::{HashMap, VecDeque};
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use ghost_process::{
+    ByteSink, LaunchSpec, ProcessControl, ProcessCwd, ResolvedEnv, SpawnSpec, Spawner,
+};
+use ghost_protocol::Millis;
+use serde::Serialize;
+use tokio::io::AsyncReadExt;
+use tokio::sync::watch;
+
+/// Commands that run at once in one chat.
+pub const MAX_RUNNING_PER_CHAT: usize = 4;
+/// Commands that run at once in the app, apart from the person's own terminals.
+pub const MAX_RUNNING: usize = 12;
+/// Ended commands a chat still lists, the newest.
+pub const KEPT_PER_CHAT: usize = 8;
+/// Output kept per command; older output is dropped from the front.
+pub const RING_BYTES: usize = 1024 * 1024;
+/// The longest command, and the most input one write sends.
+pub const MAX_COMMAND: usize = 16 * 1024;
+pub const MAX_INPUT: usize = 16 * 1024;
+/// The most one read of the panel returns.
+const MAX_CHUNK: usize = 256 * 1024;
+/// How long output is still read after the shell exited: something it started may hold the pipe.
+const DRAIN_GRACE: Duration = Duration::from_secs(2);
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AgentTerminalError {
+    #[error(
+        "This chat already runs four commands in the agent terminal. Stop one with terminal_stop, or wait for one to end."
+    )]
+    ChatFull,
+    #[error(
+        "Twelve commands run in agent terminals across Ghost. Stop one with terminal_stop, or wait for one to end."
+    )]
+    Full,
+    #[error("This chat has no terminal {0}. terminal_list names its terminals.")]
+    Unknown(String),
+    #[error("Terminal {0} has ended, so it takes no input.")]
+    Ended(String),
+    #[error("A command is at most 16 KB.")]
+    TooLong,
+    #[error("Input is at most 16 KB per write.")]
+    InputTooLarge,
+    #[error("The terminal cannot take input now. Try again in a moment.")]
+    InputBlocked,
+    #[error("The command could not start: {0}")]
+    Start(String),
+    #[error("Ghost is quitting.")]
+    Closed,
+}
+
+/// One command, as the panel and the agent list it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct AgentTerminalInfo {
+    pub id: String,
+    pub chat_id: String,
+    /// How the agent names it in this chat: `t1`, `t2`, ...
+    pub name: String,
+    pub command: String,
+    /// The shell it runs in: "Git Bash", "PowerShell", "WSL", "Bash".
+    pub shell: String,
+    pub folder: String,
+    pub started_at: Millis,
+    pub ended_at: Option<Millis>,
+    pub exit_code: Option<i32>,
+    pub running: bool,
+    /// Stopped by the person or the agent rather than ended on its own.
+    pub stopped: bool,
+}
+
+/// One read of a command's output, from `from`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct AgentTerminalChunk {
+    pub bytes: Vec<u8>,
+    pub from: u64,
+    /// Where the next read starts.
+    pub next: u64,
+    /// Output before `from` was dropped from the ring.
+    pub truncated: bool,
+    /// The command ended and every byte of it was read.
+    pub done: bool,
+    pub exit_code: Option<i32>,
+}
+
+/// A command started or ended, for the windows that show its chat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct AgentTerminalNews {
+    pub terminal: AgentTerminalInfo,
+    pub started: bool,
+}
+
+/// The shells a command can run in on this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShellKind {
+    /// Bash: Git Bash on Windows.
+    Bash,
+    PowerShell,
+    /// Bash in the default WSL distribution (Windows).
+    Wsl,
+    Zsh,
+    Sh,
+}
+
+impl ShellKind {
+    /// The name an agent gives for it.
+    pub fn parse(name: &str) -> Option<ShellKind> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "bash" | "git bash" | "git-bash" => Some(ShellKind::Bash),
+            "powershell" | "pwsh" => Some(ShellKind::PowerShell),
+            "wsl" => Some(ShellKind::Wsl),
+            "zsh" => Some(ShellKind::Zsh),
+            "sh" => Some(ShellKind::Sh),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ShellKind::Bash => "bash",
+            ShellKind::PowerShell => "powershell",
+            ShellKind::Wsl => "wsl",
+            ShellKind::Zsh => "zsh",
+            ShellKind::Sh => "sh",
+        }
+    }
+}
+
+/// A shell found on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shell {
+    pub kind: ShellKind,
+    pub label: String,
+    pub program: PathBuf,
+}
+
+impl Shell {
+    /// The arguments that run `command` once and exit with its status.
+    pub fn args(&self, command: &str) -> Vec<OsString> {
+        match self.kind {
+            ShellKind::Bash | ShellKind::Sh => {
+                let mut args: Vec<OsString> = Vec::new();
+                if self.kind == ShellKind::Bash {
+                    args.extend(["--noprofile".into(), "--norc".into()]);
+                }
+                args.extend(["-c".into(), command.into()]);
+                args
+            }
+            ShellKind::Zsh => vec!["-f".into(), "-c".into(), command.into()],
+            // A login shell inside WSL, for the distribution's own PATH.
+            ShellKind::Wsl => vec!["-e".into(), "bash".into(), "-lc".into(), command.into()],
+            ShellKind::PowerShell => {
+                use base64::Engine as _;
+                let script = powershell_script(command);
+                let utf16: Vec<u8> = script
+                    .encode_utf16()
+                    .flat_map(|unit| unit.to_le_bytes())
+                    .collect();
+                vec![
+                    "-NoLogo".into(),
+                    "-NoProfile".into(),
+                    "-NonInteractive".into(),
+                    "-ExecutionPolicy".into(),
+                    "Bypass".into(),
+                    "-EncodedCommand".into(),
+                    base64::engine::general_purpose::STANDARD
+                        .encode(utf16)
+                        .into(),
+                ]
+            }
+        }
+    }
+}
+
+/// `command` as PowerShell runs it from a pipe: UTF-8 output, no progress records (which
+/// PowerShell writes to a redirected stream as CLIXML), and the exit status of the last command,
+/// as Bash gives. Passed encoded, so no quote in the command meets Windows' argument rules.
+fn powershell_script(command: &str) -> String {
+    format!(
+        "$ProgressPreference = 'SilentlyContinue'\ntry {{ [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 }} catch {{ }}\n$OutputEncoding = [System.Text.Encoding]::UTF8\n{command}\nif (-not $?) {{ if ($LASTEXITCODE) {{ exit $LASTEXITCODE }} else {{ exit 1 }} }}\n"
+    )
+}
+
+/// The shells this computer has for the agent terminal, the default first: Git Bash on Windows
+/// when it is installed, else PowerShell; Bash elsewhere, else sh.
+pub fn shells(env: &ResolvedEnv) -> Vec<Shell> {
+    let mut found = Vec::new();
+    #[cfg(windows)]
+    {
+        if let Some(bash) = git_bash(env) {
+            found.push(Shell {
+                kind: ShellKind::Bash,
+                label: "Git Bash".into(),
+                program: bash,
+            });
+        }
+        let root = env
+            .vars
+            .get(&ghost_process::EnvKey::from("SystemRoot"))
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute());
+        let pwsh = ghost_process::find_exe("pwsh.exe", &env.vars);
+        let windows_powershell = root
+            .as_ref()
+            .map(|root| root.join("System32/WindowsPowerShell/v1.0/powershell.exe"))
+            .filter(|path| path.is_file());
+        if let Some((program, label)) = pwsh
+            .map(|path| (path, "PowerShell 7"))
+            .or_else(|| windows_powershell.map(|path| (path, "PowerShell")))
+        {
+            found.push(Shell {
+                kind: ShellKind::PowerShell,
+                label: label.into(),
+                program,
+            });
+        }
+        if let Some(wsl) = root
+            .as_ref()
+            .map(|root| root.join("System32/wsl.exe"))
+            .filter(|path| path.is_file())
+        {
+            found.push(Shell {
+                kind: ShellKind::Wsl,
+                label: "WSL".into(),
+                program: wsl,
+            });
+        }
+    }
+    #[cfg(unix)]
+    {
+        let _ = env;
+        for (kind, label, places) in [
+            (ShellKind::Bash, "Bash", ["/bin/bash", "/usr/bin/bash"]),
+            (ShellKind::Zsh, "Zsh", ["/bin/zsh", "/usr/bin/zsh"]),
+            (ShellKind::Sh, "sh", ["/bin/sh", "/usr/bin/sh"]),
+        ] {
+            if let Some(program) = places.iter().map(PathBuf::from).find(|path| path.is_file()) {
+                found.push(Shell {
+                    kind,
+                    label: label.into(),
+                    program,
+                });
+            }
+        }
+    }
+    found
+}
+
+/// Git for Windows' Bash: the one Claude Code is told about, else beside the `git` on PATH, else
+/// in the usual install folders. Never `System32\bash.exe`, which is WSL's.
+#[cfg(windows)]
+fn git_bash(env: &ResolvedEnv) -> Option<PathBuf> {
+    let var = |name: &str| {
+        env.vars
+            .get(&ghost_process::EnvKey::from(name))
+            .map(PathBuf::from)
+    };
+    let named = var("CLAUDE_CODE_GIT_BASH_PATH").filter(|path| path.is_absolute());
+    let beside_git = ghost_process::find_exe("git.exe", &env.vars).and_then(|git| {
+        // <root>\cmd\git.exe, <root>\bin\git.exe or <root>\mingw64\bin\git.exe.
+        git.ancestors()
+            .skip(1)
+            .take(3)
+            .map(|root| root.join("bin").join("bash.exe"))
+            .find(|bash| bash.is_file())
+    });
+    let installed = ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+        .into_iter()
+        .filter_map(var)
+        .map(|root| root.join("Git").join("bin").join("bash.exe"))
+        .chain(var("LOCALAPPDATA").map(|root| {
+            root.join("Programs")
+                .join("Git")
+                .join("bin")
+                .join("bash.exe")
+        }));
+    named
+        .into_iter()
+        .chain(beside_git)
+        .chain(installed)
+        .find(|path| {
+            path.is_file()
+                && !path
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .contains("\\system32\\")
+        })
+}
+
+/// The output kept of one command.
+#[derive(Default)]
+struct Output {
+    ring: VecDeque<u8>,
+    /// Where `ring[0]` stands in the whole output.
+    start: u64,
+}
+
+impl Output {
+    fn end(&self) -> u64 {
+        self.start + self.ring.len() as u64
+    }
+
+    fn push(&mut self, bytes: &[u8]) {
+        self.ring.extend(bytes);
+        let over = self.ring.len().saturating_sub(RING_BYTES);
+        if over > 0 {
+            self.ring.drain(..over);
+            self.start += over as u64;
+        }
+    }
+
+    /// Up to `max` bytes from `offset`, where they start, and whether output before them is gone.
+    fn from(&self, offset: u64, max: usize) -> (u64, Vec<u8>, bool) {
+        let truncated = offset < self.start;
+        let from = offset.clamp(self.start, self.end());
+        let skip = (from - self.start) as usize;
+        let take = (self.ring.len() - skip).min(max);
+        (
+            from,
+            self.ring.range(skip..skip + take).copied().collect(),
+            truncated,
+        )
+    }
+}
+
+/// One command and its process.
+pub struct Terminal {
+    info: Mutex<AgentTerminalInfo>,
+    output: Mutex<Output>,
+    /// Counts up on every change of output or state, for waiting readers.
+    changed: watch::Sender<u64>,
+    input: Mutex<Option<ByteSink>>,
+    /// Dropped when the command ends, which ends whatever it left behind.
+    control: Mutex<Option<ProcessControl>>,
+    /// Where the agent's next read starts.
+    agent_offset: Mutex<u64>,
+    /// The chat's folder, held until the command ends.
+    guard: Mutex<Option<Box<dyn Send + Sync>>>,
+}
+
+impl Terminal {
+    pub fn info(&self) -> AgentTerminalInfo {
+        lock(&self.info).clone()
+    }
+
+    fn running(&self) -> bool {
+        lock(&self.info).running
+    }
+
+    fn bump(&self) {
+        self.changed.send_modify(|count| *count = count.wrapping_add(1));
+    }
+
+    fn append(&self, bytes: &[u8]) {
+        lock(&self.output).push(bytes);
+        self.bump();
+    }
+
+    /// The output the agent has not read yet, which it has read from now on. `skipped`: bytes
+    /// it never saw because the ring dropped them first.
+    pub fn take_for_agent(&self) -> (Vec<u8>, u64) {
+        let output = lock(&self.output);
+        let mut offset = lock(&self.agent_offset);
+        let skipped = output.start.saturating_sub(*offset);
+        let (_, bytes, _) = output.from(*offset, RING_BYTES);
+        *offset = output.end();
+        (bytes, skipped)
+    }
+
+    /// Whether the output after the agent's offset holds `needle`.
+    pub fn agent_output_holds(&self, needle: &str) -> bool {
+        let output = lock(&self.output);
+        let offset = *lock(&self.agent_offset);
+        let (_, bytes, _) = output.from(offset, RING_BYTES);
+        String::from_utf8_lossy(&bytes).contains(needle)
+    }
+
+    /// Waits until `needle` shows in output the agent has not read, the command ends, or
+    /// `deadline`, whichever comes first.
+    pub async fn wait(&self, needle: Option<&str>, deadline: tokio::time::Instant) -> Waited {
+        loop {
+            // Subscribed before looking, so a change between the two is not missed.
+            let mut changed = self.changed.subscribe();
+            if let Some(needle) = needle.filter(|needle| !needle.is_empty())
+                && self.agent_output_holds(needle)
+            {
+                return Waited::Found;
+            }
+            if !self.running() {
+                return Waited::Ended;
+            }
+            match tokio::time::timeout_at(deadline, changed.changed()).await {
+                Ok(Ok(())) => continue,
+                _ if self.running() => return Waited::TimedOut,
+                _ => return Waited::Ended,
+            }
+        }
+    }
+}
+
+/// How a wait on a command ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Waited {
+    Found,
+    Ended,
+    TimedOut,
+}
+
+impl std::fmt::Debug for Terminal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Terminal")
+            .field("info", &self.info())
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a command starts with.
+pub struct StartSpec {
+    pub chat_id: String,
+    pub command: String,
+    pub shell: Shell,
+    pub folder: PathBuf,
+    pub env: Arc<ResolvedEnv>,
+    /// Set after the scrub: the project's variables, the worktree's port, and what keeps
+    /// programs from waiting on a pager or a prompt.
+    pub set_env: Vec<(OsString, OsString)>,
+    /// Holds the folder while the command runs.
+    pub guard: Box<dyn Send + Sync>,
+}
+
+type Observer = Arc<dyn Fn(AgentTerminalNews) + Send + Sync>;
+
+struct Inner {
+    spawner: Arc<Spawner>,
+    terminals: Mutex<Vec<Arc<Terminal>>>,
+    /// The last number given in each chat, for `t1`, `t2`, ...
+    numbers: Mutex<HashMap<String, u64>>,
+    observer: Mutex<Option<Observer>>,
+    closed: AtomicBool,
+    rt: tokio::runtime::Handle,
+}
+
+/// Every chat's agent terminals. Clones share them.
+#[derive(Clone)]
+pub struct AgentTerminals {
+    inner: Arc<Inner>,
+}
+
+impl std::fmt::Debug for AgentTerminals {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentTerminals")
+            .field("terminals", &lock(&self.inner.terminals).len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl AgentTerminals {
+    pub fn new(spawner: Arc<Spawner>, rt: tokio::runtime::Handle) -> AgentTerminals {
+        AgentTerminals {
+            inner: Arc::new(Inner {
+                spawner,
+                terminals: Mutex::new(Vec::new()),
+                numbers: Mutex::new(HashMap::new()),
+                observer: Mutex::new(None),
+                closed: AtomicBool::new(false),
+                rt,
+            }),
+        }
+    }
+
+    /// Who hears that a command started or ended: the app, which tells its windows.
+    pub fn set_observer(&self, observer: Option<Observer>) {
+        *lock(&self.inner.observer) = observer;
+    }
+
+    fn tell(&self, terminal: &Terminal, started: bool) {
+        let observer = lock(&self.inner.observer).clone();
+        if let Some(observer) = observer {
+            observer(AgentTerminalNews {
+                terminal: terminal.info(),
+                started,
+            });
+        }
+    }
+
+    /// Starts `spec.command`, or says why not. The command counts against the limits from here.
+    pub async fn start(&self, spec: StartSpec) -> Result<Arc<Terminal>, AgentTerminalError> {
+        if spec.command.len() > MAX_COMMAND {
+            return Err(AgentTerminalError::TooLong);
+        }
+        if self.inner.closed.load(Ordering::Acquire) {
+            return Err(AgentTerminalError::Closed);
+        }
+        let (changed, _) = watch::channel(0);
+        let terminal = {
+            let mut terminals = lock(&self.inner.terminals);
+            let running: Vec<&Arc<Terminal>> = terminals.iter().filter(|t| t.running()).collect();
+            if running.len() >= MAX_RUNNING {
+                return Err(AgentTerminalError::Full);
+            }
+            if running
+                .iter()
+                .filter(|t| lock(&t.info).chat_id == spec.chat_id)
+                .count()
+                >= MAX_RUNNING_PER_CHAT
+            {
+                return Err(AgentTerminalError::ChatFull);
+            }
+            let number = {
+                let mut numbers = lock(&self.inner.numbers);
+                let number = numbers.entry(spec.chat_id.clone()).or_insert(0);
+                *number += 1;
+                *number
+            };
+            let terminal = Arc::new(Terminal {
+                info: Mutex::new(AgentTerminalInfo {
+                    id: crate::ids::new_id(),
+                    chat_id: spec.chat_id.clone(),
+                    name: format!("t{number}"),
+                    command: spec.command.clone(),
+                    shell: spec.shell.label.clone(),
+                    folder: crate::fsutil::plain_path(&spec.folder)
+                        .to_string_lossy()
+                        .into_owned(),
+                    started_at: crate::time::now_millis(),
+                    ended_at: None,
+                    exit_code: None,
+                    running: true,
+                    stopped: false,
+                }),
+                output: Mutex::new(Output::default()),
+                changed,
+                input: Mutex::new(None),
+                control: Mutex::new(None),
+                agent_offset: Mutex::new(0),
+                guard: Mutex::new(Some(spec.guard)),
+            });
+            terminals.push(Arc::clone(&terminal));
+            terminal
+        };
+        let launch = LaunchSpec {
+            label: format!("Agent terminal ({})", spec.shell.label),
+            program: crate::fsutil::plain_path(&spec.shell.program),
+            args: spec.shell.args(&spec.command),
+            cwd: ProcessCwd::Fixed(crate::fsutil::plain_path(&spec.folder)),
+            set_env: spec.set_env,
+            daemons: Vec::new(),
+            startup_timeout: Duration::from_secs(15),
+        };
+        let started = tokio::time::timeout(
+            Duration::from_secs(15),
+            self.inner.spawner.spawn_raw(SpawnSpec {
+                launch,
+                folder: spec.folder,
+                env: spec.env,
+                max_line_bytes: ghost_process::MAX_LINE_BYTES,
+            }),
+        )
+        .await;
+        let process = match started {
+            Ok(Ok(process)) => process,
+            Ok(Err(error)) => {
+                let message = error.to_string();
+                self.failed(&terminal, &message);
+                return Err(AgentTerminalError::Start(message));
+            }
+            Err(_) => {
+                let message = "the shell did not start in 15 seconds".to_owned();
+                self.failed(&terminal, &message);
+                return Err(AgentTerminalError::Start(message));
+            }
+        };
+        let ghost_process::RawProcess {
+            stdin,
+            stdout,
+            stderr,
+            control,
+        } = process;
+        *lock(&terminal.input) = Some(stdin);
+        *lock(&terminal.control) = Some(control.clone());
+        // A quit or a deleted chat may have come while the shell started.
+        if self.inner.closed.load(Ordering::Acquire) || lock(&terminal.info).stopped {
+            control.kill_tree();
+        }
+        let pumps = [
+            self.inner.rt.spawn(pump(stdout, Arc::downgrade(&terminal))),
+            self.inner.rt.spawn(pump(stderr, Arc::downgrade(&terminal))),
+        ];
+        let terminals = self.clone();
+        let watched = Arc::clone(&terminal);
+        self.inner.rt.spawn(async move {
+            let exit = control.exited().await;
+            drop(control);
+            let _ = tokio::time::timeout(DRAIN_GRACE, futures::future::join_all(pumps)).await;
+            terminals.finish(&watched, exit.code);
+        });
+        self.tell(&terminal, true);
+        Ok(terminal)
+    }
+
+    /// A command that never started: the panel shows why.
+    fn failed(&self, terminal: &Arc<Terminal>, message: &str) {
+        terminal.append(format!("Ghost could not start this command: {message}\r\n").as_bytes());
+        self.finish(terminal, None);
+    }
+
+    /// Marks `terminal` ended: its folder is let go, and what it left running is ended.
+    fn finish(&self, terminal: &Arc<Terminal>, code: Option<i32>) {
+        {
+            let mut info = lock(&terminal.info);
+            if !info.running {
+                return;
+            }
+            info.running = false;
+            info.exit_code = code;
+            info.ended_at = Some(crate::time::now_millis());
+        }
+        if let Some(input) = lock(&terminal.input).take() {
+            input.close();
+        }
+        drop(lock(&terminal.control).take());
+        drop(lock(&terminal.guard).take());
+        terminal.bump();
+        self.tell(terminal, false);
+        self.prune(&terminal.info().chat_id);
+    }
+
+    /// Keeps the newest [`KEPT_PER_CHAT`] ended commands of a chat.
+    fn prune(&self, chat_id: &str) {
+        let mut terminals = lock(&self.inner.terminals);
+        let ended: Vec<String> = terminals
+            .iter()
+            .filter(|t| {
+                let info = lock(&t.info);
+                info.chat_id == chat_id && !info.running
+            })
+            .map(|t| t.info().id)
+            .collect();
+        if ended.len() > KEPT_PER_CHAT {
+            let drop_ids = &ended[..ended.len() - KEPT_PER_CHAT];
+            terminals.retain(|t| !drop_ids.contains(&lock(&t.info).id));
+        }
+    }
+
+    /// A chat's commands, oldest first.
+    pub fn list(&self, chat_id: &str) -> Vec<AgentTerminalInfo> {
+        lock(&self.inner.terminals)
+            .iter()
+            .map(|t| t.info())
+            .filter(|info| info.chat_id == chat_id)
+            .collect()
+    }
+
+    /// A chat's command by the name its agent knows (`t3`).
+    pub fn named(&self, chat_id: &str, name: &str) -> Result<Arc<Terminal>, AgentTerminalError> {
+        lock(&self.inner.terminals)
+            .iter()
+            .find(|t| {
+                let info = lock(&t.info);
+                info.chat_id == chat_id && info.name == name.trim()
+            })
+            .cloned()
+            .ok_or_else(|| AgentTerminalError::Unknown(name.trim().to_owned()))
+    }
+
+    /// A command by its id, for the panel.
+    pub fn by_id(&self, id: &str) -> Option<Arc<Terminal>> {
+        lock(&self.inner.terminals)
+            .iter()
+            .find(|t| lock(&t.info).id == id)
+            .cloned()
+    }
+
+    /// Output from `offset`, waiting up to `wait` for some when there is none yet.
+    pub async fn read(&self, id: &str, offset: u64, wait: Duration) -> Option<AgentTerminalChunk> {
+        let terminal = self.by_id(id)?;
+        let deadline = tokio::time::Instant::now() + wait;
+        loop {
+            let mut changed = terminal.changed.subscribe();
+            let (chunk, waiting) = {
+                let output = lock(&terminal.output);
+                let info = lock(&terminal.info);
+                let (from, bytes, truncated) = output.from(offset, MAX_CHUNK);
+                let next = from + bytes.len() as u64;
+                let done = !info.running && next >= output.end();
+                let waiting = bytes.is_empty() && !done && !truncated;
+                (
+                    AgentTerminalChunk {
+                        bytes,
+                        from,
+                        next,
+                        truncated,
+                        done,
+                        exit_code: info.exit_code,
+                    },
+                    waiting,
+                )
+            };
+            if !waiting {
+                return Some(chunk);
+            }
+            match tokio::time::timeout_at(deadline, changed.changed()).await {
+                Ok(Ok(())) => continue,
+                _ => return Some(chunk),
+            }
+        }
+    }
+
+    /// Sends `bytes` to a running command's input.
+    pub fn write(&self, terminal: &Terminal, bytes: Vec<u8>) -> Result<(), AgentTerminalError> {
+        if bytes.len() > MAX_INPUT {
+            return Err(AgentTerminalError::InputTooLarge);
+        }
+        let name = lock(&terminal.info).name.clone();
+        let input = lock(&terminal.input).clone();
+        let Some(input) = input.filter(|_| terminal.running()) else {
+            return Err(AgentTerminalError::Ended(name));
+        };
+        input.try_write(bytes).map_err(|error| match error.kind() {
+            std::io::ErrorKind::WouldBlock => AgentTerminalError::InputBlocked,
+            _ => AgentTerminalError::Ended(name),
+        })
+    }
+
+    /// Ends a command and everything it started.
+    pub fn stop(&self, terminal: &Terminal) {
+        lock(&terminal.info).stopped = true;
+        if let Some(control) = lock(&terminal.control).as_ref() {
+            control.kill_tree();
+        }
+        terminal.bump();
+    }
+
+    /// Ends and forgets a chat's commands (the chat was removed or archived), waiting up to five
+    /// seconds for them to end and let go of its folder.
+    pub async fn stop_chat(&self, chat_id: &str) {
+        let gone: Vec<Arc<Terminal>> = {
+            let mut terminals = lock(&self.inner.terminals);
+            let (gone, kept): (Vec<Arc<Terminal>>, Vec<Arc<Terminal>>) = terminals
+                .drain(..)
+                .partition(|t| lock(&t.info).chat_id == chat_id);
+            *terminals = kept;
+            gone
+        };
+        for terminal in &gone {
+            self.stop(terminal);
+        }
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        for terminal in &gone {
+            terminal.wait(None, deadline).await;
+        }
+    }
+
+    /// Ends every command for good: Ghost is quitting, or the profile closes.
+    pub fn stop_all(&self) {
+        self.inner.closed.store(true, Ordering::Release);
+        let all: Vec<Arc<Terminal>> = lock(&self.inner.terminals).clone();
+        for terminal in all {
+            self.stop(&terminal);
+        }
+    }
+
+    /// Stops every command that runs, in every chat (the person turned the agent terminal off).
+    /// Their output stays listed; new commands may start once it is on again.
+    pub fn stop_running(&self) {
+        let all: Vec<Arc<Terminal>> = lock(&self.inner.terminals).clone();
+        for terminal in all.iter().filter(|terminal| terminal.running()) {
+            self.stop(terminal);
+        }
+    }
+
+    /// Commands that run now, in every chat.
+    pub fn running(&self) -> usize {
+        lock(&self.inner.terminals)
+            .iter()
+            .filter(|t| t.running())
+            .count()
+    }
+}
+
+/// Copies one of a command's streams into its output until the stream ends.
+async fn pump(mut stream: impl tokio::io::AsyncRead + Unpin, terminal: std::sync::Weak<Terminal>) {
+    let mut buffer = vec![0; 16 * 1024];
+    loop {
+        match stream.read(&mut buffer).await {
+            Ok(0) | Err(_) => break,
+            Ok(read) => match terminal.upgrade() {
+                Some(terminal) => terminal.append(&buffer[..read]),
+                None => break,
+            },
+        }
+    }
+}
+
+/// The most an agent reads of one answer: its start and its end, the middle left out.
+pub const AGENT_CHARS: usize = 30_000;
+const AGENT_HEAD_CHARS: usize = 4_000;
+
+/// Output as an agent reads it: UTF-8, without colour and cursor codes, each line as it was
+/// left after any carriage returns (a progress bar's last state), and cut to [`AGENT_CHARS`]
+/// with its start and end kept.
+pub fn agent_text(bytes: &[u8]) -> String {
+    let text = strip_codes(&String::from_utf8_lossy(bytes));
+    let mut lines = Vec::new();
+    for line in text.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        lines.push(match line.rfind('\r') {
+            Some(at) => &line[at + 1..],
+            None => line,
+        });
+    }
+    cut(&lines.join("\n"))
+}
+
+fn cut(text: &str) -> String {
+    let count = text.chars().count();
+    if count <= AGENT_CHARS {
+        return text.to_owned();
+    }
+    let tail = AGENT_CHARS - AGENT_HEAD_CHARS;
+    let head: String = text.chars().take(AGENT_HEAD_CHARS).collect();
+    let end: String = text.chars().skip(count - tail).collect();
+    format!(
+        "{head}\n[... {} characters left out ...]\n{end}",
+        count - AGENT_HEAD_CHARS - tail
+    )
+}
+
+/// Removes terminal control sequences: CSI (colours, cursor moves), OSC (titles, links) and the
+/// other escapes, and control characters but tab, newline and carriage return.
+fn strip_codes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\u{1b}' => match chars.next() {
+                Some('[') => {
+                    // Parameters and intermediates, then one final byte.
+                    for c in chars.by_ref() {
+                        if ('\u{40}'..='\u{7e}').contains(&c) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    // Until BEL or ESC \.
+                    while let Some(c) = chars.next() {
+                        if c == '\u{7}' {
+                            break;
+                        }
+                        if c == '\u{1b}' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                Some('(' | ')' | '*' | '+') => {
+                    chars.next();
+                }
+                _ => {}
+            },
+            '\t' | '\n' | '\r' => out.push(c),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// What every command gets after the scrub, so it neither waits on a pager nor on a prompt
+/// nobody sees, and prints as it goes.
+pub fn quiet_env() -> Vec<(OsString, OsString)> {
+    [
+        ("PAGER", "cat"),
+        ("GIT_PAGER", "cat"),
+        ("GIT_TERMINAL_PROMPT", "0"),
+        ("PYTHONUNBUFFERED", "1"),
+    ]
+    .into_iter()
+    .map(|(name, value)| (name.into(), value.into()))
+    .collect()
+}
+
+/// `WSLENV` naming `names` as well as what it named, so WSL passes them on.
+pub fn wsl_env(env: &ResolvedEnv, names: &[String]) -> Option<(OsString, OsString)> {
+    if names.is_empty() {
+        return None;
+    }
+    let mut listed: Vec<String> = env
+        .vars
+        .get(&ghost_process::EnvKey::from("WSLENV"))
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .split(':')
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect();
+    for name in names {
+        if !listed.iter().any(|entry| {
+            entry.split('/').next().unwrap_or(entry).eq_ignore_ascii_case(name)
+        }) {
+            listed.push(name.clone());
+        }
+    }
+    Some(("WSLENV".into(), listed.join(":").into()))
+}
+
+/// The folder a command runs in as the agent reads it.
+pub fn shown_folder(folder: &Path) -> String {
+    crate::fsutil::plain_path(folder)
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ring_keeps_the_newest_bytes_and_says_what_it_dropped() {
+        let mut output = Output::default();
+        output.push(&vec![b'a'; RING_BYTES]);
+        output.push(b"bc");
+        assert_eq!(output.start, 2);
+        assert_eq!(output.end(), RING_BYTES as u64 + 2);
+        let (from, bytes, truncated) = output.from(0, 4);
+        assert!(truncated);
+        assert_eq!(from, 2);
+        assert_eq!(bytes, b"aaaa");
+        let (from, bytes, truncated) = output.from(RING_BYTES as u64, 10);
+        assert!(!truncated);
+        assert_eq!(from, RING_BYTES as u64);
+        assert_eq!(bytes, b"bc");
+        let (_, bytes, _) = output.from(u64::MAX, 10);
+        assert!(bytes.is_empty());
+    }
+
+    #[test]
+    fn an_agent_reads_plain_lines() {
+        let raw = b"\x1b[32mok\x1b[0m 3 tests\r\n10%\r50%\r100%\ndone\x1b]0;title\x07!\n";
+        assert_eq!(agent_text(raw), "ok 3 tests\n100%\ndone!\n");
+    }
+
+    #[test]
+    fn long_output_keeps_its_start_and_end() {
+        let text = format!("{}{}", "a".repeat(AGENT_HEAD_CHARS), "b".repeat(AGENT_CHARS * 2));
+        let cut = agent_text(text.as_bytes());
+        assert!(cut.starts_with(&"a".repeat(AGENT_HEAD_CHARS)));
+        assert!(cut.ends_with(&"b".repeat(100)));
+        assert!(cut.contains("characters left out"));
+        assert!(cut.chars().count() < AGENT_CHARS + 100);
+    }
+
+    #[test]
+    fn powershell_gets_the_command_encoded_and_its_status_back() {
+        let shell = Shell {
+            kind: ShellKind::PowerShell,
+            label: "PowerShell".into(),
+            program: PathBuf::from("powershell.exe"),
+        };
+        let args = shell.args("Write-Output \"it's\"");
+        let encoded = args.last().unwrap().to_string_lossy().into_owned();
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        let units: Vec<u16> = bytes
+            .chunks(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let script = String::from_utf16(&units).unwrap();
+        assert!(script.contains("Write-Output \"it's\""));
+        assert!(script.contains("$ProgressPreference = 'SilentlyContinue'"));
+        assert!(script.ends_with("exit 1 } }\n"));
+    }
+
+    #[test]
+    fn shells_are_named_as_agents_name_them() {
+        assert_eq!(ShellKind::parse("Git Bash"), Some(ShellKind::Bash));
+        assert_eq!(ShellKind::parse("pwsh"), Some(ShellKind::PowerShell));
+        assert_eq!(ShellKind::parse("WSL"), Some(ShellKind::Wsl));
+        assert_eq!(ShellKind::parse("fish"), None);
+    }
+
+    #[test]
+    fn wsl_is_told_the_names_once() {
+        let env = ResolvedEnv {
+            vars: [(
+                ghost_process::EnvKey::from("WSLENV"),
+                OsString::from("USERPROFILE/p:API_URL"),
+            )]
+            .into_iter()
+            .collect(),
+            source: ghost_process::EnvSource::WindowsRegistry,
+            warnings: Vec::new(),
+            resolved_at_ms: 0,
+        };
+        let (_, value) = wsl_env(&env, &["api_url".into(), "TOKEN".into()]).unwrap();
+        assert_eq!(value, OsString::from("USERPROFILE/p:API_URL:TOKEN"));
+        assert!(wsl_env(&env, &[]).is_none());
+    }
+}

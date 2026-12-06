@@ -175,6 +175,13 @@ pub struct GeneralPreferences {
     /// a game, the game tools agents get. On unless the person turns it off in Settings >
     /// Plugins & MCP; off stops every game Ghost started (owner, 27 November 2026, docs/game.md).
     pub game: bool,
+    /// The agent terminal (docs/agent-terminal.md): tools agents get to run commands in a
+    /// terminal the person sees beside the chat. On unless the person turns it off in Settings >
+    /// Terminal (owner, 5 December 2026).
+    pub terminal: bool,
+    /// The terminal panel opens by itself when an agent runs a command in it. On unless the
+    /// person turns it off in Settings > Terminal.
+    pub terminal_opens: bool,
     /// Look for a newer Ghost shortly after start and a few times a day, and show Update when
     /// there is one (owner, 18 November 2026: "an update button pops up for every merge"). It
     /// reads one public file from the project's GitHub releases; downloading and installing still
@@ -211,6 +218,8 @@ impl Default for GeneralPreferences {
             browser_passwords: true,
             mobile: true,
             game: true,
+            terminal: true,
+            terminal_opens: true,
             automatic_updates: true,
             coordinated_projects: false,
             speech_voice: None,
@@ -312,6 +321,14 @@ pub enum SetupAction {
     },
     /// Turns the Game universal plugin on or off.
     Game {
+        enabled: bool,
+    },
+    /// Turns the agent terminal on or off.
+    Terminal {
+        enabled: bool,
+    },
+    /// Turns on or off the terminal panel opening by itself for an agent's command.
+    TerminalOpens {
         enabled: bool,
     },
     /// Turns on or off looking for a newer Ghost by itself.
@@ -580,6 +597,10 @@ impl OnboardingStore {
             }
             SetupAction::Mobile { enabled } => next.preferences.general.mobile = enabled,
             SetupAction::Game { enabled } => next.preferences.general.game = enabled,
+            SetupAction::Terminal { enabled } => next.preferences.general.terminal = enabled,
+            SetupAction::TerminalOpens { enabled } => {
+                next.preferences.general.terminal_opens = enabled;
+            }
             SetupAction::AutomaticUpdates { enabled } => {
                 next.preferences.general.automatic_updates = enabled;
             }
@@ -920,6 +941,41 @@ mod tests {
             reopened.preferences().general,
             GeneralPreferences {
                 game: false,
+                ..GeneralPreferences::default()
+            }
+        );
+    }
+
+    /// The agent terminal is on by default, including for profiles saved before it existed, and
+    /// stays off once turned off; so does its panel opening by itself.
+    #[test]
+    fn the_agent_terminal_is_on_for_legacy_profiles_and_can_be_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut legacy = serde_json::to_value(Record::default()).unwrap();
+        let general = legacy["preferences"]["general"].as_object_mut().unwrap();
+        general.remove("terminal");
+        general.remove("terminal_opens");
+        std::fs::write(
+            dir.path().join("onboarding.json"),
+            serde_json::to_vec(&legacy).unwrap(),
+        )
+        .unwrap();
+        let store = OnboardingStore::open(dir.path()).unwrap();
+        assert!(store.snapshot().unwrap().notice.is_none());
+        assert!(store.preferences().general.terminal);
+        assert!(store.preferences().general.terminal_opens);
+        store
+            .apply(0, SetupAction::Terminal { enabled: false })
+            .unwrap();
+        store
+            .apply(1, SetupAction::TerminalOpens { enabled: false })
+            .unwrap();
+        let reopened = OnboardingStore::open(dir.path()).unwrap();
+        assert_eq!(
+            reopened.preferences().general,
+            GeneralPreferences {
+                terminal: false,
+                terminal_opens: false,
                 ..GeneralPreferences::default()
             }
         );
@@ -1529,6 +1585,8 @@ mod tests {
                 browser_passwords: true,
                 mobile: true,
                 game: true,
+                terminal: true,
+                terminal_opens: true,
                 automatic_updates: true,
                 coordinated_projects: false,
                 speech_voice: None,

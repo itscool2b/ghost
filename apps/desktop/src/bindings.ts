@@ -465,6 +465,27 @@ export const commands = {
 	workspaceSearch: (query: string, includeArchived: boolean) => typedError<SearchResults, AppError>(__TAURI_INVOKE("workspace_search", { query, includeArchived })),
 	/**  The Dashboard's line edits since `since` (Unix milliseconds), by agent and quarter hour. */
 	dashboardLineEdits: (since: number) => typedError<LineEdits, AppError>(__TAURI_INVOKE("dashboard_line_edits", { since })),
+	/**
+	 *  One project's page: its chats, turns, the time agents worked, tokens, edits, the agents it used
+	 *  most and its last 30 days. Counts alone.
+	 */
+	projectOverview: (projectId: string) => typedError<ProjectOverview, AppError>(__TAURI_INVOKE("project_overview", { projectId })),
+	/**
+	 *  A project's variables: plain values, and secrets by name only.
+	 */
+	projectEnv: (projectId: string) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env", { projectId })),
+	/**
+	 *  Adds or replaces variables, all or none; the project's running chats get them.
+	 */
+	projectEnvSet: (projectId: string, entries: ProjectEnvInput[]) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env_set", { projectId, entries })),
+	/**
+	 *  Deletes a variable; the project's running chats lose it.
+	 */
+	projectEnvRemove: (projectId: string, name: string) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env_remove", { projectId, name })),
+	agentTerminals: (chatId: string) => typedError<AgentTerminalInfo[], AppError>(__TAURI_INVOKE("agent_terminals", { chatId })),
+	agentTerminalRead: (id: string, offset: number, waitMs: number) => typedError<AgentTerminalChunk, AppError>(__TAURI_INVOKE("agent_terminal_read", { id, offset, waitMs })),
+	agentTerminalWrite: (id: string, text: string) => typedError<null, AppError>(__TAURI_INVOKE("agent_terminal_write", { id, text })),
+	agentTerminalStop: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("agent_terminal_stop", { id })),
 	conversationTurns: (chatId: string, beforeOrdinal: number | null) => typedError<ConversationTurns, AppError>(__TAURI_INVOKE("conversation_turns", { chatId, beforeOrdinal })),
 	conversationPending: (chatId: string) => typedError<PendingHandoff | null, AppError>(__TAURI_INVOKE("conversation_pending", { chatId })),
 	conversationEditable: (chatId: string, turnId: string) => typedError<EditablePrompt, AppError>(__TAURI_INVOKE("conversation_editable", { chatId, turnId })),
@@ -974,6 +995,12 @@ export type AccountUsage = {
 	observed_at: number,
 };
 
+/**  Turns begun in one quarter hour: the window places it in its own day. */
+export type ActivityBucket = {
+	at: number,
+	turns: number,
+};
+
 /**
  *  A sign-in added in Ghost, beside the agent's own. Device-local: its token stays in this
  *  computer's secure storage and never becomes chat metadata.
@@ -1059,6 +1086,11 @@ export type AgentEntry = {
 	 *  terminal (Chat | Terminal).
 	 */
 	terminal?: boolean,
+	/**
+	 *  The agent's update in this run of Ghost: queued, running, or how the last one ended.
+	 *  `None` until one is asked for.
+	 */
+	update?: AgentUpdateState | null,
 };
 
 /**  Where the user's agent runs. Unknown future hosts must never fall back to a local launch. */
@@ -1154,6 +1186,73 @@ export type AgentProcesses = {
 	pid: number,
 	processes: ProcessRow[],
 };
+
+/**  One read of a command's output, from `from`. */
+export type AgentTerminalChunk = {
+	bytes: number[],
+	from: number,
+	/**  Where the next read starts. */
+	next: number,
+	/**  Output before `from` was dropped from the ring. */
+	truncated: boolean,
+	/**  The command ended and every byte of it was read. */
+	done: boolean,
+	exit_code: number | null,
+};
+
+/**  What every window hears when an agent's command starts or ends. */
+export type AgentTerminalEvent = {
+	news: AgentTerminalNews,
+	/**  The panel opens beside the chat for a command that starts (Settings > Terminal). */
+	opens: boolean,
+};
+
+/**  One command, as the panel and the agent list it. */
+export type AgentTerminalInfo = {
+	id: string,
+	chat_id: string,
+	/**  How the agent names it in this chat: `t1`, `t2`, ... */
+	name: string,
+	command: string,
+	/**  The shell it runs in: "Git Bash", "PowerShell", "WSL", "Bash". */
+	shell: string,
+	folder: string,
+	started_at: number,
+	ended_at: number | null,
+	exit_code: number | null,
+	running: boolean,
+	/**  Stopped by the person or the agent rather than ended on its own. */
+	stopped: boolean,
+};
+
+/**  A command started or ended, for the windows that show its chat. */
+export type AgentTerminalNews = {
+	terminal: AgentTerminalInfo,
+	started: boolean,
+};
+
+/**
+ *  An agent's update in this run of Ghost, as detection runs it. The notifications panel and
+ *  Settings > Agents both read this one account, so an update started in one shows in the other,
+ *  and a row drawn again mid-update still says it is updating.
+ */
+export type AgentUpdateState =
+/**
+ *  Waiting for another agent's update that runs the same installer on the same folder (two
+ *  npm updates of one global folder, or Homebrew); `behind` is that agent's name.
+ */
+{ state: "queued"; behind: string; since: number } | 
+/**  The vendor's update command is running. */
+{ state: "updating"; since: number } | 
+/**  The update finished and the new installation passed its version check. */
+{ state: "updated"; from: string | null; to: string; at: number } | 
+/**
+ *  The update finished, but detection still finds the version it had: the newer release may
+ *  not be out for this installation yet, or another copy was updated.
+ */
+{ state: "unchanged"; version: string; at: number } | 
+/**  The update did not finish; `message` says why. */
+{ state: "failed"; message: string; at: number };
 
 /**  What each of an agent's accounts last reported about its usage limits, newest first. */
 export type AgentUsage = {
@@ -2820,6 +2919,17 @@ export type GeneralPreferences = {
 	 */
 	game: boolean,
 	/**
+	 *  The agent terminal (docs/agent-terminal.md): tools agents get to run commands in a
+	 *  terminal the person sees beside the chat. On unless the person turns it off in Settings >
+	 *  Terminal (owner, 5 December 2026).
+	 */
+	terminal: boolean,
+	/**
+	 *  The terminal panel opens by itself when an agent runs a command in it. On unless the
+	 *  person turns it off in Settings > Terminal.
+	 */
+	terminal_opens: boolean,
+	/**
 	 *  Look for a newer Ghost shortly after start and a few times a day, and show Update when
 	 *  there is one (owner, 18 November 2026: "an update button pops up for every merge"). It
 	 *  reads one public file from the project's GitHub releases; downloading and installing still
@@ -3790,11 +3900,28 @@ export type ProfileMeta = {
 	created_at: number,
 };
 
+/**  One agent's share of a project's work. */
+export type ProjectAgentUse = {
+	/**  The agent's id (`claude`, `codex`); an agent reached two ways is one agent. */
+	agent: string,
+	turns: number,
+	/**  The project's chats that ran it. */
+	chats: number,
+};
+
 export type ProjectChatCreate = {
 	agent_id: string,
 	folder_id: string,
 	/**  Explicit acknowledgment of the busy-folder warning. The server rechecks before creation. */
 	allow_busy_folder: boolean,
+};
+
+/**  One chat's turns, for the project's list of chats. */
+export type ProjectChatTurns = {
+	chat_id: string,
+	turns: number,
+	/**  When its last turn began, if it ran one. */
+	last_turn_at: number | null,
 };
 
 export type ProjectCreate = {
@@ -3806,6 +3933,38 @@ export type ProjectCreate = {
  *  Editors detected in their standard install locations, each started from its own detected
  *  launcher; on macOS Cursor and the VS Code builds open through their OS URL handler instead.
  */
+/**  One variable as the project's page shows it. */
+export type ProjectEnvEntry = {
+	name: string,
+	/**  A secret's value is never shown again, and is hidden wherever a chat would show it. */
+	secret: boolean,
+	/**  The value of a plain variable; `None` for a secret, and for one that cannot be opened. */
+	value: string | null,
+	/**  Sealed under a key this device no longer has: it reaches no agent until it is added again. */
+	unreadable: boolean,
+	updated_at: number,
+};
+
+/**  A variable to add or replace. Its value never reaches a log: `Debug` leaves it out. */
+export type ProjectEnvInput = {
+	name: string,
+	value: string,
+	secret: boolean,
+};
+
+/**  A project's variables, and what this device allows. */
+export type ProjectEnvironment = {
+	project_id: string,
+	/**  By name. */
+	entries: ProjectEnvEntry[],
+	/**  Why variables cannot be kept here (no secure storage for their key), when they cannot. */
+	unavailable: string | null,
+	/**  How many variables a project holds at most. */
+	max_entries: number,
+	/**  How many bytes its names and values hold at most, together. */
+	max_bytes: number,
+};
+
 export type ProjectEditor = "cursor" | "vs_code" | "vs_code_insiders" | "zed" | "intellij_idea" | "webstorm" | "pycharm" | "rustrover" | "goland" | "clion";
 
 export type ProjectFilePreview = {
@@ -3879,6 +4038,36 @@ export type ProjectMemoryChanged = {
 	project_id: string | null,
 	/**  Set only when an agent's direct edit added a revision. */
 	agent_edit: AgentMemoryEdit | null,
+};
+
+/**
+ *  One project's activity, for its page: what its chats did, which agents did it, and when.
+ *  Counts alone; nothing here holds a prompt, a path or a value. Deleted chats are left out;
+ *  archived ones count, since their work was done.
+ */
+export type ProjectOverview = {
+	project_id: string,
+	chats: number,
+	/**  Chats that began a turn in the last seven days. */
+	active_this_week: number,
+	turns: number,
+	/**  Time agents worked: each ended turn from its start to its end, in milliseconds. */
+	worked_ms: number,
+	/**  Lines the agents' edit tools changed. */
+	lines: number,
+	/**  False while ended turns are still waiting to be counted for `lines`. */
+	lines_complete: boolean,
+	/**
+	 *  Input and output tokens the agents reported. A turn's own usage counts once; an agent that
+	 *  reports its session's running total counts each session's last total once.
+	 */
+	tokens: number,
+	/**  The agents by turns, most first. */
+	agents: ProjectAgentUse[],
+	/**  Each chat's turns, for the chats that ran any. */
+	chat_turns: ProjectChatTurns[],
+	/**  Turns begun over the last 30 days, oldest first. */
+	activity: ActivityBucket[],
 };
 
 export type ProjectSearchHit = {
@@ -4527,6 +4716,10 @@ export type SetupAction = { type: "visit"; step: SetupStep } | { type: "motion";
 { type: "mobile"; enabled: boolean } | 
 /**  Turns the Game universal plugin on or off. */
 { type: "game"; enabled: boolean } | 
+/**  Turns the agent terminal on or off. */
+{ type: "terminal"; enabled: boolean } | 
+/**  Turns on or off the terminal panel opening by itself for an agent's command. */
+{ type: "terminal_opens"; enabled: boolean } | 
 /**  Turns on or off looking for a newer Ghost by itself. */
 { type: "automatic_updates"; enabled: boolean } | 
 /**  Turns the coordinated projects experiment on or off. */

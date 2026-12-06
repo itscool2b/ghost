@@ -259,7 +259,12 @@ pub fn agent_account_ids(plan: &Plan) -> Vec<String> {
         .filter_map(|item| std::fs::read_dir(&item.path).ok())
         .flat_map(|entries| entries.filter_map(|entry| entry.ok()))
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .flat_map(|entry| crate::agent_accounts::AgentAccountsStore::stored_ids(&entry.path()))
+        .flat_map(|entry| {
+            let mut ids = crate::agent_accounts::AgentAccountsStore::stored_ids(&entry.path());
+            // The key of the profile's project variables is kept the same way.
+            ids.extend(crate::project_env::ProjectEnv::stored_id(&entry.path()));
+            ids
+        })
         .collect();
     ids.sort();
     ids.dedup();

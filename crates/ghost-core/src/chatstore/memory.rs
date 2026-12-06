@@ -17,6 +17,26 @@ pub(crate) const AGENT_SOURCE: &str = "agent:";
 /// block back apart from the person's words by this heading and the line after it
 /// (`apps/desktop/src/lib/chat/memoryContext.ts`), so the two change together.
 pub(crate) const CONTEXT_PREFIX: &str = "\n\nProject memory (Aura reference context, revision ";
+/// How the note on a project's variables a chat's agent is told with a message begins
+/// (session/project_env.rs). It comes last, after any project memory; the chat folds it away by
+/// this heading (`apps/desktop/src/lib/chat/memoryContext.ts`), so the two change together.
+pub(crate) const ENV_PREFIX: &str = "\n\nProject environment (Ghost reference context)\n";
+/// The note on a project's variables as a message carries it.
+pub(crate) fn env_block(note: &str) -> String {
+    format!("{ENV_PREFIX}{note}\n")
+}
+/// A prompt without the note on the project's variables Ghost added after it.
+pub(crate) fn without_env_note(prompt: &str) -> &str {
+    match prompt.rfind(ENV_PREFIX) {
+        Some(at)
+            if prompt[at + ENV_PREFIX.len()..]
+                .starts_with("This project's environment variables ") =>
+        {
+            &prompt[..at]
+        }
+        _ => prompt,
+    }
+}
 /// Whether a prompt part is project memory attached as reference, not context the person added.
 pub(crate) fn is_context(part: &ghost_protocol::PromptPart) -> bool {
     matches!(part, ghost_protocol::PromptPart::Text { text } if text.starts_with(CONTEXT_PREFIX))
@@ -26,6 +46,7 @@ pub(crate) fn is_context(part: &ghost_protocol::PromptPart) -> bool {
 /// places that quote the person: a handoff, a history line, a chat's title. The second line of
 /// the block is checked too, so a prompt that only mentions the heading stays whole.
 pub(crate) fn without_context(prompt: &str) -> &str {
+    let prompt = without_env_note(prompt);
     match prompt.find(CONTEXT_PREFIX) {
         Some(at) if prompt[at..].contains("\nUse this as project background.") => &prompt[..at],
         _ => prompt,

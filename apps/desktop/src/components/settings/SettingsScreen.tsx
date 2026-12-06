@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Terminal,
 } from "lucide-react";
 import {
   type ComponentProps,
@@ -71,6 +72,7 @@ import {
   type SettingEntry,
   searchSettings,
 } from "./settingsIndex";
+import { TerminalSettings } from "./TerminalSettings";
 import { UpdatePanel } from "./UpdatePanel";
 import { VoicePage } from "./VoicePage";
 import "./settings.css";
@@ -89,6 +91,7 @@ const ICONS: Readonly<Record<Page, LucideIcon>> = {
   browser: Globe,
   mobile: Smartphone,
   game: Gamepad2,
+  terminal: Terminal,
   instructions: FileText,
   memory: BookOpen,
   experiments: FlaskConical,
@@ -563,6 +566,16 @@ export function SettingsScreen({
                 it. It is on unless you turn it off here.
               </p>
               <GameSettings prefs={prefs} game={services?.game} />
+            </>,
+          )}
+          {pane(
+            "terminal",
+            <>
+              <p className="settings-lead">
+                The terminal agents run commands in is part of Ghost, and so are the tools they use
+                it with. It is on unless you turn it off here.
+              </p>
+              <TerminalSettings prefs={prefs} />
             </>,
           )}
           {pane(

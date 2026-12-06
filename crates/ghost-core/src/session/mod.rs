@@ -17,6 +17,7 @@ pub use actor::TerminalOpened;
 pub use composer::{Photo, prepare_photo};
 mod agent_accounts;
 mod agent_installations;
+mod agent_terminal;
 mod catalogs;
 mod changes;
 mod cloning;
@@ -39,6 +40,7 @@ mod memory;
 mod normalize;
 mod plugin_library;
 mod policy;
+mod project_env;
 mod project_tools;
 mod repository_publication;
 mod search;
@@ -364,6 +366,8 @@ pub(crate) struct Shared {
     pub(crate) worktree_instruction_copies: AtomicBool,
     /// The profile's added agent accounts. `None` (tests, the CLI): agents use their own sign-in.
     pub(crate) agent_accounts: Mutex<Option<Arc<crate::agent_accounts::AgentAccountsStore>>>,
+    /// The key of the profile's project variables. `None` (tests, the CLI): projects keep none.
+    pub(crate) project_env: Mutex<Option<Arc<crate::project_env::ProjectEnv>>>,
     /// What each agent account last reported about its usage limits.
     pub(crate) agent_usage: crate::agent_usage::UsageBook,
     /// Agents edit project memory directly through their memory grants. Every grant reads this on
@@ -385,6 +389,13 @@ pub(crate) struct Shared {
     pub(crate) game_tools: Arc<AtomicBool>,
     /// The app's games, which run the tools (none in tests and the CLI).
     pub(crate) game_bridge: Mutex<Option<Arc<dyn crate::game_service::GameBridge>>>,
+    /// The agent terminal is on (docs/agent-terminal.md): Chat sessions start with its tools, and
+    /// every running session's tools read it on each call. On by default, as the preference is.
+    pub(crate) terminal_tools: Arc<AtomicBool>,
+    /// The commands agents run in the agent terminal, by chat (none in tests and the CLI).
+    pub(crate) agent_terminals: Mutex<Option<crate::agent_terminals::AgentTerminals>>,
+    /// The manager itself, for the agent terminal's calls, which reach a chat's actor.
+    manager: std::sync::OnceLock<std::sync::Weak<Inner>>,
     /// Coordinated projects (an experiment): its switch, and what its engine keeps.
     pub(crate) coordination: coordinator::Coordination,
     /// The model catalog each agent connection last reported, kept across restarts, so a chat
@@ -403,6 +414,10 @@ impl Shared {
         lock(&self.agent_accounts).clone()
     }
 
+    pub(crate) fn project_env(&self) -> Option<Arc<crate::project_env::ProjectEnv>> {
+        lock(&self.project_env).clone()
+    }
+
     pub(crate) fn browser_bridge(&self) -> Option<Arc<dyn crate::browser_service::BrowserBridge>> {
         lock(&self.browser_bridge).clone()
     }
@@ -413,6 +428,18 @@ impl Shared {
 
     pub(crate) fn game_bridge(&self) -> Option<Arc<dyn crate::game_service::GameBridge>> {
         lock(&self.game_bridge).clone()
+    }
+
+    pub(crate) fn agent_terminals(&self) -> Option<crate::agent_terminals::AgentTerminals> {
+        lock(&self.agent_terminals).clone()
+    }
+
+    /// The manager, while it lives.
+    pub(crate) fn manager(&self) -> Option<SessionManager> {
+        self.manager
+            .get()
+            .and_then(std::sync::Weak::upgrade)
+            .map(|inner| SessionManager { inner })
     }
 
     pub(crate) fn is_shutting_down(&self) -> bool {
@@ -529,7 +556,7 @@ impl SessionManager {
         let live = LiveAgents::new(deps.limits.max_live_agents);
         let catalogs = catalogs::Catalogs::new();
         catalogs.keep(Arc::clone(&deps.store), &deps.rt);
-        SessionManager {
+        let manager = SessionManager {
             inner: Arc::new(Inner {
                 shared: Arc::new(Shared {
                     deps,
@@ -552,6 +579,7 @@ impl SessionManager {
                     automatic_checkpoints: AtomicBool::new(false),
                     worktree_instruction_copies: AtomicBool::new(true),
                     agent_accounts: Mutex::new(None),
+                    project_env: Mutex::new(None),
                     agent_usage: crate::agent_usage::UsageBook::default(),
                     agent_memory_writes: Arc::new(AtomicBool::new(true)),
                     browser_tools: Arc::new(AtomicBool::new(true)),
@@ -560,6 +588,9 @@ impl SessionManager {
                     mobile_bridge: Mutex::new(None),
                     game_tools: Arc::new(AtomicBool::new(true)),
                     game_bridge: Mutex::new(None),
+                    terminal_tools: Arc::new(AtomicBool::new(true)),
+                    agent_terminals: Mutex::new(None),
+                    manager: std::sync::OnceLock::new(),
                     coordination: coordinator::Coordination::default(),
                     catalogs,
                     #[cfg(test)]
@@ -570,7 +601,13 @@ impl SessionManager {
                 actors: Mutex::new(HashMap::new()),
                 next_actor: AtomicU64::new(1),
             }),
-        }
+        };
+        let _ = manager
+            .inner
+            .shared
+            .manager
+            .set(Arc::downgrade(&manager.inner));
+        manager
     }
 
     fn deps(&self) -> &ManagerDeps {
@@ -698,7 +735,9 @@ impl SessionManager {
     }
 
     /// Only an explicit user action invokes the vendor's updater. The detector revalidates the
-    /// binary/channel, serializes aliases and verifies the resulting installation.
+    /// binary/channel, runs updates of different agents side by side, queues the ones that share
+    /// an installer's files, and verifies the resulting installation. A queued update checks
+    /// again, once its turn comes, that none of the agent's chats started working meanwhile.
     pub async fn update_agent(&self, agent_id: &str) -> Result<(), SessionError> {
         if self.shared().is_shutting_down() {
             return Err(SessionError::ShuttingDown);
@@ -718,15 +757,32 @@ impl SessionManager {
                 if manager.shared().is_shutting_down() {
                     return Err(SessionError::ShuttingDown);
                 }
+                let checker = manager.clone();
+                let checked = agent_id.clone();
                 manager
                     .deps()
                     .detector
-                    .update(&agent_id)
+                    .update_when(&agent_id, move || async move {
+                        if checker.shared().is_shutting_down() {
+                            return Err(SessionError::ShuttingDown.to_string());
+                        }
+                        checker
+                            .refuse_update_while_working(&checked)
+                            .await
+                            .map_err(|error| error.to_string())
+                    })
                     .await
                     .map_err(|error| SessionError::AgentUnavailable(error.to_string()))
             })
             .await
             .map_err(|_| SessionError::Internal("The vendor update task failed.".into()))?
+    }
+
+    /// Moves every time an agent's entry may read differently (a detection, a release check, an
+    /// update's progress), so the window reads the agents again. `None` when the detector's
+    /// entries change only when asked (tests).
+    pub fn agents_changes(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
+        self.deps().detector.changes()
     }
 
     /// What the agent's last update printed, for the person who ran it (memory only).
@@ -836,6 +892,22 @@ impl SessionManager {
                 self.summary(record, state, found)
             })
             .collect())
+    }
+
+    /// What a system notification names about a chat: its agent and, once it has one, its title,
+    /// as the list shows them. `None` for a chat that is gone or a list that cannot be read.
+    pub async fn chat_label(&self, chat_id: &str) -> Option<(String, Option<String>)> {
+        let record = self
+            .deps()
+            .store
+            .chats()
+            .await
+            .ok()?
+            .into_iter()
+            .find(|record| record.id == chat_id)?;
+        let state = self.shared().state(&record.id);
+        let summary = self.summary(record, state, None);
+        Some((summary.agent_name, summary.title))
     }
 
     /// Whether each folder exists, every one checked at once on the blocking pool, waiting at most
@@ -1635,6 +1707,10 @@ impl SessionManager {
     pub async fn shutdown_all(&self, deadline: Duration) -> ShutdownSummary {
         let started = Instant::now();
         self.shared().shutting_down.store(true, Ordering::Release);
+        // Commands agents run end with Ghost, with everything they started.
+        if let Some(terminals) = self.shared().agent_terminals() {
+            terminals.stop_all();
+        }
         self.shared()
             .plugin_refresh
             .send_modify(|state| state.generation += 1);

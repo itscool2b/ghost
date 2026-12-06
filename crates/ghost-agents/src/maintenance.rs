@@ -14,10 +14,14 @@ use crate::installation::provider_namespace;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MaintenanceError {
-    // One update or detection runs at a time, for every agent: the message must not claim it is
-    // this agent's own.
-    #[error("Ghost is updating or checking an agent right now. Try again in a moment.")]
+    /// This agent's own update is already running or waiting its turn. Updates of different
+    /// agents run side by side ([`update_lane`]), so this is only ever about the same agent.
+    #[error("This agent is already updating.")]
     AlreadyRunning,
+    /// The update waited its turn, and by then it should not run (a chat of the agent started
+    /// working meanwhile, say). The text says why.
+    #[error("{0}")]
+    Refused(String),
     #[error(
         "The vendor update exited successfully, but the installed binary did not pass its version check."
     )]
@@ -481,6 +485,21 @@ fn npm_global_prefix(installation: &AgentInstallation) -> Option<String> {
     let parent = normalized(launch_parent.as_deref().unwrap_or(parent));
     (parent == normalized(root) || parent == normalized(&format!("{root}/bin")))
         .then(|| root.into())
+}
+
+/// Which updates must take turns. Two npm installs into one global folder would both rewrite its
+/// `node_modules` and its launchers, and Homebrew holds one lock for every upgrade, so the updates
+/// in one of those lanes run one after another. A vendor's own updater touches only its own
+/// install, so each has a lane of its own. Updates in different lanes run at the same time.
+pub fn update_lane(installation: &AgentInstallation) -> String {
+    match &installation.channel {
+        InstallChannel::Npm { .. } => npm_global_prefix(installation).map_or_else(
+            || "npm".to_owned(),
+            |prefix| format!("npm:{}", normalized(&prefix)),
+        ),
+        InstallChannel::Homebrew { .. } => "brew".to_owned(),
+        _ => format!("vendor:{}", provider_namespace(&installation.agent_id)),
+    }
 }
 
 /// Before any helper runs, reject a launch symlink that now points at a different installation.
@@ -1380,5 +1399,48 @@ mod tests {
         // Nothing of what it printed is kept, provider names included.
         let printed = format!("{:?}", says(0, some));
         assert!(!printed.contains("Anthropic") && !printed.contains("GROQ"));
+    }
+
+    /// Two npm installs into one global folder take turns; npm into another folder, Homebrew and
+    /// each vendor's own updater do not wait for them.
+    #[test]
+    fn updates_take_turns_only_where_they_touch_the_same_files() {
+        let npm = installation(InstallChannel::Npm {
+            package: "@openai/codex".into(),
+        });
+        let lane = update_lane(&npm);
+        assert_eq!(lane, "npm:/opt/npm");
+        let mut claude = AgentInstallation {
+            agent_id: "claude".into(),
+            provider: "claude".into(),
+            launch_path: "/opt/npm/bin/claude".into(),
+            resolved_path: Some(
+                "/opt/npm/lib/node_modules/@anthropic-ai/claude-code/cli.js".into(),
+            ),
+            channel: InstallChannel::Npm {
+                package: "@anthropic-ai/claude-code".into(),
+            },
+            ..npm.clone()
+        };
+        assert_eq!(update_lane(&claude), lane, "the same global folder");
+        claude.launch_path = "/home/me/.npm-global/bin/claude".into();
+        claude.resolved_path =
+            Some("/home/me/.npm-global/lib/node_modules/@anthropic-ai/claude-code/cli.js".into());
+        assert_ne!(update_lane(&claude), lane, "another global folder");
+        let vendor = |agent: &str| AgentInstallation {
+            agent_id: agent.into(),
+            provider: agent.into(),
+            channel: InstallChannel::VendorStandalone,
+            ..npm.clone()
+        };
+        assert_eq!(update_lane(&vendor("grok")), "vendor:grok");
+        assert_ne!(update_lane(&vendor("grok")), update_lane(&vendor("claude")));
+        let brew = |formula: &str| AgentInstallation {
+            channel: InstallChannel::Homebrew {
+                formula: formula.into(),
+            },
+            ..npm.clone()
+        };
+        assert_eq!(update_lane(&brew("codex")), update_lane(&brew("claude-code")));
     }
 }

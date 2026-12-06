@@ -14,7 +14,7 @@
 //! and native sessions until its processes are gone and its task ended; a new start waits for that
 //! before it spawns anything, so one native session never has two processes.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -67,6 +67,10 @@ use crate::chatstore::{
 };
 use crate::ids::new_id;
 use crate::time::now_millis;
+
+/// The two options of the agent terminal's own cards (docs/agent-terminal.md).
+const TERMINAL_RUN: &str = "ghost-terminal-run";
+const TERMINAL_SKIP: &str = "ghost-terminal-skip";
 
 /// New turns are refused this close to the end of the seq space (a turn can produce many events).
 const SEQ_LIMIT: u32 = u32::MAX - (1 << 24);
@@ -262,6 +266,19 @@ pub(crate) enum ChatMsg {
         agent: String,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
+    /// The chat's project's variables now, after they changed or the chat moved to another
+    /// project (docs/project-environment.md).
+    ProjectEnvChanged {
+        env: crate::project_env::ChatEnv,
+    },
+    /// The agent terminal asks whether its agent may run a command or type into one
+    /// (docs/agent-terminal.md): answered at once from the chat's access, as the agent's own
+    /// requests are, or by the person on a card. `true` runs it.
+    TerminalApproval {
+        title: String,
+        input: serde_json::Value,
+        reply: oneshot::Sender<Result<bool, SessionError>>,
+    },
     RespondPermission {
         request_id: String,
         option_id: Option<String>,
@@ -358,7 +375,9 @@ impl ChatMsg {
             ChatMsg::Detach { .. }
             | ChatMsg::DropOwner { .. }
             | ChatMsg::SetupChanged(_)
-            | ChatMsg::TerminalEnded { .. } => {}
+            | ChatMsg::TerminalEnded { .. }
+            | ChatMsg::ProjectEnvChanged { .. } => {}
+            ChatMsg::TerminalApproval { reply, .. } => drop(reply.send(Err(error))),
             #[cfg(test)]
             ChatMsg::Panic => {}
         }
@@ -563,6 +582,8 @@ struct Prepared {
     env: Arc<ResolvedEnv>,
     /// The added account the start signs in with; `None`: the agent's own sign-in.
     account: Option<crate::agent_accounts::AccountLaunch>,
+    /// What the start was given of its project's variables.
+    project_env: super::project_env::AppliedEnv,
 }
 
 /// Which connection a start uses: a saved session resumes through the connection that made it; a
@@ -834,6 +855,11 @@ pub(crate) struct ChatActor {
     /// The Game plugin's tools for this session's agent, on the chat's own game. Only a session
     /// that started in a game project, or in a chat the person turned Game on for, has it.
     game_grant: Option<crate::game_service::GameGrant>,
+    /// The agent terminal's tools for this session's agent (docs/agent-terminal.md). The
+    /// terminals themselves belong to the chat and outlive the session.
+    terminal_grant: Option<crate::terminal_service::TerminalGrant>,
+    /// Ghost's own cards for the agent terminal, waiting for the person: what each one answers.
+    terminal_asks: HashMap<String, oneshot::Sender<Result<bool, SessionError>>>,
     /// A coordinated project's tools for this generation's agent, revoked with the generation.
     coordinator_grant: Option<crate::coordinator_service::CoordinatorGrant>,
     generation: u64,
@@ -870,6 +896,15 @@ pub(crate) struct ChatActor {
     agent_name: Option<String>,
     agent_version: Option<String>,
     native_session_id: Option<String>,
+    /// What the running agent's start was given of its project's variables.
+    env: Option<super::project_env::AppliedEnv>,
+    /// The variable names the agent was last told, so the next note says what changed.
+    env_told: Option<BTreeMap<String, bool>>,
+    /// Said to the agent with its next message: its project's variables, by name.
+    env_note: Option<String>,
+    /// The variables changed since the agent started, and it reads them only as it starts (every
+    /// agent but Claude Code on this computer): it starts again, resuming, before its next message.
+    env_stale: bool,
     /// The row save outlives a driver generation, so stop/restart cannot bypass persistence.
     native_identity_pending: Option<NativeIdentitySave>,
     usage: Option<UsageInfo>,
@@ -1047,6 +1082,8 @@ impl ChatActor {
             browser_grant: None,
             mobile_grant: None,
             game_grant: None,
+            terminal_grant: None,
+            terminal_asks: HashMap::new(),
             coordinator_grant: None,
             generation: 0,
             retiring: Vec::new(),
@@ -1070,6 +1107,10 @@ impl ChatActor {
             agent_name: None,
             agent_version: None,
             native_session_id: None,
+            env: None,
+            env_told: None,
+            env_note: None,
+            env_stale: false,
             native_identity_pending: None,
             usage: None,
             limits: None,
@@ -1551,6 +1592,12 @@ impl ChatActor {
                 let result = self.restart_on_account(&agent);
                 drop(reply.send(result));
             }
+            ChatMsg::ProjectEnvChanged { env } => self.on_project_env(env),
+            ChatMsg::TerminalApproval {
+                title,
+                input,
+                reply,
+            } => self.terminal_approval(title, input, reply),
             ChatMsg::Stop { reply } => {
                 // A start asked for while the agent stops (Start fresh, say) gives way to the Stop.
                 self.pending_start = None;
@@ -2512,6 +2559,11 @@ impl ChatActor {
         if !self.queue.first().is_some_and(|row| !row.held) {
             return;
         }
+        // The project's variables changed since this agent started: it starts again first, resuming
+        // its session, and this prompt goes once it is ready.
+        if self.env_stale && self.restart_for_env() {
+            return;
+        }
         let row = self.queue.remove(0);
         self.dispatch(Prompt {
             id: row.id,
@@ -2736,6 +2788,12 @@ impl ChatActor {
         if self.driver.is_none() {
             return;
         }
+        // The project's variables by name, after the memory: the chat folds both away.
+        if let Some(note) = self.env_note.take() {
+            let block = crate::chatstore::memory::env_block(&note);
+            prompt.text.push_str(&block);
+            prompt.parts.push(PromptPart::Text { text: block });
+        }
         let continuation_prefix = if let Some(continuation) = &mut self.continuation
             && !continuation.handoff.is_empty()
         {
@@ -2938,6 +2996,7 @@ impl ChatActor {
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.cancel_checkpoint();
         if !matches!(
@@ -3004,6 +3063,7 @@ impl ChatActor {
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.force_wait = None;
         self.stop_deadline = None;
@@ -3095,6 +3155,7 @@ impl ChatActor {
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.cancel_checkpoint();
         // Every Stop holds what is queued until now, one that repeats a stop in progress included: a
@@ -3150,6 +3211,7 @@ impl ChatActor {
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         let Some(driver) = &mut self.driver else {
             return;
@@ -3191,6 +3253,97 @@ impl ChatActor {
             return Err(SessionError::Organization("Review Continue here before sending to an agent. This device has new remote history that its saved native session has not seen.".into()));
         }
         Ok(())
+    }
+
+    /// What a start was given of its project's variables. The agent is told their names with its
+    /// next message: the first time, and whenever they changed since it was last told.
+    fn adopt_env(&mut self, applied: super::project_env::AppliedEnv) {
+        let values = self
+            .env
+            .as_ref()
+            .is_some_and(|env| env.fingerprint != applied.fingerprint);
+        if let Some(note) =
+            crate::project_env::note(self.env_told.as_ref(), &applied.names, values)
+        {
+            self.env_note = Some(note);
+        }
+        self.env_told = Some(applied.names.clone());
+        self.env_stale = false;
+        self.env = Some(applied);
+    }
+
+    /// The project's variables changed, or the chat moved to another project. Claude Code's script
+    /// is written again at once, so its next command has them; any other agent starts again before
+    /// its next message ([`Self::restart_for_env`]). An agent not running reads them as it starts.
+    fn on_project_env(&mut self, env: crate::project_env::ChatEnv) {
+        let Some(applied) = self.env.as_mut() else {
+            return;
+        };
+        let fingerprint = env.fingerprint();
+        if applied.fingerprint == fingerprint {
+            return;
+        }
+        applied.masker = crate::project_env::Masker::new(&env);
+        let Some(script) = applied.script.clone() else {
+            self.env_stale = true;
+            return;
+        };
+        let names = env.names();
+        applied.fingerprint = fingerprint;
+        if let Some(note) = crate::project_env::note(self.env_told.as_ref(), &names, true) {
+            self.env_note = Some(note);
+        }
+        applied.names = names.clone();
+        self.env_told = Some(names);
+        let chat_id = self.chat_id.clone();
+        let generation = script.generation.fetch_add(1, Ordering::AcqRel) + 1;
+        self.shared.deps.rt.spawn(async move {
+            let _turn = script.writing.lock().await;
+            // A later change wrote, or will write, a newer script.
+            if script.generation.load(Ordering::Acquire) != generation {
+                return;
+            }
+            if let Err(error) =
+                super::project_env::write_script(&script, &env, &Default::default()).await
+            {
+                tracing::warn!(chat_id = %chat_id, %error, "the agent's variables could not be written");
+            }
+        });
+    }
+
+    /// Starts the agent again for its project's new variables, resuming its session as an idle stop
+    /// does, unless that would lose something: work it left running, or an open terminal. Whether
+    /// it did.
+    fn restart_for_env(&mut self) -> bool {
+        if self.works_in_background() || self.terminal.is_some() {
+            return false;
+        }
+        self.env_stale = false;
+        tracing::info!(chat_id = %self.chat_id, "the project's variables changed: starting the agent again before the next message");
+        if self.start(false, false).is_err() {
+            return false;
+        }
+        self.resume_queue();
+        true
+    }
+
+    /// `value` with the project's secret values hidden ([`crate::project_env::Masker`]).
+    fn masked<T: serde::Serialize + serde::de::DeserializeOwned>(&self, value: T) -> T {
+        let Some(masker) = self
+            .env
+            .as_ref()
+            .map(|env| &env.masker)
+            .filter(|masker| !masker.is_empty())
+        else {
+            return value;
+        };
+        let Ok(mut json) = serde_json::to_value(&value) else {
+            return value;
+        };
+        if !masker.mask_json(&mut json) {
+            return value;
+        }
+        serde_json::from_value(json).unwrap_or(value)
     }
 
     /// Starts the agent. `explicit` (`chat_start`): a full slot is an error; otherwise a card.
@@ -3419,6 +3572,7 @@ impl ChatActor {
             Arc::clone(&deps.detector),
             Arc::clone(&deps.env),
             self.shared.agent_accounts(),
+            self.shared.project_env(),
             self.shared
                 .game_tools
                 .load(Ordering::Acquire)
@@ -3503,6 +3657,7 @@ impl ChatActor {
                     return;
                 }
                 self.folder_state = FolderState::Ok;
+                self.adopt_env(prepared.project_env.clone());
                 if self.terminal_request.is_some() {
                     self.spawn_terminal(prepared);
                 } else {
@@ -3615,6 +3770,7 @@ impl ChatActor {
             this.browser_grant = None;
             this.mobile_grant = None;
             this.game_grant = None;
+            this.terminal_grant = None;
             this.coordinator_grant = None;
             this.release_if_idle();
             this.set_status(SessionStatus::Stopped, None);
@@ -3885,6 +4041,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.release_if_idle();
         self.set_status(SessionStatus::Stopped, None);
@@ -4356,6 +4513,25 @@ The person continues this conversation here, in your terminal. Reply only that y
             }
             _ => None,
         };
+        // The agent terminal's tools (docs/agent-terminal.md), under the same conditions as the
+        // browser's. The grant keeps the folder this session starts in: its commands run there.
+        self.terminal_grant = if self.chat.agent_host
+            == ghost_protocol::agents::AgentHost::Native
+            && prepared.memory_mcp_available
+            && spec.kind != ghost_protocol::DriverKind::Headless
+            && self.shared.terminal_tools.load(Ordering::Acquire)
+        {
+            crate::terminal_service::TerminalGrant::start(
+                Arc::downgrade(&self.shared),
+                self.chat_id.clone(),
+                self.chat.folder.clone(),
+                Arc::clone(&self.shared.terminal_tools),
+                &self.shared.deps.rt,
+            )
+            .ok()
+        } else {
+            None
+        };
         // A coordinated project's tools (an experiment): for its coordinator and its workers,
         // under the same conditions as the browser's.
         self.coordinator_grant = match self.shared.coordination.bridge() {
@@ -4394,6 +4570,9 @@ The person continues this conversation here, in your terminal. Reply only that y
                     servers.push(helper);
                 }
                 if let Some(helper) = self.game_grant.as_ref().and_then(|grant| grant.mcp()) {
+                    servers.push(helper);
+                }
+                if let Some(helper) = self.terminal_grant.as_ref().and_then(|grant| grant.mcp()) {
                     servers.push(helper);
                 }
                 if let Some(helper) = self
@@ -4493,6 +4672,10 @@ The person continues this conversation here, in your terminal. Reply only that y
         plan: Option<String>,
         note: Option<String>,
     ) -> Result<(), SessionError> {
+        // Ghost's own card for the agent terminal: answered here, never by the agent.
+        if self.terminal_asks.contains_key(request_id) {
+            return self.answer_terminal_ask(request_id, option_id);
+        }
         let Some(card) = self.normalizer.card(request_id) else {
             return Err(SessionError::RequestNotPending);
         };
@@ -4918,6 +5101,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.cancel_checkpoint();
         self.quitting = true;
@@ -6198,6 +6382,7 @@ The person continues this conversation here, in your terminal. Reply only that y
     }
 
     fn on_permission(&mut self, turn: Option<&str>, request: PermissionRequest) {
+        let request = self.masked(request);
         let tag = self.open_tag(turn);
         let (events, blobs) = self.normalizer.apply(
             GhostEvent::PermissionRequested(request),
@@ -6292,6 +6477,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         let Some(driver) = &mut self.driver else {
             return;
@@ -6318,6 +6504,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         let Some(driver) = self.driver.take() else {
             return;
@@ -6437,6 +6624,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.book.clear(generation);
         self.release_if_idle();
@@ -6512,6 +6700,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.kill_generation(generation);
         self.release_if_idle();
@@ -6581,6 +6770,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.kill_generation(generation);
         if let Some(turn) = self.turn.take() {
@@ -6671,6 +6861,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.browser_grant = None;
         self.mobile_grant = None;
         self.game_grant = None;
+        self.terminal_grant = None;
         self.coordinator_grant = None;
         self.release_if_idle();
         let message = self.error_text(&message, false);
@@ -7085,6 +7276,7 @@ The person continues this conversation here, in your terminal. Reply only that y
 
     /// Normalizes `event` and queues it for the next flush, tagged `turn`.
     fn push(&mut self, event: GhostEvent, turn: Option<&str>) {
+        let event = self.masked(event);
         let (events, blobs) = self.normalizer.apply(event, turn, now_millis());
         // A blob goes out before the row that names it.
         for op in blobs {
@@ -7300,11 +7492,115 @@ The person continues this conversation here, in your terminal. Reply only that y
 
     /// Publishes `needs_attention` when it changed.
     fn refresh_attention(&mut self) {
+        // A card of the agent terminal's that closed without an answer (its turn ended, or the
+        // session stopped) refuses its command.
+        if !self.terminal_asks.is_empty() {
+            let closed: Vec<String> = self
+                .terminal_asks
+                .keys()
+                .filter(|id| self.normalizer.card(id).is_none())
+                .cloned()
+                .collect();
+            for id in closed {
+                if let Some(reply) = self.terminal_asks.remove(&id) {
+                    drop(reply.send(Ok(false)));
+                }
+            }
+        }
         let needs = self.normalizer.has_open_requests();
         if needs != self.needs_attention {
             self.needs_attention = needs;
             self.publish();
         }
+    }
+
+    /// The agent terminal asks before its agent runs a command or types into one
+    /// (docs/agent-terminal.md). The chat's access decides, as it decides the agent's own
+    /// requests ([`decide`]): what it allows runs at once; anything else waits on a card of
+    /// Ghost's own, answered in [`Self::answer_terminal_ask`] and never sent to the agent.
+    fn terminal_approval(
+        &mut self,
+        title: String,
+        input: serde_json::Value,
+        reply: oneshot::Sender<Result<bool, SessionError>>,
+    ) {
+        let request = PermissionRequest {
+            request_id: format!("ghost-terminal-{}", new_id()),
+            tool_call_id: None,
+            title,
+            kind: Some(ghost_protocol::ToolKind::Execute),
+            raw_input: Some(input),
+            content: Vec::new(),
+            locations: Vec::new(),
+            options: vec![
+                ghost_protocol::PermissionOption {
+                    option_id: TERMINAL_RUN.into(),
+                    kind: ghost_protocol::PermissionOptionKind::AllowOnce,
+                    label: "Run".into(),
+                },
+                ghost_protocol::PermissionOption {
+                    option_id: TERMINAL_SKIP.into(),
+                    kind: ghost_protocol::PermissionOptionKind::RejectOnce,
+                    label: "Don't run".into(),
+                },
+            ],
+            truncated: None,
+        };
+        if let Decision::AutoAllow { .. } =
+            decide(&self.autonomy_state, self.planning_freely(), &request)
+        {
+            drop(reply.send(Ok(true)));
+            return;
+        }
+        let id = request.request_id.clone();
+        let tag = self.turn.as_ref().map(|turn| Arc::clone(&turn.tag));
+        self.push(GhostEvent::PermissionRequested(request), tag.as_deref());
+        self.terminal_asks.insert(id, reply);
+        self.flush();
+        self.refresh_attention();
+    }
+
+    /// The person's answer to a card of the agent terminal's: Run, Don't run, or dismissed.
+    fn answer_terminal_ask(
+        &mut self,
+        request_id: &str,
+        option_id: Option<String>,
+    ) -> Result<(), SessionError> {
+        let allowed = match option_id.as_deref() {
+            Some(TERMINAL_RUN) => true,
+            Some(TERMINAL_SKIP) | None => false,
+            Some(other) => {
+                return Err(SessionError::OptionInvalid(format!(
+                    "\"{other}\" isn't one of this request's options."
+                )));
+            }
+        };
+        let Some(reply) = self.terminal_asks.remove(request_id) else {
+            return Err(SessionError::RequestNotPending);
+        };
+        let tag = self
+            .normalizer
+            .card(request_id)
+            .and_then(|card| card.tag.clone());
+        let tag = self.open_tag(tag.as_deref());
+        self.push(
+            GhostEvent::PermissionResolved {
+                request_id: request_id.to_owned(),
+                decision: match option_id {
+                    Some(option_id) => PermissionDecision::Selected {
+                        option_id,
+                        plan: None,
+                        note: None,
+                    },
+                    None => PermissionDecision::Cancelled,
+                },
+                by: ResolvedBy::User,
+            },
+            tag.as_deref(),
+        );
+        drop(reply.send(Ok(allowed)));
+        self.refresh_attention();
+        Ok(())
     }
 
     /// An opted-in driver's prompt can finish while its background work is still running. Work in
@@ -7910,6 +8206,7 @@ async fn prepare(
     detector: Arc<ghost_agents::Detector>,
     env: Arc<ghost_process::EnvResolver>,
     accounts: Option<Arc<crate::agent_accounts::AgentAccountsStore>>,
+    project_env: Option<Arc<crate::project_env::ProjectEnv>>,
     games: Option<Arc<dyn crate::game_service::GameBridge>>,
     progress: mpsc::UnboundedSender<String>,
     mut winding_down: watch::Receiver<usize>,
@@ -7994,6 +8291,29 @@ async fn prepare(
         .map_err(unavailable)?;
     let _ = progress.send("Reading your shell environment".into());
     let env = env.get().await;
+    // The project's variables go in before the account, so an added account's token still wins.
+    let chat_env = super::project_env::chat_env(&context.store, project_env.clone(), &chat_id)
+        .await
+        .map_err(|message| StartFailure {
+            kind: ErrorKind::Storage,
+            message: format!("The project's variables could not be read. {message}"),
+            folder: None,
+        })?;
+    let (launch, applied_env) = super::project_env::apply(
+        &chat_env,
+        project_env.as_ref(),
+        &env,
+        launch,
+        ghost_agents::agent_of(spec.id),
+        matches!(agent_host, ghost_protocol::agents::AgentHost::Native),
+        &chat_id,
+    )
+    .await
+    .map_err(|message| StartFailure {
+        kind: ErrorKind::SpawnFailed,
+        message,
+        folder: None,
+    })?;
     let account = start_account(accounts, &spec, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
     let (mcp_servers, memory_mcp_available, mcp_notice) =
@@ -8043,6 +8363,7 @@ async fn prepare(
         env,
         folder_key,
         account,
+        project_env: applied_env,
     })
 }
 

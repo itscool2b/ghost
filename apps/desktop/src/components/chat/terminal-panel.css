@@ -278,3 +278,25 @@
 .terminal-panel-host .xterm-viewport {
   background-color: var(--g-terminal-bg);
 }
+
+/* The header's terminal button while the agent runs a command and the panel is hidden. */
+.chat-terminal-toggle[data-agent] {
+  position: relative;
+}
+
+.chat-terminal-toggle[data-agent]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-volt);
+}
+
+/* An agent tab carries the agent's mark before its command. */
+.terminal-panel-tab-mark {
+  display: inline-flex;
+  flex: none;
+}

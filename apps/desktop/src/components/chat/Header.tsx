@@ -9,6 +9,7 @@ import {
   Smartphone,
   Square,
   SquareTerminal,
+  Terminal as TerminalIcon,
 } from "lucide-react";
 import type { AgentEntry, ChatSummary } from "../../bindings";
 import { chatActivity } from "../../lib/chat/activity";
@@ -28,8 +29,9 @@ const QUIET = new Set(["ready", "stopped"]);
 
 /**
  * The chat's header (Grok): the title and project at the left, then the status with its live mark
- * only while it says something, and the controls at the right: Chat or Terminal, the browser beside
- * the chat, Run, the Changes panel and the chat menu. The menu holds the session facts
+ * only while it says something, and the controls at the right: Chat or Terminal, the browser, the
+ * device and the game beside the chat, the terminal panel, Run, the Changes panel and the chat
+ * menu. The menu holds the session facts
  * (the agent and the version that runs, the context and cost when reported) and every other action;
  * the command palette offers the same actions by name.
  */
@@ -48,8 +50,7 @@ export function Header({
   onCompact,
   onGit,
   onTools,
-  onTerminal,
-  terminalOpen = false,
+  terminal,
   onExport,
   onDebug,
   changesOpen = false,
@@ -98,9 +99,16 @@ export function Header({
   readonly onCompact?: () => void;
   readonly onGit?: () => void;
   readonly onTools?: () => void;
-  /** Shows or hides the docked terminal panel (Ctrl+`, Cmd+` on macOS). */
-  readonly onTerminal?: () => void;
-  readonly terminalOpen?: boolean;
+  /**
+   * The docked terminal panel under the conversation (Ctrl+`, Cmd+` on macOS): the person's
+   * shells, Run, setup and the commands the agent runs.
+   */
+  readonly terminal?: {
+    readonly open: boolean;
+    /** The agent running a command while the panel is hidden, by name. */
+    readonly agent: string | null;
+    readonly onToggle: () => void;
+  };
   readonly onExport?: () => void;
   readonly onDebug?: () => void;
   readonly changesOpen?: boolean;
@@ -318,6 +326,33 @@ export function Header({
             <Gamepad2 size={16} />
           </button>
         ) : null}
+        {terminal ? (
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-icon g-button-28 chat-terminal-toggle"
+            aria-label={
+              terminal.agent
+                ? `Terminal panel: ${terminal.agent} is running a command`
+                : "Terminal panel"
+            }
+            title={
+              terminal.agent
+                ? `${terminal.agent} is running a command (${commandKey()} \`)`
+                : `Terminal panel (${commandKey()} \`)`
+            }
+            aria-keyshortcuts="Control+` Meta+`"
+            aria-expanded={terminal.open}
+            data-testid="chat-terminal"
+            data-tour="terminal"
+            data-agent={terminal.agent ? "" : undefined}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              terminal.onToggle();
+            }}
+          >
+            <TerminalIcon size={16} />
+          </button>
+        ) : null}
         {run ? (
           <button
             type="button"
@@ -373,23 +408,11 @@ export function Header({
               </span>
             ) : null}
           </div>
-          {onGit || onTerminal || tools || onHistory || compact || onGame ? (
+          {onGit || tools || onHistory || compact || onGame ? (
             <div className="chat-header-actions">
               {onGit ? (
                 <button type="button" className="g-menu-item" onClick={item(onGit)}>
                   Git workspace
-                </button>
-              ) : null}
-              {onTerminal ? (
-                <button
-                  type="button"
-                  className="g-menu-item"
-                  data-testid="chat-terminal-toggle"
-                  aria-keyshortcuts="Control+` Meta+`"
-                  onClick={item(onTerminal)}
-                >
-                  {terminalOpen ? "Hide terminal" : "Show terminal"}
-                  <Keys keys={[commandKey(), "`"]} />
                 </button>
               ) : null}
               {onGame ? (

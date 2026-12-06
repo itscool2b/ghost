@@ -678,6 +678,19 @@ export class FakeTransport implements Transport {
     return this.handlers.agentsRefresh?.() ?? Promise.resolve([]);
   }
 
+  /** Whoever listens for Rust's word that the agents changed (`agentsChanged` tells them). */
+  readonly agentsListeners = new Set<() => void>();
+
+  onAgentsChanged(changed: () => void): () => void {
+    this.agentsListeners.add(changed);
+    return () => this.agentsListeners.delete(changed);
+  }
+
+  /** What Rust does when an agent's entry moves: every listener reads the agents again. */
+  agentsChanged(): void {
+    for (const listener of [...this.agentsListeners]) listener();
+  }
+
   agentMaintenance(agentId: string): Promise<AgentMaintenance> {
     this.#record("agentMaintenance", [agentId]);
     return (

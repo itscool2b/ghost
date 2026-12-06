@@ -79,6 +79,8 @@ export const DEFAULT_GENERAL: GeneralPreferences = {
   browser_passwords: true,
   mobile: true,
   game: true,
+  terminal: true,
+  terminal_opens: true,
   automatic_updates: true,
   coordinated_projects: false,
   speech_voice: null,
