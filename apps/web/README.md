@@ -56,8 +56,9 @@ parts; update them with the app. The favicons are generated at build time by
 `scripts/site-images.ts` from the logo's own paths.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
-handoff is its printed frame and the FAQ opens natively. The standalone notices page is
-script-free and dark too. The changelog page is built from the repository's `CHANGELOG.md` by
+handoff is its printed frame and the FAQ opens natively. The notices page is the site's own too,
+in its frame like Privacy and Terms, the verified text prerendered from
+`virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
 `scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds
 everything in place. A missing page is the styled `/404`, which the Worker serves with status 404;
 `public/robots.txt` and `public/sitemap.xml` list the public pages.

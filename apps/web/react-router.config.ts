@@ -11,6 +11,7 @@ export default {
     "/admin",
     "/plus",
     "/plus/done",
+    "/third-party-notices",
     "/404",
   ],
 } satisfies Config;

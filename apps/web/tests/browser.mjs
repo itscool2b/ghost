@@ -401,7 +401,7 @@ try {
       } else {
         assert.equal(await waiting.count(), 3);
       }
-      for (const path of ["privacy", "terms"]) {
+      for (const path of ["privacy", "terms", "third-party-notices"]) {
         await page.goto(`${base}/${path}`);
         await page.getByRole("heading", { level: 1 }).waitFor();
         assert.equal(await pageColour(page), PAGE, path);

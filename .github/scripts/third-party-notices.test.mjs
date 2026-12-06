@@ -178,15 +178,17 @@ test("desktop imports the notice text as a virtual module without fetching", () 
   assert.match(source, /transcribe-cpp-sys/);
 });
 
-test("the website's notices are always dark and the desktop's follow System", () => {
+test("the website renders its notices page itself and the desktop's document follows System", () => {
   const assets = [];
   noticesPlugin("web").generateBundle.call({ emitFile: (asset) => assets.push(asset) });
-  const html = assets.find((asset) => asset.fileName.endsWith("index.html")).source;
-  // The website's plain page: black, as the site is, whatever the system asks for.
-  assert.match(html, /color-scheme:dark;/);
-  assert.match(html, /--notice-bg:#000;--notice-fg:#9e9e9e;--notice-title:#fff/);
-  assert.doesNotMatch(html, /prefers-color-scheme/);
-  assert.doesNotMatch(html, /<script/);
+  // The website emits the text alone: its page is prerendered in the site's own frame from the
+  // virtual module (apps/web/app/pages/notices.tsx).
+  assert.deepEqual(
+    assets.map((asset) => asset.fileName),
+    ["third-party-notices.txt"],
+  );
+  const plugin = noticesPlugin("web");
+  assert.match(plugin.load(plugin.resolveId("virtual:third-party-notices")), /react-router/);
   // The desktop keeps Graphite's surfaces, light and dark.
   const desktop = renderHtml("Desktop");
   assert.match(desktop, /color-scheme:light dark;/);

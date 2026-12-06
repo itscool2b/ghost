@@ -156,6 +156,17 @@
   color: var(--s-soft);
 }
 
+/* The notices: the catalogue's text as written, in the mono face, keeping its own line breaks. */
+.notices {
+  margin: 0;
+  color: var(--s-soft);
+  font-family: var(--g-mono);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .page-column > .prose {
   padding: var(--sp-10);
 }

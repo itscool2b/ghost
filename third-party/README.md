@@ -78,12 +78,15 @@ node --test .github/scripts/third-party-notices.test.mjs
 
 Review changed dependencies and original texts before committing a refresh. An absent license or
 changed upstream revision fails closed. Both Vite builds verify the recorded lockfile/manifest
-hashes and emit `third-party-notices.txt` and a dark, script-free `third-party-notices/index.html`
-alongside their frontend assets. No dependency resolution or download runs from the Vite hook.
+hashes and emit `third-party-notices.txt` alongside their frontend assets; the desktop's also emits
+a script-free `third-party-notices/index.html` that follows the system's appearance. No dependency
+resolution or download runs from the Vite hook.
 
-The website footer links to `/third-party-notices`. The desktop app shows the same text from
-Settings, About, Third-party notices. It loads `virtual:third-party-notices` as a lazy script chunk
-because the desktop CSP allows no same-origin fetches.
+The website footer links to `/third-party-notices`, a page in the site's own frame that is
+prerendered with the text from `virtual:third-party-notices` (`apps/web/app/pages/notices.tsx`).
+The desktop app shows the same text from Settings, About, Third-party notices. It loads
+`virtual:third-party-notices` as a lazy script chunk because the desktop CSP allows no same-origin
+fetches.
 
 ## Remaining release qualification
 

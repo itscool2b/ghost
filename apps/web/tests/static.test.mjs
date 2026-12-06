@@ -51,6 +51,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "changelog/",
     "plus/",
     "plus/done/",
+    "third-party-notices/",
     "404/",
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
@@ -207,6 +208,7 @@ test("every page links the public repository from its header, menu and footer", 
     "changelog/",
     "plus/",
     "plus/done/",
+    "third-party-notices/",
     "404/",
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
@@ -244,6 +246,7 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
     "remote/",
     "plus/",
     "plus/done/",
+    "third-party-notices/",
     "404/",
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
@@ -336,16 +339,25 @@ test("the app needs no account; remote access needs a free one, made in the app"
     assert.doesNotMatch(held, /<div/, `${name}'s text holds no div`);
   }
 });
-test("third-party notices are emitted and linked from every page footer", async () => {
+test("third-party notices are emitted, shown in the site's frame and linked from every footer", async () => {
   const text = await readFile(new URL("third-party-notices.txt", root), "utf8");
   assert.match(text, /react-router/);
   assert.doesNotMatch(text, /SQLCipher|openssl-src/);
   const page = await readFile(new URL("third-party-notices/index.html", root), "utf8");
-  // It is always dark, as the site is, without a script.
-  assert.match(page, /color-scheme:dark;/);
-  assert.match(page, /--notice-bg:#000;/);
-  assert.doesNotMatch(page, /prefers-color-scheme/);
-  assert.doesNotMatch(page, /<script/);
+  // A page of the site's own, as Privacy and Terms are: its bar, its title, its foot.
+  assert.match(page, /<body class="site">/);
+  assert.match(page, /<h1 class="page-title">Third-party notices\.<\/h1>/);
+  assert.match(page, /<footer/);
+  // The notice text, word for word, in the markup.
+  const shown = /<pre class="notices">([\s\S]*?)<\/pre>/.exec(page)?.[1];
+  const decode = (html) =>
+    html
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&amp;", "&");
+  assert.equal(decode(shown ?? ""), text);
   const home = await readFile(new URL("index.html", root), "utf8");
   assert.match(home, /<a href="\/third-party-notices">Notices<\/a>/);
   const headers = await readFile(new URL("_headers", root), "utf8");
