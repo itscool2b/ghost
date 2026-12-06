@@ -237,6 +237,7 @@ export function ProjectPanel({
               onRetry={() => void read()}
               onNewChat={() => leave(() => onNewChat(project))}
               names={new Map((listed ?? []).map((chat) => [chat.agent_id, chat.agent_name]))}
+              archived={chats.length - live.length}
             />
           ) : tab === "Chats" ? (
             <ChatsTab
@@ -267,6 +268,7 @@ function OverviewTab({
   error,
   now,
   names,
+  archived,
   onRetry,
   onNewChat,
 }: {
@@ -274,6 +276,8 @@ function OverviewTab({
   readonly error: string | null;
   readonly now: number;
   readonly names: ReadonlyMap<string, string>;
+  /** Archived chats: the figure counts them, since their work was done; the Chats tab does not. */
+  readonly archived: number;
   readonly onRetry: () => void;
   readonly onNewChat: () => void;
 }) {
@@ -314,6 +318,7 @@ function OverviewTab({
             {overview.active_this_week > 0
               ? `${formatWhole(overview.active_this_week)} active this week`
               : "None active this week"}
+            {archived > 0 ? `, ${formatWhole(archived)} archived` : null}
           </dd>
         </div>
         <div>

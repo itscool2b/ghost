@@ -197,7 +197,7 @@ export function AgentUpdateBanner({
           ) : null}
           {busy ? (
             <div className="agent-update-progress" aria-hidden="true">
-              <span />
+              <span className="agent-update-progress-bar" />
             </div>
           ) : null}
         </div>

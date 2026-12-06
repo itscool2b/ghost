@@ -476,8 +476,7 @@ export function AgentRow({
     };
   }, [transport, agent.id, ready, installKey, updating]);
   // Rust's account of the update replaces what the row said before, and brings what the updater
-  // printed once it ended.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new state of the update is the cue.
+  // printed once it ended. A new state of the update (runKey) is the cue.
   useEffect(() => {
     if (runKey === "") return;
     setError(null);

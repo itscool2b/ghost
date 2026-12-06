@@ -3085,7 +3085,7 @@ details.setup-install-review[open] > summary::before {
   background-color: var(--g-line);
 }
 
-.agent-update-progress > span {
+.agent-update-progress-bar {
   position: absolute;
   inset: 0 auto 0 0;
   width: 30%;
@@ -3103,19 +3103,19 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
-.chat-banner[data-state="queued"] .agent-update-progress > span {
+.chat-banner[data-state="queued"] .agent-update-progress-bar {
   background-color: var(--g-fg-4);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-update-progress > span {
+  .agent-update-progress-bar {
     width: 100%;
     animation: none;
     opacity: 0.5;
   }
 }
 
-:root:is([data-motion="reduced"], [data-motion="off"]) .agent-update-progress > span {
+:root:is([data-motion="reduced"], [data-motion="off"]) .agent-update-progress-bar {
   width: 100%;
   animation: none;
   opacity: 0.5;

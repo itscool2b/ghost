@@ -132,7 +132,8 @@ function envOf(kind: string | null): ProjectEnvApi {
       "DATABASE_URL",
       { value: "postgres://localhost:5432/ghost", secret: false, at: Date.now() - 2 * DAY },
     ],
-    ["STRIPE_SECRET_KEY", { value: "hidden", secret: true, at: Date.now() - 3 * 60 * MINUTE }],
+    // Not the name field's own example (STRIPE_SECRET_KEY), so the form does not repeat a row.
+    ["GITHUB_TOKEN", { value: "hidden", secret: true, at: Date.now() - 3 * 60 * MINUTE }],
     ["NODE_ENV", { value: "development", secret: false, at: Date.now() - 9 * DAY }],
   ]);
   const read = (): ProjectEnvironment => ({
