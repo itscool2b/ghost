@@ -59,10 +59,13 @@ impl LogSecrets {
     }
 }
 
-/// A chat's `CLAUDE_ENV_FILE`.
+/// A chat's `CLAUDE_ENV_FILE` and the values it reads ([`crate::project_env::env_stub`]).
 #[derive(Debug, Clone)]
 pub(crate) struct Script {
+    /// `CLAUDE_ENV_FILE`: written once, as the agent starts.
     pub(crate) path: PathBuf,
+    /// The variables, written again on every change.
+    pub(crate) values: PathBuf,
     /// The person's own script, which ours reads first.
     pub(crate) own: Option<PathBuf>,
     /// One write at a time, and only the newest: a change counts up, and a write that finds a
@@ -141,24 +144,22 @@ pub(crate) async fn apply(
     let scripts = keys.map(|keys| keys.scripts().to_path_buf());
     match scripts {
         Some(scripts) if agent == "claude" && native => {
-            // One file per start: removing a session's script never touches the next one's.
-            let path = scripts.join(format!(
-                "{}-{}.sh",
-                file_safe(chat_id),
-                uuid::Uuid::now_v7().simple()
-            ));
+            // Files of their own for each start: removing a session's never touches the next one's.
+            let stem = format!("{}-{}", file_safe(chat_id), uuid::Uuid::now_v7().simple());
             let own = resolved
                 .vars
                 .get(&ghost_process::EnvKey::from(CLAUDE_ENV_FILE))
                 .map(PathBuf::from)
                 .filter(|own| own.parent() != Some(scripts.as_path()));
             let script = Script {
-                path,
+                path: scripts.join(format!("{stem}.sh")),
+                values: scripts.join(format!("{stem}.values.sh")),
                 own,
                 generation: Arc::default(),
                 writing: Arc::default(),
             };
             write_script(&script, env, &BTreeSet::new()).await?;
+            write_stub(&script).await?;
             launch.set_env.retain(|(name, _)| {
                 ghost_process::EnvKey::from(name.as_os_str())
                     != ghost_process::EnvKey::from(CLAUDE_ENV_FILE)
@@ -174,15 +175,26 @@ pub(crate) async fn apply(
     Ok((launch, applied))
 }
 
-/// Writes a chat's script whole, so Claude Code never reads half of one. `gone`: names an earlier
-/// script set that this one no longer does.
+/// Writes a chat's variables whole, so Claude Code never reads half of them. `gone`: names an
+/// earlier script set that this one no longer does.
 pub(crate) async fn write_script(
     script: &Script,
     env: &ChatEnv,
     gone: &BTreeSet<String>,
 ) -> Result<(), String> {
     let text = env_script(env, script.own.as_deref(), gone);
-    let path = script.path.clone();
+    write_owner_only(script.values.clone(), text).await
+}
+
+/// Writes `CLAUDE_ENV_FILE` itself, which only reads the variables' script: Claude Code keeps its
+/// text for the whole session ([`crate::project_env::env_stub`]).
+async fn write_stub(script: &Script) -> Result<(), String> {
+    let text = zeroize::Zeroizing::new(crate::project_env::env_stub(&script.values));
+    write_owner_only(script.path.clone(), text).await
+}
+
+/// Writes `text` to `path` at once, readable by this user only.
+async fn write_owner_only(path: PathBuf, text: zeroize::Zeroizing<String>) -> Result<(), String> {
     tokio::task::spawn_blocking(move || {
         if let Some(dir) = path.parent() {
             owner_only_dir(dir)?;
@@ -229,8 +241,12 @@ pub(crate) fn remove_script(script: Script, rt: &tokio::runtime::Handle) {
         script
             .generation
             .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        let path = script.path.clone();
-        let _ = tokio::task::spawn_blocking(move || std::fs::remove_file(path)).await;
+        let (path, values) = (script.path.clone(), script.values.clone());
+        let _ = tokio::task::spawn_blocking(move || {
+            let _ = std::fs::remove_file(path);
+            let _ = std::fs::remove_file(values);
+        })
+        .await;
     });
 }
 

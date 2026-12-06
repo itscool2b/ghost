@@ -3272,6 +3272,7 @@ impl ChatActor {
         }
         self.env_told = Some(applied.names.clone());
         self.env_stale = false;
+        self.normalizer.set_masker(applied.masker.clone());
         self.env = Some(applied);
     }
 
@@ -3287,6 +3288,7 @@ impl ChatActor {
             return;
         }
         applied.masker = crate::project_env::Masker::new(&env);
+        self.normalizer.set_masker(applied.masker.clone());
         self.shared
             .deps
             .redactor
@@ -7292,7 +7294,11 @@ The person continues this conversation here, in your terminal. Reply only that y
 
     /// Normalizes `event` and queues it for the next flush, tagged `turn`.
     fn push(&mut self, event: GhostEvent, turn: Option<&str>) {
-        let event = self.masked(event);
+        // The normalizer hides secrets in streamed text itself, across its pieces.
+        let event = match event {
+            GhostEvent::MessageDelta { .. } | GhostEvent::ThoughtDelta { .. } => event,
+            event => self.masked(event),
+        };
         let (events, blobs) = self.normalizer.apply(event, turn, now_millis());
         // A blob goes out before the row that names it.
         for op in blobs {

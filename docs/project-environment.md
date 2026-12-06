@@ -62,17 +62,21 @@ them is `session/project_env.rs` and the actor; the page is
 
 | Who | When | How |
 |---|---|---|
-| Claude Code on this computer | Before each of its commands | `CLAUDE_ENV_FILE` points at a script Ghost writes, which Claude Code reads before every Bash command. A change rewrites it at once. |
+| Claude Code on this computer | Before each of its commands | `CLAUDE_ENV_FILE` points at a script Ghost writes, which Claude Code runs before every Bash command. That script reads a second file with the values, which a change rewrites at once. |
 | Every other agent | At its start | Its process's environment. When a variable changes, the agent starts again before its next message, resuming its session. |
 | The agent terminal | At each command | Read as the command starts ([agent-terminal.md](agent-terminal.md)). |
 | The person's terminals, Run, worktree setup | At their start | Their process's environment, before the worktree's ports (the ports win a clash). |
 
-- **Claude Code's script.** One file per start, outside every project, readable by this user only
-  (0700 folder, 0600 file on macOS and Linux; the user's own AppData on Windows). It exports what
-  is set and unsets what was removed. It reads the person's own `CLAUDE_ENV_FILE` first when they
-  have one. It is written whole each time, so Claude never reads half of one. It is removed when
-  the session ends, and the folder is swept when Ghost starts and when it quits. Claude Code's
-  PowerShell tool does not read it; its Bash tool and the agent terminal do.
+- **Claude Code's script.** Two files per start, outside every project, readable by this user only
+  (0700 folder, 0600 files on macOS and Linux; the user's own AppData on Windows). Claude Code keeps
+  the text of `CLAUDE_ENV_FILE` from its first command and runs that same text before each later
+  one, so a change written there would never reach it: that file only reads the second, and the
+  second holds the values. It reads the person's own `CLAUDE_ENV_FILE` first when they have one,
+  then exports what is set; a variable removed is gone from the next command, since each of
+  Claude's commands starts in a new shell. It is written whole each time, so Claude never reads
+  half of one. Both files are removed when the session ends, and the folder is swept when Ghost
+  starts and when it quits. Claude Code's PowerShell tool gets none of the values (it copies them
+  only from a file of plain assignments); its Bash tool and the agent terminal get them all.
 - **Starting again for a change.** Only right before the agent's next message, never mid-turn,
   and never while the agent has work running in the background or the chat is open in Terminal
   view: then it waits for the next message after that. Moving a chat to another project counts as
@@ -90,15 +94,23 @@ A per-chat masker replaces each secret value of six characters or more with `[se
 everything the chat shows and keeps: the agent's messages and tool calls, permission cards, the
 rows stored in the database, frames sent to the window and to the phone, the agent terminal's
 output to the agent, and a Terminal-view session's handoff. The protocol logs hide the same
-values (those of twelve characters or more, the log redactor's floor). The terminal panel is the
-exception: its tabs, the agent's included, show what a command printed as it printed it, as the
-person's own terminals do, and keep none of it.
+values (those of twelve characters or more, the log redactor's floor) wherever a frame holds one
+whole. The terminal panel is the exception: its tabs, the agent's included, show what a command
+printed as it printed it, as the person's own terminals do, and keep none of it.
+
+An agent's messages and thoughts arrive in pieces, and a secret can be split between two of them
+(Claude Code sent one as three on 6 December 2026, so no piece held it whole). The end of a piece
+that could begin a secret waits for the next piece, and shows when the text ends or the agent
+moves on (a tool, a card, a question, the turn's end), so a reply can trail by those few
+characters while it streams.
 
 ## Limits, told plainly
 
 - Any command an agent runs can print a value. Ghost hides it in what it stores and shows, but the
   model has already read it.
 - Claude Code's script holds values on disk while its session runs: owner-only, removed after.
+- The protocol logs keep each frame as the agent sent it, so a secret the agent streamed in
+  pieces stays there in pieces, and so does a debug bundle made from them.
 - Agents other than Claude Code get a changed variable in their own shell at their next message,
   not mid-turn. Through the agent terminal they get it at once.
 - An agent other than Claude Code that is open in Terminal view keeps the values it started with
@@ -109,7 +121,10 @@ person's own terminals do, and keep none of it.
 
 - `cargo test -p ghost-core project_env`: sealing round trip, a value moved to another project or
   name fails to open, refused names, sizes, the script (exports, unsets, the person's own first),
-  the note, masking.
+  the stub that reads it anew at each command (run in bash on Linux and macOS), the note, masking
+  (a secret split between streamed pieces at every cut).
+- `cargo test -p ghost-core normalize`: a reply streamed in pieces is masked whole, and what waits
+  shows when the text ends, the agent moves on or the turn ends.
 - `cargo test -p ghost-core agent_terminals`: commands get the variables at each call.
 - `corepack pnpm --filter @ghost/desktop test -- projectEnv`: names, the Secret switch, `.env`
   reading.

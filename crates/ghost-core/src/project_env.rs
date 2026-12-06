@@ -587,9 +587,9 @@ pub fn note(
     ))
 }
 
-/// A bash script Claude Code reads before each of its commands (`CLAUDE_ENV_FILE`): the person's
-/// own script first, when they set one, then every variable, and `unset` for the names `gone`
-/// (set when the agent started, removed since).
+/// The bash script with a chat's values, which Claude Code's `CLAUDE_ENV_FILE` reads before each
+/// of its commands ([`env_stub`]): the person's own script first, when they set one, then every
+/// variable, and `unset` for the names `gone` (set when the agent started, removed since).
 pub fn env_script(env: &ChatEnv, own: Option<&Path>, gone: &BTreeSet<String>) -> Zeroizing<String> {
     let mut script = Zeroizing::new(String::from(
         "# Written by Ghost: this project's variables, read before each command. Do not edit.\n",
@@ -615,6 +615,17 @@ pub fn env_script(env: &ChatEnv, own: Option<&Path>, gone: &BTreeSet<String>) ->
     script
 }
 
+/// What `CLAUDE_ENV_FILE` itself holds: one line that reads `values`, the script [`env_script`]
+/// writes. Claude Code keeps this file's text from its first command and runs that text before
+/// each one, so a change written here would never reach it; written to `values`, which the shell
+/// reads anew every time, it reaches the next command.
+pub fn env_stub(values: &Path) -> String {
+    let values = quote(&values.to_string_lossy().replace('\\', "/"));
+    format!(
+        "# Written by Ghost: reads this project's variables before each command. Do not edit.\nif [ -r {values} ]; then . {values}; fi\n"
+    )
+}
+
 /// `value` in single quotes for a POSIX shell.
 fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
@@ -625,6 +636,9 @@ fn quote(value: &str) -> String {
 pub struct Masker {
     finder: Option<Arc<aho_corasick::AhoCorasick>>,
     names: Arc<Vec<String>>,
+    /// The values themselves: text that streams in pieces looks for their beginnings
+    /// ([`Masker::split_stream`]).
+    values: Arc<Vec<Zeroizing<String>>>,
 }
 
 impl std::fmt::Debug for Masker {
@@ -645,9 +659,11 @@ impl Masker {
             .match_kind(aho_corasick::MatchKind::LeftmostLongest)
             .build(secrets.iter().map(|(_, value)| value.as_bytes()))
             .ok();
+        let (names, values): (Vec<String>, Vec<Zeroizing<String>>) = secrets.into_iter().unzip();
         Self {
             finder: finder.map(Arc::new),
-            names: Arc::new(secrets.into_iter().map(|(name, _)| name).collect()),
+            names: Arc::new(names),
+            values: Arc::new(values),
         }
     }
 
@@ -674,6 +690,50 @@ impl Masker {
         }
         masked.push_str(&text[last..]);
         Some(masked)
+    }
+
+    /// Text an agent streams in pieces (its messages and thoughts), where a secret can arrive
+    /// split between two pieces: what can be shown now, every whole secret in it replaced, and
+    /// the end that could begin a secret, held back to be read again with the next piece.
+    pub fn split_stream(&self, text: &str) -> (String, Zeroizing<String>) {
+        let Some(finder) = self.finder.as_ref() else {
+            return (text.to_owned(), Zeroizing::default());
+        };
+        // What waits: the end after the last whole secret, or that secret too when a longer one
+        // could begin with it.
+        let held = match finder.find_iter(text).last() {
+            Some(found) if self.begins_longer(&text[found.start()..]) => found.start(),
+            Some(found) => found.end() + self.held_from(&text[found.end()..]),
+            None => self.held_from(text),
+        };
+        let shown = &text[..held];
+        let shown = self.mask(shown).unwrap_or_else(|| shown.to_owned());
+        (shown, Zeroizing::new(text[held..].to_owned()))
+    }
+
+    /// Whether `text` begins a secret longer than itself.
+    fn begins_longer(&self, text: &str) -> bool {
+        self.values
+            .iter()
+            .any(|value| value.len() > text.len() && value.as_bytes().starts_with(text.as_bytes()))
+    }
+
+    /// Where the longest end of `text` that begins a secret, without being all of one, starts:
+    /// `text.len()` when no end does.
+    fn held_from(&self, text: &str) -> usize {
+        let bytes = text.as_bytes();
+        let mut held = 0;
+        for value in self.values.iter() {
+            let value = value.as_bytes();
+            // Longest first, and only ends longer than one already found.
+            for len in (held + 1..value.len().min(bytes.len() + 1)).rev() {
+                if bytes.ends_with(&value[..len]) && text.is_char_boundary(bytes.len() - len) {
+                    held = len;
+                    break;
+                }
+            }
+        }
+        bytes.len() - held
     }
 
     /// Masks every string in a JSON value in place; whether anything changed.
@@ -916,6 +976,57 @@ mod tests {
     }
 
     #[test]
+    fn the_stub_only_reads_the_values_and_quotes_their_path() {
+        let stub = env_stub(Path::new(r"C:\Users\it's me\agent-env\chat.values.sh"));
+        let path = "'C:/Users/it'\\''s me/agent-env/chat.values.sh'";
+        assert!(stub.contains(&format!("if [ -r {path} ]; then . {path}; fi\n")));
+        assert!(!stub.contains("export"));
+    }
+
+    /// Claude Code keeps `CLAUDE_ENV_FILE`'s text from its first command and runs that same text
+    /// before each later one (seen with Claude Code on Windows, 6 December 2026): a change written
+    /// into the values file still reaches the next command, and a values file gone reads nothing.
+    #[cfg(unix)]
+    #[test]
+    fn a_kept_stub_reads_changed_values_at_each_command() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let values = dir.path().join("chat.values.sh");
+        let stub = env_stub(&values);
+        let run = || {
+            let out = std::process::Command::new("bash")
+                .arg("-c")
+                .arg(format!("{stub}printf '%s' \"${{CHECK:-none}}\""))
+                .output()
+                .expect("bash");
+            String::from_utf8(out.stdout).expect("utf-8")
+        };
+        std::fs::write(
+            &values,
+            env_script(
+                &chat_env(&[("CHECK", false, "one")]),
+                None,
+                &BTreeSet::new(),
+            )
+            .as_bytes(),
+        )
+        .expect("write");
+        assert_eq!(run(), "one");
+        std::fs::write(
+            &values,
+            env_script(
+                &chat_env(&[("CHECK", false, "two")]),
+                None,
+                &BTreeSet::new(),
+            )
+            .as_bytes(),
+        )
+        .expect("write");
+        assert_eq!(run(), "two");
+        std::fs::remove_file(&values).expect("remove");
+        assert_eq!(run(), "none");
+    }
+
+    #[test]
     fn the_note_names_changes_never_values() {
         let before: BTreeMap<String, bool> = [("A".into(), false), ("B".into(), true)].into();
         let now: BTreeMap<String, bool> = [("B".into(), true), ("C".into(), true)].into();
@@ -948,5 +1059,57 @@ mod tests {
         let mut json = serde_json::json!({"output": [format!("a{secret}b")], "n": 1});
         assert!(masker.mask_json(&mut json));
         assert_eq!(json["output"][0], "a[secret TOKEN]b");
+    }
+
+    /// An agent's reply streams in pieces, and a secret can arrive split between them: Claude Code
+    /// sent `TOKEN=` and a secret as three pieces (seen 6 December 2026). However the text is cut,
+    /// what is shown hides each secret whole, and nothing of the text is lost.
+    #[test]
+    fn a_secret_split_between_streamed_pieces_is_hidden() {
+        let secret = value();
+        let other = format!("{secret}-longer");
+        let env = chat_env(&[("TOKEN", true, &secret), ("OTHER", true, &other)]);
+        let masker = Masker::new(&env);
+        let text = format!("Café TOKEN={secret}, then {other} and {secret}.");
+        let expected = "Café TOKEN=[secret TOKEN], then [secret OTHER] and [secret TOKEN].";
+        let chars: Vec<char> = text.chars().collect();
+        let mut cuts: Vec<Vec<String>> = (0..=chars.len())
+            .map(|at| vec![chars[..at].iter().collect(), chars[at..].iter().collect()])
+            .collect();
+        for size in 1..=9 {
+            cuts.push(
+                chars
+                    .chunks(size)
+                    .map(|piece| piece.iter().collect())
+                    .collect(),
+            );
+        }
+        for pieces in cuts {
+            let mut shown = String::new();
+            let mut held = Zeroizing::new(String::new());
+            for piece in &pieces {
+                let mut whole = std::mem::take(&mut *held);
+                whole.push_str(piece);
+                let (now, rest) = masker.split_stream(&whole);
+                assert!(!now.contains(&secret), "{pieces:?}");
+                shown.push_str(&now);
+                held = rest;
+            }
+            // The text ended: what it held back shows.
+            shown.push_str(&held);
+            assert_eq!(shown, expected, "{pieces:?}");
+        }
+    }
+
+    #[test]
+    fn only_an_end_that_could_begin_a_secret_waits() {
+        let secret = value();
+        let masker = Masker::new(&chat_env(&[("TOKEN", true, &secret)]));
+        let (shown, held) = masker.split_stream("Running the te");
+        assert_eq!((shown.as_str(), held.as_str()), ("Running the ", "te"));
+        let (shown, held) = masker.split_stream("Nothing like one");
+        assert_eq!((shown.as_str(), held.as_str()), ("Nothing like one", ""));
+        let (shown, held) = Masker::default().split_stream("Running the te");
+        assert_eq!((shown.as_str(), held.as_str()), ("Running the te", ""));
     }
 }
