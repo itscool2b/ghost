@@ -1,9 +1,30 @@
 {
-  "window": { "width": 2400, "height": 1500 },
-  "changes": { "width": 2560, "height": 1600 },
-  "browser": { "width": 2560, "height": 1600 },
-  "terminal": { "width": 2032, "height": 904 },
-  "project": { "width": 1920, "height": 1266 },
-  "environment": { "width": 1920, "height": 958 },
-  "dashboard": { "width": 2360, "height": 2070 }
+  "window": {
+    "width": 2400,
+    "height": 1500
+  },
+  "changes": {
+    "width": 2560,
+    "height": 1600
+  },
+  "browser": {
+    "width": 2560,
+    "height": 1600
+  },
+  "terminal": {
+    "width": 2672,
+    "height": 904
+  },
+  "project": {
+    "width": 1920,
+    "height": 1298
+  },
+  "environment": {
+    "width": 1920,
+    "height": 958
+  },
+  "dashboard": {
+    "width": 2360,
+    "height": 2070
+  }
 }

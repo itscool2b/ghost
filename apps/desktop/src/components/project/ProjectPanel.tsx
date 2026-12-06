@@ -318,7 +318,8 @@ function OverviewTab({
             {overview.active_this_week > 0
               ? `${formatWhole(overview.active_this_week)} active this week`
               : "None active this week"}
-            {archived > 0 ? `, ${formatWhole(archived)} archived` : null}
+            {/* A no-break space: a narrow column wraps before the number, never after it. */}
+            {archived > 0 ? `, ${formatWhole(archived)} archived` : null}
           </dd>
         </div>
         <div>
