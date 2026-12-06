@@ -394,7 +394,8 @@ pub(crate) struct Shared {
     pub(crate) terminal_tools: Arc<AtomicBool>,
     /// The commands agents run in the agent terminal, by chat (none in tests and the CLI).
     pub(crate) agent_terminals: Mutex<Option<crate::agent_terminals::AgentTerminals>>,
-    /// The manager itself, for the agent terminal's calls, which reach a chat's actor.
+    /// The manager itself, for the agent terminal's calls, which reach a chat's actor. Set when
+    /// the app installs its agent terminals (`set_agent_terminals`).
     manager: std::sync::OnceLock<std::sync::Weak<Inner>>,
     /// Coordinated projects (an experiment): its switch, and what its engine keeps.
     pub(crate) coordination: coordinator::Coordination,
@@ -556,7 +557,7 @@ impl SessionManager {
         let live = LiveAgents::new(deps.limits.max_live_agents);
         let catalogs = catalogs::Catalogs::new();
         catalogs.keep(Arc::clone(&deps.store), &deps.rt);
-        let manager = SessionManager {
+        SessionManager {
             inner: Arc::new(Inner {
                 shared: Arc::new(Shared {
                     deps,
@@ -601,13 +602,7 @@ impl SessionManager {
                 actors: Mutex::new(HashMap::new()),
                 next_actor: AtomicU64::new(1),
             }),
-        };
-        let _ = manager
-            .inner
-            .shared
-            .manager
-            .set(Arc::downgrade(&manager.inner));
-        manager
+        }
     }
 
     fn deps(&self) -> &ManagerDeps {

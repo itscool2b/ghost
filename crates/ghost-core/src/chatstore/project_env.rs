@@ -72,8 +72,8 @@ pub(crate) fn execute(conn: &Connection, command: Command) -> rusqlite::Result<R
             Ok(Reply::ForChat { project_id, vars })
         }
         Command::Chats(project_id) => {
-            let mut statement = conn
-                .prepare_cached("SELECT id FROM chats WHERE project_id = ?1 AND deleted = 0")?;
+            let mut statement =
+                conn.prepare_cached("SELECT id FROM chats WHERE project_id = ?1 AND deleted = 0")?;
             let chats = statement
                 .query_map(params![project_id], |row| row.get(0))?
                 .collect::<rusqlite::Result<Vec<String>>>()?;
@@ -213,7 +213,10 @@ mod tests {
             )
             .expect("set")
         };
-        assert!(matches!(set("p", vec![var("B", 3), var("A", 3)]), Reply::Done));
+        assert!(matches!(
+            set("p", vec![var("B", 3), var("A", 3)]),
+            Reply::Done
+        ));
         assert!(matches!(set("p", vec![var("A", 9)]), Reply::Done));
         assert_eq!(list(&conn, "p"), Some(vec!["A".into(), "B".into()]));
         assert_eq!(list(&conn, "q"), Some(vec![]));

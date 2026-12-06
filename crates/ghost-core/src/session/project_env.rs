@@ -52,7 +52,10 @@ impl LogSecrets {
 
     /// The values as the redactor takes them.
     pub(crate) fn plain(&self) -> Vec<String> {
-        self.0.iter().map(|value| value.as_str().to_owned()).collect()
+        self.0
+            .iter()
+            .map(|value| value.as_str().to_owned())
+            .collect()
     }
 }
 
@@ -245,7 +248,13 @@ pub fn sweep_scripts(keys: &ProjectEnv) {
 fn file_safe(chat_id: &str) -> String {
     chat_id
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(80)
         .collect()
 }
@@ -347,9 +356,11 @@ impl SessionManager {
                 )));
             }
             // Windows reads names without case: two that differ only in it would be one variable.
-            if let Some(existing) = current.entries.iter().find(|entry| {
-                entry.name.to_ascii_uppercase() == folded && entry.name != input.name
-            }) {
+            if let Some(existing) = current
+                .entries
+                .iter()
+                .find(|entry| entry.name.to_ascii_uppercase() == folded && entry.name != input.name)
+            {
                 return Err(SessionError::OptionInvalid(format!(
                     "{} is already set. Names that differ only in case are one variable on Windows, so use {} to replace it.",
                     existing.name, existing.name
@@ -448,8 +459,7 @@ impl SessionManager {
         let Some(mailbox) = self.existing_actor(chat_id) else {
             return;
         };
-        if let Ok(env) = chat_env(&self.deps().store, self.shared().project_env(), chat_id).await
-        {
+        if let Ok(env) = chat_env(&self.deps().store, self.shared().project_env(), chat_id).await {
             let _ = mailbox.send(ChatMsg::ProjectEnvChanged { env });
         }
     }

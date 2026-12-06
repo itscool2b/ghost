@@ -185,14 +185,18 @@ pub fn tool_names() -> Vec<String> {
 
 /// One answer, written whole: calls answered from several threads never interleave.
 fn answer(out: &Mutex<io::Stdout>, message: &Value) {
-    let mut out = out.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut out = out
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = writeln!(out, "{message}");
     let _ = out.flush();
 }
 
 pub fn run_helper() {
     if !std::env::args().any(|value| value == "--mcp") {
-        println!("Usage: ghost --ghost-terminal-helper --mcp (an MCP server for the agent terminal)");
+        println!(
+            "Usage: ghost --ghost-terminal-helper --mcp (an MCP server for the agent terminal)"
+        );
         return;
     }
     let names = Arc::new(tool_names());
@@ -229,7 +233,7 @@ pub fn run_helper() {
                 let (names, out) = (Arc::clone(&names), Arc::clone(&out));
                 // On a thread of its own: a command that runs for a while holds up no other call.
                 std::thread::spawn(move || {
-                    let reply = if names.iter().any(|known| *known == name) {
+                    let reply = if names.contains(&name) {
                         content(&request(&name, arguments))
                     } else {
                         content(&json!({
@@ -237,7 +241,10 @@ pub fn run_helper() {
                             "error": true,
                         }))
                     };
-                    answer(&out, &json!({ "jsonrpc": "2.0", "id": id, "result": reply }));
+                    answer(
+                        &out,
+                        &json!({ "jsonrpc": "2.0", "id": id, "result": reply }),
+                    );
                 });
                 continue;
             }
@@ -249,7 +256,10 @@ pub fn run_helper() {
                 continue;
             }
         };
-        answer(&out, &json!({ "jsonrpc": "2.0", "id": id, "result": result }));
+        answer(
+            &out,
+            &json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+        );
     }
 }
 
@@ -281,7 +291,10 @@ mod tests {
     #[test]
     fn replies_become_mcp_content() {
         let ok = content(&json!({ "text": "Terminal t1 ended with exit code 0.", "error": false }));
-        assert_eq!(ok["content"][0]["text"], "Terminal t1 ended with exit code 0.");
+        assert_eq!(
+            ok["content"][0]["text"],
+            "Terminal t1 ended with exit code 0."
+        );
         assert_eq!(ok["isError"], false);
         let failed = content(&json!({ "text": "No.", "error": true }));
         assert_eq!(failed["isError"], true);

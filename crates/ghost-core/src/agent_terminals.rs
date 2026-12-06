@@ -369,7 +369,8 @@ impl Terminal {
     }
 
     fn bump(&self) {
-        self.changed.send_modify(|count| *count = count.wrapping_add(1));
+        self.changed
+            .send_modify(|count| *count = count.wrapping_add(1));
     }
 
     fn append(&self, bytes: &[u8]) {
@@ -928,7 +929,11 @@ pub fn wsl_env(env: &ResolvedEnv, names: &[String]) -> Option<(OsString, OsStrin
         .collect();
     for name in names {
         if !listed.iter().any(|entry| {
-            entry.split('/').next().unwrap_or(entry).eq_ignore_ascii_case(name)
+            entry
+                .split('/')
+                .next()
+                .unwrap_or(entry)
+                .eq_ignore_ascii_case(name)
         }) {
             listed.push(name.clone());
         }
@@ -974,7 +979,11 @@ mod tests {
 
     #[test]
     fn long_output_keeps_its_start_and_end() {
-        let text = format!("{}{}", "a".repeat(AGENT_HEAD_CHARS), "b".repeat(AGENT_CHARS * 2));
+        let text = format!(
+            "{}{}",
+            "a".repeat(AGENT_HEAD_CHARS),
+            "b".repeat(AGENT_CHARS * 2)
+        );
         let cut = agent_text(text.as_bytes());
         assert!(cut.starts_with(&"a".repeat(AGENT_HEAD_CHARS)));
         assert!(cut.ends_with(&"b".repeat(100)));
@@ -1101,7 +1110,11 @@ mod tests {
     }
 
     /// A window's reads from `offset` until the command ended: its bytes and exit code.
-    async fn read_to_end(terminals: &AgentTerminals, id: &str, from: u64) -> (Vec<u8>, Option<i32>) {
+    async fn read_to_end(
+        terminals: &AgentTerminals,
+        id: &str,
+        from: u64,
+    ) -> (Vec<u8>, Option<i32>) {
         let mut bytes = Vec::new();
         let mut offset = from;
         let code = tokio::time::timeout(Duration::from_secs(60), async {
@@ -1196,7 +1209,14 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let shell = default_shell(&real_env());
         let terminals = registry();
-        let start = |chat: &str| terminals.start(spec(chat, keeps_running(&shell, "up"), &shell, folder.path()));
+        let start = |chat: &str| {
+            terminals.start(spec(
+                chat,
+                keeps_running(&shell, "up"),
+                &shell,
+                folder.path(),
+            ))
+        };
         let mut running = Vec::new();
         for _ in 0..MAX_RUNNING_PER_CHAT {
             running.push(start("chat").await.unwrap());
@@ -1230,7 +1250,12 @@ mod tests {
         assert!(terminals.list("chat").iter().all(|info| info.stopped));
         // Turned on again, a command starts.
         let after = terminals
-            .start(spec("chat", says(&shell, "again", 0), &shell, folder.path()))
+            .start(spec(
+                "chat",
+                says(&shell, "again", 0),
+                &shell,
+                folder.path(),
+            ))
             .await
             .unwrap();
         let (_, code) = read_to_end(&terminals, &after.info().id, 0).await;
@@ -1244,7 +1269,12 @@ mod tests {
         let terminals = registry();
         for number in 1..=KEPT_PER_CHAT + 2 {
             let terminal = terminals
-                .start(spec("chat", says(&shell, &format!("n{number}"), 0), &shell, folder.path()))
+                .start(spec(
+                    "chat",
+                    says(&shell, &format!("n{number}"), 0),
+                    &shell,
+                    folder.path(),
+                ))
                 .await
                 .unwrap();
             ended(&terminal).await;
@@ -1284,7 +1314,12 @@ mod tests {
         held.guard = Box::new(Guard(Arc::clone(&released)));
         let terminal = terminals.start(held).await.unwrap();
         let kept = terminals
-            .start(spec("other", keeps_running(&shell, "up"), &shell, folder.path()))
+            .start(spec(
+                "other",
+                keeps_running(&shell, "up"),
+                &shell,
+                folder.path(),
+            ))
             .await
             .unwrap();
         assert!(!released.load(Ordering::Acquire));
@@ -1293,7 +1328,12 @@ mod tests {
         assert!(!terminal.info().running);
         assert!(terminals.list("chat").is_empty());
         assert!(terminals.by_id(&terminal.info().id).is_none());
-        assert!(terminals.read(&terminal.info().id, 0, Duration::ZERO).await.is_none());
+        assert!(
+            terminals
+                .read(&terminal.info().id, 0, Duration::ZERO)
+                .await
+                .is_none()
+        );
         // Another chat's command runs on.
         assert!(kept.info().running);
 
@@ -1302,7 +1342,12 @@ mod tests {
         ended(&kept).await;
         assert_eq!(
             terminals
-                .start(spec("other", says(&shell, "late", 0), &shell, folder.path()))
+                .start(spec(
+                    "other",
+                    says(&shell, "late", 0),
+                    &shell,
+                    folder.path()
+                ))
                 .await
                 .unwrap_err(),
             AgentTerminalError::Closed

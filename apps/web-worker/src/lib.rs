@@ -169,7 +169,11 @@ fn not_found(path: &str, head: bool, assets: &[Asset], common: &[(&str, &str)]) 
         .collect();
     header(&mut headers, "content-type", page.mime);
     header(&mut headers, "cache-control", "no-store");
-    header(&mut headers, "content-length", &page.bytes.len().to_string());
+    header(
+        &mut headers,
+        "content-length",
+        &page.bytes.len().to_string(),
+    );
     ResponsePlan {
         status: 404,
         headers,
@@ -481,14 +485,20 @@ mod tests {
         let gone = super::missing("HEAD", "/plus", ASSETS, &[("x-test", "1")]);
         assert_eq!(gone.status, 404);
         assert!(gone.body.is_empty());
-        assert_eq!(value(&gone, "content-type"), Some("text/html; charset=utf-8"));
+        assert_eq!(
+            value(&gone, "content-type"),
+            Some("text/html; charset=utf-8")
+        );
         assert_eq!(value(&gone, "cache-control"), Some("no-store"));
         let page = super::missing("GET", "/plus/done/", ASSETS, &[]);
         assert_eq!(page.status, 404);
         assert_eq!(page.body, b"not found page");
         assert_eq!(value(&page, "x-robots-tag"), Some("noindex"));
         // A build without that page answers in one line.
-        assert_eq!(super::missing("GET", "/plus", &[], &[]).body, b"Not found\n");
+        assert_eq!(
+            super::missing("GET", "/plus", &[], &[]).body,
+            b"Not found\n"
+        );
     }
 
     use super::*;

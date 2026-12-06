@@ -240,7 +240,14 @@ mod tests {
         conn.execute(
             "INSERT INTO turns (id, chat_id, agent_session_id, seq, started_at, ended_at) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![id, chat, session.map(|(session, _)| session), seq, started, ended],
+            params![
+                id,
+                chat,
+                session.map(|(session, _)| session),
+                seq,
+                started,
+                ended
+            ],
         )
         .unwrap();
         if let Some(usage) = usage {
@@ -271,8 +278,26 @@ mod tests {
         chat(&conn, "elsewhere", "other", false);
         let turn_usage = r#"{"input_tokens":100,"output_tokens":20,"cache_read_tokens":5000,"cache_write_tokens":null,"reasoning_tokens":null,"scope":"turn"}"#;
         // Chat a: two Claude Code turns this week, one through its ACP adapter.
-        turn(&conn, "a1", "a", Some(("sa", "claude")), 1, now - DAY_MS, Some(now - DAY_MS + 60_000), Some(turn_usage));
-        turn(&conn, "a2", "a", Some(("sa2", "claude-acp")), 2, now - 2 * DAY_MS, Some(now - 2 * DAY_MS + 30_000), Some(turn_usage));
+        turn(
+            &conn,
+            "a1",
+            "a",
+            Some(("sa", "claude")),
+            1,
+            now - DAY_MS,
+            Some(now - DAY_MS + 60_000),
+            Some(turn_usage),
+        );
+        turn(
+            &conn,
+            "a2",
+            "a",
+            Some(("sa2", "claude-acp")),
+            2,
+            now - 2 * DAY_MS,
+            Some(now - 2 * DAY_MS + 30_000),
+            Some(turn_usage),
+        );
         // Chat b: a Hermes session reporting its running total, three turns, 40 days ago.
         let session = |total: u64| {
             format!(
@@ -280,18 +305,54 @@ mod tests {
             )
         };
         for (seq, total) in [(1, 1_000), (2, 3_000), (3, 2_500)] {
-            turn(&conn, &format!("b{seq}"), "b", Some(("sh", "hermes")), seq, now - 40 * DAY_MS, Some(now - 40 * DAY_MS + 1_000), Some(&session(total)));
+            turn(
+                &conn,
+                &format!("b{seq}"),
+                "b",
+                Some(("sh", "hermes")),
+                seq,
+                now - 40 * DAY_MS,
+                Some(now - 40 * DAY_MS + 1_000),
+                Some(&session(total)),
+            );
         }
         // A turn still running counts as a turn, without time; a salvaged row counts no tokens.
-        turn(&conn, "b4", "b", Some(("sh", "hermes")), 4, now - 41 * DAY_MS, None, None);
+        turn(
+            &conn,
+            "b4",
+            "b",
+            Some(("sh", "hermes")),
+            4,
+            now - 41 * DAY_MS,
+            None,
+            None,
+        );
         conn.execute(
             "INSERT INTO events (id, chat_id, turn_id, seq, kind, payload) VALUES ('bad', 'b', 'b4', 99, 'turn_ended', 'not json')",
             [],
         )
         .unwrap();
         // Deleted chats and other projects count nothing.
-        turn(&conn, "g1", "gone", Some(("sg", "codex")), 1, now, Some(now + 5), Some(turn_usage));
-        turn(&conn, "e1", "elsewhere", Some(("se", "codex")), 1, now, Some(now + 5), Some(turn_usage));
+        turn(
+            &conn,
+            "g1",
+            "gone",
+            Some(("sg", "codex")),
+            1,
+            now,
+            Some(now + 5),
+            Some(turn_usage),
+        );
+        turn(
+            &conn,
+            "e1",
+            "elsewhere",
+            Some(("se", "codex")),
+            1,
+            now,
+            Some(now + 5),
+            Some(turn_usage),
+        );
         conn.execute_batch(
             "INSERT INTO line_edits VALUES ('a1', 'a', 'claude', 0, 12), ('a2', 'a', 'claude', 0, 3),
                ('g1', 'gone', 'codex', 0, 50), ('e1', 'elsewhere', 'codex', 0, 70);",
@@ -309,24 +370,49 @@ mod tests {
         assert_eq!(
             overview.agents,
             vec![
-                ProjectAgentUse { agent: "hermes".into(), turns: 4, chats: 1 },
+                ProjectAgentUse {
+                    agent: "hermes".into(),
+                    turns: 4,
+                    chats: 1
+                },
                 // Claude Code's two connections are one agent, in one chat.
-                ProjectAgentUse { agent: "claude".into(), turns: 2, chats: 1 },
+                ProjectAgentUse {
+                    agent: "claude".into(),
+                    turns: 2,
+                    chats: 1
+                },
             ]
         );
         assert_eq!(
             overview.chat_turns,
             vec![
-                ProjectChatTurns { chat_id: "a".into(), turns: 2, last_turn_at: Some(now - DAY_MS) },
-                ProjectChatTurns { chat_id: "b".into(), turns: 4, last_turn_at: Some(now - 40 * DAY_MS) },
+                ProjectChatTurns {
+                    chat_id: "a".into(),
+                    turns: 2,
+                    last_turn_at: Some(now - DAY_MS)
+                },
+                ProjectChatTurns {
+                    chat_id: "b".into(),
+                    turns: 4,
+                    last_turn_at: Some(now - 40 * DAY_MS)
+                },
             ]
         );
         // Only the last 30 days, by quarter hour.
         assert_eq!(
-            overview.activity.iter().map(|bucket| bucket.turns).sum::<u32>(),
+            overview
+                .activity
+                .iter()
+                .map(|bucket| bucket.turns)
+                .sum::<u32>(),
             2
         );
-        assert!(overview.activity.iter().all(|bucket| bucket.at % BUCKET_MS == 0));
+        assert!(
+            overview
+                .activity
+                .iter()
+                .all(|bucket| bucket.at % BUCKET_MS == 0)
+        );
     }
 
     #[test]

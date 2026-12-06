@@ -322,8 +322,15 @@ pub(crate) mod tests {
         plain.args.clear();
         claude(std::slice::from_ref(&lookalike), &mut plain);
         assert!(!plain.args.iter().any(|arg| arg == "--allowedTools"));
-        assert_eq!(codex(&[terminal])["ghost_terminal"]["tool_timeout_sec"], 900);
-        assert!(codex(&[memory()])["ghost_project_memory"].get("tool_timeout_sec").is_none());
+        assert_eq!(
+            codex(&[terminal])["ghost_terminal"]["tool_timeout_sec"],
+            900
+        );
+        assert!(
+            codex(&[memory()])["ghost_project_memory"]
+                .get("tool_timeout_sec")
+                .is_none()
+        );
     }
     /// The game server is one of Ghost's own too, on the same terms.
     #[test]

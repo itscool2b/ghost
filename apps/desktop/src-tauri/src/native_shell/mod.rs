@@ -550,12 +550,10 @@ fn show_notification(app: &tauri::AppHandle, epoch: u64, chat: &str, notice: Not
     // for it; a list that does not answer soon leaves the notice without them.
     tauri::async_runtime::spawn(async move {
         let label = match manager {
-            Some(manager) => {
-                tokio::time::timeout(NOTICE_LABEL_WAIT, manager.chat_label(&chat))
-                    .await
-                    .ok()
-                    .flatten()
-            }
+            Some(manager) => tokio::time::timeout(NOTICE_LABEL_WAIT, manager.chat_label(&chat))
+                .await
+                .ok()
+                .flatten(),
             None => None,
         };
         let Some(shell) = app.try_state::<Arc<NativeShell>>() else {

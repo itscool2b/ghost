@@ -361,7 +361,10 @@ mod tests {
                 .insert("claude".into(), (source.cache_key(), release("2.1.312")));
             invalidate_installations(&live, &mut state);
         }
-        assert!(live.cached(&spec).is_none(), "no launch uses the dropped result");
+        assert!(
+            live.cached(&spec).is_none(),
+            "no launch uses the dropped result"
+        );
         let entry = live.entry(&spec);
         assert!(
             matches!(&entry.harness, Some(ghost_protocol::plugins::HarnessStatus::UpdateAvailable { latest, .. }) if latest == "2.1.312"),

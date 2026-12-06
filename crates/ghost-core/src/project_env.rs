@@ -257,9 +257,10 @@ impl ProjectEnv {
 
     /// Why variables cannot be kept here, when they cannot.
     pub fn unavailable(&self) -> Option<String> {
-        self.vault.as_ref().err().map(|reason| {
-            format!("{reason} Project variables need it to keep their key.")
-        })
+        self.vault
+            .as_ref()
+            .err()
+            .map(|reason| format!("{reason} Project variables need it to keep their key."))
     }
 
     /// The id of the key `profile_dir` names in secure storage, for removing it with the folder.
@@ -310,7 +311,9 @@ impl ProjectEnv {
         getrandom::fill(key.as_mut())
             .map_err(|_| EnvError::Vault("This computer could not make a random key.".into()))?;
         let encoded = Zeroizing::new(URL_SAFE_NO_PAD.encode(key.as_ref()));
-        vault.save(&entry_id(&id), &encoded).map_err(EnvError::Vault)?;
+        vault
+            .save(&entry_id(&id), &encoded)
+            .map_err(EnvError::Vault)?;
         let record = KeyRecord {
             version: KEY_VERSION,
             key: id.clone(),
@@ -460,10 +463,7 @@ impl ChatEnv {
             .iter()
             .filter_map(|var| {
                 let value = var.value.as_ref()?;
-                Some((
-                    OsString::from(&var.name),
-                    OsString::from(value.as_str()),
-                ))
+                Some((OsString::from(&var.name), OsString::from(value.as_str())))
             })
             .collect()
     }
@@ -498,7 +498,10 @@ impl ChatEnv {
             hash.update([0xff]);
         }
         let digest = hash.finalize();
-        digest[..16].iter().map(|byte| format!("{byte:02x}")).collect()
+        digest[..16]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
     }
 
     /// The values a chat must not show, with their names, longest first.
@@ -549,8 +552,14 @@ pub fn note(
             list(&names)
         ));
     };
-    let added: BTreeSet<&String> = now.keys().filter(|name| !before.contains_key(*name)).collect();
-    let removed: BTreeSet<&String> = before.keys().filter(|name| !now.contains_key(*name)).collect();
+    let added: BTreeSet<&String> = now
+        .keys()
+        .filter(|name| !before.contains_key(*name))
+        .collect();
+    let removed: BTreeSet<&String> = before
+        .keys()
+        .filter(|name| !now.contains_key(*name))
+        .collect();
     let mut parts = Vec::new();
     if !added.is_empty() {
         parts.push(format!("added {}", list(&added)));
@@ -558,7 +567,11 @@ pub fn note(
     if !removed.is_empty() {
         parts.push(format!(
             "removed {}",
-            removed.iter().map(|name| name.as_str()).collect::<Vec<_>>().join(", ")
+            removed
+                .iter()
+                .map(|name| name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
     if parts.is_empty() && !values_changed {
@@ -676,12 +689,21 @@ impl Masker {
                 }
                 None => false,
             },
-            serde_json::Value::Array(items) => items
-                .iter_mut()
-                .fold(false, |changed, item| self.mask_json(item) || changed),
-            serde_json::Value::Object(fields) => fields
-                .values_mut()
-                .fold(false, |changed, item| self.mask_json(item) || changed),
+            // Every item is masked: stopping at the first that held a secret would leave the rest.
+            serde_json::Value::Array(items) => {
+                let mut changed = false;
+                for item in items {
+                    changed |= self.mask_json(item);
+                }
+                changed
+            }
+            serde_json::Value::Object(fields) => {
+                let mut changed = false;
+                for item in fields.values_mut() {
+                    changed |= self.mask_json(item);
+                }
+                changed
+            }
             _ => false,
         }
     }
@@ -745,7 +767,11 @@ mod tests {
             name: "OTHER".into(),
             ..sealed.clone()
         };
-        assert!(env.open_vars("p", vec![renamed]).expect("open")[0].value.is_none());
+        assert!(
+            env.open_vars("p", vec![renamed]).expect("open")[0]
+                .value
+                .is_none()
+        );
         // The key is in the vault, and the file only names it.
         let file = std::fs::read_to_string(dir.path().join(KEY_FILE)).expect("key file");
         let id = ProjectEnv::stored_id(dir.path()).expect("stored id");
@@ -756,7 +782,11 @@ mod tests {
             ProjectEnv::open(dir.path(), Ok(vault.clone() as Arc<dyn TokenVault>)),
             (),
         );
-        assert!(again.open_vars("p", vec![sealed]).expect("open")[0].value.is_some());
+        assert!(
+            again.open_vars("p", vec![sealed]).expect("open")[0]
+                .value
+                .is_some()
+        );
     }
 
     #[test]
@@ -780,7 +810,10 @@ mod tests {
     fn no_secure_storage_says_why() {
         let dir = tempfile::tempdir().expect("tempdir");
         let env = ProjectEnv::open(dir.path(), Err("No secure storage here.".into()));
-        assert!(env.unavailable().is_some_and(|why| why.starts_with("No secure storage")));
+        assert!(
+            env.unavailable()
+                .is_some_and(|why| why.starts_with("No secure storage"))
+        );
         assert!(matches!(
             env.seal("p", "A", false, "one", 1),
             Err(EnvError::Unavailable(_))
@@ -793,10 +826,31 @@ mod tests {
             assert_eq!(check_name(good), Ok(()), "{good}");
         }
         for bad in [
-            "", "1ABC", "A-B", "A B", "Ä", "PATH", "path", "Path", "HOME", "USERPROFILE",
-            "SystemRoot", "ComSpec", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GIT_DIR",
-            "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CLAUDE_ENV_FILE", "BASH_ENV", "GHOST_PORT",
-            "o7_x", "AURACODE_DATA_DIR", "CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "NODE_OPTIONS",
+            "",
+            "1ABC",
+            "A-B",
+            "A B",
+            "Ä",
+            "PATH",
+            "path",
+            "Path",
+            "HOME",
+            "USERPROFILE",
+            "SystemRoot",
+            "ComSpec",
+            "LD_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+            "GIT_DIR",
+            "CLAUDE_CONFIG_DIR",
+            "CODEX_HOME",
+            "CLAUDE_ENV_FILE",
+            "BASH_ENV",
+            "GHOST_PORT",
+            "o7_x",
+            "AURACODE_DATA_DIR",
+            "CLAUDECODE",
+            "CLAUDE_CODE_SESSION_ID",
+            "NODE_OPTIONS",
             "CODEX_SANDBOX",
         ] {
             assert!(check_name(bad).is_err(), "{bad} is refused");
@@ -822,8 +876,15 @@ mod tests {
 
     #[test]
     fn sign_in_names_reach_commands_but_never_the_agent() {
-        let env = chat_env(&[("ANTHROPIC_API_KEY", true, "x"), ("DATABASE_URL", false, "y")]);
-        let launch: Vec<_> = env.launch_vars().into_iter().map(|(name, _)| name).collect();
+        let env = chat_env(&[
+            ("ANTHROPIC_API_KEY", true, "x"),
+            ("DATABASE_URL", false, "y"),
+        ]);
+        let launch: Vec<_> = env
+            .launch_vars()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
         assert_eq!(launch, ["DATABASE_URL"]);
         assert_eq!(env.command_vars().len(), 2);
     }
@@ -835,7 +896,10 @@ mod tests {
         let c = chat_env(&[("A", true, "one")]);
         assert_ne!(a.fingerprint(), b.fingerprint());
         assert_ne!(a.fingerprint(), c.fingerprint());
-        assert_eq!(a.fingerprint(), chat_env(&[("A", false, "one")]).fingerprint());
+        assert_eq!(
+            a.fingerprint(),
+            chat_env(&[("A", false, "one")]).fingerprint()
+        );
         assert!(!a.fingerprint().contains("one"));
     }
 
@@ -862,13 +926,19 @@ mod tests {
         assert!(first.contains("B (secret), C (secret)"));
         assert_eq!(super::note(None, &BTreeMap::new(), false), None);
         assert_eq!(super::note(Some(&now), &now, false), None);
-        assert!(super::note(Some(&now), &now, true).is_some_and(|note| note.contains("values changed")));
+        assert!(
+            super::note(Some(&now), &now, true).is_some_and(|note| note.contains("values changed"))
+        );
     }
 
     #[test]
     fn secrets_are_masked_by_name_and_short_ones_are_not() {
         let secret = value();
-        let env = chat_env(&[("TOKEN", true, &secret), ("PIN", true, "1234"), ("URL", false, "plain-value")]);
+        let env = chat_env(&[
+            ("TOKEN", true, &secret),
+            ("PIN", true, "1234"),
+            ("URL", false, "plain-value"),
+        ]);
         let masker = Masker::new(&env);
         assert_eq!(
             masker.mask(&format!("echo {secret} done")).as_deref(),

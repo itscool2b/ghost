@@ -470,21 +470,19 @@ export const commands = {
 	 *  most and its last 30 days. Counts alone.
 	 */
 	projectOverview: (projectId: string) => typedError<ProjectOverview, AppError>(__TAURI_INVOKE("project_overview", { projectId })),
-	/**
-	 *  A project's variables: plain values, and secrets by name only.
-	 */
+	/**  A project's variables: plain values, and secrets by name only. */
 	projectEnv: (projectId: string) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env", { projectId })),
-	/**
-	 *  Adds or replaces variables, all or none; the project's running chats get them.
-	 */
+	/**  Adds or replaces variables, all or none; the project's running chats get them. */
 	projectEnvSet: (projectId: string, entries: ProjectEnvInput[]) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env_set", { projectId, entries })),
-	/**
-	 *  Deletes a variable; the project's running chats lose it.
-	 */
+	/**  Deletes a variable; the project's running chats lose it. */
 	projectEnvRemove: (projectId: string, name: string) => typedError<ProjectEnvironment, AppError>(__TAURI_INVOKE("project_env_remove", { projectId, name })),
+	/**  A chat's commands, oldest first: what the panel shows as tabs. */
 	agentTerminals: (chatId: string) => typedError<AgentTerminalInfo[], AppError>(__TAURI_INVOKE("agent_terminals", { chatId })),
-	agentTerminalRead: (id: string, offset: number, waitMs: number) => typedError<AgentTerminalChunk, AppError>(__TAURI_INVOKE("agent_terminal_read", { id, offset, waitMs })),
+	/**  A command's output from `offset`, waiting up to `wait_ms` for some when there is none yet. */
+	agentTerminalRead: (id: string, offset: number | null, waitMs: number) => typedError<AgentTerminalChunk, AppError>(__TAURI_INVOKE("agent_terminal_read", { id, offset, waitMs })),
+	/**  What the person typed into a running command. */
 	agentTerminalWrite: (id: string, text: string) => typedError<null, AppError>(__TAURI_INVOKE("agent_terminal_write", { id, text })),
+	/**  Stops a command and everything it started. */
 	agentTerminalStop: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("agent_terminal_stop", { id })),
 	conversationTurns: (chatId: string, beforeOrdinal: number | null) => typedError<ConversationTurns, AppError>(__TAURI_INVOKE("conversation_turns", { chatId, beforeOrdinal })),
 	conversationPending: (chatId: string) => typedError<PendingHandoff | null, AppError>(__TAURI_INVOKE("conversation_pending", { chatId })),
@@ -1236,7 +1234,7 @@ export type AgentTerminalNews = {
  *  Settings > Agents both read this one account, so an update started in one shows in the other,
  *  and a row drawn again mid-update still says it is updating.
  */
-export type AgentUpdateState =
+export type AgentUpdateState = 
 /**
  *  Waiting for another agent's update that runs the same installer on the same folder (two
  *  npm updates of one global folder, or Homebrew); `behind` is that agent's name.
@@ -3933,6 +3931,8 @@ export type ProjectCreate = {
  *  Editors detected in their standard install locations, each started from its own detected
  *  launcher; on macOS Cursor and the VS Code builds open through their OS URL handler instead.
  */
+export type ProjectEditor = "cursor" | "vs_code" | "vs_code_insiders" | "zed" | "intellij_idea" | "webstorm" | "pycharm" | "rustrover" | "goland" | "clion";
+
 /**  One variable as the project's page shows it. */
 export type ProjectEnvEntry = {
 	name: string,
@@ -3964,8 +3964,6 @@ export type ProjectEnvironment = {
 	/**  How many bytes its names and values hold at most, together. */
 	max_bytes: number,
 };
-
-export type ProjectEditor = "cursor" | "vs_code" | "vs_code_insiders" | "zed" | "intellij_idea" | "webstorm" | "pycharm" | "rustrover" | "goland" | "clion";
 
 export type ProjectFilePreview = {
 	path: string,
@@ -4081,17 +4079,11 @@ export type ProjectShell =
  *  as their terminal app starts it. macOS and Linux.
  */
 "login" | "power_shell" | "command_prompt" | "zsh" | "bash" | 
-/**
- *  Windows: Git for Windows' Bash, with the person's own startup files.
- */
+/**  Windows: Git for Windows' Bash, with the person's own startup files. */
 "git_bash" | 
-/**
- *  Windows: PowerShell 7 (`pwsh`), when installed.
- */
+/**  Windows: PowerShell 7 (`pwsh`), when installed. */
 "pwsh" | 
-/**
- *  Windows: the default WSL distribution's shell, in the chat's folder.
- */
+/**  Windows: the default WSL distribution's shell, in the chat's folder. */
 "wsl";
 
 export type ProjectShellChoice = {

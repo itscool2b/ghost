@@ -702,7 +702,8 @@ enum Done {
     },
     Prepared {
         generation: u64,
-        result: Result<Result<Prepared, StartFailure>, JoinError>,
+        /// Boxed: a start's preparation is the largest thing an actor waits on.
+        result: Box<Result<Result<Prepared, StartFailure>, JoinError>>,
     },
     Page {
         purpose: PageFor,
@@ -3265,8 +3266,7 @@ impl ChatActor {
             .env
             .as_ref()
             .is_some_and(|env| env.fingerprint != applied.fingerprint);
-        if let Some(note) =
-            crate::project_env::note(self.env_told.as_ref(), &applied.names, values)
+        if let Some(note) = crate::project_env::note(self.env_told.as_ref(), &applied.names, values)
         {
             self.env_note = Some(note);
         }
@@ -3593,7 +3593,7 @@ impl ChatActor {
             async move {
                 Done::Prepared {
                     generation,
-                    result: task.await,
+                    result: Box::new(task.await),
                 }
             }
             .boxed(),
@@ -4528,8 +4528,7 @@ The person continues this conversation here, in your terminal. Reply only that y
         };
         // The agent terminal's tools (docs/agent-terminal.md), under the same conditions as the
         // browser's. The grant keeps the folder this session starts in: its commands run there.
-        self.terminal_grant = if self.chat.agent_host
-            == ghost_protocol::agents::AgentHost::Native
+        self.terminal_grant = if self.chat.agent_host == ghost_protocol::agents::AgentHost::Native
             && prepared.memory_mcp_available
             && spec.kind != ghost_protocol::DriverKind::Headless
             && self.shared.terminal_tools.load(Ordering::Acquire)
@@ -5487,7 +5486,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                 let _ = reply.send(result);
                 self.dispatch_next();
             }
-            Done::Prepared { generation, result } => self.on_prepared(generation, result),
+            Done::Prepared { generation, result } => self.on_prepared(generation, *result),
             Done::Page { purpose, result } => self.on_page(purpose, result),
             Done::OptionReply {
                 generation,

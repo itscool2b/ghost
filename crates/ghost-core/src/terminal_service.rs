@@ -220,11 +220,8 @@ async fn serve(mut stream: TcpStream, call: Call) {
     let body = serde_json::json!({ "text": reply.text, "error": reply.error });
     if let Ok(mut bytes) = serde_json::to_vec(&body) {
         bytes.push(b'\n');
-        let _ = tokio::time::timeout(
-            std::time::Duration::from_secs(10),
-            stream.write_all(&bytes),
-        )
-        .await;
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(10), stream.write_all(&bytes))
+            .await;
     }
 }
 

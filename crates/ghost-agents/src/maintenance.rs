@@ -1441,6 +1441,9 @@ mod tests {
             },
             ..npm.clone()
         };
-        assert_eq!(update_lane(&brew("codex")), update_lane(&brew("claude-code")));
+        assert_eq!(
+            update_lane(&brew("codex")),
+            update_lane(&brew("claude-code"))
+        );
     }
 }

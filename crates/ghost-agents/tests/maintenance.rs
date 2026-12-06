@@ -240,7 +240,9 @@ async fn two_agents_update_at_the_same_time_and_nothing_runs_them_meanwhile() {
         .unwrap();
     }
     let detector = machine.detector(machine.env_with_path(&[&claude, &codex], &[]));
-    let mut changes = detector.changes().expect("a live detector says when entries change");
+    let mut changes = detector
+        .changes()
+        .expect("a live detector says when entries change");
     detector.detect_all(true).await;
     let first = tokio::spawn({
         let detector = std::sync::Arc::clone(&detector);
@@ -342,7 +344,10 @@ async fn two_npm_updates_into_one_folder_take_turns() {
             .unwrap();
         assert!(
             matches!(
-                entry.installation.as_ref().map(|installation| &installation.channel),
+                entry
+                    .installation
+                    .as_ref()
+                    .map(|installation| &installation.channel),
                 Some(ghost_protocol::agents::InstallChannel::Npm { .. })
             ),
             "{id}: {:?}",

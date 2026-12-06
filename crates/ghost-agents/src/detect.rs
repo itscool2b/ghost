@@ -249,7 +249,9 @@ fn selection_of(state: &LiveState, provider: &str) -> SelectionSnapshot {
 fn now() -> ghost_protocol::Millis {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |time| i64::try_from(time.as_millis()).unwrap_or(i64::MAX))
+        .map_or(0, |time| {
+            i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
+        })
 }
 
 impl std::fmt::Debug for Live {
@@ -266,7 +268,8 @@ impl std::fmt::Debug for Live {
 impl Live {
     /// Tells the window that an agent's entry may read differently now.
     fn bump(&self) {
-        self.changes.send_modify(|revision| *revision = revision.wrapping_add(1));
+        self.changes
+            .send_modify(|revision| *revision = revision.wrapping_add(1));
     }
 
     /// Whether `provider`'s update is admitted and has not ended.
@@ -433,9 +436,7 @@ impl Live {
         {
             let mut state = lock(&self.state);
             state.queued.remove(provider);
-            state
-                .lane_holders
-                .insert(lane.to_owned(), name.to_owned());
+            state.lane_holders.insert(lane.to_owned(), name.to_owned());
             // Anyone still waiting in this lane now waits behind this agent.
             let waiting: Vec<String> = state
                 .queued
@@ -469,13 +470,10 @@ impl Live {
             .results
             .iter()
             .filter(|(id, _)| {
-                provider.is_none_or(|provider| {
-                    crate::installation::provider_namespace(id) == provider
-                })
+                provider
+                    .is_none_or(|provider| crate::installation::provider_namespace(id) == provider)
             })
-            .filter_map(|(id, (_, detection))| {
-                Some((id.clone(), detection.installation.clone()?))
-            })
+            .filter_map(|(id, (_, detection))| Some((id.clone(), detection.installation.clone()?)))
             .collect();
         let mut changed = false;
         for (id, installation) in installations {
@@ -597,10 +595,7 @@ impl Live {
     ) -> Result<LaunchSpec, LaunchError> {
         // A chat never starts a binary its updater is replacing: it waits, and says so.
         if self.is_updating(crate::installation::provider_namespace(spec.id)) {
-            let _ = progress.send(format!(
-                "Waiting for the {} update to finish.",
-                spec.name
-            ));
+            let _ = progress.send(format!("Waiting for the {} update to finish.", spec.name));
         }
         let detection = self.detect(spec).await;
         let located = match (&detection.availability, detection.located) {
@@ -1869,7 +1864,8 @@ impl Detector {
                     // An installation found now (or one on another channel) gets its release
                     // without waiting for the next release check; the entries answer meanwhile.
                     let refill = Arc::clone(live);
-                    live.rt.spawn(async move { refill.refill_releases(None).await });
+                    live.rt
+                        .spawn(async move { refill.refill_releases(None).await });
                 }
             }
         }

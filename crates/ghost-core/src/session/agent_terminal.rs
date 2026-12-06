@@ -101,6 +101,14 @@ impl SessionManager {
     /// Gives the manager the app's agent terminals. Without them (tests, the CLI) the tools say
     /// they are unavailable.
     pub fn set_agent_terminals(&self, terminals: Option<AgentTerminals>) {
+        if terminals.is_some() {
+            // Their calls reach a chat's actor through the manager, held weakly and only from
+            // here: before, nothing shares the manager's state (tests set its services in place).
+            let _ = self
+                .shared()
+                .manager
+                .set(std::sync::Arc::downgrade(&self.inner));
+        }
         *lock(&self.shared().agent_terminals) = terminals;
     }
 
@@ -114,10 +122,11 @@ impl SessionManager {
     /// Game off stops the games.
     pub fn set_terminal_tools(&self, enabled: bool) {
         let was = self.shared().terminal_tools.swap(enabled, Ordering::AcqRel);
-        if was && !enabled {
-            if let Some(terminals) = self.agent_terminals() {
-                terminals.stop_running();
-            }
+        if was
+            && !enabled
+            && let Some(terminals) = self.agent_terminals()
+        {
+            terminals.stop_running();
         }
     }
 
@@ -318,7 +327,11 @@ impl SessionManager {
         if !info.running {
             return Err(format!("Terminal {name} has ended, so it takes no input."));
         }
-        let title = format!("Type into terminal {} (`{}`)", info.name, one_line(&info.command));
+        let title = format!(
+            "Type into terminal {} (`{}`)",
+            info.name,
+            one_line(&info.command)
+        );
         let input = serde_json::json!({
             "terminal": info.name,
             "command": info.command,
@@ -425,7 +438,10 @@ fn pick_shell(shells: Vec<Shell>, wanted: Option<String>) -> Result<Shell, Strin
             .ok_or_else(|| "This computer has no shell Ghost can run commands in.".to_owned()),
         Some(wanted) => {
             let kind = ShellKind::parse(&wanted).ok_or_else(|| {
-                format!("{wanted} is not a shell the agent terminal runs. This computer has: {}.", names())
+                format!(
+                    "{wanted} is not a shell the agent terminal runs. This computer has: {}.",
+                    names()
+                )
             })?;
             shells
                 .iter()
@@ -492,7 +508,9 @@ mod tests {
         ];
         assert_eq!(pick_shell(shells.clone(), None).unwrap().label, "Git Bash");
         assert_eq!(
-            pick_shell(shells.clone(), Some("pwsh".into())).unwrap().label,
+            pick_shell(shells.clone(), Some("pwsh".into()))
+                .unwrap()
+                .label,
             "PowerShell"
         );
         let missing = pick_shell(shells.clone(), Some("wsl".into())).unwrap_err();
@@ -512,7 +530,10 @@ mod tests {
     #[test]
     fn waits_stay_within_what_agents_allow() {
         let arguments = serde_json::json!({ "timeout_s": 900, "wait_s": -3, "nan": "x" });
-        assert_eq!(seconds_arg(&arguments, "timeout_s", 1.0), Duration::from_secs(50));
+        assert_eq!(
+            seconds_arg(&arguments, "timeout_s", 1.0),
+            Duration::from_secs(50)
+        );
         assert_eq!(seconds_arg(&arguments, "wait_s", 1.0), Duration::ZERO);
         assert_eq!(seconds_arg(&arguments, "nan", 7.0), Duration::from_secs(7));
     }
