@@ -6620,6 +6620,10 @@ The person continues this conversation here, in your terminal. Reply only that y
 
     /// The driver closed as asked.
     fn closed(&mut self, generation: u64, auth: bool) {
+        // Claude Code's script of the project's values lasts as long as its session.
+        if let Some(script) = self.env.as_mut().and_then(|env| env.script.take()) {
+            super::project_env::remove_script(script, &self.shared.deps.rt);
+        }
         self.memory_grant = None;
         self.browser_grant = None;
         self.mobile_grant = None;

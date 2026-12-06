@@ -1753,6 +1753,10 @@ impl SessionManager {
             self.shared().catalogs.save_now(&self.deps().store),
         )
         .await;
+        // No script of a project's values outlives Ghost, whatever its session's end did.
+        if let Some(keys) = self.shared().project_env() {
+            project_env::sweep_scripts(&keys);
+        }
         ShutdownSummary {
             sessions,
             graceful,

@@ -187,6 +187,39 @@ fn shell(env: &ResolvedEnv) -> Vec<Shell> {
             vec!["/D"],
         ));
     }
+    // Windows: the shells the agent terminal offers too, when installed, after the two that
+    // were always here, so a new tab still opens the shell it did.
+    #[cfg(windows)]
+    {
+        if let Some(pwsh) = ghost_process::find_exe("pwsh.exe", &env.vars) {
+            choices.push((
+                ProjectShell::Pwsh,
+                "PowerShell 7".into(),
+                pwsh,
+                vec!["-NoLogo", "-NoProfile"],
+            ));
+        }
+        if let Some(bash) = crate::agent_terminals::git_bash(env) {
+            // With the person's startup files, as Git Bash opens; it stays in the chat's folder
+            // (CHERE_INVOKING, set in terminal_plan).
+            choices.push((
+                ProjectShell::GitBash,
+                "Git Bash".into(),
+                bash,
+                vec!["--login", "-i"],
+            ));
+        }
+        if let Some(wsl) = env
+            .vars
+            .get(&"SystemRoot".into())
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute())
+            .map(|root| root.join("System32/wsl.exe"))
+            .filter(|path| path.is_file())
+        {
+            choices.push((ProjectShell::Wsl, "WSL".into(), wsl, Vec::new()));
+        }
+    }
     // macOS and Linux: the person's own shell first, started as their terminal app starts it,
     // with their startup files (prompt, aliases, tool activation; owner, 17 November 2026: the
     // terminal is "the default terminal of the system itself"). Its path comes from their login
@@ -292,6 +325,18 @@ fn editors(env: &ResolvedEnv) -> Vec<PreparedEditor> {
 }
 
 impl SessionManager {
+    /// The chat's project variables for a process started now (a terminal, Run, setup, an
+    /// agent's command). A project whose variables cannot be opened starts it without them.
+    pub(super) async fn project_vars_now(&self, chat_id: &str) -> Vec<(OsString, OsString)> {
+        match self.chat_command_env(chat_id).await {
+            Ok(env) => env.command_vars(),
+            Err(error) => {
+                tracing::warn!(%error, "a project's variables could not be read for a terminal");
+                Vec::new()
+            }
+        }
+    }
+
     /// `GHOST_PORT` (and `PORT` for Run) when `folder` is the chat's ready worktree; nothing
     /// otherwise, or when no port block is free.
     pub(super) async fn worktree_port_env(
@@ -471,8 +516,23 @@ impl SessionManager {
         env: Arc<ResolvedEnv>,
         shell: Shell,
     ) -> Result<ProjectTerminalPlan, SessionError> {
-        // A worktree chat's shell knows the worktree's first port, as its setup and Run do.
-        let set_env = self.worktree_port_env(chat_id, &folder, false).await;
+        // The project's variables as they are now (docs/project-environment.md), then the
+        // worktree's first port, which a worktree chat's shell knows as its setup and Run do.
+        let mut set_env = self.project_vars_now(chat_id).await;
+        set_env.extend(self.worktree_port_env(chat_id, &folder, false).await);
+        if shell.choice.id == ProjectShell::GitBash {
+            // Git Bash's login profile would otherwise start in the home folder.
+            set_env.push(("CHERE_INVOKING".into(), "1".into()));
+        }
+        #[cfg(windows)]
+        if shell.choice.id == ProjectShell::Wsl {
+            // WSL passes on only the Windows variables WSLENV names.
+            let names: Vec<String> = set_env
+                .iter()
+                .filter_map(|(name, _)| name.to_str().map(str::to_owned))
+                .collect();
+            set_env.extend(crate::agent_terminals::wsl_env(&env, &names));
+        }
         // The shell found is the shell started, though the port lookup waited.
         if Handle::from_path(&shell.program).ok().as_ref() != Some(&shell.identity) {
             return Err(invalid(

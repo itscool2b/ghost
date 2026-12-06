@@ -114,7 +114,12 @@ pub(crate) async fn apply(
     let scripts = keys.map(|keys| keys.scripts().to_path_buf());
     match scripts {
         Some(scripts) if agent == "claude" && native => {
-            let path = scripts.join(format!("{}.sh", file_safe(chat_id)));
+            // One file per start: removing a session's script never touches the next one's.
+            let path = scripts.join(format!(
+                "{}-{}.sh",
+                file_safe(chat_id),
+                uuid::Uuid::new_v4().simple()
+            ));
             let own = resolved
                 .vars
                 .get(&ghost_process::EnvKey::from(CLAUDE_ENV_FILE))
@@ -153,13 +158,53 @@ pub(crate) async fn write_script(
     let path = script.path.clone();
     tokio::task::spawn_blocking(move || {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            owner_only_dir(dir)?;
         }
-        crate::fsutil::write_atomic(&path, text.as_bytes()).map_err(std::io::Error::other)
+        crate::fsutil::write_atomic(&path, text.as_bytes()).map_err(std::io::Error::other)?;
+        owner_only_file(&path)
     })
     .await
     .map_err(|_| "Writing the agent's variables stopped.".to_owned())?
     .map_err(|_| "The project's variables could not be written for the agent.".to_owned())
+}
+
+/// The scripts' folder, readable by this user only. On Windows the profile's folder already is
+/// (it is under the user's own AppData); on macOS and Linux a home folder may not be.
+fn owner_only_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+fn owner_only_file(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// Claude Code's script holds the project's values only while its session runs: it goes when the
+/// session ends, after a write in progress; a write still waiting leaves it gone.
+pub(crate) fn remove_script(script: Script, rt: &tokio::runtime::Handle) {
+    script
+        .generation
+        .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    rt.spawn(async move {
+        let _turn = script.writing.lock().await;
+        script
+            .generation
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        let path = script.path.clone();
+        let _ = tokio::task::spawn_blocking(move || std::fs::remove_file(path)).await;
+    });
 }
 
 /// Removes every chat's script: at start, before any agent runs, and at quit.

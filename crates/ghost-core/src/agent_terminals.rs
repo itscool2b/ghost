@@ -270,7 +270,7 @@ pub fn shells(env: &ResolvedEnv) -> Vec<Shell> {
 /// Git for Windows' Bash: the one Claude Code is told about, else beside the `git` on PATH, else
 /// in the usual install folders. Never `System32\bash.exe`, which is WSL's.
 #[cfg(windows)]
-fn git_bash(env: &ResolvedEnv) -> Option<PathBuf> {
+pub(crate) fn git_bash(env: &ResolvedEnv) -> Option<PathBuf> {
     let var = |name: &str| {
         env.vars
             .get(&ghost_process::EnvKey::from(name))
@@ -603,6 +603,8 @@ impl AgentTerminals {
         if self.inner.closed.load(Ordering::Acquire) || lock(&terminal.info).stopped {
             control.kill_tree();
         }
+        // Told before anything can end it, so a window never hears of the end first.
+        self.tell(&terminal, true);
         let pumps = [
             self.inner.rt.spawn(pump(stdout, Arc::downgrade(&terminal))),
             self.inner.rt.spawn(pump(stderr, Arc::downgrade(&terminal))),
@@ -615,7 +617,6 @@ impl AgentTerminals {
             let _ = tokio::time::timeout(DRAIN_GRACE, futures::future::join_all(pumps)).await;
             terminals.finish(&watched, exit.code);
         });
-        self.tell(&terminal, true);
         Ok(terminal)
     }
 
@@ -625,25 +626,28 @@ impl AgentTerminals {
         self.finish(terminal, None);
     }
 
-    /// Marks `terminal` ended: its folder is let go, and what it left running is ended.
+    /// Marks `terminal` ended: its folder is let go, and what it left running is ended. Runs
+    /// once per command: from the exit watcher, or from [`Self::failed`] when there is none.
     fn finish(&self, terminal: &Arc<Terminal>, code: Option<i32>) {
-        {
-            let mut info = lock(&terminal.info);
-            if !info.running {
-                return;
-            }
-            info.running = false;
-            info.exit_code = code;
-            info.ended_at = Some(crate::time::now_millis());
+        if !terminal.running() {
+            return;
         }
+        // Let go first: whoever sees the command ended counts on its folder being free.
         if let Some(input) = lock(&terminal.input).take() {
             input.close();
         }
         drop(lock(&terminal.control).take());
         drop(lock(&terminal.guard).take());
+        let chat_id = {
+            let mut info = lock(&terminal.info);
+            info.running = false;
+            info.exit_code = code;
+            info.ended_at = Some(crate::time::now_millis());
+            info.chat_id.clone()
+        };
+        self.prune(&chat_id);
         terminal.bump();
         self.tell(terminal, false);
-        self.prune(&terminal.info().chat_id);
     }
 
     /// Keeps the newest [`KEPT_PER_CHAT`] ended commands of a chat.
@@ -1025,5 +1029,321 @@ mod tests {
         let (_, value) = wsl_env(&env, &["api_url".into(), "TOKEN".into()]).unwrap();
         assert_eq!(value, OsString::from("USERPROFILE/p:API_URL:TOKEN"));
         assert!(wsl_env(&env, &[]).is_none());
+    }
+
+    // Real processes, in this computer's default shell: Bash on Linux and macOS, Git Bash (or
+    // PowerShell without it) on Windows.
+
+    fn real_env() -> Arc<ResolvedEnv> {
+        Arc::new(ResolvedEnv {
+            vars: ghost_process::process_env(),
+            source: ghost_process::EnvSource::Fallback {
+                reason: "test".into(),
+            },
+            warnings: Vec::new(),
+            resolved_at_ms: 0,
+        })
+    }
+
+    fn default_shell(env: &ResolvedEnv) -> Shell {
+        shells(env)
+            .into_iter()
+            .next()
+            .expect("this computer has a shell for the agent terminal")
+    }
+
+    /// Prints `text`, then exits with `code`.
+    fn says(shell: &Shell, text: &str, code: i32) -> String {
+        match shell.kind {
+            ShellKind::PowerShell => format!("Write-Output '{text}'; exit {code}"),
+            _ => format!("echo {text}; exit {code}"),
+        }
+    }
+
+    /// Prints `text`, then runs until stopped.
+    fn keeps_running(shell: &Shell, text: &str) -> String {
+        match shell.kind {
+            ShellKind::PowerShell => format!("Write-Output '{text}'; Start-Sleep -Seconds 120"),
+            _ => format!("echo {text}; sleep 120"),
+        }
+    }
+
+    /// Reads a line, then prints it back.
+    fn answers(shell: &Shell) -> String {
+        match shell.kind {
+            ShellKind::PowerShell => {
+                "$line = [Console]::In.ReadLine(); Write-Output \"got:$line\"".into()
+            }
+            _ => "read line; echo \"got:$line\"".into(),
+        }
+    }
+
+    fn spec(chat: &str, command: String, shell: &Shell, folder: &Path) -> StartSpec {
+        StartSpec {
+            chat_id: chat.into(),
+            command,
+            shell: shell.clone(),
+            folder: folder.into(),
+            env: real_env(),
+            set_env: quiet_env(),
+            guard: Box::new(()),
+        }
+    }
+
+    fn registry() -> AgentTerminals {
+        AgentTerminals::new(
+            Spawner::new(
+                ghost_process::LeftoverRegistry::disabled(),
+                tokio::runtime::Handle::current(),
+            ),
+            tokio::runtime::Handle::current(),
+        )
+    }
+
+    /// A window's reads from `offset` until the command ended: its bytes and exit code.
+    async fn read_to_end(terminals: &AgentTerminals, id: &str, from: u64) -> (Vec<u8>, Option<i32>) {
+        let mut bytes = Vec::new();
+        let mut offset = from;
+        let code = tokio::time::timeout(Duration::from_secs(60), async {
+            loop {
+                let chunk = terminals
+                    .read(id, offset, Duration::from_secs(5))
+                    .await
+                    .expect("the command is listed");
+                assert_eq!(chunk.from, offset);
+                bytes.extend(&chunk.bytes);
+                offset = chunk.next;
+                if chunk.done {
+                    return chunk.exit_code;
+                }
+            }
+        })
+        .await
+        .expect("the command ended within a minute");
+        (bytes, code)
+    }
+
+    async fn ended(terminal: &Terminal) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        assert_eq!(terminal.wait(None, deadline).await, Waited::Ended);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_command_runs_and_every_reader_reads_all_of_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let shell = default_shell(&real_env());
+        let terminals = registry();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let told = Arc::clone(&heard);
+        terminals.set_observer(Some(Arc::new(move |news: AgentTerminalNews| {
+            lock(&told).push((news.started, news.terminal.running));
+        })));
+        let terminal = terminals
+            .start(spec(
+                "chat",
+                says(&shell, "hello-from-the-agent", 3),
+                &shell,
+                folder.path(),
+            ))
+            .await
+            .unwrap();
+        let id = terminal.info().id;
+        let (first, code) = read_to_end(&terminals, &id, 0).await;
+        assert_eq!(code, Some(3));
+        assert!(String::from_utf8_lossy(&first).contains("hello-from-the-agent"));
+        // A window that opens later reads all of it again, from the start.
+        let (again, code) = read_to_end(&terminals, &id, 0).await;
+        assert_eq!((again, code), (first, Some(3)));
+        let info = terminal.info();
+        assert_eq!(info.name, "t1");
+        assert_eq!(info.shell, shell.label);
+        assert!(!info.running && !info.stopped);
+        assert!(info.ended_at.is_some());
+        // The agent reads at an offset of its own, which the windows' reads do not move.
+        let (bytes, skipped) = terminal.take_for_agent();
+        assert_eq!(skipped, 0);
+        assert!(agent_text(&bytes).contains("hello-from-the-agent"));
+        assert!(terminal.take_for_agent().0.is_empty());
+        // Started, then ended, in that order, however fast the command was.
+        assert_eq!(*lock(&heard), vec![(true, true), (false, false)]);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn input_reaches_a_running_command_and_not_an_ended_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let shell = default_shell(&real_env());
+        let terminals = registry();
+        let terminal = terminals
+            .start(spec("chat", answers(&shell), &shell, folder.path()))
+            .await
+            .unwrap();
+        terminals.write(&terminal, b"typed\n".to_vec()).unwrap();
+        let (output, code) = read_to_end(&terminals, &terminal.info().id, 0).await;
+        assert_eq!(code, Some(0));
+        assert!(String::from_utf8_lossy(&output).contains("got:typed"));
+        assert_eq!(
+            terminals.write(&terminal, b"late\n".to_vec()),
+            Err(AgentTerminalError::Ended("t1".into()))
+        );
+        assert_eq!(
+            terminals.write(&terminal, vec![b'a'; MAX_INPUT + 1]),
+            Err(AgentTerminalError::InputTooLarge)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_chat_runs_four_at_once_and_stopping_one_frees_its_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let shell = default_shell(&real_env());
+        let terminals = registry();
+        let start = |chat: &str| terminals.start(spec(chat, keeps_running(&shell, "up"), &shell, folder.path()));
+        let mut running = Vec::new();
+        for _ in 0..MAX_RUNNING_PER_CHAT {
+            running.push(start("chat").await.unwrap());
+        }
+        assert_eq!(
+            start("chat").await.unwrap_err(),
+            AgentTerminalError::ChatFull
+        );
+        // The limit is per chat: another chat still starts, and numbers its own.
+        let other = start("other").await.unwrap();
+        assert_eq!(other.info().name, "t1");
+        assert_eq!(terminals.running(), MAX_RUNNING_PER_CHAT + 1);
+        // A command that waits for text finds it.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        assert_eq!(running[0].wait(Some("up"), deadline).await, Waited::Found);
+
+        terminals.stop(&running[0]);
+        ended(&running[0]).await;
+        let info = running[0].info();
+        assert!(info.stopped && !info.running);
+        let fifth = start("chat").await.unwrap();
+        assert_eq!(fifth.info().name, "t5");
+
+        // Turning the agent terminal off stops what runs and keeps it listed.
+        terminals.stop_running();
+        for terminal in running.iter().chain([&other, &fifth]) {
+            ended(terminal).await;
+        }
+        assert_eq!(terminals.running(), 0);
+        assert_eq!(terminals.list("chat").len(), 5);
+        assert!(terminals.list("chat").iter().all(|info| info.stopped));
+        // Turned on again, a command starts.
+        let after = terminals
+            .start(spec("chat", says(&shell, "again", 0), &shell, folder.path()))
+            .await
+            .unwrap();
+        let (_, code) = read_to_end(&terminals, &after.info().id, 0).await;
+        assert_eq!(code, Some(0));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_chat_keeps_its_newest_ended_commands() {
+        let folder = tempfile::tempdir().unwrap();
+        let shell = default_shell(&real_env());
+        let terminals = registry();
+        for number in 1..=KEPT_PER_CHAT + 2 {
+            let terminal = terminals
+                .start(spec("chat", says(&shell, &format!("n{number}"), 0), &shell, folder.path()))
+                .await
+                .unwrap();
+            ended(&terminal).await;
+        }
+        // The last one is pruned a moment after it reads as ended.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let names = loop {
+            let names: Vec<String> = terminals
+                .list("chat")
+                .into_iter()
+                .map(|info| info.name)
+                .collect();
+            if names.len() <= KEPT_PER_CHAT || std::time::Instant::now() > deadline {
+                break names;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        let newest: Vec<String> = (3..=KEPT_PER_CHAT + 2).map(|n| format!("t{n}")).collect();
+        assert_eq!(names, newest);
+        assert!(terminals.named("chat", "t1").is_err());
+        assert!(terminals.named("chat", " t3 ").is_ok());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_removed_chat_ends_its_commands_and_lets_go_of_its_folder() {
+        struct Guard(Arc<AtomicBool>);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::Release);
+            }
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let shell = default_shell(&real_env());
+        let terminals = registry();
+        let released = Arc::new(AtomicBool::new(false));
+        let mut held = spec("chat", keeps_running(&shell, "up"), &shell, folder.path());
+        held.guard = Box::new(Guard(Arc::clone(&released)));
+        let terminal = terminals.start(held).await.unwrap();
+        let kept = terminals
+            .start(spec("other", keeps_running(&shell, "up"), &shell, folder.path()))
+            .await
+            .unwrap();
+        assert!(!released.load(Ordering::Acquire));
+        terminals.stop_chat("chat").await;
+        assert!(released.load(Ordering::Acquire));
+        assert!(!terminal.info().running);
+        assert!(terminals.list("chat").is_empty());
+        assert!(terminals.by_id(&terminal.info().id).is_none());
+        assert!(terminals.read(&terminal.info().id, 0, Duration::ZERO).await.is_none());
+        // Another chat's command runs on.
+        assert!(kept.info().running);
+
+        // Quitting ends the rest and starts nothing new.
+        terminals.stop_all();
+        ended(&kept).await;
+        assert_eq!(
+            terminals
+                .start(spec("other", says(&shell, "late", 0), &shell, folder.path()))
+                .await
+                .unwrap_err(),
+            AgentTerminalError::Closed
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_command_that_cannot_start_says_why_in_its_tab() {
+        let folder = tempfile::tempdir().unwrap();
+        let terminals = registry();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let told = Arc::clone(&heard);
+        terminals.set_observer(Some(Arc::new(move |news: AgentTerminalNews| {
+            lock(&told).push(news.started);
+        })));
+        let missing = Shell {
+            kind: ShellKind::Bash,
+            label: "Bash".into(),
+            program: folder.path().join("no-such-shell"),
+        };
+        let error = terminals
+            .start(spec("chat", "echo hi".into(), &missing, folder.path()))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, AgentTerminalError::Start(_)), "{error:?}");
+        let listed = terminals.list("chat");
+        assert_eq!(listed.len(), 1);
+        assert!(!listed[0].running);
+        let (output, code) = read_to_end(&terminals, &listed[0].id, 0).await;
+        assert_eq!(code, None);
+        assert!(String::from_utf8_lossy(&output).contains("Ghost could not start this command"));
+        assert_eq!(*lock(&heard), vec![false]);
+        assert_eq!(terminals.running(), 0);
+
+        let long = "x".repeat(MAX_COMMAND + 1);
+        assert_eq!(
+            terminals
+                .start(spec("chat", long, &missing, folder.path()))
+                .await
+                .unwrap_err(),
+            AgentTerminalError::TooLong
+        );
     }
 }

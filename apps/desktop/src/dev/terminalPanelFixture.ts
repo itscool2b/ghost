@@ -30,6 +30,9 @@ const PROMPTS: Record<ProjectShell, string> = {
   command_prompt: `${FOLDER}>`,
   zsh: "% ",
   bash: "$ ",
+  git_bash: "$ ",
+  pwsh: `PS ${FOLDER}> `,
+  wsl: "$ ",
 };
 
 const encoder = new TextEncoder();

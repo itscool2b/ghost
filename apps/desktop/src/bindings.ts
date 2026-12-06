@@ -4080,7 +4080,19 @@ export type ProjectShell =
  *  The person's own login shell (`$SHELL`, else the passwd entry) with their startup files,
  *  as their terminal app starts it. macOS and Linux.
  */
-"login" | "power_shell" | "command_prompt" | "zsh" | "bash";
+"login" | "power_shell" | "command_prompt" | "zsh" | "bash" | 
+/**
+ *  Windows: Git for Windows' Bash, with the person's own startup files.
+ */
+"git_bash" | 
+/**
+ *  Windows: PowerShell 7 (`pwsh`), when installed.
+ */
+"pwsh" | 
+/**
+ *  Windows: the default WSL distribution's shell, in the chat's folder.
+ */
+"wsl";
 
 export type ProjectShellChoice = {
 	id: ProjectShell,
