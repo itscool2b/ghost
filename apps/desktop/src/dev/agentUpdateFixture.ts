@@ -157,16 +157,16 @@ export function fakeUpdateTerminal(
         agent.harness = { state: "up_to_date", version: to, checked_at: Date.now() };
         if (agent.installation) agent.installation = { ...agent.installation, version: to };
       }
+      // A terminal's lines end in CR LF, as a vendor's output through a real one does.
+      const printed = [
+        `Current version: ${from}`,
+        "Checking for updates...",
+        `Updating to ${to}...`,
+        `Successfully updated to ${to}`,
+        "",
+      ].join("\r\n");
       return {
-        bytes: Array.from(
-          new TextEncoder().encode(
-            `Current version: ${from}
-Checking for updates...
-Updating to ${to}...
-Successfully updated to ${to}
-`,
-          ),
-        ),
+        bytes: Array.from(new TextEncoder().encode(printed)),
         done: false,
         exit_code: null,
         truncated: false,
