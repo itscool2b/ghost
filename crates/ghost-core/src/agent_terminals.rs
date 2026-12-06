@@ -1177,7 +1177,17 @@ mod tests {
         assert_eq!(skipped, 0);
         assert!(agent_text(&bytes).contains("hello-from-the-agent"));
         assert!(terminal.take_for_agent().0.is_empty());
-        // Started, then ended, in that order, however fast the command was.
+        // Started, then ended, in that order, however fast the command was. The end is told
+        // just after readers can see it (its folder is let go first), so it may come a moment
+        // after the last read.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let told = lock(&heard).len();
+            if told >= 2 || tokio::time::Instant::now() >= deadline {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         assert_eq!(*lock(&heard), vec![(true, true), (false, false)]);
     }
 
