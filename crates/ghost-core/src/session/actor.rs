@@ -7568,8 +7568,13 @@ The person continues this conversation here, in your terminal. Reply only that y
             ],
             truncated: None,
         };
-        if let Decision::AutoAllow { .. } =
-            decide(&self.autonomy_state, self.planning_freely(), &request)
+        // Full access runs, in any workflow. Claude Code's auto-answers are never on (its own mode
+        // answers for its own tools), so the access in effect is read as well as the policy.
+        if self.full_access()
+            || matches!(
+                decide(&self.autonomy_state, self.planning_freely(), &request),
+                Decision::AutoAllow { .. }
+            )
         {
             drop(reply.send(Ok(true)));
             return;

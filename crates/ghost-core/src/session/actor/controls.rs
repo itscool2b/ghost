@@ -33,6 +33,23 @@ fn legacy_level(value: &str) -> Option<Autonomy> {
         .into_iter()
         .find(|level| legacy(*level).0 == value)
 }
+/// Whether `controls` have Full access in effect, with no other access asked for or pending. Only
+/// the access the agent reports counts: one asked for but pending, refused or not offered is not.
+fn on_full_access(controls: &SessionControls) -> bool {
+    if controls.access.pending.is_some() {
+        return false;
+    }
+    let Some(effective) = controls.access.effective.as_deref() else {
+        return false;
+    };
+    let full = ghost_drivers::controls::full_access(effective)
+        || legacy_level(effective) == Some(Autonomy::FullAuto);
+    full && controls
+        .access
+        .requested
+        .as_deref()
+        .is_none_or(|requested| requested == effective)
+}
 fn descriptor(options: &[ConfigOption], id: &str, requested: Option<String>) -> SessionControl {
     let mut result = SessionControl {
         requested,
@@ -118,21 +135,15 @@ impl ChatActor {
     /// not offered is not Full access.
     pub(super) fn planning_freely(&self) -> bool {
         let controls = self.control_lists();
-        if controls.workflow.effective.as_deref() != Some("plan")
-            || controls.access.pending.is_some()
-        {
-            return false;
-        }
-        let Some(effective) = controls.access.effective.as_deref() else {
-            return false;
-        };
-        let full = ghost_drivers::controls::full_access(effective)
-            || legacy_level(effective) == Some(Autonomy::FullAuto);
-        full && controls
-            .access
-            .requested
-            .as_deref()
-            .is_none_or(|requested| requested == effective)
+        controls.workflow.effective.as_deref() == Some("plan") && on_full_access(&controls)
+    }
+
+    /// Whether the chat runs on Full access, in any workflow: the agent reports it in effect, and
+    /// no other access is asked for. The agent terminal reads this ([`Self::terminal_approval`]):
+    /// Claude Code applies its own mode to its own tools, so its auto-answers are never on and
+    /// say nothing of the access the person chose.
+    pub(super) fn full_access(&self) -> bool {
+        on_full_access(&self.control_lists())
     }
 
     /// Control `id` as the agent last listed it in this run, else as its connection did.
