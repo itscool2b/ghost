@@ -143,7 +143,6 @@ export function WorktreeChip({
   // The remote the start is fetched from; a repository without one has no such switch.
   const remote = view.plan?.remote ?? null;
   const latest = view.options.fromRemote && !view.options.bringChanges;
-  const note = !local && !view.pending ? (view.plan?.start_note ?? null) : null;
   // Copying working files while an agent edits them could catch a half-made change.
   const copyBlocked = atCurrent && view.options.bringChanges && busyChats > 0;
   const setup = setupLine(view);
@@ -455,16 +454,33 @@ export function WorktreeChip({
           <PixelLoader size={12} tempo="thinking" />
         </span>
       ) : null}
-      {view.unavailable && local ? (
-        <p className="new-chat-worktree-note" data-testid="new-chat-worktree-reason">
-          {view.unavailable}
-        </p>
-      ) : null}
-      {note ? (
-        <p className="new-chat-worktree-note" data-testid="new-chat-worktree-start-note">
-          {note}
-        </p>
-      ) : null}
     </div>
+  );
+}
+
+/**
+ * What the chip cannot say in its few words, as quiet lines under New chat's row rather than
+ * inside it, where a sentence pushed the chip and the agent's facts onto lines of their own: why a
+ * worktree is unavailable, and where a worktree starts when it is not the latest (origin out of
+ * reach, or the local branch has moved on).
+ */
+export function WorktreeNotes({ view }: { readonly view: WorktreeChoiceView }) {
+  if (view.kind !== "git") return null;
+  const local = view.options.mode === "local";
+  const reason = view.unavailable && local ? view.unavailable : null;
+  const start = !local && !view.pending ? (view.plan?.start_note ?? null) : null;
+  return (
+    <>
+      {reason ? (
+        <p className="new-chat-note" data-testid="new-chat-worktree-reason">
+          {reason}
+        </p>
+      ) : null}
+      {start ? (
+        <p className="new-chat-note" data-testid="new-chat-worktree-start-note">
+          {start}
+        </p>
+      ) : null}
+    </>
   );
 }

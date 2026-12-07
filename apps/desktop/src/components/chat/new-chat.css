@@ -910,17 +910,6 @@
   height: var(--g-control);
 }
 
-/* A reason or a next step on its own line under the chip, on the same 16px axis. */
-.new-chat-worktree-note {
-  flex: 1 0 100%;
-  margin: 0;
-  padding: 0 var(--g-space-8);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
-}
-
 /*
  * The popover: the picker's shell (Grok's voice popover), 400 wide under the chip, or over it when
  * the window has no room below. Its parts stack on hairlines.
@@ -1090,6 +1079,11 @@
 @media (hover: hover) {
   .new-chat-worktree-switch:hover:not(:has(> input:disabled)) {
     background-color: var(--g-glass-control-hover);
+  }
+
+  /* The hover fill takes the dark theme's third grey below 4.5:1 (axe, 7 December 2026). */
+  .new-chat-worktree-switch:hover:not(:has(> input:disabled)) small {
+    color: var(--g-fg-2);
   }
 }
 

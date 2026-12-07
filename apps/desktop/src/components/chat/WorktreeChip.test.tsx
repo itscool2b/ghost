@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WorktreeChatPlan } from "../../bindings";
 import { DEFAULT_WORKTREE_OPTIONS, type WorktreeChoiceView } from "../../lib/chat/worktreeChoice";
 import { recreateLead } from "./RecreateWorktreeDialog";
-import { chipText, setupLine, WorktreeChip } from "./WorktreeChip";
+import { chipText, setupLine, WorktreeChip, WorktreeNotes } from "./WorktreeChip";
 
 const noop = (): void => {};
 
@@ -62,6 +62,8 @@ const chip = (value: WorktreeChoiceView, busyChats = 0) =>
     <WorktreeChip view={value} onPropose={noop} onClearError={noop} busyChats={busyChats} />,
   );
 
+const notes = (value: WorktreeChoiceView) => renderToStaticMarkup(<WorktreeNotes view={value} />);
+
 describe("the worktree chip", () => {
   it("shows nothing for a plain folder or before a folder is chosen", () => {
     expect(chip(view({ kind: "plain", plan: null, plain: "Not a Git repository." }))).toBe("");
@@ -119,16 +121,18 @@ describe("the worktree chip", () => {
     );
   });
 
-  it("shows why a folder cannot have a worktree under the Local chip", () => {
-    const html = chip(
-      view({
-        plan: null,
-        options: { ...DEFAULT_WORKTREE_OPTIONS, mode: "local" },
-        unavailable: "The starting branch has no commit yet.",
-      }),
-    );
-    expect(html).toContain('data-testid="new-chat-worktree-reason"');
+  it("shows why a folder cannot have a worktree, under New chat's row", () => {
+    const unavailable = view({
+      plan: null,
+      options: { ...DEFAULT_WORKTREE_OPTIONS, mode: "local" },
+      unavailable: "The starting branch has no commit yet.",
+    });
+    const html = notes(unavailable);
+    expect(html).toContain('<p class="new-chat-note" data-testid="new-chat-worktree-reason">');
     expect(html).toContain("The starting branch has no commit yet.");
+    // A sentence inside the chip pushed it and the agent's facts onto lines of their own.
+    expect(chip(unavailable)).not.toContain("new-chat-worktree-reason");
+    expect(notes(view({ kind: "plain", plan: null, plain: "Not a Git repository." }))).toBe("");
     expect(
       chipText(view({ plan: null, options: { ...DEFAULT_WORKTREE_OPTIONS, mode: "local" } })).name,
     ).toBe("Local. Where this chat works");
@@ -199,16 +203,19 @@ describe("the worktree chip", () => {
     expect(chip(bringing)).not.toContain("Create without my changes");
   });
 
-  it("says under the chip why the start may not be the latest", () => {
+  it("says under New chat's row why the start may not be the latest", () => {
     const note =
       "Could not fetch the latest origin/main. Starting from origin/main as fetched earlier, which may miss recent changes.";
-    const html = chip(view({ plan: { ...PLAN, start_note: note } }));
-    expect(html).toContain('data-testid="new-chat-worktree-start-note"');
-    expect(html).toContain(note);
+    const offline = view({ plan: { ...PLAN, start_note: note } });
+    expect(notes(offline)).toContain(
+      '<p class="new-chat-note" data-testid="new-chat-worktree-start-note">',
+    );
+    expect(notes(offline)).toContain(note);
+    expect(chip(offline)).not.toContain(note);
     // Not while a change is reviewed, which may answer differently, and not for Local.
-    expect(chip(view({ pending: true, plan: { ...PLAN, start_note: note } }))).not.toContain(note);
+    expect(notes(view({ pending: true, plan: { ...PLAN, start_note: note } }))).not.toContain(note);
     expect(
-      chip(
+      notes(
         view({
           options: { ...DEFAULT_WORKTREE_OPTIONS, mode: "local" },
           plan: { ...PLAN, start_note: note },

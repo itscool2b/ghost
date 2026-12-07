@@ -40,7 +40,7 @@ import { TerminalSheet } from "../TerminalSheet";
 import { projectName } from "./ChatList";
 import { FolderBusy } from "./FolderBusy";
 import { closePopover, Popover } from "./Popover";
-import { WorktreeChip } from "./WorktreeChip";
+import { WorktreeChip, WorktreeNotes } from "./WorktreeChip";
 import { needsRecovery, WorktreeRecoveryList, worktreesToReview } from "./WorktreeRecoveryList";
 import "../tour/wing.css";
 import "./new-chat.css";
@@ -1018,6 +1018,7 @@ export function NewChat({
         ) : null}
       </div>
       <div className="new-chat-below">
+        <WorktreeNotes view={worktree} />
         {managedPicked ? (
           <p className="ui-error" role="alert">
             This folder is a managed worktree on {managedPicked.branch}. Choose its original project
