@@ -29,6 +29,7 @@ pub(crate) mod run;
 pub(crate) mod setup;
 pub(crate) use identity::FolderIdentity;
 mod setup_files;
+mod start_point;
 #[cfg(test)]
 mod tests;
 mod transfer;
@@ -74,6 +75,8 @@ pub struct GitWorkspaces {
     publications: std::sync::Mutex<HashMap<String, publication::Prepared>>,
     commits: std::sync::Mutex<HashMap<String, commit::PreparedCommit>>,
     pushes: std::sync::Mutex<HashMap<String, commit::PreparedPush>>,
+    /// Recent fetches of a new chat's starting branch, reused while a choice is reviewed again.
+    fetched: std::sync::Mutex<start_point::FetchTable>,
 }
 
 impl GitWorkspaces {
@@ -99,6 +102,7 @@ impl GitWorkspaces {
             publications: std::sync::Mutex::new(HashMap::new()),
             commits: std::sync::Mutex::new(HashMap::new()),
             pushes: std::sync::Mutex::new(HashMap::new()),
+            fetched: std::sync::Mutex::new(HashMap::new()),
         })
     }
 

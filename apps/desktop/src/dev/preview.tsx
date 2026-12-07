@@ -48,10 +48,12 @@ import { agentTerminalFixture, runFixture, terminalPanelFixture } from "./termin
 
 /**
  * New chat in a project folder, with Rust's worktree review imitated: a Git folder (the default
- * worktree), one with a saved setup, one with no commit yet, and a plain folder.
+ * worktree, from the latest on origin), one whose origin cannot be reached, one with a saved
+ * setup, one with no commit yet, and a plain folder.
  */
 const NEW_CHAT_SCENARIOS: Readonly<Record<string, NewChatScenario>> = {
   "new-worktree": "worktree",
+  "new-offline": "offline",
   "new-setup": "setup",
   "new-unavailable": "unavailable",
   "new-plain": "plain",

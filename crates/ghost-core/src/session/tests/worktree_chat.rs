@@ -40,6 +40,7 @@ fn input(project: &ProjectSummary) -> WorktreeChatInput {
         title: None,
         bring_changes: false,
         run_setup: true,
+        from_remote: true,
     }
 }
 
@@ -453,6 +454,7 @@ async fn a_chatless_rollback_record_is_profile_scoped_discoverable_after_reopen_
             branch: None,
             title: None,
             bring_changes: false,
+            from_remote: true,
         })
         .await
         .unwrap();

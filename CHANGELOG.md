@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-07
 
+- New chats in their own worktree start from the latest code. Ghost first gets the newest main branch from origin, so a project folder you never pull, or one left on an old branch, no longer gives new chats old code. Commits you have not pushed are kept, and when Ghost cannot reach origin it says so under the worktree chip. Turn off Latest from origin in the worktree menu to start from your local branch as it is. ([#277](https://github.com/itscool2b/ghost/pull/277))
 - Customize is one button per agent. Manage plugins and MCP servers opens the agent in a terminal, where you change them with its own commands; Ghost no longer types a command for you. MCP servers shared with every agent and the Home or Project choice are gone, along with any shared servers you added. A game chat in an Unreal or Roblox project now connects to the engine's own tools by itself while the editor runs. ([#276](https://github.com/itscool2b/ghost/pull/276))
 
 ## 2026-12-06

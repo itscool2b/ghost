@@ -20,6 +20,9 @@ const PLAN: WorktreeChatPlan = {
   },
   starting_branch: "main",
   starting_commit: "abc",
+  starting_remote: "origin/main",
+  remote: "origin",
+  start_note: null,
   branch: "ghost/7f3a9c2e",
   branch_generated: true,
   path: "/worktrees/app-7f3a",
@@ -31,9 +34,9 @@ const PLAN: WorktreeChatPlan = {
   },
   chip: {
     mode: "worktree",
-    starting_branch: "main",
+    starting_branch: "origin/main",
     branch: "ghost/7f3a9c2e",
-    label: "Worktree from main on ghost/7f3a9c2e",
+    label: "Worktree from origin/main on ghost/7f3a9c2e",
   },
   warnings: ["Uncommitted changes stay in the source folder."],
   expires_at: 1,
@@ -74,14 +77,21 @@ describe("the worktree chip", () => {
   it("names the worktree, its start and its new branch in the chip and its accessible name", () => {
     const html = chip(view());
     expect(chipText(view()).name).toBe(
-      "Worktree from main on ghost/7f3a9c2e. Where this chat works",
+      "Worktree from origin/main on ghost/7f3a9c2e. Where this chat works",
     );
     expect(html).toContain(
-      'aria-label="Worktree from main on ghost/7f3a9c2e. Where this chat works"',
+      'aria-label="Worktree from origin/main on ghost/7f3a9c2e. Where this chat works"',
     );
     expect(html).toContain('data-test-mode="worktree"');
     expect(html).toContain('data-test-branch="ghost/7f3a9c2e"');
-    expect(html).toContain('data-test-start="main"');
+    expect(html).toContain('data-test-start="origin/main"');
+    // Latest from origin, on by default: the start is fetched first.
+    expect(html).toContain("Latest from origin");
+    expect(html).toContain("Fetches origin first, so the worktree has everything merged there.");
+    expect(html).toMatch(
+      /<input type="checkbox" role="switch" aria-checked="true" class="g-switch" data-testid="new-chat-worktree-latest" checked=""\/>/,
+    );
+    expect(html).not.toContain("new-chat-worktree-start-note");
     // The popover: both modes, the branches with the current one marked, the generated name.
     expect(html).toMatch(/<button[^>]*class="g-segment"[^>]*aria-pressed="true"[^>]*>.*Worktree/);
     // Start from: the app's dropdown shows the chosen branch and offers every branch.
@@ -136,14 +146,33 @@ describe("the worktree chip", () => {
     expect(html).not.toContain("Named for you.");
   });
 
-  it("offers bringing changes only from the current branch, and offers to stop the chats in the way", () => {
+  it("brings changes from the current branch as it is, and offers to stop the chats in the way", () => {
     const other = view({ options: { ...DEFAULT_WORKTREE_OPTIONS, startBranch: "release/1.4" } });
     const html = chip(other);
-    expect(html).toContain("Only when starting from main.");
+    // Switching it on moves the start to the current branch, so it is offered from any start.
+    expect(html).toContain("Starts from main as it is, where your changes are.");
     expect(html).toMatch(
+      /<input type="checkbox" role="switch" aria-checked="false" class="g-switch"\/>/,
+    );
+    const detached = chip(view({ plan: { ...PLAN, source: { ...PLAN.source, branch: null } } }));
+    expect(detached).toContain("Switch the project folder to a branch to bring its changes.");
+    expect(detached).toMatch(
       /<input type="checkbox" role="switch" aria-checked="false" class="g-switch" disabled=""/,
     );
-    const bringing = view({ options: { ...DEFAULT_WORKTREE_OPTIONS, bringChanges: true } });
+    const bringing = view({
+      options: {
+        ...DEFAULT_WORKTREE_OPTIONS,
+        startBranch: "main",
+        fromRemote: false,
+        bringChanges: true,
+      },
+      plan: { ...PLAN, starting_remote: null, bring_changes: true },
+    });
+    // The latest from origin is off while changes come along, and says why.
+    expect(chip(bringing)).toContain("Off while bringing changes, which start from main as it is.");
+    expect(chip(bringing)).toMatch(
+      /aria-checked="false" class="g-switch" data-testid="new-chat-worktree-latest" disabled=""/,
+    );
     const busy = renderToStaticMarkup(
       <WorktreeChip
         view={bringing}
@@ -168,6 +197,36 @@ describe("the worktree chip", () => {
       "Copies your working files. The project folder keeps them too.",
     );
     expect(chip(bringing)).not.toContain("Create without my changes");
+  });
+
+  it("says under the chip why the start may not be the latest", () => {
+    const note =
+      "Could not fetch the latest origin/main. Starting from origin/main as fetched earlier, which may miss recent changes.";
+    const html = chip(view({ plan: { ...PLAN, start_note: note } }));
+    expect(html).toContain('data-testid="new-chat-worktree-start-note"');
+    expect(html).toContain(note);
+    // Not while a change is reviewed, which may answer differently, and not for Local.
+    expect(chip(view({ pending: true, plan: { ...PLAN, start_note: note } }))).not.toContain(note);
+    expect(
+      chip(
+        view({
+          options: { ...DEFAULT_WORKTREE_OPTIONS, mode: "local" },
+          plan: { ...PLAN, start_note: note },
+        }),
+      ),
+    ).not.toContain(note);
+  });
+
+  it("starts from the local branch as it is when the latest is off, and has no switch without a remote", () => {
+    const local = view({
+      options: { ...DEFAULT_WORKTREE_OPTIONS, fromRemote: false },
+      plan: { ...PLAN, starting_remote: null },
+    });
+    expect(chipText(local).from).toBe("main");
+    expect(chip(local)).toContain("Starts from your local main as it is.");
+    const none = chip(view({ plan: { ...PLAN, starting_remote: null, remote: null } }));
+    expect(none).not.toContain("Latest from");
+    expect(none).toContain('data-test-start="main"');
   });
 
   it("disables every control while Create applies the review", () => {

@@ -10,6 +10,7 @@ import {
   EXPIRY_MARGIN_MS,
   REVIEW_DELAY_MS,
   startingBranch,
+  startingLabel,
   WorktreeChoice,
 } from "./worktreeChoice";
 
@@ -31,6 +32,9 @@ function plan(input: WorktreeChatInput, token: string, overrides: Partial<Worktr
     },
     starting_branch: start,
     starting_commit: "abc",
+    starting_remote: input.from_remote && !input.bring_changes ? `origin/${start}` : null,
+    remote: "origin",
+    start_note: null,
     branch,
     branch_generated: input.branch === null,
     path: `/worktrees/app-${token}`,
@@ -83,7 +87,7 @@ afterEach(() => {
 });
 
 describe("the new chat's worktree choice", () => {
-  it("defaults to a reviewed worktree from the current branch with nothing to click", async () => {
+  it("defaults to a reviewed worktree from the latest default branch with nothing to click", async () => {
     const { api, inputs } = fakeApi();
     const choice = new WorktreeChoice(api);
     choice.target("folder", "claude");
@@ -94,6 +98,8 @@ describe("the new chat's worktree choice", () => {
     expect(view.options.mode).toBe("worktree");
     expect(view.plan?.token).toBe("t1");
     expect(startingBranch(view)).toBe("main");
+    // The chip names where the commit comes from: the remote branch, fetched first.
+    expect(startingLabel(view)).toBe("origin/main");
     expect(inputs).toEqual([
       {
         folder_id: "folder",
@@ -103,6 +109,7 @@ describe("the new chat's worktree choice", () => {
         title: null,
         bring_changes: false,
         run_setup: true,
+        from_remote: true,
       },
     ]);
     expect(view.setupSaved).toBe(true);
@@ -128,14 +135,14 @@ describe("the new chat's worktree choice", () => {
     const choice = new WorktreeChoice(api);
     choice.target("folder", "claude");
     await settle();
-    choice.propose({ bringChanges: true }, "bring");
+    choice.propose({ fromRemote: false }, "remote");
     await settle();
-    choice.propose({ bringChanges: false }, "bring");
+    choice.propose({ fromRemote: true }, "remote");
     await settle();
     choice.propose({ mode: "local" }, "mode");
     choice.propose({ mode: "worktree" }, "mode");
     await settle();
-    // The first review, then bring changes; the rest came from the cache.
+    // The first review, then the local start; the rest came from the cache.
     expect(api.preview).toHaveBeenCalledTimes(2);
     expect(choice.getSnapshot().plan?.token).toBe("t1");
   });
@@ -234,6 +241,7 @@ describe("the new chat's worktree choice", () => {
           title: null,
           bring_changes: false,
           run_setup: true,
+          from_remote: true,
         },
         token,
       ),
@@ -289,6 +297,45 @@ describe("the new chat's worktree choice", () => {
     choice.propose({ mode: "local" }, "mode");
     expect(choice.getSnapshot()).toMatchObject({ pending: false, options: { mode: "local" } });
     await expect(choice.resolve()).resolves.toEqual({ type: "local" });
+  });
+
+  it("brings changes from the folder's own branch as it is, never from the latest", async () => {
+    const { api, inputs } = fakeApi();
+    const choice = new WorktreeChoice(api);
+    choice.target("folder", "claude");
+    await settle();
+    choice.propose({ startBranch: "release/1.4" }, "start");
+    await settle();
+    // Bringing changes moves the start to where they are: the current branch, not fetched.
+    choice.propose({ bringChanges: true }, "bring");
+    expect(choice.getSnapshot().options).toMatchObject({
+      startBranch: "main",
+      fromRemote: false,
+      bringChanges: true,
+    });
+    await settle();
+    expect(inputs.at(-1)).toMatchObject({
+      start_branch: "main",
+      bring_changes: true,
+      from_remote: false,
+    });
+    expect(startingLabel(choice.getSnapshot())).toBe("main");
+    // Asking for the latest again leaves the changes behind.
+    choice.propose({ fromRemote: true }, "remote");
+    expect(choice.getSnapshot().options).toMatchObject({ fromRemote: true, bringChanges: false });
+    await settle();
+    expect(startingLabel(choice.getSnapshot())).toBe("origin/main");
+  });
+
+  it("shows the branch a change asks for until its review comes back", async () => {
+    const { api } = fakeApi();
+    const choice = new WorktreeChoice(api);
+    choice.target("folder", "claude");
+    await settle();
+    choice.propose({ startBranch: "release/1.4" }, "start");
+    expect(startingLabel(choice.getSnapshot())).toBe("release/1.4");
+    await settle();
+    expect(startingLabel(choice.getSnapshot())).toBe("origin/release/1.4");
   });
 
   it("starts over for another folder and forgets everything when left", async () => {

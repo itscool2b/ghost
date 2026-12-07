@@ -1,7 +1,8 @@
 /**
  * New chat's worktree scenarios for the development harness: a Git project folder (the default
- * worktree), one with a saved setup (the setup terminal), one with no commit yet (Local with its
- * reason) and a plain folder (no chip). Rust is imitated, never called: branch names are checked
+ * worktree, from the latest on origin), one whose origin cannot be reached (the earlier copy, with a
+ * note), one with a saved setup (the setup terminal), one with no commit yet (Local with its reason)
+ * and a plain folder (no chip). Rust is imitated, never called: branch names are checked
  * the way `worktree_chat_preview` checks them, and no folder, branch or process is created.
  */
 import type {
@@ -18,7 +19,7 @@ import { WorkspaceStore } from "../lib/workspace";
 import type { WorktreeChatApi } from "../lib/worktreeChat";
 import { fixtureFolderMatches } from "./folderMatches";
 
-export type NewChatScenario = "worktree" | "setup" | "unavailable" | "plain";
+export type NewChatScenario = "worktree" | "offline" | "setup" | "unavailable" | "plain";
 
 export const FIXTURE_FOLDER = "/workspace/auracode";
 const BRANCHES = [
@@ -28,6 +29,8 @@ const BRANCHES = [
   "fix/pacing-test",
   "docs/changelog",
 ];
+/** Branches origin has too; the others were never pushed. */
+const PUSHED = ["main", "release/1.4"];
 const GENERATED = ["ghost/7f3a9c2e", "ghost/b41d06a7", "ghost/2e9c5f18"];
 const SETUP: WorktreeSetupInput = {
   files: [".env.local", "config/development.json"],
@@ -156,7 +159,7 @@ export function newChatFixture(scenario: NewChatScenario): {
   const api: WorktreeChatApi = {
     preview: async (input: WorktreeChatInput) => {
       calls.push(
-        `review:${input.start_branch ?? "current"}:${input.branch ?? "generated"}:${input.bring_changes}:${input.run_setup}`,
+        `review:${input.start_branch ?? "default"}:${input.branch ?? "generated"}:${input.bring_changes}:${input.run_setup}:${input.from_remote ? "latest" : "local"}`,
       );
       await new Promise((resolve) => setTimeout(resolve, 120));
       if (scenario === "plain")
@@ -190,13 +193,23 @@ export function newChatFixture(scenario: NewChatScenario): {
       const branch = typed ?? GENERATED[generated++ % GENERATED.length] ?? "ghost/7f3a9c2e";
       const setup = scenario === "setup" && input.run_setup ? SETUP : null;
       const warnings: string[] = [];
+      // Rust fetches the start from origin unless changes come along; only pushed branches are there.
+      const fetched = input.from_remote && !input.bring_changes;
+      const remote = fetched && PUSHED.includes(start) ? `origin/${start}` : null;
+      if (fetched && !remote)
+        warnings.push(`origin has no ${start} branch, so this starts from your local ${start}.`);
+      const note =
+        scenario === "offline" && remote
+          ? `Could not fetch the latest ${remote}. Starting from ${remote} as fetched earlier, which may miss recent changes.`
+          : null;
+      const label = remote ?? start;
       if (input.bring_changes)
         warnings.push(
           "Reviewed working-file contents, deletions and nonignored untracked files are copied as unstaged changes. The source files and index are preserved; source staging is not recreated.",
         );
       else
         warnings.push(
-          `Uncommitted changes stay in the source folder. The worktree starts from the last commit on ${start}.`,
+          `Uncommitted changes stay in the source folder. The worktree starts from the last commit on ${label}.`,
         );
       if (setup) {
         warnings.push(
@@ -215,6 +228,9 @@ export function newChatFixture(scenario: NewChatScenario): {
         source: structuredClone(SOURCE),
         starting_branch: start,
         starting_commit: SOURCE.head ?? "",
+        starting_remote: remote,
+        remote: "origin",
+        start_note: note,
         branch,
         branch_generated: typed === null,
         path: `/Users/you/.auracode/worktrees/auracode-${id}`,
@@ -223,12 +239,12 @@ export function newChatFixture(scenario: NewChatScenario): {
         setup,
         chip: {
           mode: "worktree",
-          starting_branch: start,
+          starting_branch: label,
           branch,
-          label: `Worktree from ${start} on ${branch}`,
+          label: `Worktree from ${label} on ${branch}`,
         },
         warnings,
-        expires_at: Date.now() + 600_000,
+        expires_at: Date.now() + (fetched ? 120_000 : 600_000),
       };
       plans.set(plan.token, plan);
       return { type: "worktree", plan };
