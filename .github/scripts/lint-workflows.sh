@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks GitHub does not make for us. CI's lint job runs this; test.sh covers it.
+# Checks GitHub does not make for us. CI's static checks job runs this; test.sh covers it.
 #
 # 1. Every action from another repository is pinned to a full commit SHA with exactly its version
 #    as a trailing comment: `uses: owner/repo@<40 hex characters> # v1.2.3`. A tag or a branch can

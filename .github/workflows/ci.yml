@@ -1,6 +1,20 @@
 # Deliberate integration and final verification only. Routine commits and pushes run no CI.
 # The active product targets are Windows, macOS and Linux.
-# Use the supported Intel macOS pool after arm64 runner acquisition failed in final CI.
+#
+# What runs where, and why (7 December 2026, when a run took three hours):
+# - GitHub runs at most five macOS jobs at a time per account, so macOS gets only what needs it:
+#   the browser checks (WebKit there is the engine the Mac app is built on, and one check depends
+#   on how it behaves on macOS) and the macOS Rust build. Static checks and the website and relay
+#   runtimes run on Linux, which starts at once and is faster.
+# - macOS jobs use GitHub's arm64 pool (macos-26), as Build and Publish do. The Intel pool, chosen
+#   after an arm64 shortage on 26 October 2026, kept the old lint job waiting 49 minutes for a
+#   machine with nothing else of ours running, and Apple Silicon is what most Macs that run Ghost
+#   are.
+# - The browser checks run in parallel groups, not one after another in one job (75 minutes).
+#   Each group and the layout matrix take at most two macOS machines, so the macOS Rust job, the
+#   longest, always has one.
+# - The Rust job starts from main's build cache, which the Rust caches workflow keeps
+#   (rust-cache.yml), and saves none of its own (see there).
 name: CI
 
 on:
@@ -39,6 +53,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.checkpoint_benchmarks && '-checkpoint-benchmarks' || '' }}
   cancel-in-progress: true
 
+# The Rust caches workflow sets the same variables: they are part of the Rust cache key.
 env:
   CARGO_TERM_COLOR: always
   CARGO_NET_RETRY: 10
@@ -53,7 +68,7 @@ jobs:
   bindings:
     name: bootstrap bindings (macOS)
     if: inputs.refresh_bindings && !inputs.checkpoint_benchmarks
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 35
     steps:
       - name: Check out
@@ -68,6 +83,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Export exact bindings
         run: bash .github/scripts/export-bindings.sh refresh "$RUNNER_TEMP/bindings-bootstrap"
       - name: Publish exact generated bindings
@@ -77,14 +93,12 @@ jobs:
           path: ${{ runner.temp }}/bindings-bootstrap/bindings.ts
           if-no-files-found: error
           retention-days: 7
-  lint:
-    name: lint
+  static:
+    name: static checks
     needs: bindings
     if: ${{ !cancelled() && !inputs.checkpoint_benchmarks && (needs.bindings.result == 'success' || needs.bindings.result == 'skipped') }}
-    runs-on: macos-26-intel
-    # The browser checks here take about 2.4 times as long as on a desktop (measured 2026-11-09),
-    # and a step or job cut off at its limit wastes every minute before it, so the limits leave room.
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,7 +126,7 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: stable
-          components: clippy, rustfmt
+          components: rustfmt
 
       - name: Lint (Biome)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
@@ -126,12 +140,94 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm test
 
+      - name: Check Rust formatting
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: cargo fmt --all --check
+      - name: Check the spike docs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: cargo test --manifest-path docs/spikes/doc-check/Cargo.toml --locked
+      - name: Check the workflows
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: bash .github/scripts/lint-workflows.sh
+
+      # The version the macOS image had when these checks ran there, pinned: Ubuntu's own is older,
+      # and a newer one can report findings the scripts have never been checked for.
+      - name: Install ShellCheck
+        id: shellcheck
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        env:
+          VERSION: v0.11.0
+          SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+        run: |
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl -fsSL --retry 5 -o "$archive" \
+            "https://github.com/koalaman/shellcheck/releases/download/$VERSION/shellcheck-$VERSION.linux.x86_64.tar.xz"
+          echo "$SHA256  $archive" | sha256sum --check --strict
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/shellcheck-$VERSION" >> "$GITHUB_PATH"
+
+      - name: Check the CI scripts (ShellCheck)
+        if: ${{ !cancelled() && steps.shellcheck.outcome == 'success' }}
+        run: |
+          shellcheck --version
+          shellcheck -x .github/scripts/*.sh
+
+      - name: Test the CI scripts
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
+          node --test .github/scripts/acceptance-gates.test.mjs .github/scripts/webdriver-smoke.test.mjs .github/scripts/release-plan.test.mjs .github/scripts/remote-check.test.mjs .github/scripts/fake-model.test.mjs .github/scripts/acp-contract.test.mjs .github/scripts/acp-probe.test.mjs .github/scripts/pi-contract.test.mjs .github/scripts/hermes-commands.test.mjs .github/scripts/hermes-report.test.mjs
+          bash .github/scripts/test.sh
+          bash .github/scripts/test-export-bindings.sh
+  web:
+    name: website and relay runtimes
+    if: ${{ !inputs.checkpoint_benchmarks }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy
+          targets: wasm32-unknown-unknown
+
+      # Built from source, about three minutes, so kept between runs. The Rust caches workflow
+      # saves it on main, where every branch can restore it.
+      - name: Restore worker-build
+        id: worker-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ghost-tools/worker-build-0.8.7
+          key: worker-build-0.8.7-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install worker-build
+        id: ready
+        env:
+          CACHED: ${{ steps.worker-build-cache.outputs.cache-hit }}
+        run: |
+          root="$HOME/.ghost-tools/worker-build-0.8.7"
+          if [ "$CACHED" != true ]; then cargo install worker-build --version 0.8.7 --locked --root "$root"; fi
+          echo "$root/bin" >> "$GITHUB_PATH"
+
       - name: Build and verify the static website runtime
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 30
         run: |
-          rustup target add wasm32-unknown-unknown
-          cargo install worker-build --version 0.8.7 --locked
           pnpm --filter @ghost/web-worker worker:build
           # The Worker's platform glue (src/web.rs, the edge module) builds only for wasm32, so the
           # workspace's Clippy never sees it; it needs the website build above.
@@ -142,35 +238,79 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 10
         run: pnpm --filter @ghost/relay worker:test
+  browser:
+    name: browser (${{ matrix.group }})
+    needs: bindings
+    if: ${{ !cancelled() && !inputs.checkpoint_benchmarks && (needs.bindings.result == 'success' || needs.bindings.result == 'skipped') }}
+    runs-on: macos-26
+    # The browser checks here took about 2.4 times as long as on a desktop (measured 2026-11-09),
+    # and a step or job cut off at its limit wastes every minute before it, so the limits leave room.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      # Groups of about 10 to 14 minutes on the Intel machines, the slowest first.
+      matrix:
+        group: [chat, settings-webkit, fixtures-2, panels, fixtures-1, fixtures-3, settings-chromium]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use generated bindings for this explicit refresh run
+        if: inputs.refresh_bindings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bindings-bootstrap-${{ github.sha }}
+          path: apps/desktop/src
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Install browser test engines
         id: browsers
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter @ghost/desktop exec playwright install --with-deps chromium webkit
 
-      # One engine per step, so each fits its deadline (about 6 and 9 minutes here).
+      # One engine per step, so each fits its deadline.
       - name: Check the chat in Chromium
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'chat' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:chat --engines chromium
 
       - name: Check the chat in WebKit
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'chat' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:chat --engines webkit
 
       - name: Check settings and explicit update controls in Chromium
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium
 
       - name: Check settings and explicit update controls in WebKit
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit
 
+      # Fourteen checks in two engines took 16 minutes on GitHub's Macs by November 2026, past one
+      # step's 15: the suite runs in parts. By 30 November the second of two parts alone ran past 15
+      # (the Game pane takes four and a half minutes, seven and a half on a slow runner), so there
+      # are three: on the slowest runner seen, about 8, 12 and 9 minutes.
+      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats and Canvas
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-1' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 1
+
       - name: Check the Plugin library, instructions, folders, publication and agent accounts
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-1' }}
         timeout-minutes: 15
         run: |
           pnpm --filter @ghost/desktop exec node scripts/check-plugin-library.mjs
@@ -181,88 +321,88 @@ jobs:
           pnpm --filter @ghost/desktop exec node scripts/check-agent-installations.mjs
           pnpm --filter @ghost/desktop exec node scripts/check-accounts.mjs
 
-      - name: Check explicit installer and clone actions
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 5
-        run: pnpm --filter @ghost/desktop exec node scripts/check-setup-actions.mjs
-
-      - name: Check the sidebar footer
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 5
-        run: pnpm --filter @ghost/desktop exec node scripts/check-sidebar-footer.mjs
+      - name: Check the browser, the Device pane and the Game pane
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-2' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 2
 
       - name: Check the app update button
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-2' }}
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-app-update.mjs
 
+      - name: Check web games, opening, the tour, plans and reading aloud
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 3
+
       - name: Check What's new
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-whats-new.mjs
 
       - name: Check coordinated projects
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-coordinator.mjs
 
       - name: Check New chat's worktree choice
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-new-chat-worktree.mjs
 
       - name: Check Customize, native controls and project memory fixtures
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:customization
 
       - name: Check the docked terminal panel
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-terminal-panel.mjs
 
-      # Fourteen checks in two engines took 16 minutes on GitHub's Macs by November 2026, past one
-      # step's 15: the suite runs in parts. By 30 November the second of two parts alone ran past 15
-      # (the Game pane takes four and a half minutes, seven and a half on a slow runner), so there
-      # are three: on the slowest runner seen, about 8, 12 and 9 minutes.
-      - name: Check dictation, images, the Dashboard, typing, update notices, terminal chats and Canvas
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 15
-        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 1
+      - name: Check explicit installer and clone actions
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
+        timeout-minutes: 5
+        run: pnpm --filter @ghost/desktop exec node scripts/check-setup-actions.mjs
 
-      - name: Check the browser, the Device pane and the Game pane
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 15
-        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 2
-
-      - name: Check web games, opening, the tour, plans and reading aloud
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 15
-        run: pnpm --filter @ghost/desktop exec node scripts/check-fixture-suite.mjs --part 3
+      - name: Check the sidebar footer
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
+        timeout-minutes: 5
+        run: pnpm --filter @ghost/desktop exec node scripts/check-sidebar-footer.mjs
 
       - name: Check Delete all Ghost data
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-delete-data.mjs
 
       - name: Check explicit chat sign-in recovery
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-chat-auth.mjs
 
+      - name: Check setup in Chromium and WebKit
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
+        timeout-minutes: 10
+        run: pnpm --filter @ghost/desktop check:setup
+
+      # Both engines on macOS, as the desktop checks: Safari is a browser the website must serve.
       - name: Check the website and verified release downloads
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 10
         run: |
           pnpm --filter @ghost/web test:release
           pnpm --filter @ghost/web test:browser
 
-      - name: Keep Library, settings and website browser evidence
+      - name: Keep browser evidence
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: library-web-browser
+          name: browser-${{ matrix.group }}
           path: |
+            target/chat-browser
+            target/settings-browser
+            target/setup-browser
             target/library-browser
             target/folder-resolution-browser
             target/repository-publication-browser
@@ -279,74 +419,24 @@ jobs:
             target/dashboard-browser
             target/agent-updates-browser
             target/terminal-chat-browser
+            target/new-chat-browser
             target/web-checks
             target/release-preview-*/*.png
+          if-no-files-found: warn
           retention-days: 7
-
-      - name: Keep chat browser evidence
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chat-browser
-          path: target/chat-browser
-          retention-days: 7
-
-      - name: Keep settings and Git review evidence
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: settings-browser
-          path: target/settings-browser
-          retention-days: 7
-
-      - name: Check setup in Chromium and WebKit
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        timeout-minutes: 10
-        run: pnpm --filter @ghost/desktop check:setup
-      - name: Keep setup browser evidence
-        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: setup-browser
-          path: target/setup-browser
-          retention-days: 7
-
-      - name: Check Rust formatting
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: cargo fmt --all --check
-      - name: Check the spike docs
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: cargo test --manifest-path docs/spikes/doc-check/Cargo.toml --locked
-      - name: Check the workflows
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: bash .github/scripts/lint-workflows.sh
-
-      - name: Install ShellCheck if needed
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: command -v shellcheck >/dev/null || brew install shellcheck
-
-      - name: Check the CI scripts (ShellCheck)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: shellcheck -x .github/scripts/*.sh
-
-      - name: Test the CI scripts
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: |
-          node --test .github/scripts/acceptance-gates.test.mjs .github/scripts/webdriver-smoke.test.mjs .github/scripts/release-plan.test.mjs .github/scripts/remote-check.test.mjs .github/scripts/fake-model.test.mjs .github/scripts/acp-contract.test.mjs .github/scripts/acp-probe.test.mjs .github/scripts/pi-contract.test.mjs .github/scripts/hermes-commands.test.mjs .github/scripts/hermes-report.test.mjs
-          bash .github/scripts/test.sh
-          bash .github/scripts/test-export-bindings.sh
   layout:
     name: layout (${{ matrix.engine }}, ${{ matrix.theme }}, ${{ matrix.size }})
     needs: bindings
     if: ${{ !cancelled() && !inputs.checkpoint_benchmarks && (needs.bindings.result == 'success' || needs.bindings.result == 'skipped') }}
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 2
       # One size per job: both in one WebKit walk took 15 minutes, and 20 on a slow runner
       # (6 December 2026), against the step's 20.
       matrix:
-        engine: [chromium, webkit]
+        engine: [webkit, chromium]
         theme: [light, dark]
         size: [1440x900, 960x640]
     steps:
@@ -421,13 +511,12 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - macos-26-intel
+          - macos-26
           - windows-2025
           # The release packages' build system (build.yml), so the oldest supported libraries.
           - ubuntu-22.04
     runs-on: ${{ matrix.os }}
-    # A branch's first run builds without a cache, and a cut-off run saves none: on Windows that
-    # took 27 minutes of Clippy and 39 of tests before the smoke steps (2026-11-09).
+    # Linux has no warm cache (rust-cache.yml says why), and a cancelled run saves none.
     timeout-minutes: 120
     steps:
       - name: Keep LF line endings (Windows)
@@ -448,14 +537,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev libxdo-dev xvfb
+      # Main's cache, kept by the Rust caches workflow with the same key and folders. A branch's
+      # run only reads it: GitHub lets no other branch restore what a branch saves, and those
+      # saves filled the repository's 10 GB and pushed out Publish's caches.
       - name: Cache Rust build
         id: ready
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          shared-key: ci
           workspaces: |
             . -> target
             docs/spikes/windows-spawn -> target
             docs/spikes/claude-control -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
       - name: Clippy
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
@@ -473,6 +567,9 @@ jobs:
         if: ${{ !cancelled() && steps.full.outcome == 'success' }}
         env:
           BINDINGS_MODE: ${{ inputs.refresh_bindings && 'refresh' || 'check' }}
+          # Reuse the Test step's build. Building ghost-desktop alone resolves features for it alone
+          # and compiled most of the workspace again, about five minutes.
+          BINDINGS_SCOPE: workspace
         run: bash .github/scripts/export-bindings.sh "$BINDINGS_MODE" "$RUNNER_TEMP/bindings-$RUNNER_OS"
       - name: Publish independently generated bindings
         if: ${{ !cancelled() && steps.bindings.outputs.generated == 'true' }}
@@ -541,11 +638,12 @@ jobs:
 
       # Setup's Install button, for real: npm installs every one-click agent into a prefix of its
       # own and detection must then find it. The fixture checks passed while this was broken on
-      # Windows (docs/setup-actions.md, "The real installation").
+      # Windows (docs/setup-actions.md, "The real installation"). --workspace, as for the bindings:
+      # the Test step's build, not a second one for ghost-agents alone.
       - name: Install each one-click agent for real and detect it
         if: ${{ !cancelled() && steps.node.outcome == 'success' && runner.os != 'Linux' }}
         timeout-minutes: 20
-        run: cargo test -p ghost-agents --locked --test real_install -- --ignored --nocapture
+        run: cargo test --workspace --locked --test real_install -- --ignored --nocapture
 
       - name: Install JS dependencies (smoke)
         id: js
@@ -627,7 +725,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, windows-2025]
+        os: [macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -647,6 +745,7 @@ jobs:
         with:
           key: checkpoint-benchmarks
           cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Compare checkpoint capture and native prompt latency
         env:
           CHECKPOINT_BASELINE_REF: ${{ inputs.checkpoint_baseline_ref }}
@@ -666,7 +765,7 @@ jobs:
     name: generated binding parity
     needs: [bindings, rust]
     if: ${{ !cancelled() && !inputs.checkpoint_benchmarks && inputs.refresh_bindings && needs.bindings.result == 'success' }}
-    runs-on: macos-26-intel
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Read macOS bootstrap bindings

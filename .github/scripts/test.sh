@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tests for the CI scripts in this directory: `bash .github/scripts/test.sh [name filter]`.
 #
-# CI's lint job runs them. They need bash 3.2 or later and jq, and touch neither the network nor
-# the repository: GitHub's API is a fake `gh` answering from canned responses (a test that has not
-# set one up gets a `gh` that fails), apps and cargo builds are small fakes, and every test runs in
-# a subshell inside its own temporary folder.
+# CI's static checks job runs them. They need bash 3.2 or later and jq, and touch neither the
+# network nor the repository: GitHub's API is a fake `gh` answering from canned responses (a test
+# that has not set one up gets a `gh` that fails), apps and cargo builds are small fakes, and every
+# test runs in a subshell inside its own temporary folder.
 set -uo pipefail
 # The retry settings (lib.sh) and the smoke switches come from the tests alone, never from the
 # caller's environment.

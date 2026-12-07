@@ -8,9 +8,18 @@ destination=${2:-}
 case "$mode" in check | refresh) ;; *) echo "usage: export-bindings.sh check|refresh <artifact folder>" >&2; exit 2 ;; esac
 [ -n "$destination" ] || { echo "An artifact folder is required." >&2; exit 2; }
 
+# BINDINGS_SCOPE=workspace runs the exporter in a build of every crate's library tests, as
+# `cargo test --workspace` has just made in CI's Rust job; ghost-desktop alone (the default) resolves
+# features for that one package and so compiles most of the workspace again.
+case "${BINDINGS_SCOPE:-package}" in
+package) scope=(-p ghost-desktop) ;;
+workspace) scope=(--workspace) ;;
+*) echo "BINDINGS_SCOPE is package or workspace, not ${BINDINGS_SCOPE}" >&2; exit 2 ;;
+esac
+
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-cargo test --locked -p ghost-desktop --lib export_bindings -- --color never | tee "$log"
+cargo test --locked "${scope[@]}" --lib export_bindings -- --color never | tee "$log"
 if ! grep -Eq '^test [^ ]*export_bindings[^ ]* \.\.\. ok' "$log"; then
   echo "::error::No passing export_bindings test ran. No generated artifact will be published."
   exit 1

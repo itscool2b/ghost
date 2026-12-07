@@ -97,14 +97,53 @@ test("the app is local-only: no account crate, feature, encrypted store or API b
   for (const workflow of [ci, build, read(".github/workflows/publish.yml")])
     assert.doesNotMatch(workflow, /select-native-perl|vendored OpenSSL/u);
   // The checkpoint comparison keeps its own job, on the systems its baseline supports.
-  assert.match(ci, /checkpoint-benchmarks:[\s\S]*?os: \[macos-26-intel, windows-2025\]/u);
+  assert.match(ci, /checkpoint-benchmarks:[\s\S]*?os: \[macos-26, windows-2025\]/u);
 });
 
-test("CI uses supported Intel macOS runners without changing universal packaging", () => {
+// The Intel pool (macos-26-intel) left CI's checks queued for most of an hour (7 December 2026).
+test("CI uses GitHub's arm64 macOS runners, as Build does for the universal package", () => {
   const labels = [...ci.matchAll(/\bmacos-26(?:-intel)?\b/gu)].map((match) => match[0]);
   assert.ok(labels.length > 0);
-  assert.ok(labels.every((label) => label === "macos-26-intel"));
+  assert.ok(labels.every((label) => label === "macos-26"));
   assert.match(build, /os: macos-26\s+target: universal-apple-darwin/u);
+});
+
+// Five macOS jobs run at once per account: the browser and layout matrices take two machines each,
+// so the macOS Rust job, the longest, never waits behind them.
+test("the browser and layout matrices leave a macOS machine for the Rust job", () => {
+  for (const job of ["browser", "layout"]) {
+    const body = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n)`, "u").exec(ci)?.[1];
+    assert.ok(body, `Missing job ${job}`);
+    assert.match(body, /runs-on: macos-26\n/u);
+    assert.match(body, /max-parallel: 2\n/u);
+  }
+  // Only the browser checks and the macOS Rust build need a Mac.
+  for (const job of ["static", "web", "bindings-parity"]) {
+    const body = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`, "u").exec(ci)?.[1];
+    assert.match(body ?? "", /runs-on: ubuntu-/u, `${job} runs on Linux`);
+  }
+});
+
+// Branch runs only read main's Rust cache (rust-cache.yml), whose key and folders must match.
+test("CI's Rust job, Check and the cache workflow share one Rust cache that only main saves", () => {
+  const warm = read(".github/workflows/rust-cache.yml");
+  const check = read(".github/workflows/check.yml");
+  // The first Rust cache step in the text given, with its settings.
+  const cacheStep = (text) =>
+    /uses: Swatinem\/rust-cache@[^\n]*\n\s+with:\n((?:\s{10}.*\n)+)/u.exec(text)?.[1] ?? "";
+  const folders = (step) => /workspaces: \|\n((?:\s{12}.*\n)+)/u.exec(step)?.[1];
+  const rust = ci.slice(ci.indexOf("\n  rust:\n"));
+  for (const step of [cacheStep(rust), cacheStep(check), cacheStep(warm)]) {
+    assert.match(step, /shared-key: ci\n/u);
+    assert.equal(folders(step), folders(cacheStep(rust)));
+  }
+  for (const step of [cacheStep(rust), cacheStep(check)])
+    assert.match(step, /save-if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}/u);
+  const env = (workflow) => /\nenv:\n((?:\s{2}.*\n)+)/u.exec(workflow)?.[1];
+  assert.equal(env(warm), env(ci));
+  assert.equal(env(check), env(ci));
+  assert.match(warm, /os: \[macos-26, windows-2025\]/u);
+  assert.match(warm, /if: github\.ref == 'refs\/heads\/main'/u);
 });
 
 test("unsigned packages use exact bindings and need no release secret or updater artifact", () => {
