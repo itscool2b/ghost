@@ -251,7 +251,14 @@ jobs:
       max-parallel: 2
       # Groups of about 10 to 14 minutes on the Intel machines, the slowest first.
       matrix:
-        group: [chat, settings-webkit, fixtures-2, panels, fixtures-1, fixtures-3, settings-chromium]
+        group:
+          - chat
+          - settings-webkit
+          - fixtures-2
+          - panels
+          - fixtures-1
+          - fixtures-3
+          - settings-chromium
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
