@@ -937,3 +937,72 @@ async fn a_first_chat_offers_no_access_choices_until_its_agent_reports_them() {
     assert_eq!(lock(&seen.commands).as_slice(), ["level:default"]);
     rig.manager.shutdown_all(Duration::from_secs(5)).await;
 }
+
+/// Asks the chat's actor, as the agent terminal does, whether its agent may run a command.
+async fn terminal_allowed(manager: &SessionManager, chat_id: &str) -> Result<bool, SessionError> {
+    manager
+        .ask(chat_id, |reply| ChatMsg::TerminalApproval {
+            title: "Run `ls`".into(),
+            input: serde_json::json!({ "command": "ls" }),
+            reply,
+        })
+        .await
+}
+
+/// Claude Code answers for its own tools, so its auto-answers are never on and say nothing of the
+/// access the person chose: on 6 December 2026 a Full access chat got Ghost's card before every
+/// command in the agent terminal. Full access runs at once; less shows the card.
+#[tokio::test]
+async fn the_agent_terminal_runs_at_once_on_full_access_and_asks_on_less() {
+    let (rig, _seen, _ready) = claude_rig(false);
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    let lists = rig.manager.lists(&chat.id).await.unwrap();
+    assert_eq!(
+        lists.controls.access.effective.as_deref(),
+        Some("bypassPermissions")
+    );
+    assert_eq!(
+        lists.autonomy.auto_answer,
+        ghost_protocol::AutoAnswer::Never
+    );
+    assert!(terminal_allowed(&rig.manager, &chat.id).await.unwrap());
+
+    rig.manager
+        .set_control(
+            &chat.id,
+            SessionControlChange::Access {
+                value: "default".into(),
+            },
+        )
+        .await
+        .unwrap();
+    let sink = Arc::new(Sink::default());
+    rig.manager.attach(&chat.id, sink.clone()).await.unwrap();
+    let asked = {
+        let manager = rig.manager.clone();
+        let chat_id = chat.id.clone();
+        tokio::spawn(async move { terminal_allowed(&manager, &chat_id).await })
+    };
+    let card = || {
+        lock(&sink.frames)
+            .iter()
+            .flat_map(|frame| &frame.events)
+            .find_map(|event| match event {
+                GhostEvent::PermissionRequested(request) => Some(request.request_id.clone()),
+                _ => None,
+            })
+    };
+    eventually("Ghost's card", || card().is_some()).await;
+    let request_id = card().unwrap();
+    assert!(request_id.starts_with("ghost-terminal-"), "{request_id}");
+    rig.manager
+        .respond_permission(&chat.id, &request_id, Some("ghost-terminal-skip".into()))
+        .await
+        .unwrap();
+    assert!(
+        !asked.await.unwrap().unwrap(),
+        "Don't run refuses the command"
+    );
+    rig.manager.shutdown_all(Duration::from_secs(5)).await;
+}

@@ -25,7 +25,7 @@ const { release } = JSON.parse(
  * `__changelog-….js`.
  */
 test("every built file is one the website Worker accepts", async () => {
-  const served = /\.(?:js|css|json|txt|md|svg|png|jpe?g|webp|ico|woff2?)$|(?:^|\/)index\.html$/;
+  const served = /\.(?:js|css|json|txt|md|xml|svg|png|jpe?g|webp|ico|woff2?)$|(?:^|\/)index\.html$/;
   const folder = fileURLToPath(root);
   const files = (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -43,7 +43,17 @@ test("every built file is one the website Worker accepts", async () => {
   }
 });
 test("public pages are prerendered dark, whole without JavaScript", async () => {
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "plus/", "plus/done/"]) {
+  for (const path of [
+    "",
+    "download/",
+    "privacy/",
+    "terms/",
+    "changelog/",
+    "plus/",
+    "plus/done/",
+    "third-party-notices/",
+    "404/",
+  ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     // The site is always dark: pinned on the root, so the shared tokens never turn light, and
     // the browser is told the page has one scheme.
@@ -96,39 +106,74 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     assert.doesNotMatch(downloads, /Ghost updates itself/);
   }
   const home = await readFile(new URL("index.html", root), "utf8");
-  // The app on the page is drawn in HTML, so the page ships no screenshot of it. The opening's
-  // object, the wing as a slab, is CSS and inline SVG built with the page: twelve layers, all
-  // hidden from assistive technology, no canvas and nothing waiting on a script.
-  assert.doesNotMatch(home, /<picture|<img\b|<canvas/);
-  assert.match(home, /<div class="hw3"[^>]*aria-hidden="true"/);
-  assert.equal((home.match(/<svg class="hw3-layer"/g) ?? []).length, 12);
+  // The app is shown as itself: real pictures (Shot.tsx), each with its size and words, the
+  // opening's at once and the rest as they near the window. The handoff and the two small
+  // drawings are HTML, hidden from assistive technology. No canvas, and nothing waits on a script.
+  assert.doesNotMatch(home, /<canvas|<picture/);
+  const pictures = [...home.matchAll(/<img ([^>]*)>/g)].map((match) => match[1]);
+  assert.equal(pictures.length, 7, "the window and six parts of the app");
+  for (const [index, picture] of pictures.entries()) {
+    assert.match(
+      picture,
+      /^src="\/product\/[a-z]+\.webp" width="\d+" height="\d+" alt="[^"]{40,}"/,
+    );
+    if (index === 0) {
+      assert.doesNotMatch(picture, /loading=/, "the opening's picture loads at once");
+      // React writes the attribute as it is spelt in JSX; HTML reads attribute names in any case.
+      assert.match(picture, /fetchpriority="high"/i);
+    } else assert.match(picture, /loading="lazy"/);
+  }
+  assert.match(home, /<div class="handoff-window" aria-hidden="true">/);
   // The opening is one statement whose words flip in, each in the markup.
   assert.match(home, /<h1 id="hero-title" class="hero-title">/);
   assert.equal(
     (home.match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
     "Every coding agent, in one window.".split(" ").length,
   );
-  // Every part of the page is in the markup: the nine agents in New chat's menu, the six parts
-  // of the app with their words and the eight rows of the rest, none of them waiting on a script.
-  assert.equal((home.match(/class="pick-row"/g) ?? []).length, 9);
-  assert.equal((home.match(/class="six-item"/g) ?? []).length, 6);
-  assert.equal((home.match(/class="part"/g) ?? []).length, 8);
-  // No label stands over a heading (no eyebrows): every part's heading is the first thing in
-  // its column.
-  const heads = home.match(/<div class="(?:split-text|stat-head|two-col-head[^"]*)"><h2 /g) ?? [];
-  assert.equal(
-    heads.length,
-    6,
-    "agents, the handoff, games, from anywhere, download and questions",
-  );
-  // Games: its three statements and the pane's picture are in the markup, the picture hidden
-  // from assistive technology.
+  // Every part of the page is in the markup: the nine agents and any ACP agent, the six parts of
+  // the app with their words and pictures, and the twelve entries of the rest.
+  assert.equal((home.match(/<li class="agent-chip"/g) ?? []).length, 9);
+  assert.equal((home.match(/<li class="agent-chip agent-chip-more"/g) ?? []).length, 1);
+  assert.match(home, /<ul class="agent-chips" aria-label="Agents Ghost runs"/);
+  assert.equal((home.match(/<article class="feature"/g) ?? []).length, 6);
+  assert.equal((home.match(/<li class="more-item">/g) ?? []).length, 12);
+  // No label stands over a heading (no eyebrows): every heading of a part opens its column, the
+  // download's after its drawing of the wing.
+  const titles = home.match(/<h2 [^>]*class="title"/g) ?? [];
+  const opening =
+    home.match(
+      /<div class="(?:wrap center-head|wrap split-head|pair-text)">(?:<svg class="line-wing"[\s\S]*?<\/svg>)?<h2 /g,
+    ) ?? [];
+  assert.equal(titles.length, 7, "agents, handoff, features, games, remote, download, questions");
+  assert.equal(opening.length, titles.length);
+  for (const [, head] of home.matchAll(/<h2 [^>]*class="title"[^>]*>([\s\S]*?)<\/h2>/g))
+    assert.match(head, /<span class="tone">/, "every heading is two tones");
+  // Games and remote access: the pair of cards, their drawings hidden from assistive technology.
   assert.match(home, /<h2 id="games-title" class="title">Make games\. <span class="tone">/);
   assert.match(home, /<div class="gamepane" aria-hidden="true">/);
-  assert.equal((home.match(/<ul class="away-list">/g) ?? []).length, 2);
-  assert.match(home, /<div class="wrap"><h2 id="features-title" class="title everything-title">/);
-  for (const [, head] of home.matchAll(/<h2 [^>]*class="title[^"]*">([\s\S]*?)<\/h2>/g))
-    assert.match(head, /<span class="tone">/, "every heading is two tones");
+  assert.match(home, /<div class="phone" aria-hidden="true">/);
+  assert.equal((home.match(/<ul class="pair-list">/g) ?? []).length, 2);
+});
+test("every picture of the app is in the build at the size the page gives it", async () => {
+  const sizes = JSON.parse(
+    await readFile(new URL("../app/product-images.json", import.meta.url), "utf8"),
+  );
+  assert.deepEqual(Object.keys(sizes).sort(), [
+    "browser",
+    "changes",
+    "dashboard",
+    "environment",
+    "project",
+    "terminal",
+    "window",
+  ]);
+  for (const [name, size] of Object.entries(sizes))
+    assert.deepEqual(webpSize(await readFile(new URL(`product/${name}.webp`, root))), size, name);
+  const home = await readFile(new URL("index.html", root), "utf8");
+  for (const [, name, width, height] of home.matchAll(
+    /<img src="\/product\/([a-z]+)\.webp" width="(\d+)" height="(\d+)"/g,
+  ))
+    assert.deepEqual({ width: Number(width), height: Number(height) }, sizes[name], name);
 });
 test("the changelog page lists every pull request in CHANGELOG.md, newest first", async () => {
   const source = await readFile(new URL("../../../CHANGELOG.md", import.meta.url), "utf8");
@@ -137,10 +182,16 @@ test("the changelog page lists every pull request in CHANGELOG.md, newest first"
   );
   assert.ok(merged.length > 100, "CHANGELOG.md was read");
   const html = await readFile(new URL("changelog/index.html", root), "utf8");
-  // React splits "#" and the number into two text nodes.
-  const shown = [...html.matchAll(/class="change-pull">.*?#(?:<!-- -->)?(\d+)<\/span>/g)].map(
-    (match) => Number(match[1]),
-  );
+  // Each links its pull request in the public repository. React splits "#" and the number into
+  // two text nodes.
+  const shown = [
+    ...html.matchAll(
+      /<a class="change-pull" href="https:\/\/github\.com\/itscool2b\/ghost\/pull\/(\d+)"><span class="sr-only">Pull request <\/span>#(?:<!-- -->)?(\d+)<\/a>/g,
+    ),
+  ].map((match) => {
+    assert.equal(match[1], match[2]);
+    return Number(match[1]);
+  });
   assert.deepEqual(shown, merged);
   const days = [...source.matchAll(/^## (\d{4}-\d{2}-\d{2})\s*$/gm)].map((match) => match[1]);
   assert.deepEqual(
@@ -149,13 +200,23 @@ test("the changelog page lists every pull request in CHANGELOG.md, newest first"
   );
 });
 test("every page links the public repository from its header, menu and footer", async () => {
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "plus/", "plus/done/"]) {
+  for (const path of [
+    "",
+    "download/",
+    "privacy/",
+    "terms/",
+    "changelog/",
+    "plus/",
+    "plus/done/",
+    "third-party-notices/",
+    "404/",
+  ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     const links = html.match(/href="https:\/\/github\.com\/itscool2b\/ghost"/g) ?? [];
     assert.ok(links.length >= 3, `${path}: ${links.length} links to the repository`);
     assert.match(
       html,
-      /class="btn btn-quiet btn-sm nav-github"[^>]*aria-label="Ghost on GitHub"/,
+      /<a class="nav-github" href="https:\/\/github\.com\/itscool2b\/ghost">[\s\S]*?GitHub<\/a>/,
       path,
     );
   }
@@ -185,6 +246,8 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
     "remote/",
     "plus/",
     "plus/done/",
+    "third-party-notices/",
+    "404/",
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
@@ -207,7 +270,7 @@ test("the Ghost Plus pages say what the plan is and are linked from no other pag
   const done = await readFile(new URL("plus/done/index.html", root), "utf8");
   assert.match(done, /<meta name="robots" content="noindex, nofollow"/);
   // They are served only where accounts are on, so no page that is always served leads to one.
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/"]) {
+  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "404/"]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     assert.doesNotMatch(html, /href="\/plus\b/, path);
   }
@@ -215,11 +278,11 @@ test("the Ghost Plus pages say what the plan is and are linked from no other pag
   assert.match(headers, /^\/plus\/done\*\n {2}X-Robots-Tag: noindex, nofollow$/m);
 });
 
-test("the site is for a local app: no account pages, and no page offers one", async () => {
+test("the app needs no account; remote access needs a free one, made in the app", async () => {
   // The account pages are not built. Sign-in, sync and the account service were removed.
   for (const path of ["signin", "signup", "account", "verify-device"])
     await assert.rejects(access(new URL(`${path}/index.html`, root)), path);
-  for (const path of ["", "download/", "privacy/", "terms/", "changelog/"]) {
+  for (const path of ["", "download/", "privacy/", "terms/", "changelog/", "404/"]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     assert.doesNotMatch(html, /href="\/(?:signin|signup|account|verify-device)\b/, path);
     assert.doesNotMatch(html, /href="auracode:/, path);
@@ -230,7 +293,11 @@ test("the site is for a local app: no account pages, and no page offers one", as
   }
   const home = await readFile(new URL("index.html", root), "utf8");
   assert.match(home, /free/);
-  assert.match(home, /There is no Ghost account/);
+  // The app itself needs no account; remote access needs a free Ghost account, made in the app
+  // (docs/accounts.md). The page never says there is no account at all.
+  assert.match(home, /The desktop app is free, MIT licensed, and needs no account\./);
+  assert.match(home, /Remote access needs a free Ghost account, made in the app\./);
+  assert.doesNotMatch(home, /There is no Ghost account|without an account/);
   // What will cost something is said before it does (owner, 1 December 2026): remote access is
   // free for now, and when and past how many connections that ends.
   assert.match(home, /Is remote access free\?/);
@@ -272,16 +339,25 @@ test("the site is for a local app: no account pages, and no page offers one", as
     assert.doesNotMatch(held, /<div/, `${name}'s text holds no div`);
   }
 });
-test("third-party notices are emitted and linked from every page footer", async () => {
+test("third-party notices are emitted, shown in the site's frame and linked from every footer", async () => {
   const text = await readFile(new URL("third-party-notices.txt", root), "utf8");
   assert.match(text, /react-router/);
   assert.doesNotMatch(text, /SQLCipher|openssl-src/);
   const page = await readFile(new URL("third-party-notices/index.html", root), "utf8");
-  // It is always dark, as the site is, without a script.
-  assert.match(page, /color-scheme:dark;/);
-  assert.match(page, /--notice-bg:#0a0a0a/);
-  assert.doesNotMatch(page, /prefers-color-scheme/);
-  assert.doesNotMatch(page, /<script/);
+  // A page of the site's own, as Privacy and Terms are: its bar, its title, its foot.
+  assert.match(page, /<body class="site">/);
+  assert.match(page, /<h1 class="page-title">Third-party notices\.<\/h1>/);
+  assert.match(page, /<footer/);
+  // The notice text, word for word, in the markup.
+  const shown = /<pre class="notices">([\s\S]*?)<\/pre>/.exec(page)?.[1];
+  const decode = (html) =>
+    html
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&amp;", "&");
+  assert.equal(decode(shown ?? ""), text);
   const home = await readFile(new URL("index.html", root), "utf8");
   assert.match(home, /<a href="\/third-party-notices">Notices<\/a>/);
   const headers = await readFile(new URL("_headers", root), "utf8");
@@ -313,3 +389,89 @@ test("the remote page is a tool of its own, never cached, framed or indexed", as
     "'self' wss://onghost.dev wss://preview.onghost.dev wss://o7.codes wss://auracode.si",
   );
 });
+
+test("a page that is not there says so, on the site's own page", async () => {
+  const html = await readFile(new URL("404/index.html", root), "utf8");
+  assert.match(html, /<title>Page not found · Ghost<\/title>/);
+  assert.match(html, /<meta name="robots" content="noindex"\/>/);
+  assert.match(
+    html,
+    /<h1 class="title">This page does not exist\.(?:<!-- -->)? <span class="tone">It may have moved\.<\/span><\/h1>/,
+  );
+  assert.match(html, /<svg class="line-wing"/);
+  assert.match(html, /<a class="btn btn-primary btn-lg" href="\/">Go home<\/a>/);
+  assert.match(html, /<a class="btn btn-quiet btn-lg" href="\/download">Download Ghost<\/a>/);
+  // The site's bar and foot are round it, as on any page.
+  assert.match(html, /<header class="site-nav">/);
+  assert.match(html, /<footer/);
+  // It is never indexed or framed; the Worker serves it with status 404 (apps/web-worker).
+  const headers = await readFile(new URL("_headers", root), "utf8");
+  assert.match(headers, /\n\/404\*\n {2}X-Robots-Tag: noindex\n/);
+  assert.match(headers, /\n\/404\*\n {2}Content-Security-Policy: frame-ancestors 'none'\n/);
+});
+
+test("link previews show the app, and each page gives its own title, line and address", async () => {
+  // The card: the opening in miniature, a 1200x630 JPEG (scripts/product-images.mjs).
+  const card = await readFile(new URL("og.jpg", root));
+  assert.deepEqual(jpegSize(card), { width: 1200, height: 630 });
+  for (const [path, address] of [
+    ["", "https://onghost.dev/"],
+    ["download/", "https://onghost.dev/download"],
+    ["changelog/", "https://onghost.dev/changelog"],
+  ]) {
+    const html = await readFile(new URL(`${path}index.html`, root), "utf8");
+    assert.match(html, /<meta property="og:image" content="https:\/\/onghost\.dev\/og\.jpg"\/>/);
+    assert.match(html, /<meta property="og:image:width" content="1200"\/>/);
+    assert.match(html, /<meta property="og:image:height" content="630"\/>/);
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image"\/>/);
+    const title = /<title>([^<]+)<\/title>/.exec(html)?.[1];
+    const line = /<meta name="description" content="([^"]+)"\/>/.exec(html)?.[1];
+    assert.ok(title && line, path);
+    assert.ok(html.includes(`<meta property="og:title" content="${title}"/>`), path);
+    assert.ok(html.includes(`<meta property="og:description" content="${line}"/>`), path);
+    assert.ok(html.includes(`<meta property="og:url" content="${address}"/>`), path);
+    assert.ok(html.includes(`<link rel="canonical" href="${address}"/>`), path);
+  }
+});
+
+test("search engines get the site's pages and nothing else", async () => {
+  const robots = await readFile(new URL("robots.txt", root), "utf8");
+  assert.equal(robots, "User-agent: *\nAllow: /\n\nSitemap: https://onghost.dev/sitemap.xml\n");
+  const sitemap = await readFile(new URL("sitemap.xml", root), "utf8");
+  const listed = [...sitemap.matchAll(/<loc>https:\/\/onghost\.dev\/([^<]*)<\/loc>/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(listed, ["", "download", "changelog", "privacy", "terms"]);
+  // Each is a page the site builds, served to everyone and indexed.
+  for (const path of listed) {
+    const html = await readFile(new URL(`${path ? `${path}/` : ""}index.html`, root), "utf8");
+    assert.doesNotMatch(html, /<meta name="robots"/, path);
+  }
+});
+
+/** A WebP's width and height, from its header (VP8, VP8L or VP8X). */
+function webpSize(bytes) {
+  assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
+  assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+  const kind = bytes.toString("ascii", 12, 16);
+  if (kind === "VP8X")
+    return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
+  if (kind === "VP8L") {
+    const bits = bytes.readUInt32LE(21);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+  }
+  assert.equal(kind, "VP8 ");
+  return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+}
+
+/** A JPEG's width and height, from its first frame header. */
+function jpegSize(bytes) {
+  assert.equal(bytes.readUInt16BE(0), 0xffd8);
+  for (let at = 2; at < bytes.length; ) {
+    const marker = bytes.readUInt16BE(at);
+    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker))
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  throw new Error("no frame header");
+}

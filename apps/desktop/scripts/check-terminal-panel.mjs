@@ -136,10 +136,10 @@ async function inspect(engine, launcher) {
       () => document.activeElement?.getAttribute("data-testid") === "composer-input",
     );
     assert.equal((await calls(page)).includes("close"), false);
-    // The header menu offers the same toggle, with its keys.
-    await page.locator('summary[aria-label="Chat details and controls"]').click();
-    const toggle = page.getByTestId("chat-terminal-toggle");
-    assert.equal((await toggle.textContent())?.startsWith("Show terminal"), true);
+    // The header's Terminal button is the same toggle, with its keys.
+    const toggle = page.getByTestId("chat-terminal");
+    assert.equal(await toggle.getAttribute("aria-label"), "Terminal panel");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert.equal(await toggle.getAttribute("aria-keyshortcuts"), "Control+` Meta+`");
     await toggle.click();
     await panel(page).waitFor();

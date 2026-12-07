@@ -1,9 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ProjectShellChoice, ProjectTerminalReview } from "../bindings";
+import type {
+  AgentTerminalEvent,
+  AgentTerminalInfo,
+  ProjectShellChoice,
+  ProjectTerminalReview,
+} from "../bindings";
+import type { AgentTerminalApi } from "./agentTerminal";
 import type { ProjectToolsApi } from "./projectTools";
 import type { TerminalState, TerminalTransport } from "./terminal";
 import type { RememberedPanel, TerminalMemory } from "./terminalMemory";
 import {
+  AGENT_QUIET_MS,
+  type AgentRuntimeFactory,
   clampHeight,
   holdsShell,
   nextTitle,
@@ -52,6 +60,7 @@ function rig(
     reviews?: (() => Promise<ProjectTerminalReview>)[];
     limit?: number;
     memory?: TerminalMemory;
+    now?: () => number;
   } = {},
 ) {
   const reviews = options.reviews ?? [];
@@ -90,7 +99,7 @@ function rig(
     runtimes.push(runtime);
     return runtime;
   };
-  const panels = new TerminalPanels(api, factory, options.limit, options.memory);
+  const panels = new TerminalPanels(api, factory, options.limit, options.memory, options.now);
   const tab = (id: string | null) => (id ? panels.getSnapshot().tabs.get(id) : undefined);
   return { api, panels, runtimes, tab };
 }
@@ -446,5 +455,261 @@ describe("the docked terminal panels", () => {
     expect(panels.panel("chat").tabs).toEqual([]);
     await panels.newTab("chat");
     expect(panels.panel("chat").tabs).toHaveLength(1);
+  });
+});
+
+/** A command as Rust lists it: `pnpm dev` running in the chat's worktree. */
+function command(id: string, change: Partial<AgentTerminalInfo> = {}): AgentTerminalInfo {
+  return {
+    id,
+    chat_id: "chat",
+    name: "t1",
+    command: "pnpm dev",
+    shell: "Git Bash",
+    folder: "C:/worktrees/sidebar",
+    started_at: 1,
+    ended_at: null,
+    exit_code: null,
+    running: true,
+    stopped: false,
+    ...change,
+  };
+}
+
+/** The agent terminal without Rust: its listing, its news and what the panel asked of it. */
+function agentTerminal(listed: AgentTerminalInfo[] = []) {
+  let listener: ((event: AgentTerminalEvent) => void) | null = null;
+  const api: AgentTerminalApi = {
+    list: vi.fn(async (chatId: string) => listed.filter((info) => info.chat_id === chatId)),
+    read: vi.fn(async () => {
+      throw new Error("The fake views never read.");
+    }),
+    write: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+    listen: vi.fn((next: (event: AgentTerminalEvent) => void) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    }),
+  };
+  const views: (TerminalRuntime & { terminal: string; label: string; disposed: boolean })[] = [];
+  const factory: AgentRuntimeFactory = ({ terminal, label }) => {
+    const view = {
+      terminal,
+      label,
+      disposed: false,
+      attach: vi.fn(),
+      detach: vi.fn(),
+      focus: vi.fn(),
+      dispose: vi.fn(async () => {
+        view.disposed = true;
+      }),
+    };
+    views.push(view);
+    return view;
+  };
+  const started = (info: AgentTerminalInfo, opens = true) =>
+    listener?.({ news: { terminal: info, started: true }, opens });
+  const ended = (info: AgentTerminalInfo) =>
+    listener?.({
+      news: {
+        terminal: { ...info, running: false, ended_at: 2, exit_code: info.exit_code ?? 0 },
+        started: false,
+      },
+      opens: true,
+    });
+  return { api, factory, views, started, ended, listening: () => listener !== null };
+}
+
+/** Lets the listing the panel asked for arrive. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("the agent's commands in the panels", () => {
+  it("opens the chat's panel on a command as it starts, without taking the person's focus", () => {
+    const { panels, tab } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    const panel = panels.panel("chat");
+    expect(panel.open).toBe(true);
+    expect(panel.focus).toBe(0);
+    expect(tab(panel.active)).toMatchObject({
+      purpose: "agent",
+      title: "pnpm dev",
+      folder: "C:/worktrees/sidebar",
+      status: { state: "running" },
+      agent: { terminal: "a", name: "t1", shell: "Git Bash", stopped: false },
+    });
+    expect(agents.views[0]).toMatchObject({ terminal: "a", label: "pnpm dev terminal" });
+    expect(panels.agentRunning("chat")).toBe(true);
+    agents.ended(command("a", { exit_code: 2 }));
+    expect(panels.panel("chat").tabs).toHaveLength(1);
+    expect(tab(panels.panel("chat").active)?.status).toEqual({
+      state: "finished",
+      exitCode: 2,
+      truncated: false,
+    });
+    expect(panels.agentRunning("chat")).toBe(false);
+  });
+
+  it("never counts the agent's commands against the person's own shells", async () => {
+    const { panels } = rig({ limit: 1 });
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    expect(await panels.newTab("chat")).not.toBeNull();
+    expect(panels.panel("chat").notice).toBeNull();
+    expect(panels.panel("chat").tabs).toHaveLength(2);
+  });
+
+  it("keeps a panel hidden during the stretch the person hid it in, then opens for a new one", () => {
+    let now = 0;
+    const { panels, tab } = rig({ now: () => now });
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    now = 10_000;
+    panels.hide("chat");
+    now = 30_000;
+    agents.started(command("b", { name: "t2", command: "pnpm test" }));
+    expect(panels.panel("chat").open).toBe(false);
+    expect(tab(panels.panel("chat").active)?.agent?.terminal).toBe("a");
+    now = 40_000;
+    agents.ended(command("a"));
+    agents.ended(command("b", { name: "t2", command: "pnpm test" }));
+    now = 40_000 + AGENT_QUIET_MS;
+    agents.started(command("c", { name: "t3", command: "pnpm lint" }));
+    expect(panels.panel("chat").open).toBe(true);
+    expect(tab(panels.panel("chat").active)?.agent?.terminal).toBe("c");
+  });
+
+  it("adds the tab without opening the panel when the person turned that off", () => {
+    const { panels } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"), false);
+    expect(panels.panel("chat").open).toBe(false);
+    expect(panels.panel("chat").tabs).toHaveLength(1);
+    expect(panels.agentRunning("chat")).toBe(true);
+  });
+
+  it("never takes the place of the person's own shell", async () => {
+    const { panels, tab } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    const shell = await panels.newTab("chat");
+    agents.started(command("a"));
+    expect(panels.panel("chat").active).toBe(shell);
+    expect(panels.panel("chat").tabs).toHaveLength(2);
+    // An ended command's tab gives way to the next command.
+    await panels.closeTab(shell as string);
+    agents.ended(command("a"));
+    agents.started(command("b", { name: "t2" }));
+    expect(tab(panels.panel("chat").active)?.agent?.terminal).toBe("b");
+  });
+
+  it("shows what ran before the window saw it, in each chat as it shows, opening nothing", async () => {
+    const { panels, tab } = rig();
+    const agents = agentTerminal([
+      command("old", { running: false, exit_code: 1, ended_at: 2 }),
+      command("live", { name: "t2", command: "pnpm dev --port 3000" }),
+      command("elsewhere", { chat_id: "other" }),
+    ]);
+    // A chat shown before the panels connected is listed as they do.
+    panels.restore("chat");
+    panels.connectAgents(agents.api, agents.factory);
+    await settle();
+    const panel = panels.panel("chat");
+    expect(panel.open).toBe(false);
+    expect(panel.tabs.map((id) => tab(id)?.agent?.terminal)).toEqual(["old", "live"]);
+    expect(tab(panel.tabs[0] as string)?.status).toEqual({
+      state: "finished",
+      exitCode: 1,
+      truncated: false,
+    });
+    expect(agents.api.list).toHaveBeenCalledWith("chat");
+    expect(agents.api.list).not.toHaveBeenCalledWith("other");
+    // News of a listed command updates its tab instead of adding one.
+    agents.ended(command("live", { name: "t2", command: "pnpm dev --port 3000" }));
+    expect(panels.panel("chat").tabs).toHaveLength(2);
+    panels.restore("other");
+    await settle();
+    expect(panels.panel("other").tabs).toHaveLength(1);
+  });
+
+  it("leaves the offer of the person's remembered shells standing beside the agent's tabs", () => {
+    const kept = memory({
+      chat: {
+        tabs: [{ kind: "shell", shell: "power_shell", title: "PowerShell", named: false }],
+        open: false,
+        savedAt: 1,
+      },
+    });
+    const { panels } = rig({ memory: kept.store });
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    panels.restore("chat");
+    expect(panels.panel("chat").resume).toHaveLength(1);
+    expect(panels.panel("chat").open).toBe(true);
+  });
+
+  it("stops a command when its tab closes, and the tab never comes back", async () => {
+    const { panels } = rig();
+    const agents = agentTerminal([command("a")]);
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    await panels.closeTab(panels.panel("chat").active as string);
+    expect(agents.api.stop).toHaveBeenCalledWith("a");
+    expect(agents.views[0]?.disposed).toBe(true);
+    agents.ended(command("a"));
+    panels.restore("chat");
+    await settle();
+    expect(panels.panel("chat").tabs).toEqual([]);
+  });
+
+  it("closes an ended command's tab without stopping anything", async () => {
+    const { panels } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    agents.ended(command("a"));
+    await panels.closeTab(panels.panel("chat").active as string);
+    expect(agents.api.stop).not.toHaveBeenCalled();
+  });
+
+  it("stops a command from its tab and keeps the tab with its output", async () => {
+    const { panels } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    const id = panels.panel("chat").active as string;
+    await panels.stopAgent(id);
+    expect(agents.api.stop).toHaveBeenCalledWith("a");
+    expect(panels.panel("chat").tabs).toEqual([id]);
+    expect(agents.views[0]?.disposed).toBe(false);
+  });
+
+  it("does not let the person rename the agent's commands", () => {
+    const { panels, tab } = rig();
+    const agents = agentTerminal();
+    panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    const id = panels.panel("chat").active as string;
+    panels.rename(id, "server");
+    expect(tab(id)?.title).toBe("pnpm dev");
+  });
+
+  it("leaves the agent's commands running when the panels go, and stops listening", async () => {
+    const { panels } = rig();
+    const agents = agentTerminal();
+    const disconnect = panels.connectAgents(agents.api, agents.factory);
+    agents.started(command("a"));
+    await panels.dispose();
+    disconnect();
+    expect(agents.api.stop).not.toHaveBeenCalled();
+    expect(agents.views[0]?.disposed).toBe(true);
+    expect(agents.listening()).toBe(false);
   });
 });

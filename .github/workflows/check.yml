@@ -124,7 +124,8 @@ jobs:
 
       - name: Clippy
         if: ${{ !cancelled() && env.CLIPPY == 'true' }}
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        # --keep-going: a crate that fails does not hide the lints of the crates after it.
+        run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
 
       - name: Rust tests
         if: ${{ !cancelled() && env.TESTS != 'none' }}

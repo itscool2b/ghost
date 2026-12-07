@@ -540,20 +540,55 @@ fn show_notification(app: &tauri::AppHandle, epoch: u64, chat: &str, notice: Not
         return;
     };
     let id = (shell.notification_id.fetch_add(1, Ordering::Relaxed) % i32::MAX as u32 + 1) as i32;
-    if let Err(error) = app
-        .notification()
-        .builder()
-        .id(id)
-        .title(notice.title())
-        .body("Open Ghost to view the chat.")
-        .extra("chat_id", chat)
-        .extra("profile_epoch", epoch)
-        .extra("profile_id", profile.id)
-        .show()
-    {
-        tracing::warn!(%error, "could not send a native notification");
-    }
+    let manager = app
+        .state::<AppState>()
+        .chats()
+        .map(|chats| chats.manager.clone());
+    let app = app.clone();
+    let chat = chat.to_owned();
+    // The chat's agent and title come from the list, read off this loop so the tray never waits
+    // for it; a list that does not answer soon leaves the notice without them.
+    tauri::async_runtime::spawn(async move {
+        let label = match manager {
+            Some(manager) => tokio::time::timeout(NOTICE_LABEL_WAIT, manager.chat_label(&chat))
+                .await
+                .ok()
+                .flatten(),
+            None => None,
+        };
+        let Some(shell) = app.try_state::<Arc<NativeShell>>() else {
+            return;
+        };
+        // Still what happened, and still wanted, after the read.
+        if !shell.notifications_enabled()
+            || shell.profile_epoch.load(Ordering::Acquire) != epoch
+            || !lock(&shell.activity).notice_is_current(&chat, notice)
+        {
+            return;
+        }
+        let (title, body) = match &label {
+            Some((agent, title)) => notice.text(Some(agent), title.as_deref()),
+            None => notice.text(None, None),
+        };
+        if let Err(error) = app
+            .notification()
+            .builder()
+            .id(id)
+            .title(title)
+            .body(body)
+            .extra("chat_id", &chat)
+            .extra("profile_epoch", epoch)
+            .extra("profile_id", profile.id)
+            .show()
+        {
+            tracing::warn!(%error, "could not send a native notification");
+        }
+    });
 }
+
+/// How long a system notification waits for the chat list to name its chat.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+const NOTICE_LABEL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[cfg(test)]
 mod profile_tests {

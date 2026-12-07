@@ -1,10 +1,13 @@
 # onghost.dev
 
-React Router 7 interface that follows the system appearance, prerendered to static HTML. Cloudflare serves `build/client`.
-`entry.server.tsx` is build-time React rendering only; the server output is removed by `ssr:false`.
-There is no application backend and no account: the app is local-only, so the site has no
-sign-in, account or sync pages. The one page that talks to a service is `/remote`, which pairs a
-browser with a computer through the relay in `apps/relay` ([remote-sessions.md](../../docs/remote-sessions.md)).
+React Router 7 interface, always dark, prerendered to static HTML. The Rust Worker in
+`apps/web-worker` serves `build/client`. `entry.server.tsx` is build-time React rendering only;
+the server output is removed by `ssr:false`. The app is local-only and needs no account, so the
+site has no sign-in, account or sync pages: a Ghost account, which only remote access needs, is
+made in the app, and its API is the Worker's ([accounts.md](../../docs/accounts.md)). Where
+accounts are on, the Worker also serves the Ghost Plus pages (`/plus`, `/plus/done`). The one
+page that talks to a service is `/remote`, which pairs a browser with a computer through the relay
+in `apps/relay` ([remote-sessions.md](../../docs/remote-sessions.md)).
 
 ## Local checks
 
@@ -17,50 +20,65 @@ corepack pnpm --filter @ghost/web dev
 
 Browser checks use owned headless Chromium and WebKit and block external requests
 (`pnpm --filter @ghost/web test:browser chromium` runs one engine; Playwright's WebKit does not
-start on Arch Linux, which lacks the Ubuntu libraries it is built against). They cover
-dark and light with the system, desktop/mobile overflow, keyboard focus, the agents' chips at every
-width (complete, in view, still), as toggle buttons and with the chosen one's mark, the six feature
-cards, the FAQ's first answer standing open, the header's Download waiting for the hero's on phones,
-the phone menu, no canvas and no Pause button, and no-JavaScript downloads. Axe checks the home and changelog views. Chromium verifies native Tab
-order; Windows WebKit lacks the OS full-keyboard-access setting, so that harness explicitly focuses
-the skip link and verifies keyboard activation. Real Safari/macOS acceptance remains pending.
+start on Arch Linux, which lacks the Ubuntu libraries it is built against). Their server answers
+as the Worker does, the styled page with status 404 for a missing page. They cover the page
+staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
+overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
+alt text, the agents' pills, the six feature rows and the twelve entries under them, the FAQ (one
+answer open at a time), the header's Download waiting for the hero's on phones, the phone menu
+(links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
+settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
+every page. Chromium verifies native Tab order; Windows WebKit lacks the OS full-keyboard-access
+setting, so that harness explicitly focuses the skip link and verifies keyboard activation. Real
+Safari/macOS acceptance remains pending.
 
 React Router 7.18.4 supports TypeScript through version 6 in its peer contract, so this package pins
 TypeScript 6.0.3 locally. The desktop/workspace compiler remains unchanged. The website uses the
 shared Geist font package and semantic tokens from `@ghost/ui`.
 
-## Reference evidence
+## Design and pictures
 
-The website was rebuilt on X Money's frame on 26 November 2026, in X Money's dark version, as [visual-language.md](../../docs/design/visual-language.md) describes under "Website composition": a fixed sidebar, a centred opening whose words flip in over the wing as a CSS 3D slab, and flat panels holding the app drawn in HTML.
+The site's look is its own since 5 December 2026, as
+[visual-language.md](../../docs/design/visual-language.md) describes under "Website composition":
+a sticky bar, a centred opening whose words flip in over a real picture of the app, the parts of
+the app in real pictures, and one scale each for space, type and corners in
+`app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
+and fails on blur, soft shadows and raw colours outside `base.css`.
 
-The page shows no screenshot of the app. The live window, New chat's agent menu, the pieces of a
-handed-off chat and the six parts of what the app does are drawn in HTML from tokens, after the
-app's own Main look and preview modes (a handoff, the queue, the Changes panel, a terminal chat,
-the browser in Annotate, the Dashboard and New chat); update them with the app. The opening's wing
-is a CSS 3D slab of twelve inline SVG layers (`app/home/HeroWing.tsx`), whole without scripts. The
-favicons and social card are generated at build time by `scripts/site-images.ts` from the logo's
-own paths. Without JavaScript the page is whole: every part's words are in the markup, the window
-is its printed frame, the first agent stands chosen and the FAQ opens natively. The site is always
-dark, with no appearance control and no persisted theme; the standalone notices page is
-script-free and dark too. The changelog page is built from the repository's `CHANGELOG.md` by
-`scripts/changelog.ts`. Reduced motion holds the wing, the window, the menu and the floating pieces
-still.
+The pictures in `public/product` are the real desktop app, in Main and dark, at twice the size
+they are shown. `scripts/product-images.mjs` takes them from the desktop's own preview states
+(it starts the desktop's Vite server itself, or takes `--server`), writes their sizes to
+`app/product-images.json` for `home/Shot.tsx`, and makes the link-preview card
+`public/og.jpg` from the window picture (`--only og` makes the card alone). Take them again
+whenever a pictured surface changes; never edit or fake one. The live handoff window
+(`home/HeroWindow.tsx`), the Game pane and the phone are drawn in HTML and CSS from the app's own
+parts; update them with the app. The favicons are generated at build time by
+`scripts/site-images.ts` from the logo's own paths.
+
+Without JavaScript the page is whole: every picture and every part's words are in the markup, the
+handoff is its printed frame and the FAQ opens natively. The notices page is the site's own too,
+in its frame like Privacy and Terms, the verified text prerendered from
+`virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
+`scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds
+everything in place. A missing page is the styled `/404`, which the Worker serves with status 404;
+`public/robots.txt` and `public/sitemap.xml` list the public pages.
 
 ## Deployment prerequisites
 
 The assets-only `wrangler.toml` remains available. The separate [Rust website Worker](../web-worker/README.md)
 embeds the same public build for ordinary code deployment without an Assets upload. It is deployed
 at [onghost.dev](https://onghost.dev) and [preview.onghost.dev](https://preview.onghost.dev).
-Downloads are not published. Production styling deploys automatically from main after merge through Cloudflare Workers Builds;
+Installers are published by the `Publish` workflow when the owner approves a build
+([docs/releases.md](../../docs/releases.md)); the home and download pages read them from
+`app/release-catalog.json`. Production styling deploys automatically from main after merge through Cloudflare Workers Builds;
 verify the deployment against the merged commit. Deploy only one website implementation per route
 and rebuild from the final integrated source. The generated `_headers` supplies a hash-based CSP
 for the exact prerendered framework scripts. Rebuild headers
 whenever HTML changes. No third-party script or frame origin is permitted; the only other origin
 the pages may connect to is the relay's WebSocket on the site's own hosts.
 
-Public installer signing is deferred at the owner's request. Downloads remain disabled until
-reviewed Windows/macOS installers, per-artifact SHA-256 checksums and release notes are published
-under [docs/releases.md](../../docs/releases.md). Unsigned package compilation and native installation
+The installers stay unsigned at the owner's request ([docs/releases.md](../../docs/releases.md));
+the download page lists each with its SHA-256 checksum and release notes. Unsigned package compilation and native installation
 checks remain separate acceptance gates, including the supported ARM64 builds. Final operator identity, legal
 contacts and legal review are required before a public release.
 The pre-release legal pages explicitly state their draft status.

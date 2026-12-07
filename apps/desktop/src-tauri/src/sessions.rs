@@ -476,6 +476,19 @@ pub(crate) fn start_profile_chats(
     manager.set_agent_accounts(Some(Arc::new(
         ghost_core::agent_accounts::AgentAccountsStore::open(&profile.dir, tokens),
     )));
+    // Project variables are sealed under a key kept the same way (docs/project-environment.md).
+    let env_keys = crate::agent_account_commands::ProfileTokens::open()
+        .map(|tokens| Arc::new(tokens) as Arc<dyn ghost_core::agent_accounts::TokenVault>);
+    manager.set_project_env_keys(Some(Arc::new(ghost_core::project_env::ProjectEnv::open(
+        &profile.dir,
+        env_keys,
+    ))));
+    // Commands agents run in the agent terminal (docs/agent-terminal.md): owned processes like
+    // every agent's, ended with the app.
+    manager.set_agent_terminals(Some(ghost_core::agent_terminals::AgentTerminals::new(
+        Spawner::new(registry.clone(), rt.clone()),
+        rt.clone(),
+    )));
     Some(ChatRuntime {
         store,
         manager,

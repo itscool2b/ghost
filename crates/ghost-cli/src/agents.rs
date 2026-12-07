@@ -118,6 +118,7 @@ mod tests {
             harness: None,
             connections: None,
             terminal: false,
+            update: None,
         };
         let option = |id: &str, label: &str| ghost_protocol::session::AgentConnection {
             id: id.into(),

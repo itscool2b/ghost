@@ -37,6 +37,9 @@ const SHELLS: ReadonlySet<string> = new Set([
   "command_prompt",
   "zsh",
   "bash",
+  "git_bash",
+  "pwsh",
+  "wsl",
 ]);
 const MAX_TABS = 8;
 const MAX_TITLE = 40;

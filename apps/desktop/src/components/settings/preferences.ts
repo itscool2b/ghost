@@ -98,6 +98,10 @@ export function withAction(preferences: SetupPreferences, action: SetupAction): 
       return { ...preferences, general: { ...general, mobile: action.enabled } };
     case "game":
       return { ...preferences, general: { ...general, game: action.enabled } };
+    case "terminal":
+      return { ...preferences, general: { ...general, terminal: action.enabled } };
+    case "terminal_opens":
+      return { ...preferences, general: { ...general, terminal_opens: action.enabled } };
     case "automatic_updates":
       return { ...preferences, general: { ...general, automatic_updates: action.enabled } };
     case "coordinated_projects":

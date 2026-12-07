@@ -1,55 +1,45 @@
 /*
- * onghost.dev on X Money's frame, in X Money's dark version (owner, 26 November 2026: "X money has
- * their website right ... essentially copy MANY MANY ASPECTS OF IT ... copy X money, copy dot.com
- * and add our own unique animations", then "actually make it dark mode"; docs/design/
- * visual-language.md, "Website composition"). A black page with a fixed sidebar at its left; one
- * ink and one grey at 60%; hairlines of the ink at 10%; flat square-cornered panels a step off the
- * page that hold the product; small type, medium for what names, regular for what explains. The
- * page is always dark: no light variant, no appearance switch, nothing stored. Nothing glows.
+ * onghost.dev's system (owner, 5 December 2026: "take your vision and lock in"; docs/design/
+ * visual-language.md, "Website"). Always dark: a black page, white ink, one grey for what explains
+ * and hairlines of the ink. The app is shown as itself, in real pictures of the desktop app in
+ * Main, dark (public/product, made by scripts/product-images.mjs). One spacing scale on a 4px
+ * grid, one type scale of eight sizes, one radius and the pill. Nothing glows and nothing blurs.
  *
- * Shared Graphite tokens (--g-*) carry the faces. The site's own palette and layout are here
- * (--s-*), with the illustrated app's (--m-*), which wears the desktop's Main palette so the page
- * and the app are one object.
+ * Graphite's shared tokens (--g-*) carry the faces. The site's palette, scales and layout are
+ * here: --s-* for colour and layout, --sp-* for space, --t-* and --l-* for type, --r* for corners
+ * and --d-* for time. The drawn app of the live handoff (--m-*) wears the desktop's Main palette,
+ * so the drawing and the pictures are one object. check-styles.mjs keeps the site's own sheets on
+ * these scales.
  */
 
 :root {
   --s-bg: #000000;
   --s-ink: #ffffff;
-  /* Secondary text, X Money's grey: 7.4:1 on the page and 7.2:1 on a panel. */
-  --s-soft: rgb(255 255 255 / 0.6);
-  /* A panel: X Money's step off the black page, square, with no edge. */
-  --s-panel: #141414;
-  /* What stands on a panel: a card, a raised row. */
-  --s-card: #1c1c1c;
-  --s-stage: #141414;
-  /* The quiet pill: the page with a hairline, a fill under the hand. */
+  /* What explains: 8.2:1 on the page, 7.4:1 on a panel. */
+  --s-soft: rgb(255 255 255 / 0.62);
+  /* Fine print only: 5.3:1 on the page. */
+  --s-faint: rgb(255 255 255 / 0.5);
+  /* A panel, a step off the page; a card a step off a panel. */
+  --s-panel: #0e0e0e;
+  --s-card: #171717;
+  /* The quiet pill: the page inside a hairline, a fill under the hand. */
   --s-quiet: transparent;
   --s-quiet-hover: rgb(255 255 255 / 0.08);
-  --s-quiet-strong: rgb(255 255 255 / 0.06);
-  --s-quiet-strong-hover: rgb(255 255 255 / 0.1);
-  --s-quiet-ink: #ffffff;
-  /* Hairlines, X Money's ink at 10%, and a firmer one. */
+  /* Hairlines of the ink, and a firmer one. */
   --s-line: rgb(255 255 255 / 0.1);
   --s-line-strong: rgb(255 255 255 / 0.18);
-  /* The name drawn in one line at the page's foot. */
-  --s-art: rgb(255 255 255 / 0.22);
+  /* Line drawings: the wing and the name at the page's foot. */
+  --s-art: rgb(255 255 255 / 0.24);
+  --s-art-strong: rgb(255 255 255 / 0.72);
   /* The primary pill is the ink. */
   --s-primary: #ffffff;
   --s-primary-hover: #e3e3e3;
   --s-on-primary: #000000;
-  --s-nav: rgb(0 0 0 / 0.82);
-  --s-chip: rgb(255 255 255 / 0.7);
   /* Ink as channels, for rings and fills at an alpha. */
   --s-k: 255 255 255;
-  /* The terminal's own surface. */
-  --s-night: #0e0e0e;
-  --s-night-fg-1: #f5f5f5;
-  --s-night-fg-2: #ababab;
-  --s-night-fg-3: #959595;
-  /*
-   * The illustrated app, in the desktop's Main palette (packages/ui, tokens.css): the window under
-   * the sidebar, the pane a step off it, what floats over a pane, and one ink at set strengths.
-   */
+  --s-selection: rgb(255 255 255 / 0.22);
+
+  /* The drawn app, in the desktop's Main palette (packages/ui, tokens.css). */
   --m-k: 245 245 245;
   --m-ink: #f5f5f5;
   --m-on-ink: #131313;
@@ -62,13 +52,11 @@
   --m-rim-strong: rgb(245 245 245 / 0.14);
   --m-ring: rgb(255 255 255 / 0.07);
   --m-fg-3: #a0a0a0;
-  /* One hairline around the window, so it reads on the panel it stands on. */
   --m-frame: rgb(255 255 255 / 0.09);
   --m-fill: rgb(245 245 245 / 0.06);
   --m-fill-hover: rgb(245 245 245 / 0.1);
   --m-card: rgb(245 245 245 / 0.04);
   --m-selected: rgb(245 245 245 / 0.08);
-  /* The sent message: a soft step of the ink over the pane, with the ink for its words. */
   --m-paper: #2a2a2a;
   --m-paper-ink: #f5f5f5;
   --m-float: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -79,48 +67,84 @@
   --m-del-bg: rgb(255 92 92 / 0.1);
   --m-amber: #e6cc6e;
   --m-amber-bg: #2a2517;
-  /*
-   * Layout: the sidebar's width from 1024px, one column of 1120 between 24px gutters right of it
-   * (16 on phones), and a document column inside it.
-   */
-  --s-side: 0px;
-  --s-max: 1120px;
-  --s-inner: 976px;
-  --s-gutter: 24px;
-  --s-section: 80px;
-  --s-nav-h: 60px;
-  --s-radius: 14px;
+
+  /* Space: one scale on a 4px grid. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+  --sp-20: 80px;
+  --sp-24: 96px;
+  --sp-32: 128px;
+
+  /* Type: eight sizes, each with its line. */
+  --t-1: 12px;
+  --l-1: 16px;
+  --t-2: 13px;
+  --l-2: 20px;
+  --t-3: 15px;
+  --l-3: 24px;
+  --t-4: 18px;
+  --l-4: 28px;
+  --t-5: 24px;
+  --l-5: 30px;
+  --t-6: 32px;
+  --l-6: 36px;
+  --t-7: 48px;
+  --l-7: 52px;
+  --t-8: 72px;
+  --l-8: 72px;
+
+  /* Corners: one radius, the pill, and a small one for code and marks. */
+  --r: 12px;
+  --r-pill: 999px;
+  --r-xs: 6px;
+
+  /* Time and easing. */
+  --d-fast: 150ms;
+  --d-base: 300ms;
+  --d-slow: 700ms;
+  --d-draw: 2400ms;
   /* Arrive fast, land softly. */
   --s-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  /* X Money's opening: the words flip up and settle. */
+  /* The opening's words flip up and settle. */
   --s-flip: cubic-bezier(0.23, 1, 0.32, 1);
   /* Travel and settle without a bounce. */
   --s-glide: cubic-bezier(0.32, 0.72, 0, 1);
   /* A colour change under the hand. */
   --s-swift: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Layout: one column of 1200 between gutters, a document column inside it, the bar's height. */
+  --s-max: 1200px;
+  --s-text: 680px;
+  --s-gutter: var(--sp-6);
+  --s-section: var(--sp-32);
+  --s-nav-h: 56px;
+  /* Kept for the pages that predate the scale (admin, remote): the one radius. */
+  --s-radius: var(--r);
   color-scheme: dark;
 }
 
-@media (min-width: 1024px) {
+@media (max-width: 1023px) {
   :root {
-    --s-side: 220px;
-  }
-}
-
-@media (min-width: 1440px) {
-  :root {
-    --s-side: 248px;
+    --s-section: var(--sp-24);
   }
 }
 
 @media (max-width: 639px) {
   :root {
-    --s-gutter: 16px;
-    --s-section: 64px;
+    --s-gutter: var(--sp-4);
+    --s-section: var(--sp-20);
   }
 }
 
-/* Cross-document view transitions: pages cross-fade and the sidebar stays in place. */
+/* Cross-document view transitions: pages cross-fade and the bar stays put. */
 @view-transition {
   navigation: auto;
 }
@@ -143,14 +167,8 @@
 html {
   background-color: var(--s-bg);
   scroll-behavior: smooth;
-  scroll-padding-top: 24px;
+  scroll-padding-top: calc(var(--s-nav-h) + var(--sp-6));
   -webkit-tap-highlight-color: transparent;
-}
-
-@media (max-width: 1023px) {
-  html {
-    scroll-padding-top: calc(var(--s-nav-h) + 16px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -166,20 +184,15 @@ body {
   background-color: var(--s-bg);
   color: var(--s-ink);
   font-family: var(--g-sans);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
-/* The public pages stand right of the sidebar (header.tsx); the remote page has no sidebar. */
-body.site {
-  box-sizing: border-box;
-  padding-left: var(--s-side);
-}
-
-:where(h1, h2, h3, p, ul, ol, figure, dl, dd) {
+:where(h1, h2, h3, p, ul, ol, figure, dl, dd, blockquote) {
   margin: 0;
 }
 
@@ -193,7 +206,7 @@ svg {
 }
 
 ::selection {
-  background-color: rgb(var(--s-k) / 0.22);
+  background-color: var(--s-selection);
 }
 
 .sprite {
@@ -217,19 +230,19 @@ svg {
 
 .skip {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: var(--sp-3);
+  left: var(--sp-3);
   z-index: 100;
-  padding: 8px 14px;
-  border-radius: 999px;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-pill);
   background: var(--s-primary);
   color: var(--s-on-primary);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
   text-decoration: none;
   transform: translateY(-200%);
-  transition: transform 300ms var(--s-expo);
+  transition: transform var(--d-base) var(--s-expo);
 }
 
 .skip:focus {
@@ -248,12 +261,6 @@ svg {
   margin: 0 auto;
 }
 
-.inner {
-  box-sizing: border-box;
-  width: min(100% - 2 * var(--s-gutter), var(--s-inner));
-  margin: 0 auto;
-}
-
 .mono {
   font-family: var(--g-mono);
   font-variant-ligatures: none;
@@ -262,15 +269,19 @@ svg {
 /* --------------------------------------------------------------------------- typography */
 
 /*
- * A heading is two lines in one size and weight, as X Money sets them: what it names in ink, and
- * under it what it says in grey (.tone). Medium, tight, at the left edge.
+ * A heading is two clauses in one size and weight: what it names in ink, and what it says in grey
+ * (.tone), each on its own line where there is room. Medium, tight, standing on its own.
  */
+.tone {
+  color: var(--s-soft);
+}
+
 .title {
   color: var(--s-ink);
-  font-size: 32px;
-  line-height: 36px;
+  font-size: var(--t-7);
+  line-height: var(--l-7);
   font-weight: 500;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.032em;
   text-wrap: balance;
 }
 
@@ -278,66 +289,45 @@ svg {
   display: block;
 }
 
-.tone {
-  color: var(--s-soft);
-}
-
 /* A grey paragraph under a heading. */
 .lead {
-  max-width: 460px;
+  max-width: 560px;
   color: var(--s-soft);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   text-wrap: pretty;
+}
+
+.note {
+  color: var(--s-soft);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 @media (max-width: 639px) {
   .title {
-    font-size: 28px;
-    line-height: 32px;
+    font-size: var(--t-6);
+    line-height: var(--l-6);
+    letter-spacing: -0.026em;
   }
-}
 
-/*
- * A section, as X Money's: one hairline across the column, then 80px of room above and below. No
- * label stands over a heading.
- */
-.section {
-  position: relative;
-}
-
-.section > .wrap {
-  padding: var(--s-section) 0;
-  border-top: 1px solid var(--s-line);
-}
-
-/* A panel: flat, square, a step off the black page, with no edge. */
-.panel {
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  background-color: var(--s-panel);
-}
-
-/* A card: flat, a step off the page, one hairline. */
-.card {
-  box-sizing: border-box;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
-  box-shadow: inset 0 0 0 1px var(--s-line);
+  .lead {
+    font-size: var(--t-3);
+    line-height: var(--l-3);
+  }
 }
 
 .text-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   color: var(--s-ink);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
   text-decoration: none;
   background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
-  transition: background-size 400ms var(--s-expo);
+  transition: background-size var(--d-slow) var(--s-expo);
 }
 
 .text-link:hover {
@@ -346,49 +336,41 @@ svg {
 
 /* Arrows nudge the way they point when their link or button is hovered. */
 .arrow {
-  transition: transform 400ms var(--s-glide);
+  transition: transform var(--d-slow) var(--s-glide);
 }
 
 .text-link:hover .arrow {
   transform: translateX(3px);
 }
 
-.note {
-  color: var(--s-soft);
-  font-size: 13px;
-  line-height: 20px;
-}
-
 /* -------------------------------------------------------------------------- calls to act */
 
 /*
- * X Money's pills, 13px medium words: the one that acts in the ink with black words, the quiet one
- * the page itself inside a hairline that takes a fill under the hand. 32px; 28 small; 40 where a
- * statement ends.
+ * Pills: the one that acts in the ink with black words, the quiet one the page inside a hairline
+ * that takes a fill under the hand. 32px; 28 small; 44 where a statement ends.
  */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   box-sizing: border-box;
   height: 32px;
-  padding: 0 16px;
+  padding: 0 var(--sp-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-family: var(--g-sans);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
-  letter-spacing: 0.01em;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
   transition:
-    color 150ms var(--s-swift),
-    background-color 150ms var(--s-swift),
-    box-shadow 150ms var(--s-swift),
-    scale 120ms var(--s-swift);
+    color var(--d-fast) var(--s-swift),
+    background-color var(--d-fast) var(--s-swift),
+    box-shadow var(--d-fast) var(--s-swift),
+    scale var(--d-fast) var(--s-swift);
 }
 
 .btn:active {
@@ -405,14 +387,15 @@ svg {
 }
 
 .btn-lg {
-  height: 40px;
-  padding: 0 20px;
-  font-size: 14px;
+  height: 44px;
+  padding: 0 var(--sp-6);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
 }
 
 .btn-sm {
   height: 28px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
 }
 
 .btn-primary {
@@ -448,27 +431,124 @@ svg {
   }
 }
 
+/* -------------------------------------------------------------------------- shared parts */
+
+/* A heading and its line, centred over what they introduce. */
+.center-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-5);
+  text-align: center;
+}
+
+.center-head .lead {
+  max-width: 600px;
+}
+
+/*
+ * The wing in one line, as the footer draws the name (ui.tsx): its outline draws itself as it
+ * arrives, then its eyes, which blink now and then once drawn. Without scripts, or where motion is
+ * not welcome, it is simply there. The stroke is in the drawing's own units: the wing is about
+ * 160px wide, so 8 of them are a little over a pixel.
+ */
+.line-wing {
+  display: block;
+  width: 160px;
+  height: auto;
+  margin-bottom: var(--sp-4);
+  overflow: visible;
+}
+
+.line-wing path {
+  fill: none;
+  stroke: var(--s-art-strong);
+  stroke-width: 8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.line-wing-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+html.js .line-wing[data-reveal] path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+html.js .line-wing[data-revealed] .line-wing-outline {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--d-draw) var(--s-glide);
+}
+
+html.js .line-wing[data-revealed] .line-wing-eye {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--d-slow) var(--s-glide) calc(var(--d-draw) - 400ms);
+  animation: wing-eye 6s var(--s-swift) calc(var(--d-draw) + 2s) infinite;
+}
+
+@keyframes wing-eye {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.js .line-wing[data-reveal] path {
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+
+  html.js .line-wing[data-revealed] .line-wing-eye {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------- pictures */
+
+/*
+ * A picture of the app: the real desktop window or one of its panes, its corners rounded to the
+ * one radius and edged with a hairline drawn over it, so a dark picture still reads on the black
+ * page. The image keeps its own size; nothing is cropped.
+ */
+.shot {
+  position: relative;
+  margin: 0;
+  border-radius: var(--r);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+
+.shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--s-line);
+  pointer-events: none;
+}
+
 /* -------------------------------------------------------------------------------- reveals */
 
 /*
- * A block marked data-reveal is told when it arrives (enhance.tsx), so a picture can start then.
+ * A block marked data-reveal is told when it arrives (enhance.tsx), so a drawing can start then.
  * The mark applies only once scripts are in (html.js, set by the hashed boot script), so the page
  * is whole without them.
  */
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */
-:is([data-off], [data-hidden])
-  :is(
-    .m-loader rect,
-    .m-caret,
-    .m-shimmer,
-    .m-steer,
-    .tm-cursor,
-    .wing-eye,
-    .hw3-idle,
-    .hw3-eye,
-    .float-card,
-    .pick-row
-  ) {
+:is([data-off], [data-hidden]) :is(.m-loader rect, .m-caret, .m-shimmer, .line-wing-eye) {
   animation-play-state: paused;
 }

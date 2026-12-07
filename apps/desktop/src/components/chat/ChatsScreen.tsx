@@ -16,6 +16,7 @@ import type {
   RoleModel,
 } from "../../bindings";
 import {
+  type AgentUpdate,
   availableUpdates,
   chatsWorking,
   updateNotices,
@@ -49,8 +50,16 @@ import { reachable, seenAfter, TOUR_STOPS, type TourStop, tourOffer } from "../.
 import type { UpdatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore, type WorkspaceView } from "../../lib/workspace";
 import { ProjectPage } from "../project/ProjectPage";
+import { ProjectPanel, type ProjectTab } from "../project/ProjectPanel";
 import { Tour, type TourState } from "../tour/Tour";
-import { type AgentUpdateActions, AgentUpdateBanner } from "./AgentUpdateBanner";
+import {
+  type AgentUpdateActions,
+  AgentUpdateBanner,
+  canUpdate,
+  type Updatability,
+  UpdateAllRow,
+  useUpdatability,
+} from "./AgentUpdateBanner";
 import { AppUpdate } from "./AppUpdate";
 import { Banners, noticeItems } from "./Banners";
 import { ChatActionsDialog } from "./ChatActionsDialog";
@@ -59,10 +68,10 @@ import { ChatView } from "./ChatView";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { LaunchArt } from "./LaunchArt";
 import { NewChat } from "./NewChat";
-import { Notifications } from "./Notifications";
+import { type NoticeItem, Notifications } from "./Notifications";
 import { ProjectDialog } from "./ProjectDialog";
 import { SidebarFooter } from "./SidebarFooter";
-import { createXtermRuntime } from "./terminalRuntime";
+import { createAgentXtermRuntime, createXtermRuntime } from "./terminalRuntime";
 
 const noSubscribe = () => () => {};
 
@@ -99,6 +108,62 @@ function toggled(set: ReadonlySet<string>, key: string, present: boolean): Reado
   if (present) next.add(key);
   else next.delete(key);
   return next;
+}
+
+/**
+ * The agents' rows in the notifications panel, under one Update all while two or more can update
+ * now (owner, 5 December 2026: update Grok Build and Claude Code at the same time). A failed
+ * update turns the bell red until it is settled; a finished one goes once the panel that showed it
+ * closes.
+ */
+function updateItems(
+  updates: readonly AgentUpdate[],
+  {
+    working,
+    updatability,
+    actions,
+  }: {
+    readonly working: (agentId: string) => number;
+    readonly updatability: ReadonlyMap<string, Updatability>;
+    readonly actions: AgentUpdateActions;
+  },
+): NoticeItem[] {
+  const ready = updates.filter((update) =>
+    canUpdate(update, updatability.get(update.agentId) ?? null, working(update.agentId)),
+  );
+  const items: NoticeItem[] = [];
+  if (ready.length >= 2)
+    items.push({
+      key: "update-all",
+      quiet: true,
+      node: (
+        <UpdateAllRow
+          count={ready.length}
+          onUpdateAll={() => {
+            // Each says how it went in its own row; a refusal to start shows there too.
+            for (const update of ready) void actions.update(update.agentId).catch(() => {});
+          }}
+        />
+      ),
+    });
+  for (const update of updates) {
+    const finished = update.run?.state === "updated" && update.latest === null;
+    items.push({
+      key: `update:${update.key}`,
+      ...(update.run?.state === "failed" ? { level: "error" as const } : {}),
+      ...(finished ? { settles: () => updateNotices.dismiss(update.key) } : {}),
+      node: (
+        <AgentUpdateBanner
+          update={update}
+          working={working(update.agentId)}
+          maintenance={updatability.get(update.agentId) ?? null}
+          actions={actions}
+          onDismiss={() => updateNotices.dismiss(update.key)}
+        />
+      ),
+    });
+  }
+  return items;
 }
 const emptyWorkspace = () => EMPTY_WORKSPACE;
 
@@ -230,11 +295,21 @@ export function ChatsScreen({
   // One object for the screen's life, so each notice asks its agent's maintenance once.
   const [updateActions] = useState<AgentUpdateActions>(() => ({
     maintenance: (agentId) => transport.agentMaintenance(agentId),
-    update: (agentId) => transport.agentUpdate(agentId),
+    // Rust's word that the agent changed reads the agents again; this read is for a shell that
+    // cannot send it.
+    update: (agentId) =>
+      transport.agentUpdate(agentId).finally(() => {
+        void app.readAgents();
+      }),
     refresh: () => app.refreshAgents(),
     openAgents: onAgents,
     terminal: transport.updateTerminal,
   }));
+  // Every agent the panel shows, and what each installation can do.
+  const agentUpdates = availableUpdates(snapshot.agents).filter(
+    (update) => !dismissedUpdates.has(update.key),
+  );
+  const updatability = useUpdatability(agentUpdates, updateActions.maintenance);
   // Stable, so the chat's agent pill is not drawn again with every render of the screen.
   const refreshAgents = useCallback(() => app.refreshAgents(), [app]);
   const memoryEdits = useAgentMemoryEdits(memory);
@@ -245,9 +320,8 @@ export function ChatsScreen({
   const legalPublished = usePublishedLegal(false);
   const [, setLegalAccepted] = useState(0);
   const legal = legalNotice(undefined, legalPublished);
-  // Startup notices put away for this run, and agents whose last update failed (a red bell).
+  // Startup notices put away for this run.
   const [dismissedNotices, setDismissedNotices] = useState<ReadonlySet<string>>(new Set());
-  const [failedUpdates, setFailedUpdates] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   // A chat switch by keyboard (Ctrl+1 to 9) takes the focused terminal or composer away with the
   // old chat: focus returns to what held it last and is on screen (lib/focusReturn.ts).
@@ -313,6 +387,11 @@ export function ChatsScreen({
     workspace?.getSnapshot ?? emptyWorkspace,
   );
   const [archived, setArchived] = useState(false);
+  // A project's page over the window: its overview, its chats and its variables.
+  const [projectPanel, setProjectPanel] = useState<{
+    readonly project: ProjectSummary;
+    readonly tab: ProjectTab;
+  } | null>(null);
   const [projectDialog, setProjectDialog] = useState<{ project: ProjectSummary | null } | null>(
     null,
   );
@@ -325,6 +404,12 @@ export function ChatsScreen({
     transport.projectTools ? new TerminalPanels(transport.projectTools, createXtermRuntime) : null,
   );
   useEffect(() => () => void terminals?.dispose(), [terminals]);
+  // The commands agents run through Ghost's terminal tools show in the same panels; they belong
+  // to their chats and keep running when this screen goes.
+  useEffect(() => {
+    if (!terminals || !transport.agentTerminals) return;
+    return terminals.connectAgents(transport.agentTerminals, createAgentXtermRuntime);
+  }, [terminals, transport.agentTerminals]);
   const chatIds = snapshot.chats?.map((chat) => chat.id).join(",") ?? "";
   // A new or externally created chat can also create a project. Live status text is merged below.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Membership refresh depends on the set of listed IDs, not each status update.
@@ -381,6 +466,20 @@ export function ChatsScreen({
   );
   const selectedProject =
     organization.data?.projects.find((project) => project.id === selectedEntry?.project_id) ?? null;
+  // A new chat in a project: from its sidebar heading and from its page.
+  const newChatIn = workspace
+    ? (project: ProjectSummary) => {
+        const data = organization.data;
+        if (!data) return;
+        flyWing(() => {
+          setBoardProject(null);
+          setSelected(null);
+          setComposing(true);
+          setArchived(false);
+          setDraft(new NewChatDraft(transport, projectChatContext(project, data)));
+        });
+      }
+    : undefined;
   const selectedFolder = selectedProject?.folders.find(
     (folder) => folder.id === selectedEntry?.folder_id,
   );
@@ -533,20 +632,9 @@ export function ChatsScreen({
           archived={archived}
           onShowArchived={workspace ? () => setArchived((value) => !value) : undefined}
           onNewProject={workspace ? () => setProjectDialog({ project: null }) : undefined}
-          onProjectNewChat={
-            workspace
-              ? (project) => {
-                  const data = organization.data;
-                  if (!data) return;
-                  flyWing(() => {
-                    setBoardProject(null);
-                    setSelected(null);
-                    setComposing(true);
-                    setArchived(false);
-                    setDraft(new NewChatDraft(transport, projectChatContext(project, data)));
-                  });
-                }
-              : undefined
+          onProjectNewChat={newChatIn}
+          onProjectOpen={
+            workspace ? (project) => setProjectPanel({ project, tab: "Overview" }) : undefined
           }
           onCustomize={
             onCustomize
@@ -601,23 +689,11 @@ export function ChatsScreen({
                 onDismissNotice: (notice) =>
                   setDismissedNotices((current) => toggled(current, notice, true)),
                 memoryEdits: memoryBanners,
-                updates: availableUpdates(snapshot.agents)
-                  .filter((update) => !dismissedUpdates.has(update.key))
-                  .map((update) => ({
-                    key: `update:${update.key}`,
-                    ...(failedUpdates.has(update.key) ? { level: "error" as const } : {}),
-                    node: (
-                      <AgentUpdateBanner
-                        update={update}
-                        working={workingChats(snapshot.chats, update.agentId)}
-                        actions={updateActions}
-                        onDismiss={() => updateNotices.dismiss(update.key)}
-                        onFailed={(failed) =>
-                          setFailedUpdates((current) => toggled(current, update.key, failed))
-                        }
-                      />
-                    ),
-                  })),
+                updates: updateItems(agentUpdates, {
+                  working: (agentId) => workingChats(snapshot.chats, agentId),
+                  updatability,
+                  actions: updateActions,
+                }),
               })}
             />
           }
@@ -709,7 +785,7 @@ export function ChatsScreen({
             workspace
               ? (id) => {
                   const project = organization.data?.projects.find((project) => project.id === id);
-                  if (project) setProjectDialog({ project });
+                  if (project) setProjectPanel({ project, tab: "Overview" });
                 }
               : undefined
           }
@@ -853,6 +929,26 @@ export function ChatsScreen({
             recordTour(seenAfter(outcome, visited));
             restoreFocusSoon();
           }}
+        />
+      ) : null}
+      {projectPanel && workspace ? (
+        <ProjectPanel
+          key={`${info.profile?.id}:${projectPanel.project.id}`}
+          app={app}
+          workspace={workspace}
+          project={
+            organization.data?.projects.find((project) => project.id === projectPanel.project.id) ??
+            projectPanel.project
+          }
+          initialTab={projectPanel.tab}
+          onClose={() => setProjectPanel(null)}
+          onOpenChat={(chatId) => {
+            setBoardProject(null);
+            setComposing(false);
+            setSelected(chatId);
+          }}
+          onNewChat={(project) => newChatIn?.(project)}
+          onSettings={(project) => setProjectDialog({ project })}
         />
       ) : null}
       {projectDialog && workspace ? (

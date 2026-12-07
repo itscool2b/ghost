@@ -283,10 +283,14 @@ impl SessionManager {
                 .setup_folders(chat_id, token)
                 .map_err(|error| SessionError::Organization(error.to_string()))?;
             let reservations = self.reserve_setup_folders(folders, chat_id).await?;
-            let spec = service
+            let mut spec = service
                 .setup_command(chat_id, token)
                 .await
                 .map_err(|error| SessionError::Organization(error.to_string()))?;
+            // The project's variables first, so the worktree's port wins a clash.
+            let mut set_env = self.project_vars_now(chat_id).await;
+            set_env.append(&mut spec.launch.set_env);
+            spec.launch.set_env = set_env;
             Ok::<_, SessionError>((spec, reservations))
         }
         .await;

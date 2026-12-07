@@ -1,6 +1,6 @@
 // The built site in owned headless browsers. Requests to anything but the local server are refused.
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,7 @@ const settled = (page) =>
     document.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
   );
 
-/** The page is always dark: X Money's black, whatever the system asks for. */
+/** The page is always dark: black, whatever the system asks for. */
 const PAGE = "rgb(0, 0, 0)";
 const pageColour = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -36,17 +36,17 @@ const audit = async (page, where, include) => {
 };
 
 /**
- * The agents in New chat's menu (Agents.tsx): every agent named once, each row wholly inside the
- * viewport and none overlapping the next.
+ * The agents Ghost runs (Agents.tsx): nine agents and any that speaks ACP, each pill wholly inside
+ * the viewport and none overlapping the next.
  */
 const agentWall = (page) =>
   page.evaluate(() => {
-    const shown = [...document.querySelectorAll(".pick-list > .pick-row:not(.pick-more)")].filter(
+    const shown = [...document.querySelectorAll(".agent-chips > .agent-chip")].filter(
       (item) => item.getClientRects().length > 0,
     );
     const boxes = shown.map((item) => item.getBoundingClientRect());
     return {
-      names: shown.map((item) => item.querySelector(".pick-name")?.textContent),
+      names: shown.map((item) => item.querySelector(".agent-name")?.textContent),
       inView: boxes.every(
         (box) => box.left >= 0 && box.right <= document.documentElement.clientWidth,
       ),
@@ -64,14 +64,33 @@ const agentWall = (page) =>
   });
 
 const assertWall = (wall, where) => {
-  assert.equal(wall.names.length, 9, `${where}: the menu names every agent`);
-  assert.equal(new Set(wall.names).size, 9, `${where}: each agent once`);
-  assert.ok(wall.inView, `${where}: the menu fits the page`);
-  assert.ok(wall.apart, `${where}: no two rows overlap`);
+  assert.equal(wall.names.length, 10, `${where}: every agent and any ACP agent`);
+  assert.equal(new Set(wall.names).size, 10, `${where}: each once`);
+  assert.ok(wall.inView, `${where}: the pills fit the page`);
+  assert.ok(wall.apart, `${where}: no two pills overlap`);
 };
 
 const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+/** Scrolls the whole page through the window, so every lazy picture loads and every block arrives. */
+const travel = async (page) => {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = await page.evaluate(() => window.innerHeight);
+  for (let top = 0; top < height; top += step) {
+    await page.evaluate((y) => window.scrollTo(0, y), top);
+    await page.waitForTimeout(150);
+  }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+};
+
+/** Every picture on the page has loaded and has words for those who cannot see it. */
+const picturesLoaded = (page) =>
+  page.waitForFunction(() =>
+    [...document.querySelectorAll("main img")].every(
+      (image) => image.complete && image.naturalWidth > 0 && image.alt.length > 40,
+    ),
+  );
 
 const root = resolve(fileURLToPath(new URL("../build/client/", import.meta.url)));
 const headerText = await readFile(join(root, "_headers"), "utf8");
@@ -81,26 +100,49 @@ const mime = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".json": "application/json",
+  ".txt": "text/plain",
+  ".xml": "application/xml",
 };
+const exists = (path) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
+/**
+ * The built folder served as the site's Worker serves it (apps/web-worker/src/lib.rs): a page it
+ * does not have, and /404 itself, is the prerendered 404 page with status 404; a file it does not
+ * have is one line.
+ */
 const server = createServer(async (request, response) => {
   try {
-    let path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    if (!extname(path)) path += "/index.html";
-    const target = resolve(root, `.${path}`);
-    if (!target.startsWith(root + sep)) throw new Error("path");
+    const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    const page = !extname(path) || path.endsWith(".html");
+    let target = resolve(
+      root,
+      `.${extname(path) ? path : `${path.replace(/\/$/, "")}/index.html`}`,
+    );
+    if (target !== root && !target.startsWith(root + sep)) throw new Error("path");
+    let status = 200;
+    if (/^\/404(?:\/|\/index\.html)?$/.test(path) || !(await exists(target))) {
+      if (!page) throw new Error("missing");
+      target = join(root, "404", "index.html");
+      status = 404;
+    }
     const body = await readFile(target);
-    response.writeHead(200, {
+    response.writeHead(status, {
       "Content-Type": mime[extname(target)] ?? "application/octet-stream",
       "Content-Security-Policy": csp,
     });
     response.end(body);
   } catch {
-    response.writeHead(404);
-    response.end("Not found");
+    response.writeHead(404, { "Content-Type": "text/plain" });
+    response.end("Not found\n");
   }
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -123,8 +165,9 @@ try {
       const page = await context.newPage();
       const failures = [];
       page.on("pageerror", (error) => failures.push(error.message));
+      // Any error counts, a failed hydration's included; the 404 page's own status is not one.
       page.on("console", (message) => {
-        if (message.type() === "error" && message.text().includes("Content Security Policy"))
+        if (message.type() === "error" && !/status of 404/.test(message.text()))
           failures.push(message.text());
       });
       await page.route("**/*", (route) => {
@@ -134,36 +177,49 @@ try {
       });
       await page.addInitScript(() => localStorage.setItem("auracode-appearance", "light"));
       await page.goto(base);
-      const heroStage = page.locator(".showcase-window .handoff-stage");
-      assert.equal(await heroStage.locator(".handoff-prior").isVisible(), true);
-      assert.equal(await heroStage.locator(".handoff-next").isVisible(), true);
+      // The handoff, live: the chat before the switch and the next agent's turn, both shown.
+      const stage = page.locator(".handoff-window .handoff-stage");
+      assert.equal(await stage.locator(".handoff-prior").isVisible(), true);
+      assert.equal(await stage.locator(".handoff-next").isVisible(), true);
       // The site is always dark: pinned on the root, with no switch and nothing read from
       // storage (the stored value above asks for light and changes nothing).
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       assert.equal(await page.getByLabel("Appearance").count(), 0);
       assert.equal(await pageColour(page), PAGE);
-      // The agents in New chat's menu: every agent once, in view.
+      // The agents: every one once, in view.
       assertWall(await agentWall(page), "1440px");
       assert.equal(await page.getByRole("list", { name: "Agents Ghost runs" }).count(), 1);
-      // The sidebar: the home page's parts and the pages of their own, Overview in view.
+      // The top bar: the wing and the name, three of the site's places and the repository, and
+      // Download. It stays at the top as the page scrolls, opaque.
       const main = page.getByRole("navigation", { name: "Main" });
-      assert.equal(await main.getByRole("link").count(), 6);
-      assert.equal(
-        await main.getByRole("link", { name: "Overview" }).getAttribute("aria-current"),
-        "location",
-      );
-      const side = await page.locator(".site-nav").evaluate((nav) => {
+      assert.deepEqual(await main.getByRole("link").allTextContents(), [
+        "Agents",
+        "Features",
+        "Changelog",
+        "GitHub",
+      ]);
+      const bar = await page.locator(".site-nav").evaluate((nav) => {
         const box = nav.getBoundingClientRect();
         return {
-          left: box.left,
-          width: box.width,
+          top: box.top,
           height: box.height,
           position: getComputedStyle(nav).position,
+          colour: getComputedStyle(nav).backgroundColor,
         };
       });
-      assert.equal(side.position, "fixed", "the sidebar stays put");
-      assert.equal(side.left, 0);
-      assert.ok(side.width >= 200 && side.width <= 260, `the sidebar's width: ${side.width}`);
+      assert.equal(bar.position, "sticky", "the bar stays at the top");
+      assert.equal(bar.top, 0);
+      assert.equal(bar.height, 56);
+      assert.equal(bar.colour, PAGE, "the bar is opaque");
+      await page.evaluate(() => window.scrollTo(0, 2400));
+      assert.equal(
+        await page.locator(".site-nav").evaluate((nav) => nav.getBoundingClientRect().top),
+        0,
+        "the bar is still at the top after a scroll",
+      );
+      await travel(page);
+      await picturesLoaded(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
       await page.screenshot({ path: join(artifacts, `${name}-home-dark.png`), fullPage: true });
       await page.reload();
@@ -185,49 +241,54 @@ try {
       await page.keyboard.press("Enter");
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
-      // The opening's object is decoration: the wing as a slab, hidden from assistive technology,
-      // with no canvas. Nothing plays that would need a Pause button.
+      // The app is shown as itself: seven real pictures, each with its words; the drawings are
+      // decoration. Nothing plays that would need a Pause button, and nothing is a canvas.
+      assert.equal(await page.locator("main img").count(), 7);
       assert.equal(await page.locator("canvas").count(), 0);
-      assert.equal(await page.locator('.hw3[aria-hidden="true"]').isVisible(), true);
       assert.equal(await page.getByRole("button", { name: /pause|play/i }).count(), 0);
-      // No page shows a screenshot: the app is drawn in HTML.
-      assert.equal(await page.locator("main img, main picture").count(), 0);
+      assert.equal(await page.locator('.handoff-window[aria-hidden="true"]').count(), 1);
       // The FAQ opens on its first answer and keeps one open at a time.
       assert.equal(await page.locator("details.faq-item[open]").count(), 1);
       assert.equal(await page.locator("details.faq-item").first().getAttribute("open"), "");
-      // What the app does: six parts, each a picture in a panel with its name and two lines
-      // beside it, all shown; the pictures are decoration. The rest of the workspace: eight rows.
-      const six = page.locator(".six-item");
-      assert.equal(await six.count(), 6);
-      for (const part of await six.all()) {
-        assert.equal(await part.locator(".six-text h3").isVisible(), true);
-        assert.equal(await part.locator(".six-text p").isVisible(), true);
-        assert.equal(await part.locator(".six-panel").getAttribute("aria-hidden"), "true");
+      await page.locator("details.faq-item summary").nth(1).click();
+      await page.waitForFunction(
+        () => document.querySelectorAll("details.faq-item[open]").length === 1,
+      );
+      assert.equal(await page.locator("details.faq-item").nth(1).getAttribute("open"), "");
+      // What the app does: six parts, each its name, its words and its picture, all shown; then
+      // the rest of the workspace in twelve entries.
+      const parts = page.locator("article.feature");
+      assert.equal(await parts.count(), 6);
+      for (const part of await parts.all()) {
+        assert.equal(await part.locator(".feature-text h3").isVisible(), true);
+        assert.equal(await part.locator(".feature-body p").isVisible(), true);
+        assert.equal(await part.locator("img").isVisible(), true);
       }
-      assert.equal(await page.locator(".part").count(), 8);
-      await page.locator(".stat-panel").scrollIntoViewIfNeeded();
+      assert.equal(await page.locator(".more-item").count(), 12);
+      await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
-        .locator(".stat-panel")
+        .locator(".handoff-window")
         .screenshot({ path: join(artifacts, `${name}-handoff.png`) });
       await page.evaluate(() => document.activeElement?.blur());
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.evaluate(() => document.activeElement?.blur());
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
-        .locator(".stat-panel")
+        .locator(".handoff-window")
         .screenshot({ path: join(artifacts, `${name}-handoff-mobile.png`) });
       await page.screenshot({ path: join(artifacts, `${name}-mobile.png`), fullPage: true });
       assert.ok(await sideways(page));
       await settled(page);
       assertWall(await agentWall(page), "390px");
-      // In one column a part's panel stands under its words.
-      const stacked = await page.evaluate(() => {
-        const text = document.querySelector(".agents .split-text").getBoundingClientRect();
-        const panel = document.querySelector(".agents .split-panel").getBoundingClientRect();
-        return text.bottom <= panel.top + 0.5;
-      });
-      assert.ok(stacked, "the agents' panel stands under their words on a phone");
-      // Below 1024px the bar's Download waits while the hero's own is in view, and comes back
+      // In one column a part's picture stands under its words.
+      const stacked = await page.evaluate(() =>
+        [...document.querySelectorAll("article.feature")].every((part) => {
+          const text = part.querySelector(".feature-text").getBoundingClientRect();
+          const picture = part.querySelector(".feature-picture").getBoundingClientRect();
+          return text.bottom <= picture.top + 0.5;
+        }),
+      );
+      assert.ok(stacked, "each part's picture stands under its words on a phone");
+      // On a phone the bar's Download waits while the opening's own is in view, and comes back
       // once that has scrolled away.
       const barAction = () =>
         page.evaluate(() => getComputedStyle(document.querySelector(".nav-cta")).visibility);
@@ -247,11 +308,11 @@ try {
       });
       await page.locator(".nav-menu-button").click();
       await page.getByRole("navigation", { name: "Menu" }).waitFor();
-      // The menu holds the sidebar's six links, the public repository and nothing else: there
-      // is no account to sign in to.
-      assert.equal(
-        await page.getByRole("navigation", { name: "Menu" }).getByRole("link").count(),
-        7,
+      // The menu holds the site's places, the public repository and nothing else: there is no
+      // account to sign in to on the site.
+      assert.deepEqual(
+        await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allTextContents(),
+        ["Agents", "Features", "FAQ", "Changelog", "Download", "GitHub"],
       );
       await page.waitForFunction(() =>
         document
@@ -278,7 +339,7 @@ try {
       assert.ok(cover.covers, "the phone menu covers the page");
       await page.keyboard.press("Escape");
       await page.getByRole("navigation", { name: "Menu" }).waitFor({ state: "hidden" });
-      // A link to a section of this page closes the menu and goes there.
+      // A link to a part of this page closes the menu and goes there.
       await page.locator(".nav-menu-button").click();
       await page
         .getByRole("navigation", { name: "Menu" })
@@ -293,13 +354,14 @@ try {
       assertWall(await agentWall(page), "320px");
       await settled(page);
       await audit(page, "the home page at 320px");
-      // The changelog page is built from CHANGELOG.md: its newest day leads, every change names its
-      // pull request without a link, and it holds at the narrowest width.
+      // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
+      // a link to its pull request, and it holds at the narrowest width.
       await page.goto(`${base}/changelog`);
       await page.getByRole("heading", { name: "Changelog. Every change, as it lands." }).waitFor();
-      assert.ok((await page.locator(".change").count()) > 100, "the changelog lists its changes");
-      assert.equal(await page.locator(".change a").count(), 0);
-      assert.match(await page.locator(".release-meta").first().textContent(), /20\d\d/);
+      const changes = await page.locator(".change").count();
+      assert.ok(changes > 100, "the changelog lists its changes");
+      assert.equal(await page.locator(".change a.change-pull").count(), changes);
+      assert.match(await page.locator(".release-month h2").first().textContent(), /20\d\d/);
       assert.ok(await sideways(page), "the changelog scrolls sideways at 320px");
       await settled(page);
       await audit(page, "the changelog page");
@@ -339,7 +401,7 @@ try {
       } else {
         assert.equal(await waiting.count(), 3);
       }
-      for (const path of ["privacy", "terms"]) {
+      for (const path of ["privacy", "terms", "third-party-notices"]) {
         await page.goto(`${base}/${path}`);
         await page.getByRole("heading", { level: 1 }).waitFor();
         assert.equal(await pageColour(page), PAGE, path);
@@ -347,12 +409,29 @@ try {
         await settled(page);
         await audit(page, `the ${path} page`);
       }
+      // A page that is not there: the site's page saying so, served with status 404, which comes
+      // to life as what the router finds at that address (nothing), without an error.
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        const missing = await page.goto(`${base}/no-such-page`);
+        assert.equal(missing.status(), 404);
+        await page
+          .getByRole("heading", { level: 1, name: "This page does not exist. It may have moved." })
+          .waitFor();
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+        assert.equal(await page.title(), "Page not found · Ghost");
+        assert.equal(await page.getByRole("link", { name: "Go home" }).getAttribute("href"), "/");
+        assert.ok(await sideways(page), `the 404 page scrolls sideways at ${width}px`);
+        await settled(page);
+        await audit(page, `the 404 page at ${width}px`);
+        await page.screenshot({ path: join(artifacts, `${name}-404-${width}.png`) });
+      }
       // The stored value is left as it was: the site keeps no appearance of its own.
       assert.equal(await page.evaluate(() => localStorage.getItem("auracode-appearance")), "light");
       assert.deepEqual(failures, []);
-      // Full motion, under a system that asks for light: the page is dark all the same, the wing
-      // flies in and rides the air, the handoff loop runs, New chat's menu moves through the
-      // agents by itself, and nothing errors or scrolls sideways.
+      // Full motion, under a system that asks for light: the page is dark all the same, the words
+      // flip in, the handoff loop runs, the wing draws itself, and nothing errors or scrolls
+      // sideways.
       const moving = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: "no-preference",
@@ -368,22 +447,24 @@ try {
         route.request().url().startsWith(base) ? route.continue() : route.abort(),
       );
       await motion.goto(base);
+      assert.ok(
+        await motion.evaluate(() =>
+          [...document.querySelectorAll(".word-in")].some((word) => word.getAnimations().length),
+        ),
+        "the opening's words flip in",
+      );
+      assert.equal(await pageColour(motion), PAGE);
+      assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
+      // In view, the handoff moves on from its first frame by itself.
+      await motion.locator(".handoff-window").scrollIntoViewIfNeeded();
       await motion.waitForFunction(
         () => !document.querySelector(".hw")?.hasAttribute("data-settled"),
         null,
-        {
-          timeout: 10000,
-        },
+        { timeout: 10000 },
       );
-      // The wing rides the air.
-      assert.ok(
-        await motion.evaluate(() => document.querySelector(".hw3-idle").getAnimations().length > 0),
-        "the wing moves",
-      );
+      await motion.evaluate(() => window.scrollTo(0, 0));
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
-      assert.equal(await pageColour(motion), PAGE);
-      assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
         await motion.setViewportSize({ width, height: 900 });
         await motion.evaluate(() => window.scrollTo(0, 0));
@@ -391,23 +472,21 @@ try {
         assert.ok(await sideways(motion), `the moving home page scrolls sideways at ${width}px`);
       }
       await motion.setViewportSize({ width: 1440, height: 900 });
-      // In view, New chat's menu moves on to its second agent by itself.
-      await motion.locator(".pick-panel").scrollIntoViewIfNeeded();
-      await motion.waitForFunction(
-        () => document.querySelectorAll(".pick-row")[1]?.hasAttribute("data-chosen"),
-        null,
-        { timeout: 15000 },
-      );
-      const pageHeight = await motion.evaluate(() => document.documentElement.scrollHeight);
-      for (let top = 900; top < pageHeight; top += 900) {
-        await motion.evaluate((y) => window.scrollTo(0, y), top);
-        await motion.waitForTimeout(350);
-        assert.ok(await sideways(motion), `the moving home page scrolls sideways at ${top}`);
-      }
-      await motion.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      // Every block has arrived by now, so the page can be audited whole.
+      await travel(motion);
+      assert.ok(await sideways(motion), "the moving home page scrolls sideways at its foot");
+      // Every block has arrived by now, so the page can be audited whole; the wing has drawn
+      // itself.
       await motion.waitForFunction(
         () => document.querySelectorAll("[data-reveal]:not([data-revealed])").length === 0,
+      );
+      await motion.locator(".line-wing").scrollIntoViewIfNeeded();
+      await motion.waitForFunction(
+        () =>
+          Number.parseFloat(
+            getComputedStyle(document.querySelector(".line-wing-outline")).strokeDashoffset,
+          ) === 0,
+        null,
+        { timeout: 8000 },
       );
       await motion.waitForTimeout(1200);
       await audit(motion, "the home page with motion, under a light system");
@@ -421,16 +500,23 @@ try {
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();
-      // Without scripts the page is whole: the agents in their menu, the six parts of the app
-      // with their words and pictures, the eight rows, and the wing.
+      // Without scripts the page is whole: the agents, the six parts of the app with their words
+      // and pictures, the twelve entries, the wing drawn, the first answer open.
       await staticPage.goto(base);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
         assertWall(await agentWall(staticPage), `${width}px without scripts`);
       }
-      assert.equal(await staticPage.locator(".six-text:visible").count(), 6);
-      assert.equal(await staticPage.locator(".part:visible").count(), 8);
-      assert.equal(await staticPage.locator(".hw3").isVisible(), true);
+      assert.equal(await staticPage.locator(".feature-text:visible").count(), 6);
+      assert.equal(await staticPage.locator(".feature-picture img:visible").count(), 6);
+      assert.equal(await staticPage.locator(".more-item:visible").count(), 12);
+      assert.equal(
+        await staticPage
+          .locator(".line-wing-outline")
+          .evaluate((path) => getComputedStyle(path).strokeDasharray),
+        "none",
+        "the wing is drawn whole",
+      );
       assert.equal(await staticPage.locator("details.faq-item[open]").count(), 1);
       await staticPage.goto(`${base}/download`);
       // Without scripts the page names every system, and every installer once one is published.
@@ -448,10 +534,15 @@ try {
           );
       // The appearance needs no script: dark, under a system that asks for light.
       assert.equal(await pageColour(staticPage), PAGE);
+      // And a page that is not there says so without one.
+      await staticPage.goto(`${base}/no-such-page`);
+      await staticPage
+        .getByRole("heading", { level: 1, name: "This page does not exist. It may have moved." })
+        .waitFor();
       await nojs.close();
       await context.close();
       console.log(
-        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, keyboard and accessibility passed`,
+        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, 404, keyboard and accessibility passed`,
       );
     } finally {
       await browser.close();

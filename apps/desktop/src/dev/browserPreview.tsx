@@ -19,6 +19,7 @@ import type {
   ChatBrowser,
   ComposerAttachment,
   ComposerInput,
+  GhostEvent,
   HistoryEntry,
   PickedElement,
 } from "../bindings";
@@ -27,9 +28,12 @@ import { type BrowserApi, BrowserStore, browserPanels } from "../lib/browser";
 import {
   attachResult,
   chatSummary,
+  ev,
   FakeTransport,
   historyPage,
+  items,
   lists,
+  numbered,
   sessionInfo,
 } from "../lib/chat/testing";
 import { withPreviewContext } from "./previewContext";
@@ -53,6 +57,21 @@ declare global {
 }
 
 const CHAT = "browser-chat";
+
+/**
+ * `&turn=1`: the chat has one finished turn beside the page, as the website's picture of the
+ * browser shows it (apps/web/scripts/product-images.mjs).
+ */
+const TURN: GhostEvent[] = [
+  ev.turnStarted("pricing"),
+  ev.user("pricing.u", "Open the pricing page and check it at this width."),
+  ev.message(
+    "pricing.a",
+    "The pricing page is open beside the chat, and its three plans line up at this width. Point at anything that should change and I will take it from there.",
+  ),
+  ev.messageDone("pricing.a"),
+  ev.turnEnded("pricing", "end_turn", { durationMs: 9_400 }),
+];
 
 /** The page every address shows: a small product site with a hero, cards and a sign-in form. */
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Acme · Pricing</title><style>
@@ -447,18 +466,22 @@ function Preview() {
     shared ??= new FixtureBrowser();
     const browser = shared;
     window.browserFixture = browser.controls;
+    const turn = new URLSearchParams(location.search).has("turn") ? TURN : [];
     const chat = chatSummary(CHAT, {
       status: "ready",
       agent_id: "claude",
       agent_name: "Claude Code",
+      title: turn.length ? "Check the pricing page" : null,
     });
     const transport = withPreviewContext(
       new FakeTransport({
         attach: async () =>
-          attachResult(chat.id, 0, historyPage(chat.id, []), {
-            chat,
-            session: sessionInfo({ status: "ready" }),
-          }),
+          attachResult(
+            chat.id,
+            turn.length,
+            historyPage(chat.id, items(numbered(turn.map((event) => [null, event] as const)))),
+            { chat, session: sessionInfo({ status: "ready" }) },
+          ),
         lists: async () =>
           lists(1, {
             capabilities: {

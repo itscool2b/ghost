@@ -50,7 +50,7 @@ impl SessionManager {
             return Err(SessionError::ShuttingDown);
         }
         let chat = self.git_chat(chat_id).await?;
-        let spec = self
+        let mut spec = self
             .worktrees()?
             .run_command(chat_id, &command)
             .await
@@ -60,6 +60,10 @@ impl SessionManager {
                 "Run starts only in this chat's own worktree.".into(),
             ));
         }
+        // The project's variables as they are now, first, so the worktree's ports win a clash.
+        let mut set_env = self.project_vars_now(chat_id).await;
+        set_env.append(&mut spec.launch.set_env);
+        spec.launch.set_env = set_env;
         let guard = self.hold_folder(&spec.folder)?;
         Ok(ProjectTerminalPlan { spec, guard })
     }

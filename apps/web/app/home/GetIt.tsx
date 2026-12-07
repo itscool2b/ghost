@@ -1,18 +1,27 @@
 import type { ReactNode } from "react";
 import catalog from "#release-catalog";
+import { counted } from "../counted";
+import type { ArtifactKind } from "../release-types";
+import { Arrow, LineWing } from "../ui";
 
-/** Whether installers are published; the rows say where they lead either way. */
-const PUBLISHED = catalog.release !== null;
-
-const PLATFORMS: readonly { name: string; detail: string; glyph: ReactNode }[] = [
+/** In the order the heading names them. */
+const SYSTEMS: readonly {
+  name: string;
+  kinds: readonly ArtifactKind[];
+  /** What it needs, before a release says so itself. */
+  needs: string;
+  glyph: ReactNode;
+}[] = [
   {
     name: "Windows",
-    detail: "Windows 10 or newer · x64 and ARM64",
+    kinds: ["windows_x64_nsis", "windows_arm64_nsis"],
+    needs: "Windows 10 or newer, on x64 and ARM64",
     glyph: <path d="M3.5 4.5h7v7h-7zM13.5 4.5h7v7h-7zM3.5 13.5h7v6h-7zM13.5 13.5h7v6h-7z" />,
   },
   {
     name: "macOS",
-    detail: "macOS 13.3 or newer · Apple silicon and Intel",
+    kinds: ["macos_universal_dmg"],
+    needs: "macOS 13.3 or newer, on Apple silicon and Intel",
     glyph: (
       <>
         <rect x="4.5" y="5" width="15" height="10.5" rx="1.5" />
@@ -22,7 +31,8 @@ const PLATFORMS: readonly { name: string; detail: string; glyph: ReactNode }[] =
   },
   {
     name: "Linux",
-    detail: "x64 · deb, rpm and AppImage",
+    kinds: ["linux_x64_appimage", "linux_x64_deb", "linux_x64_rpm"],
+    needs: "x64: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
     glyph: (
       <>
         <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
@@ -33,73 +43,81 @@ const PLATFORMS: readonly { name: string; detail: string; glyph: ReactNode }[] =
 ];
 
 /**
- * Where to get it, set as X Money sets its questions: the heading and one grey line in the left
- * half, a row for each system in the right half, the first on a panel. Each row leads to the
- * download page, which carries the installers, their checksums and their status.
+ * Where to get it: the wing drawing itself, the heading and a line on the version, then a card
+ * for each system with its installers straight from the release catalog, each through the site's
+ * download counter, and the way to the download page with every checksum. Before a release is
+ * published, each card leads to the download page instead.
  */
 export function GetIt() {
+  const release = catalog.release;
   return (
-    <section className="section getit" id="download" aria-labelledby="getit-title">
-      <div className="wrap two-col">
-        <div className="two-col-head">
-          <h2 id="getit-title" className="title">
-            Download Ghost. <span className="tone">Free, with no account.</span>
-          </h2>
-          <p className="lead">
-            {PUBLISHED
-              ? "For Windows, macOS and Linux. Each installer is listed with its checksum."
-              : "For Windows, macOS and Linux. Installers are on the way."}
-          </p>
-        </div>
-        <ul className="getit-rows">
-          {PLATFORMS.map((platform) => (
-            <li key={platform.name}>
-              <a className="getit-row" href="/download">
+    <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
+      <div className="wrap center-head">
+        <LineWing />
+        <h2 id="get-title" className="title">
+          Download Ghost. <span className="tone">Free for Windows, macOS and Linux.</span>
+        </h2>
+        <p className="lead">
+          {release
+            ? `Version ${release.version}. Every installer is listed with its checksum on the download page.`
+            : "Installers are on the way. The download page will list each one with its checksum."}
+        </p>
+      </div>
+      <div className="wrap">
+        <ul className="get-cards">
+          {SYSTEMS.map((system) => {
+            const downloads = (release?.downloads ?? []).filter((download) =>
+              system.kinds.includes(download.kind),
+            );
+            return (
+              <li key={system.name} className="get-card">
                 <svg
-                  className="getit-glyph"
-                  width="20"
-                  height="20"
+                  className="get-glyph"
+                  width="24"
+                  height="24"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.6"
+                  strokeWidth="1.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                   focusable="false"
                 >
-                  {platform.glyph}
+                  {system.glyph}
                 </svg>
-                <span className="getit-name">
-                  <strong>{platform.name}</strong>
-                  <span>{platform.detail}</span>
-                </span>
-                <svg
-                  className="getit-arrow"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 18 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  {/* A download tray once installers are published; until then, an arrow onward. */}
-                  <path
-                    d={
-                      PUBLISHED
-                        ? "M9 3v8.5M5.5 8 9 11.5 12.5 8M3.5 14.5h11"
-                        : "M3.5 9h11M10.5 5l4 4-4 4"
-                    }
-                  />
-                </svg>
-              </a>
-            </li>
-          ))}
+                <div className="get-name">
+                  <h3>{system.name}</h3>
+                  <p>{downloads[0]?.requirements ?? system.needs}</p>
+                </div>
+                <div className="get-actions">
+                  {downloads.length > 0 ? (
+                    downloads.map((download, index) => (
+                      <a
+                        key={download.kind}
+                        className={index === 0 ? "btn btn-primary" : "btn btn-quiet"}
+                        href={counted(download.url)}
+                        rel="nofollow"
+                        aria-label={`Download ${download.label}`}
+                      >
+                        {download.label.split(" · ").at(-1)}
+                      </a>
+                    ))
+                  ) : (
+                    <a className="btn btn-quiet" href="/download">
+                      Download page
+                    </a>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
+        <p className="get-more">
+          <a className="text-link" href="/download">
+            Checksums and release notes <Arrow />
+          </a>
+        </p>
       </div>
     </section>
   );

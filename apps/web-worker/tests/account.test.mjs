@@ -264,11 +264,15 @@ test("accounts answer nothing until they are turned on, and nowhere but the site
       const answer = await call(path, { body: { email: "a@example.com" }, on: off });
       assert.equal(answer.status, 404, path);
     }
-    // Nor does a site that sells nothing have a page about a plan.
+    // Nor does a site that sells nothing have a page about a plan: its pages are not there, and
+    // say so as any page that is not there does.
     for (const path of ["/plus", "/plus/", "/plus/index.html", "/plus/done", "/plus/done/"]) {
       const answer = await off.dispatchFetch(SITE + path);
       assert.equal(answer.status, 404, path);
-      assert.equal(await answer.text(), "Not found\n", path);
+      assert.equal(answer.headers.get("cache-control"), "no-store", path);
+      const page = await answer.text();
+      assert.match(page, /This page does not exist\./, path);
+      assert.doesNotMatch(page, /Ghost Plus/, path);
     }
   } finally {
     await off.dispose();

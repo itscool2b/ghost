@@ -41,6 +41,7 @@ import { FakeGame } from "./gameFixture";
 import { FakeMobile } from "./mobileFixture";
 import { withPreviewContext } from "./previewContext";
 import { speechFixture } from "./speechFixture";
+import { terminalPanelFixture } from "./terminalPanelFixture";
 
 declare global {
   interface Window {
@@ -225,6 +226,8 @@ function Preview() {
       browser: new BrowserStore(browser),
       mobile: new MobileStore(mobile),
       game: new GameStore(game),
+      // The chat's folder has its shells, as every chat in the app does: the header's Terminal.
+      projectTools: terminalPanelFixture(),
     });
     return { transport: whole, app: new AppStore(whole), workspace: new WorkspaceStore(api) };
   });

@@ -1,18 +1,18 @@
 /*
  * Inner pages, in the home page's language: a two-tone title (ink, then grey on its own line)
- * that stands on its own, a grey line under it, and flat cards a step off the page with one
- * hairline. Nothing sits above a title.
+ * that stands on its own, a grey line under it, and flat panels a step off the black page edged
+ * with one hairline. Nothing sits above a title.
  */
 .page {
   position: relative;
-  padding: 88px 0 var(--s-section);
+  padding: var(--sp-24) 0 var(--s-section);
 }
 
 .page-column {
-  max-width: 720px;
+  max-width: var(--s-text);
 }
 
-/* Wide pages take the page's column, so their titles start where the header's wordmark does. */
+/* Wide pages take the page's column, so their titles start where the bar's wordmark does. */
 .page-column-wide {
   max-width: none;
 }
@@ -20,21 +20,21 @@
 .page-head,
 .page-head-text {
   display: grid;
-  gap: 20px;
+  gap: var(--sp-5);
 }
 
 .page-head {
-  margin-bottom: 56px;
+  margin-bottom: var(--sp-16);
 }
 
-/* A head with a picture: the words at left, the picture at right, their bottoms aligned. */
+/* A head with a picture: the words at left, the picture at right, their feet on one line. */
 .page-head-art {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 40px;
+  gap: var(--sp-10);
 }
 
-/* The app as an object: the logo on a disc of the page's ink, the headline's own mark. */
+/* The app as an object: the logo on a disc of the page's ink. */
 .app-tile {
   display: grid;
   place-items: center;
@@ -52,10 +52,10 @@
 
 .page-title {
   color: var(--s-ink);
-  font-size: 48px;
-  line-height: 52px;
+  font-size: var(--t-7);
+  line-height: var(--l-7);
   font-weight: 500;
-  letter-spacing: -0.034em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
@@ -67,41 +67,45 @@
 .page-lead {
   max-width: 560px;
   color: var(--s-soft);
-  font-size: 16px;
-  line-height: 26px;
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   text-wrap: pretty;
 }
 
-/* A card: the one surface inner pages put content on. */
+.page-lead .text-link {
+  margin-left: var(--sp-1);
+}
+
+/* Text set as prose: the legal pages and the notices. */
+.prose {
+  color: var(--s-ink);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+}
+
+/* A panel: the one surface inner pages put content on. */
 .download-cell,
-.release-entry,
+.release-month,
 .prose-section,
-.error-panel,
 .page-column > .prose {
   box-sizing: border-box;
-  border-radius: var(--s-radius);
-  /* X Money's panel, the one step off the black page. */
+  border-radius: var(--r);
   background-color: var(--s-panel);
+  box-shadow: inset 0 0 0 1px var(--s-line);
 }
 
 /* -------------------------------------------------------------------------------- prose */
 
-.prose {
-  color: var(--s-ink);
-  font-size: 16px;
-  line-height: 28px;
-}
-
 .prose > * + *,
 .legal-body > * + * {
-  margin-top: 16px;
+  margin-top: var(--sp-4);
 }
 
 .prose h2 {
-  margin-top: 40px;
+  margin-top: var(--sp-10);
   color: var(--s-ink);
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   font-weight: 500;
   letter-spacing: -0.01em;
 }
@@ -111,25 +115,25 @@
 }
 
 .prose h3 {
-  margin-top: 28px;
+  margin-top: var(--sp-8);
   color: var(--s-ink);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--t-3);
+  line-height: var(--l-3);
   font-weight: 500;
 }
 
 .prose ul,
 .prose ol {
-  padding-left: 20px;
+  padding-left: var(--sp-5);
 }
 
 .prose li + li {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .prose a:not(.text-link) {
   color: var(--s-ink);
-  text-decoration-color: var(--s-soft);
+  text-decoration-color: var(--s-faint);
   text-underline-offset: 3px;
 }
 
@@ -138,12 +142,12 @@
   font-weight: 500;
 }
 
-/* A command or a file name breaks where it must: on a phone it is wider than its card. */
+/* A command or a file name breaks where it must: on a phone it is wider than its panel. */
 .prose code {
   overflow-wrap: anywhere;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background-color: var(--s-quiet);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-xs);
+  background-color: var(--s-card);
   font-family: var(--g-mono);
   font-size: 0.88em;
 }
@@ -152,18 +156,37 @@
   color: var(--s-soft);
 }
 
+/*
+ * The notices: the catalogue's text as written, in the mono face, keeping its own line breaks. At
+ * 12px a license's 80-column lines fit the document column whole; the next size's line spaces them.
+ */
+.notices {
+  margin: 0;
+  color: var(--s-soft);
+  font-family: var(--g-mono);
+  font-size: var(--t-1);
+  line-height: var(--l-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .page-column > .prose {
-  padding: 40px;
+  padding: var(--sp-10);
 }
 
 .prose-sections {
   display: grid;
-  gap: 16px;
-  margin-top: 16px;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
 }
 
 .prose-section {
-  padding: 32px;
+  padding: var(--sp-8);
+}
+
+/* A panel across a wide page keeps its lines to a document's measure, not the panel's width. */
+.prose-section > :where(p, ul, ol) {
+  max-width: var(--s-text);
 }
 
 /* ----------------------------------------------------------------------------- download */
@@ -171,7 +194,7 @@
 .download-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--sp-4);
 }
 
 /* An odd last cell takes the whole row: Linux under macOS and Windows before a release. */
@@ -181,26 +204,26 @@
 
 .download-cell {
   display: grid;
-  /* One column no wider than the card: a long label wraps rather than pushing it out. */
+  /* One column no wider than the panel: a long label wraps rather than pushing it out. */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
-  gap: 24px;
-  padding: 32px;
+  gap: var(--sp-6);
+  padding: var(--sp-8);
 }
 
 .download-name {
   color: var(--s-ink);
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--t-5);
+  line-height: var(--l-5);
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .download-sub {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   color: var(--s-soft);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 .data-rows {
@@ -210,11 +233,11 @@
 .data-row {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
-  padding: 11px 0;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
   border-top: 1px solid var(--s-line);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 .data-row dt {
@@ -232,13 +255,13 @@
   width: 100%;
   height: auto;
   min-height: 44px;
-  padding-block: 10px;
+  padding-block: var(--sp-3);
   white-space: normal;
   text-align: center;
 }
 
 .download-status {
-  margin-bottom: 16px;
+  margin-bottom: var(--sp-4);
 }
 
 .release-notes {
@@ -247,21 +270,21 @@
 
 /* --------------------------------------------------------------------------------- plus */
 
-/* A plan's price: the figure in ink at the size of a stat, what it buys in grey on its line. */
+/* A plan's price: the figure in ink at a heading's size, what it buys in grey on its line. */
 .plan-price {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
+  gap: var(--sp-1) var(--sp-2);
   color: var(--s-soft);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 .plan-price strong {
   color: var(--s-ink);
-  font-size: 32px;
-  line-height: 36px;
+  font-size: var(--t-6);
+  line-height: var(--l-6);
   font-weight: 500;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -269,38 +292,64 @@
 
 /* ---------------------------------------------------------------------------- changelog */
 
-/* The days, newest first: each a card with its date at left and its changes at right. */
+/*
+ * The changelog, by month and newest first: each month a panel with its name at the top, then its
+ * days, each with its date at left and its changes at right, each change ending in a link to its
+ * pull request.
+ */
 .changes {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-6);
+}
+
+.release-month {
+  padding: var(--sp-8);
+}
+
+.release-month > h2 {
+  padding-bottom: var(--sp-6);
+  border-bottom: 1px solid var(--s-line);
+  color: var(--s-ink);
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .release-entry {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 40px;
-  padding: 32px;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--sp-10);
+  padding: var(--sp-6) 0;
+}
+
+.release-entry:last-child {
+  padding-bottom: 0;
+}
+
+.release-entry + .release-entry {
+  border-top: 1px solid var(--s-line);
 }
 
 .release-meta {
   display: grid;
-  gap: 4px;
   align-content: start;
+  gap: var(--sp-1);
   color: var(--s-soft);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
-.release-meta h2 {
+.release-meta h3 {
   color: var(--s-ink);
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--t-3);
+  line-height: var(--l-3);
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .change-list {
   display: grid;
+  gap: var(--sp-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -310,27 +359,14 @@
 .change {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 24px;
   align-items: baseline;
-  padding: 16px 0;
-}
-
-.change:first-child {
-  padding-top: 0;
-}
-
-.change:last-child {
-  padding-bottom: 0;
-}
-
-.change + .change {
-  border-top: 1px solid var(--s-line);
+  gap: var(--sp-6);
 }
 
 .change p {
   color: var(--s-soft);
-  font-size: 16px;
-  line-height: 26px;
+  font-size: var(--t-3);
+  line-height: var(--l-3);
   text-wrap: pretty;
 }
 
@@ -340,9 +376,9 @@
 }
 
 .change code {
-  padding: 1px 5px;
-  border-radius: 6px;
-  background-color: var(--s-quiet-strong);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-xs);
+  background-color: var(--s-card);
   font-family: var(--g-mono);
   font-size: 0.88em;
 }
@@ -350,82 +386,71 @@
 .change-pull {
   color: var(--s-soft);
   font-family: var(--g-mono);
-  font-size: 13px;
-  line-height: 26px;
+  font-size: var(--t-2);
+  line-height: var(--l-3);
+  text-decoration: none;
+  transition: color var(--d-fast) var(--s-swift);
 }
 
-.page-lead .text-link {
-  margin-left: 4px;
+.change-pull:hover {
+  color: var(--s-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* -------------------------------------------------------------------------------- error */
 
-.error-page {
-  min-height: 60vh;
-}
-
-.error-panel {
+/*
+ * A page that is not there, or failed (error-page.tsx): the wing, what happened and the way on,
+ * alone in the middle of the screen under the bar; the foot waits below.
+ */
+.page.error-page {
   display: grid;
-  gap: 32px;
-  justify-items: start;
-  padding: 48px;
-}
-
-.error-title {
-  color: var(--s-ink);
-  font-size: 36px;
-  line-height: 40px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.error-title span {
-  display: block;
-  color: var(--s-soft);
+  align-content: center;
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--s-nav-h));
+  padding-block: var(--sp-16);
 }
 
 .error-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
 }
 
 /* ---------------------------------------------------------------------------- responsive */
 
 @media (max-width: 1023px) {
   .page {
-    padding-top: 96px;
+    padding-top: var(--sp-16);
   }
 
   .page-title {
-    font-size: 36px;
-    line-height: 40px;
+    font-size: var(--t-6);
+    line-height: var(--l-6);
+    letter-spacing: -0.03em;
   }
 
   .release-entry {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--sp-4);
   }
 }
 
 @media (max-width: 639px) {
   .page {
-    padding-top: 56px;
-  }
-
-  .page-title {
-    font-size: 30px;
-    line-height: 36px;
+    padding-top: var(--sp-12);
   }
 
   .page-lead {
-    font-size: 16px;
-    line-height: 26px;
+    font-size: var(--t-3);
+    line-height: var(--l-3);
   }
 
   .page-head {
-    margin-bottom: 40px;
+    margin-bottom: var(--sp-10);
   }
 
   .page-head-art {
@@ -441,20 +466,19 @@
   }
 
   .download-cell,
-  .release-entry,
+  .release-month,
   .prose-section,
-  .error-panel,
   .page-column > .prose {
-    padding: 24px;
+    padding: var(--sp-6);
   }
 
-  .error-title {
-    font-size: 30px;
-    line-height: 36px;
+  .change {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-1);
   }
 
   .data-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: 0;
   }
 }

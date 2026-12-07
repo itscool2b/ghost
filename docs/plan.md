@@ -244,7 +244,8 @@ auracode/                        Cargo workspace + pnpm workspace
 | OpenCode | ACP `opencode acp` | One agent; V1 (1.19.x) and V2 (2.1.x) are its two connections, qualified separately. |
 | Gemini CLI + registry agents | Generic ACP (registry `cdn.agentclientprotocol.com/registry/v1/latest/registry.json`) | Shown with an "unverified" badge until tested. |
 
-ACP client advertises `fs` and `terminal` as false (agents use their own file I/O and shells), and
+ACP client advertises `fs` and `terminal` as false (agents use their own file I/O and shells; Ghost's
+own terminal reaches every agent as the `ghost_terminal` MCP tools instead, docs/agent-terminal.md), and
 `auth.terminal`, `session.notices` and `session.configOptions.boolean`. Model and effort are session config
 options, told apart by category; `session/set_model` is gone from the schema and survives only in the
 legacy dialect, for agents that still send a `models` list (Hermes). `session/load|resume`; `usage_update`;

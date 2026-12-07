@@ -18,6 +18,9 @@ pub enum Notice {
     Failed,
 }
 
+/// How much of a chat's title a system notification shows; the rest ends in an ellipsis.
+const NOTICE_BODY_CHARS: usize = 120;
+
 impl Notice {
     pub fn title(self) -> &'static str {
         match self {
@@ -25,6 +28,29 @@ impl Notice {
             Self::Finished => "An agent finished its turn",
             Self::Failed => "An agent could not continue",
         }
+    }
+
+    /// A system notification's title and body: the event and the chat's agent above, the chat's
+    /// title below, so a notice says which chat it is about before it is opened. Without them
+    /// (a list that could not be read) it says what happened and where to look.
+    pub fn text(self, agent: Option<&str>, chat: Option<&str>) -> (String, String) {
+        let title = match agent.map(str::trim).filter(|agent| !agent.is_empty()) {
+            Some(agent) => match self {
+                Self::Attention => format!("{agent} needs your attention"),
+                Self::Finished => format!("{agent} finished its turn"),
+                Self::Failed => format!("{agent} could not continue"),
+            },
+            None => self.title().to_owned(),
+        };
+        let body = match chat.map(str::trim).filter(|chat| !chat.is_empty()) {
+            Some(chat) if chat.chars().count() > NOTICE_BODY_CHARS => {
+                let cut: String = chat.chars().take(NOTICE_BODY_CHARS - 1).collect();
+                format!("{}…", cut.trim_end())
+            }
+            Some(chat) => chat.to_owned(),
+            None => "Open Ghost to view the chat.".to_owned(),
+        };
+        (title, body)
     }
 
     /// The sound the window plays for this notice.
@@ -242,5 +268,38 @@ mod tests {
         state.update(&update("a", SessionStatus::Starting, false));
         assert!(!state.notice_is_current("a", Notice::Finished));
         assert!(!state.notice_is_current("a", Notice::Failed));
+    }
+
+    /// A system notification read "An agent finished its turn" and "Open Ghost to view the
+    /// chat." whatever the chat: it names the agent and the chat now.
+    #[test]
+    fn a_notification_names_the_agent_and_the_chat() {
+        assert_eq!(
+            Notice::Finished.text(Some("Claude Code"), Some("Port the settings page")),
+            (
+                "Claude Code finished its turn".to_owned(),
+                "Port the settings page".to_owned()
+            )
+        );
+        assert_eq!(
+            Notice::Attention.text(Some("Codex"), None).0,
+            "Codex needs your attention"
+        );
+        assert_eq!(
+            Notice::Failed.text(Some("Grok Build"), Some("  ")),
+            (
+                "Grok Build could not continue".to_owned(),
+                "Open Ghost to view the chat.".to_owned()
+            )
+        );
+        // Without the list's word it still says what happened.
+        assert_eq!(
+            Notice::Finished.text(None, None).0,
+            "An agent finished its turn"
+        );
+        let long = "word ".repeat(40);
+        let (_, body) = Notice::Finished.text(Some("Pi"), Some(&long));
+        assert!(body.ends_with('…'));
+        assert!(body.chars().count() <= NOTICE_BODY_CHARS);
     }
 }

@@ -29,6 +29,20 @@
  *
  * And in the app's and the shared primitives' components, on a raw colour in an inline style.
  *
+ * The website's own sheets (apps/web/app/styles) keep to the site's system, which its base.css
+ * defines (docs/design/visual-language.md, "Website"). base, chrome, home and pages fail on:
+ *
+ * - a length in margin, padding or gap that is not a --sp-* step (0 and 1px hairlines pass);
+ * - a radius that is not var(--r), var(--r-pill) or var(--r-xs) (0 and 50% pass);
+ * - a type size or line height that is not a --t-* size or its --l-* height (a size in em, for
+ *   code set in a line, passes);
+ * - a weight other than the site's two, 400 and 500.
+ *
+ * Those and mock.css (the app drawn in miniature, at the desktop's own measures) and admin.css (the
+ * owner's tool page) fail, outside base.css's palettes, on a raw colour (rgb() of a palette's
+ * channels at an alpha passes), and everywhere on what blurs or glows: a blur or drop-shadow
+ * filter, a backdrop filter, a soft shadow.
+ *
  * Other custom property definitions are not checked: a value given a name is a token by
  * definition. The allowlist below holds the few justified exceptions, each with its reason; an
  * entry that no longer matches anything fails too, so the list only shrinks.
@@ -89,6 +103,18 @@ export const ALLOWLIST = [
     file: "packages/ui/src/graphite/graphite.css",
     fragment: "--g-button-h: 44px",
     reason: "The remote page's answers on a phone, 44px touch targets.",
+  },
+  {
+    file: "apps/web/app/styles/home.css",
+    fragment: "padding: 0 0.04em 0.14em",
+    reason:
+      "Each of the opening's words rises from under a clip at its own line; the clip leaves room for the letters' overhang and descenders, in em so it follows the type's size.",
+  },
+  {
+    file: "apps/web/app/styles/home.css",
+    fragment: "margin: 0 -0.04em -0.14em",
+    reason:
+      "Takes back the room the opening's word clips leave for overhang and descenders, so the words set where they would without it.",
   },
 ];
 
@@ -227,6 +253,114 @@ function themeProblems(property, value, selector) {
 function allowedBy(allowlist, file, text) {
   return allowlist.find(
     (entry) => entry.file === file && (!entry.fragment || text.includes(entry.fragment)),
+  );
+}
+
+/** The website's stylesheets, from the repository's root. */
+const SITE_STYLES = "apps/web/app/styles";
+/** The sheets on the site's scales: spacing, radius, type and weight. */
+const SITE_SCALED = new Set(["base.css", "chrome.css", "home.css", "pages.css"]);
+/** The sheets held to the palettes and to nothing that blurs or glows. */
+const SITE_SHEETS = [...SITE_SCALED, "mock.css", "admin.css"].sort();
+/** Where the site's palettes are defined: raw colours belong here and nowhere else. */
+const SITE_TOKEN_FILE = "base.css";
+/** A palette's channels at an alpha: rgb(var(--s-k) / 0.5). */
+const CHANNELS_AT_ALPHA = /rgba?\(\s*var\(--[\w-]+\)\s*\/\s*[\d.]+%?\s*\)/gi;
+
+/** What leaves the site's scales in one declaration. */
+export function siteScaleProblems(property, value) {
+  const problems = [];
+  const bare = withoutVars(value);
+  const plain = value.trim();
+  if (SPACING.test(property)) {
+    for (const [, number, unit] of bare.matchAll(LENGTH)) {
+      if (Number(number) === 0 || (unit === "px" && Math.abs(Number(number)) === 1)) continue;
+      problems.push(`${number}${unit} in ${property}; use a --sp-* step`);
+    }
+  }
+  if (RADIUS.test(property)) {
+    for (const [, number, unit] of bare.matchAll(LENGTH)) {
+      if (Number(number) === 0) continue;
+      problems.push(`${number}${unit} radius; use var(--r), var(--r-pill) or var(--r-xs)`);
+    }
+  }
+  if (property === "font-size" && !/^(?:inherit|var\(--t-\d\)|\d*\.?\d+em)$/.test(plain))
+    problems.push(`font-size ${plain}; use a --t-* size`);
+  if (property === "line-height" && !/^(?:inherit|normal|var\(--l-\d\))$/.test(plain))
+    problems.push(`line-height ${plain}; use the --l-* height of its size`);
+  if (property === "font-weight" && !/^(?:inherit|400|500)$/.test(plain))
+    problems.push(`font-weight ${plain}; the site has two weights, 400 and 500`);
+  return problems;
+}
+
+/** A raw colour outside the palettes, or anything that blurs or glows, in one declaration. */
+export function sitePaletteProblems(property, value, tokens = false) {
+  const problems = [];
+  const plain = value.trim();
+  if (/backdrop-filter$/.test(property) && plain !== "none")
+    problems.push("a backdrop filter; nothing on the site blurs");
+  else if (/filter$/.test(property) && /(?:blur|drop-shadow)\(/i.test(value))
+    problems.push("a blur or drop-shadow filter; nothing on the site blurs or glows");
+  if (property === "box-shadow" || property === "text-shadow") {
+    for (const layer of splitTop(value)) {
+      if (/^(?:none|inherit|initial|unset)$/.test(layer)) continue;
+      const lengths = [
+        ...withoutVars(layer).matchAll(/(?<![\w-])-?\d*\.?\d+(?:px|rem|em)?(?![\w%-])/g),
+      ];
+      const blur = lengths[2] ? Number.parseFloat(lengths[2][0]) : 0;
+      if (blur !== 0)
+        problems.push(
+          `a soft shadow (${layer}); nothing on the site glows, and a hairline ring passes`,
+        );
+    }
+  }
+  if (!tokens && (COLOUR_PROPERTY.test(property) || property.startsWith("--"))) {
+    const bare = withoutVars(value.replace(CHANNELS_AT_ALPHA, ""));
+    if (
+      HEX.test(bare) ||
+      COLOUR_FUNCTION.test(bare.replace(/color-mix\(/gi, "(")) ||
+      (!/url\(/i.test(value) && NAMED_COLOUR.test(bare))
+    )
+      problems.push(
+        "raw colour; use the site's palette (--s-*) or the drawn app's (--m-*), from base.css",
+      );
+  }
+  return problems;
+}
+
+/** The problems in one of the website's sheets, `name` being its file name in the styles folder. */
+export function lintSiteSheet(css, name, allowlist = ALLOWLIST) {
+  const file = `${SITE_STYLES}/${name}`;
+  const text = stripComments(css);
+  const found = [];
+  for (const match of text.matchAll(
+    /(?<=[{;]\s*)(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]+)(?=[;}])/g,
+  )) {
+    const [declaration, rawProperty, value] = match;
+    const property = rawProperty.toLowerCase();
+    const problems = [
+      ...(SITE_SCALED.has(name) && !property.startsWith("--")
+        ? siteScaleProblems(property, value)
+        : []),
+      ...sitePaletteProblems(property, value, name === SITE_TOKEN_FILE),
+    ];
+    if (problems.length === 0) continue;
+    const entry = allowedBy(allowlist, file, declaration);
+    if (entry) {
+      usedEntries.add(entry);
+      continue;
+    }
+    const line = text.slice(0, match.index).split("\n").length;
+    for (const problem of problems)
+      found.push({ file, line, declaration: declaration.replace(/\s+/g, " ").trim(), problem });
+  }
+  return found;
+}
+
+/** Every problem in the website's sheets. */
+export function lintSite(root) {
+  return SITE_SHEETS.filter((name) => existsSync(resolve(root, SITE_STYLES, name))).flatMap(
+    (name) => lintSiteSheet(readFileSync(resolve(root, SITE_STYLES, name), "utf8"), name),
   );
 }
 
@@ -539,17 +673,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       ...lintDesktop(root).map((found) => ({ ...found, file: `apps/desktop/src/${found.file}` })),
       ...lintShared(root),
       ...lintDesktopInline(root),
+      ...lintSite(root),
     ];
     if (problems.length === 0) {
       console.log(
-        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control.",
+        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control. The website's sheets keep to its scales and palettes, and nothing on it blurs or glows.",
       );
     } else {
       for (const { file, line, declaration, problem } of problems) {
         console.error(`${file}:${line}: ${problem}\n    ${declaration}`);
       }
       console.error(
-        `${problems.length} declaration(s) leave Graphite's scales. Use the --g-* tokens (docs/design/visual-language.md, "Main" and "Shared foundation"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
+        `${problems.length} declaration(s) leave their scales. Use the --g-* tokens in the app (docs/design/visual-language.md, "Main" and "Shared foundation") and the site's own in apps/web/app/styles ("Website"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
       );
       process.exitCode = 1;
     }

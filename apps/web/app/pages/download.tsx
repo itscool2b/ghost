@@ -1,22 +1,38 @@
 import catalog from "#release-catalog";
 import { counted } from "../counted";
+import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
 import { AppTile, Arrow, Page } from "../ui";
 
-export const meta = () => [{ title: "Download Ghost ADE · Windows, macOS and Linux" }];
+export const meta = () =>
+  pageMeta({
+    title: "Download Ghost ADE · Windows, macOS and Linux",
+    description:
+      "Ghost for Windows, macOS and Linux: every installer with its requirements and checksum. Free and MIT licensed.",
+    path: "/download",
+  });
+
+/** Systems in the order the site names them everywhere: Windows, macOS, Linux. */
+const SYSTEM_ORDER = ["windows", "macos", "linux"];
+
+/** A release's installers in that order, each system's own in the order the release lists them. */
+function bySystem<T extends { kind: string }>(downloads: readonly T[]): T[] {
+  const rank = (kind: string) => SYSTEM_ORDER.indexOf(kind.split("_")[0] ?? "");
+  return [...downloads].sort((a, b) => rank(a.kind) - rank(b.kind));
+}
 
 const PLATFORMS = [
-  {
-    name: "macOS",
-    architectures: "Apple silicon and Intel",
-    format: "Universal DMG",
-    requirements: "macOS 13.3 or newer",
-  },
   {
     name: "Windows",
     architectures: "x64 and ARM64",
     format: "NSIS installer",
     requirements: "Windows 10 or newer, with Microsoft Edge WebView2",
+  },
+  {
+    name: "macOS",
+    architectures: "Apple silicon and Intel",
+    format: "Universal DMG",
+    requirements: "macOS 13.3 or newer",
   },
   {
     name: "Linux",
@@ -68,7 +84,7 @@ export default function Download() {
       wide
       art={<AppTile />}
       title="Download Ghost ADE."
-      tone="Free, local, no account."
+      tone="Free, local, MIT licensed."
       lead={
         release
           ? `Version ${release.version} for Windows, macOS and Linux.`
@@ -89,7 +105,7 @@ export default function Download() {
       ) : null}
       <div className="download-grid">
         {release
-          ? release.downloads.map((download) => (
+          ? bySystem(release.downloads).map((download) => (
               <article className="download-cell" key={download.kind}>
                 <div>
                   <h2 className="download-name">{download.label}</h2>

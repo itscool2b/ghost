@@ -233,3 +233,46 @@ test("a token nothing defines fails, since the browser drops the whole declarati
   // The repository itself is clean.
   assert.deepEqual(lintUndefinedIn(fileURLToPath(new URL("../../", import.meta.url))), []);
 });
+
+test("the website's sheets keep to its scales, its palettes and nothing that blurs", async () => {
+  const { lintSiteSheet, lintSite } = await import("./check-styles.mjs");
+  const site = (css, name = "home.css") =>
+    lintSiteSheet(css, name, []).map((found) => found.problem);
+  // On the scales: steps, sizes with their heights, the radius and the pill, two weights, the
+  // palettes, a palette's channels at an alpha, a hairline ring.
+  assert.deepEqual(
+    site(`.a {
+      margin: 0 auto var(--sp-8);
+      padding: var(--sp-4) calc(var(--sp-6) * -1);
+      gap: 1px;
+      font-size: var(--t-3);
+      line-height: var(--l-3);
+      font-weight: 500;
+      border-radius: var(--r-pill);
+      color: var(--s-soft);
+      background-color: rgb(var(--s-k) / 0.08);
+      box-shadow: inset 0 0 0 1px var(--s-line);
+    }
+    .b code { font-size: 0.88em; border-radius: 50%; }`),
+    [],
+  );
+  // Off them.
+  assert.match(site(".a { padding: 18px; }")[0], /--sp-\* step/);
+  assert.match(site(".a { border-radius: 10px; }")[0], /var\(--r\)/);
+  assert.match(site(".a { font-size: 15px; }")[0], /--t-\* size/);
+  assert.match(site(".a { line-height: 1.4; }")[0], /--l-\* height/);
+  assert.match(site(".a { font-weight: 600; }")[0], /400 and 500/);
+  // Raw colours outside base.css, which defines the palettes.
+  assert.match(site(".a { color: #fff; }")[0], /raw colour/);
+  assert.match(site(".a { --tone: rgb(10 10 10); }", "chrome.css")[0], /raw colour/);
+  assert.deepEqual(site(":root { --s-bg: #000000; }", "base.css"), []);
+  // Nothing blurs or glows, in any of them, base.css and the drawn app included.
+  assert.match(site(".a { backdrop-filter: blur(12px); }", "chrome.css")[0], /blurs/);
+  assert.match(site(".a { filter: drop-shadow(0 0 8px var(--s-ink)); }", "mock.css")[0], /glows/);
+  assert.match(site(".a { box-shadow: 0 0 24px var(--s-ink); }", "base.css")[0], /soft shadow/);
+  assert.match(site(".a { text-shadow: 0 0 6px var(--m-fg-1); }", "mock.css")[0], /soft shadow/);
+  // The drawn app keeps the desktop's measures: only its palette and the no-blur rule apply.
+  assert.deepEqual(site(".a { padding: 18px; font-size: 13px; }", "mock.css"), []);
+  // The site itself is clean.
+  assert.deepEqual(lintSite(fileURLToPath(new URL("../../", import.meta.url))), []);
+});

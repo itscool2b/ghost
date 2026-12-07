@@ -1137,11 +1137,30 @@ details.setup-install-review[open] > summary::before {
   font-weight: var(--g-weight-medium);
 }
 
-.chat-project-new {
+.chat-project-new,
+.chat-project-open,
+.chat-project-board {
   position: absolute;
   top: 3px;
   right: 32px;
   color: var(--g-fg-3);
+}
+
+/* Right to left: the menu, New chat, the project's page, then the experiment's board. */
+.chat-project-open {
+  right: 56px;
+}
+
+.chat-project-board {
+  right: 80px;
+}
+
+.chat-project-heading:has(> .chat-project-open) > .chat-project-toggle {
+  padding-right: var(--g-space-96);
+}
+
+.chat-project-heading:has(> .chat-project-board) > .chat-project-toggle {
+  padding-right: var(--g-space-128);
 }
 
 .chat-project-toggle > span:nth-child(2) {
@@ -3007,6 +3026,8 @@ details.setup-install-review[open] > summary::before {
   width: 360px;
   max-height: min(560px, 70vh);
   padding: var(--g-space-8) 0;
+  /* The title stays; a long list scrolls under it. */
+  overflow: hidden;
 }
 
 .chat-inbox-title {
@@ -3019,8 +3040,11 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-inbox-list {
+  min-height: 0;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -3049,6 +3073,80 @@ details.setup-install-review[open] > summary::before {
 
 .chat-inbox .ui-error {
   color: var(--g-red);
+}
+
+/* An update queued or running: the browser's fine line, under what it says. */
+.agent-update-progress {
+  position: relative;
+  height: 2px;
+  margin-top: var(--g-space-8);
+  overflow: hidden;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-line);
+}
+
+.agent-update-progress-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: inherit;
+  background-color: var(--g-fg-2);
+  animation: agent-update-progress var(--g-dur-shimmer) var(--g-ease-in-out) infinite;
+}
+
+@keyframes agent-update-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.chat-banner[data-state="queued"] .agent-update-progress-bar {
+  background-color: var(--g-fg-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-update-progress-bar {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"]) .agent-update-progress-bar {
+  width: 100%;
+  animation: none;
+  opacity: 0.5;
+}
+
+/* A finished update: a quiet check before its title. */
+.agent-update-done {
+  margin-inline-end: var(--g-space-6);
+  vertical-align: -2px;
+  color: var(--g-fg-2);
+}
+
+/* Update all: the panel's first row, with nothing beside it but its one action. */
+.chat-inbox > .chat-popover-panel > .chat-inbox-list > .agent-update-all {
+  box-shadow: none;
+}
+
+.agent-update-all > .ui-toast-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--g-space-12);
+}
+
+.agent-update-all .ui-toast-title {
+  color: var(--g-fg-2);
+}
+
+.agent-update-all .ui-toast-actions {
+  margin: 0;
 }
 
 .chat-inbox-empty {

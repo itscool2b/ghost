@@ -45,6 +45,8 @@ impl SessionManager {
             })
             .await?;
         spec.launch.startup_timeout = Duration::from_secs(30);
+        // The background update's failure is not the agent's news any more: this run is.
+        self.deps().detector.forget_update(agent_id);
         Ok(spec)
     }
 

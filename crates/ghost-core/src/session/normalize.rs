@@ -7,6 +7,10 @@
 //! echoed exactly, so such an event goes out alone in an oversized frame (logged). Text deltas have
 //! no cap; the frame batcher splits them on grapheme boundaries.
 //!
+//! With a project's secrets to hide, it masks the agent's streamed messages and thoughts across
+//! their pieces, since a secret can arrive split between two: the end of a piece that could begin
+//! a secret waits for the next piece, and shows when the text ends or the agent moves on.
+//!
 //! Fixed caps come first, without blobs: titles 256 characters, tool names 128, option names and
 //! question choices 64, each location path 512 bytes, notice and error messages and error detail
 //! 2 KiB each, `SessionInfo` strings (detail 256 characters, title 200, labels and names 128,
@@ -41,6 +45,8 @@ use sha2::{Digest, Sha256};
 use crate::chatstore::Op;
 use crate::chatstore::blobs::MAX_BLOB_BYTES;
 use crate::chatstore::rows::hex;
+use crate::project_env::Masker;
+use zeroize::Zeroizing;
 
 const TITLE_CHARS: usize = 256;
 const TOOL_NAME_CHARS: usize = 128;
@@ -81,6 +87,19 @@ struct OpenText {
     tag: Option<String>,
     thought: bool,
     started: Millis,
+    /// The end of what it streamed that could begin a secret: it waits for the next piece, or for
+    /// the text to end ([`Masker::split_stream`]).
+    held: Held,
+}
+
+/// Text held back from a stream; never printed.
+#[derive(Clone, Default)]
+struct Held(Zeroizing<String>);
+
+impl std::fmt::Debug for Held {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Held({} bytes)", self.0.len())
+    }
 }
 
 /// A permission card waiting for an answer.
@@ -107,10 +126,20 @@ pub(crate) struct Normalizer {
     /// Background tasks as last shown, with their prompt and summary: every running one, and those
     /// that ended since the current turn started. Oldest first.
     tasks: Vec<BackgroundTask>,
+    /// The project's secrets, hidden in the agent's messages and thoughts across their pieces.
+    masker: Masker,
 }
 
 impl Normalizer {
+    /// The chat's project secrets changed (or were read as its agent started).
+    pub(crate) fn set_masker(&mut self, masker: Masker) {
+        self.masker = masker;
+    }
+
     /// Normalizes one event; returns the events to push and the `PutBlob` ops to queue before them.
+    /// Before the event may come what open texts held back ([`OpenText::held`]): theirs when the
+    /// agent moves on (a tool, a card, a question, a turn, an error), a text's own when it ends,
+    /// and the others' when a new text starts.
     pub(crate) fn apply(
         &mut self,
         event: GhostEvent,
@@ -118,17 +147,26 @@ impl Normalizer {
         now: Millis,
     ) -> (Vec<GhostEvent>, Vec<Op>) {
         let mut blobs = Vec::new();
+        let mut out = Vec::new();
+        if moves_on(&event) {
+            out.extend(self.release(|_| true));
+        }
         let tag = turn.map(str::to_owned);
         let event = match event {
             GhostEvent::MessageDelta { message_id, text } => {
-                self.open_text(&message_id, tag, false, now);
+                let Some(text) = self.stream(&message_id, tag, false, now, text, &mut out) else {
+                    return (out, blobs);
+                };
                 GhostEvent::MessageDelta { message_id, text }
             }
             GhostEvent::ThoughtDelta { thought_id, text } => {
-                self.open_text(&thought_id, tag, true, now);
+                let Some(text) = self.stream(&thought_id, tag, true, now, text, &mut out) else {
+                    return (out, blobs);
+                };
                 GhostEvent::ThoughtDelta { thought_id, text }
             }
             GhostEvent::MessageCompleted { message_id } => {
+                out.extend(self.release(|text| text.id == message_id));
                 self.texts.retain(|text| text.id != message_id);
                 GhostEvent::MessageCompleted { message_id }
             }
@@ -136,6 +174,7 @@ impl Normalizer {
                 thought_id,
                 duration_ms,
             } => {
+                out.extend(self.release(|text| text.id == thought_id));
                 self.texts.retain(|text| text.id != thought_id);
                 GhostEvent::ThoughtCompleted {
                     thought_id,
@@ -259,18 +298,53 @@ impl Normalizer {
                 );
             }
         }
-        (vec![event], blobs)
+        out.push(event);
+        (out, blobs)
     }
 
-    fn open_text(&mut self, id: &str, tag: Option<String>, thought: bool, now: Millis) {
+    /// A piece of the text `id`, opening it: what of it shows now, or `None` when all of it waits.
+    /// With secrets to hide, the piece is read after what the text held back, and an end that
+    /// could begin a secret waits ([`Masker::split_stream`]). A new text shows first what the
+    /// others held back: they ended.
+    fn stream(
+        &mut self,
+        id: &str,
+        tag: Option<String>,
+        thought: bool,
+        now: Millis,
+        piece: String,
+        out: &mut Vec<GhostEvent>,
+    ) -> Option<String> {
         if !self.texts.iter().any(|text| text.id == id) {
+            out.extend(self.release(|_| true));
             self.texts.push(OpenText {
                 id: id.to_owned(),
                 tag,
                 thought,
                 started: now,
+                held: Held::default(),
             });
         }
+        let open = self.texts.iter_mut().find(|text| text.id == id)?;
+        if piece.is_empty() || (self.masker.is_empty() && open.held.0.is_empty()) {
+            return Some(piece);
+        }
+        let mut whole = std::mem::take(&mut open.held.0);
+        whole.push_str(&piece);
+        let (shown, held) = self.masker.split_stream(&whole);
+        open.held = Held(held);
+        (!shown.is_empty()).then_some(shown)
+    }
+
+    /// What the open texts `which` picks held back, as the pieces that show it.
+    fn release(&mut self, which: impl Fn(&OpenText) -> bool) -> Vec<GhostEvent> {
+        let mut out = Vec::new();
+        for text in &mut self.texts {
+            if which(&*text) {
+                out.extend(released(&self.masker, text));
+            }
+        }
+        out
     }
 
     /// `MessageCompleted`/`ThoughtCompleted` for what is still open in `turn`, and resolutions `by`
@@ -391,10 +465,13 @@ impl Normalizer {
         now: Millis,
     ) -> Vec<GhostEvent> {
         let mut out = Vec::new();
-        self.texts.retain(|text| {
+        let masker = &self.masker;
+        self.texts.retain_mut(|text| {
             if !matches(text.tag.as_deref()) {
                 return true;
             }
+            // What it held back shows before it ends.
+            out.extend(released(masker, text));
             out.push(if text.thought {
                 GhostEvent::ThoughtCompleted {
                     thought_id: text.id.clone(),
@@ -472,6 +549,43 @@ fn is_delta(event: &GhostEvent) -> bool {
             | GhostEvent::ThoughtDelta { .. }
             | GhostEvent::UserMessageDelta { .. }
     )
+}
+
+/// Whether the agent moved on from what it was writing: what its texts held back shows first.
+/// News that can come while a text streams (usage, tasks, the plan, notices) leaves them be.
+fn moves_on(event: &GhostEvent) -> bool {
+    matches!(
+        event,
+        GhostEvent::TurnStarted { .. }
+            | GhostEvent::TurnEnded { .. }
+            | GhostEvent::UserMessageDelta { .. }
+            | GhostEvent::ToolCall(_)
+            | GhostEvent::ToolUpdate(_)
+            | GhostEvent::PermissionRequested(_)
+            | GhostEvent::UiRequest(_)
+            | GhostEvent::Error { .. }
+    )
+}
+
+/// What `text` held back, hidden again (the secrets may have changed since it was held), as the
+/// piece that shows it.
+fn released(masker: &Masker, text: &mut OpenText) -> Option<GhostEvent> {
+    if text.held.0.is_empty() {
+        return None;
+    }
+    let held = std::mem::take(&mut text.held.0);
+    let shown = masker.mask(&held).unwrap_or_else(|| String::clone(&held));
+    Some(if text.thought {
+        GhostEvent::ThoughtDelta {
+            thought_id: text.id.clone(),
+            text: shown,
+        }
+    } else {
+        GhostEvent::MessageDelta {
+            message_id: text.id.clone(),
+            text: shown,
+        }
+    })
 }
 
 /// Counts bytes instead of storing them.
@@ -1696,6 +1810,129 @@ mod tests {
             text.as_bytes()
         );
         assert!(text.starts_with(step.text.as_deref().expect("head")));
+    }
+
+    /// A normalizer that hides `secret` as `TOKEN`.
+    fn masking(secret: &str) -> Normalizer {
+        let env = crate::project_env::ChatEnv::new(
+            Some("p".into()),
+            vec![crate::project_env::OpenVar {
+                name: "TOKEN".into(),
+                secret: true,
+                value: Some(Zeroizing::new(secret.into())),
+                updated_at: 0,
+            }],
+        );
+        let mut normalizer = Normalizer::default();
+        normalizer.set_masker(Masker::new(&env));
+        normalizer
+    }
+
+    fn said(id: &str, text: &str) -> GhostEvent {
+        GhostEvent::MessageDelta {
+            message_id: id.into(),
+            text: text.into(),
+        }
+    }
+
+    /// Each text a list of events says, joined, and the kinds in order.
+    fn joined(events: &[GhostEvent]) -> (String, Vec<&'static str>) {
+        let mut text = String::new();
+        for event in events {
+            if let GhostEvent::MessageDelta { text: piece, .. }
+            | GhostEvent::ThoughtDelta { text: piece, .. } = event
+            {
+                text.push_str(piece);
+            }
+        }
+        (text, events.iter().map(GhostEvent::kind).collect())
+    }
+
+    /// Claude Code sent a reply as `TOKEN=tok`, a middle and an end (6 December 2026): no piece
+    /// held the secret whole, so masking each piece hid nothing.
+    #[test]
+    fn a_secret_streamed_in_pieces_is_hidden_and_the_text_is_kept_whole() {
+        // Built at run time, so no scanner takes it for a real credential.
+        let secret = ["tok", "0a1b2c3d4e5f", "6a7b8c"].join("-");
+        let mut normalizer = masking(&secret);
+        let mut events = Vec::new();
+        for piece in [
+            "TOKEN=",
+            &secret[..3],
+            &secret[3..16],
+            &secret[16..],
+            " ok",
+            " te",
+        ] {
+            events.extend(normalizer.apply(said("t.m1", piece), Some("t"), 100).0);
+        }
+        // " te" could begin nothing secret here: it shows at once.
+        let (text, _) = joined(&events);
+        assert_eq!(text, "TOKEN=[secret TOKEN] ok te");
+        assert!(
+            events
+                .iter()
+                .all(|event| !format!("{event:?}").contains(&secret))
+        );
+
+        // An end that could begin the secret waits for the text's end, and shows before it.
+        let (shown, _) = normalizer.apply(said("t.m1", " to"), Some("t"), 100);
+        assert_eq!(joined(&shown).0, " ");
+        let (ended, _) = normalizer.apply(
+            GhostEvent::MessageCompleted {
+                message_id: "t.m1".into(),
+            },
+            Some("t"),
+            100,
+        );
+        assert_eq!(
+            joined(&ended),
+            ("to".into(), vec!["message_delta", "message_completed"])
+        );
+    }
+
+    #[test]
+    fn what_a_text_held_back_shows_when_the_agent_moves_on_or_the_turn_ends() {
+        let secret = ["tok", "0a1b2c3d4e5f", "6a7b8c"].join("-");
+        let mut normalizer = masking(&secret);
+        let (events, _) = normalizer.apply(said("t.m1", "Run it, t"), Some("t"), 100);
+        assert_eq!(joined(&events).0, "Run it, ");
+        let (events, _) = normalizer.apply(
+            GhostEvent::ToolCall(ToolCall {
+                tool_call_id: "c1".into(),
+                kind: ToolKind::Execute,
+                title: "Run".into(),
+                status: ToolStatus::InProgress,
+                locations: Vec::new(),
+                raw_input: None,
+                tool_name: None,
+                content: Vec::new(),
+                truncated: None,
+            }),
+            Some("t"),
+            100,
+        );
+        assert_eq!(
+            joined(&events),
+            ("t".into(), vec!["message_delta", "tool_call"])
+        );
+
+        // Usage that comes while a text streams leaves what it holds alone; the turn's end shows it.
+        normalizer.apply(said("t.m2", "Then t"), Some("t"), 100);
+        let (events, _) = normalizer.apply(
+            GhostEvent::UsageUpdated(ghost_protocol::UsageInfo::default()),
+            Some("t"),
+            100,
+        );
+        assert_eq!(joined(&events).1, vec!["usage_updated"]);
+        let closed = normalizer.close_turn("t", ResolvedBy::Turn, 200);
+        assert_eq!(
+            joined(&closed),
+            (
+                "t".into(),
+                vec!["message_completed", "message_delta", "message_completed"]
+            )
+        );
     }
 
     #[test]

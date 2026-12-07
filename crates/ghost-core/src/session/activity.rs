@@ -1,5 +1,5 @@
 use super::*;
-use ghost_protocol::activity::{LineEditBucket, LineEdits};
+use ghost_protocol::activity::{LineEditBucket, LineEdits, ProjectOverview};
 
 impl SessionManager {
     /// The Dashboard's line edits since `since` (Unix milliseconds): every agent's, by quarter hour,
@@ -16,6 +16,21 @@ impl SessionManager {
             buckets: by_agent(edits.buckets),
             complete: edits.complete,
         })
+    }
+
+    /// One project's page: its chats, turns, the time agents worked, their tokens and edits, the
+    /// agents it used most and its last 30 days, counting the turns that ended since the last
+    /// call first. Read off the writer; counts alone.
+    pub async fn project_overview(
+        &self,
+        project_id: &str,
+    ) -> Result<ProjectOverview, SessionError> {
+        super::workspace::bounded(project_id, "Project ID", 128)?;
+        self.deps()
+            .store
+            .project_overview(project_id.to_owned(), now_millis())
+            .await
+            .map_err(|error| storage_error(&error))
     }
 }
 

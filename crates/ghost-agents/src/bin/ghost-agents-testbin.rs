@@ -97,22 +97,11 @@ fn run(name: &str, args: &[String]) -> Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        ("claude" | "codex", Some("update")) => {
-            match setting(name, "maintenance").as_deref() {
-                Some("slow") => std::thread::sleep(Duration::from_millis(500)),
-                Some("fail") => return Ok(ExitCode::FAILURE),
-                Some("break-version") => {
-                    std::fs::write(fake_dir()?.join(format!("{name}.version")), "unknown")?
-                }
-                Some("verify-gated") => {
-                    std::fs::write(fake_dir()?.join(format!("{name}.mode")), "gated-version")?
-                }
-                _ => {}
-            }
-            println!("Updated");
-            Ok(ExitCode::SUCCESS)
-        }
+        ("claude" | "codex", Some("update")) => update(name),
         ("claude" | "codex", Some("plugin" | "mcp")) | ("pi", Some("list")) => listing(name, args),
+        ("npm", Some("install")) if args.iter().any(|arg| arg == "--global") => {
+            global_install(args)
+        }
         ("npm", _) => npm(&mode),
         (_, Some("--version")) => version(name, &mode),
         ("node", Some(entry)) => {
@@ -248,6 +237,72 @@ fn hang(name: &str) -> Result<ExitCode> {
     std::fs::write(&temp, pids)?;
     std::fs::rename(&temp, &path)?;
     std::thread::sleep(LIFETIME);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `claude update`, `codex update`: what `<name>.maintenance` says, one or more words of
+/// `slow` (half a second), `fail` (exit 1), `break-version` (`--version` prints nothing usable
+/// from then on), `verify-gated` (the next `--version` waits, see `version`), `gated` (writes
+/// `<name>.update-running`, then waits for `<name>.update-release`) and `bump` (the next
+/// `--version` prints the agent's next version).
+fn update(name: &str) -> Result<ExitCode> {
+    let words = setting(name, "maintenance").unwrap_or_default();
+    let has = |word: &str| words.split_whitespace().any(|said| said == word);
+    let root = fake_dir()?;
+    if has("gated") {
+        gate(&root, name)?;
+    }
+    if has("slow") {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    if has("fail") {
+        return Ok(ExitCode::FAILURE);
+    }
+    if has("break-version") {
+        std::fs::write(root.join(format!("{name}.version")), "unknown")?;
+    }
+    if has("verify-gated") {
+        std::fs::write(root.join(format!("{name}.mode")), "gated-version")?;
+    }
+    if has("bump") {
+        let next = match name {
+            "claude" => "2.1.312 (Claude Code)",
+            _ => "codex-cli 0.165.0",
+        };
+        std::fs::write(root.join(format!("{name}.version")), next)?;
+    }
+    println!("Updated");
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Says a run is under way with `<what>.update-running`, then holds it until the test writes
+/// `<what>.update-release` (20 s at most).
+fn gate(root: &Path, what: &str) -> Result<()> {
+    std::fs::write(root.join(format!("{what}.update-running")), "running")?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while !root.join(format!("{what}.update-release")).exists() {
+        if std::time::Instant::now() >= deadline {
+            return Err("the test never released the update".into());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
+}
+
+/// `npm install --global --prefix <folder> <package>@latest`, an npm agent's update: `gated` in
+/// `npm.maintenance` holds it like an agent's own update (`npm.update-running`), and a second
+/// run while one is held writes `npm.overlap`. The package's version does not change.
+fn global_install(args: &[String]) -> Result<ExitCode> {
+    let root = fake_dir()?;
+    let running = root.join("npm.update-running");
+    if running.exists() {
+        std::fs::write(root.join("npm.overlap"), args.join(" "))?;
+    }
+    if setting("npm", "maintenance").as_deref() == Some("gated") {
+        gate(&root, "npm")?;
+    }
+    let _ = std::fs::remove_file(running);
+    println!("changed 1 package in 1s");
     Ok(ExitCode::SUCCESS)
 }
 

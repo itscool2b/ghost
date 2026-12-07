@@ -229,6 +229,8 @@ try {
         browser_passwords: true,
         mobile: true,
         game: true,
+        terminal: true,
+        terminal_opens: true,
         automatic_updates: false,
         coordinated_projects: false,
         speech_voice: null,

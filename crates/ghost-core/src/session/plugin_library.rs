@@ -760,6 +760,7 @@ mod tests {
             harness,
             connections: None,
             terminal: false,
+            update: None,
         }
     }
 

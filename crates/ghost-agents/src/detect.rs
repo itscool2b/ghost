@@ -23,6 +23,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ghost_process::{EnvResolver, LaunchSpec, LeftoverRegistry, find_program};
+use ghost_protocol::agents::AgentUpdateState;
 use ghost_protocol::session::{AgentEntry, Availability};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, watch};
@@ -74,9 +75,14 @@ struct Live {
     rt: Handle,
     state: Mutex<LiveState>,
     preferences: Option<PathBuf>,
+    /// Held while the executable choices change, and while an update is admitted (never while
+    /// it runs, so updates of different agents run side by side).
     selection_gate: tokio::sync::Mutex<()>,
     /// At most two providers run listings, each provider runs its commands in turn.
     listing_slots: tokio::sync::Semaphore,
+    /// Counts every change an agent's entry can show: a detection, a release check, an update's
+    /// progress. The window reads the entries again when it moves.
+    changes: watch::Sender<u64>,
     #[cfg(test)]
     listing_admission_gate: Mutex<Option<Gate>>,
 }
@@ -91,7 +97,11 @@ struct LiveState {
     /// `<data>/runtime`, where Ghost may put its own Node.js (node_runtime). `None`: Ghost never
     /// fetches one (tests, the CLI).
     own_node: Option<PathBuf>,
-    releases: HashMap<String, ghost_protocol::agents::LatestRelease>,
+    /// Each connection's latest release, with the release source it came from: an installation
+    /// that moved to another channel shows none until its own source answers.
+    releases: HashMap<String, (String, ghost_protocol::agents::LatestRelease)>,
+    /// The release cache, once release checks are on and it has loaded.
+    release_cache: Option<Arc<crate::releases::ReleaseCache>>,
     /// The last Plugin library listing of each provider, with the version it was read from.
     listings: HashMap<String, crate::plugins::AgentListings>,
     listing_jobs: HashMap<String, ListingJob>,
@@ -103,9 +113,21 @@ struct LiveState {
     minimum_generation: HashMap<String, u64>,
     /// Each agent's latest detection, with the generation of the probe that made it.
     results: HashMap<String, (u64, Detection)>,
+    /// The last detection of each agent whose result was dropped (its update started, or the
+    /// installations changed), kept only so its row and its update notice stay as they were
+    /// until detection answers again. Launches never use it.
+    shown: HashMap<String, Detection>,
     probes: HashMap<String, Probe>,
     installs: HashMap<String, Install>,
     generation: u64,
+    /// Each provider's update in this run of Ghost: queued, running, or how the last one ended.
+    updates: HashMap<String, AgentUpdateState>,
+    /// One lock per update lane ([`crate::maintenance::update_lane`]).
+    lanes: HashMap<String, Arc<tokio::sync::Mutex<()>>>,
+    /// The agent whose update holds each lane, by name.
+    lane_holders: HashMap<String, String>,
+    /// Providers waiting for a lane, with the lane.
+    queued: HashMap<String, String>,
 }
 
 struct ListingJob {
@@ -129,40 +151,107 @@ fn provider_detection_generations(
         .collect()
 }
 
+/// The executable choice an update started under: its result is kept only if it still holds.
+type SelectionSnapshot = (Option<PathBuf>, Option<String>);
+
+/// One agent's update, from its admission to its end. However it ends, the agent stops being
+/// "updating", every probe that waited for it runs, and its update state says how it ended.
 struct MaintenanceGuard {
     live: Arc<Live>,
     provider: String,
     active: bool,
 }
 impl MaintenanceGuard {
-    fn complete(mut self, spec: &AgentSpec, detection: Detection) {
-        let mut state = lock(&self.live.state);
-        state.generation += 1;
-        let generation = state.generation;
-        state
-            .minimum_generation
-            .insert(self.provider.clone(), generation);
-        state
-            .probes
-            .retain(|id, _| crate::installation::provider_namespace(id) != self.provider);
-        state
-            .results
-            .insert(spec.id.to_owned(), (generation, detection));
-        state.maintenance.remove(&self.provider);
+    /// The update finished and `detection` passed its version check. It is kept as the agent's
+    /// detection only while the executable choice is still the one the update started under;
+    /// otherwise detection answers again for the new choice.
+    fn complete(
+        mut self,
+        spec: &AgentSpec,
+        detection: Detection,
+        selection: &SelectionSnapshot,
+        outcome: AgentUpdateState,
+    ) {
+        {
+            let mut state = lock(&self.live.state);
+            state.generation += 1;
+            let generation = state.generation;
+            state
+                .minimum_generation
+                .insert(self.provider.clone(), generation);
+            state
+                .probes
+                .retain(|id, _| crate::installation::provider_namespace(id) != self.provider);
+            if selection_of(&state, &self.provider) == *selection {
+                state
+                    .results
+                    .insert(spec.id.to_owned(), (generation, detection));
+            }
+            state.maintenance.remove(&self.provider);
+            state.queued.remove(&self.provider);
+            state.updates.insert(self.provider.clone(), outcome);
+        }
         self.active = false;
+        self.live.bump();
+    }
+
+    /// The update did not finish; `message` says why.
+    fn fail(mut self, message: String) {
+        self.end(message);
+        self.active = false;
+    }
+
+    fn end(&self, message: String) {
+        {
+            let mut state = lock(&self.live.state);
+            state.maintenance.remove(&self.provider);
+            state.queued.remove(&self.provider);
+            state
+                .probes
+                .retain(|id, _| crate::installation::provider_namespace(id) != self.provider);
+            state.updates.insert(
+                self.provider.clone(),
+                AgentUpdateState::Failed { message, at: now() },
+            );
+        }
+        self.live.bump();
     }
 }
 impl Drop for MaintenanceGuard {
     fn drop(&mut self) {
-        if !self.active {
-            return;
+        if self.active {
+            self.end("The update stopped before it finished.".into());
         }
-        let mut state = lock(&self.live.state);
-        state.maintenance.remove(&self.provider);
-        state
-            .probes
-            .retain(|id, _| crate::installation::provider_namespace(id) != self.provider);
     }
+}
+
+/// The lane an update holds while its vendor command runs; the next update in the lane starts
+/// when it drops.
+struct LaneHold {
+    _guard: tokio::sync::OwnedMutexGuard<()>,
+    live: Arc<Live>,
+    lane: String,
+}
+impl Drop for LaneHold {
+    fn drop(&mut self) {
+        lock(&self.live.state).lane_holders.remove(&self.lane);
+    }
+}
+
+fn selection_of(state: &LiveState, provider: &str) -> SelectionSnapshot {
+    (
+        state.selections.get(provider).cloned(),
+        state.preference_error.clone(),
+    )
+}
+
+/// Now, in milliseconds since the Unix epoch.
+fn now() -> ghost_protocol::Millis {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| {
+            i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
+        })
 }
 
 impl std::fmt::Debug for Live {
@@ -177,10 +266,50 @@ impl std::fmt::Debug for Live {
 }
 
 impl Live {
+    /// Tells the window that an agent's entry may read differently now.
+    fn bump(&self) {
+        self.changes
+            .send_modify(|revision| *revision = revision.wrapping_add(1));
+    }
+
+    /// Whether `provider`'s update is admitted and has not ended.
+    fn is_updating(&self, provider: &str) -> bool {
+        lock(&self.state).maintenance.contains(provider)
+    }
+
+    /// Returns once `provider` is not updating. Every probe of it waits here, except the
+    /// update's own, so nothing runs its binary while the vendor's updater replaces it.
+    async fn wait_for_update(&self, provider: &str) {
+        let mut changes = self.changes.subscribe();
+        while self.is_updating(provider) {
+            // Every end of an update bumps the revision; the sender lives as long as `self`.
+            if changes.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    fn set_update(&self, provider: &str, update: AgentUpdateState) {
+        lock(&self.state)
+            .updates
+            .insert(provider.to_owned(), update);
+        self.bump();
+    }
+
     /// The probe of `spec` in flight, or a new one (always a new one with `fresh`).
     fn probe(self: &Arc<Self>, spec: &AgentSpec, fresh: bool) -> Probe {
+        self.probe_as(spec, fresh, false)
+    }
+
+    /// A probe. An update's own probes (`updating`) run at once, are never shared and are never
+    /// kept: the update keeps its verified result itself. Every other probe of an agent that is
+    /// updating waits for the update to end, then reads the executable choice again.
+    fn probe_as(self: &Arc<Self>, spec: &AgentSpec, fresh: bool, updating: bool) -> Probe {
         let mut state = lock(&self.state);
-        if !fresh && let Some(running) = state.probes.get(spec.id).filter(|probe| probe.is_live()) {
+        if !fresh
+            && !updating
+            && let Some(running) = state.probes.get(spec.id).filter(|probe| probe.is_live())
+        {
             return running.clone();
         }
         state.generation += 1;
@@ -188,13 +317,28 @@ impl Live {
         let live = Arc::clone(self);
         let id = spec.id;
         let spec = spec.clone();
-        let selected = state
-            .selections
-            .get(crate::installation::provider_namespace(spec.id))
-            .cloned();
-        let preference_error = state.preference_error.clone();
-        let own_node = state.own_node.is_some();
+        let provider = crate::installation::provider_namespace(spec.id).to_owned();
+        let facts = (
+            generation,
+            state.selections.get(&provider).cloned(),
+            state.preference_error.clone(),
+            state.own_node.is_some(),
+        );
         let probe = SharedTask::spawn(&self.rt, async move {
+            let (generation, selected, preference_error, own_node) =
+                if !updating && live.is_updating(&provider) {
+                    live.wait_for_update(&provider).await;
+                    let mut state = lock(&live.state);
+                    state.generation += 1;
+                    (
+                        state.generation,
+                        state.selections.get(&provider).cloned(),
+                        state.preference_error.clone(),
+                        state.own_node.is_some(),
+                    )
+                } else {
+                    facts
+                };
             let env = live.env.get().await;
             let detection = match preference_error {
                 Some(reason) if !matches!(spec.recipe, Recipe::Builtin) => {
@@ -212,25 +356,35 @@ impl Live {
                     .await
                 }
             };
-            let mut state = lock(&live.state);
-            let newer = state
-                .results
-                .get(spec.id)
-                .is_some_and(|(known, _)| *known > generation);
-            let provider = crate::installation::provider_namespace(spec.id);
-            let invalidated = state
-                .minimum_generation
-                .get(provider)
-                .is_some_and(|minimum| generation < *minimum)
-                || state.maintenance.contains(provider);
-            if !newer && !invalidated {
-                state
+            if updating {
+                return detection;
+            }
+            let stored = {
+                let mut state = lock(&live.state);
+                let newer = state
                     .results
-                    .insert(spec.id.to_owned(), (generation, detection.clone()));
+                    .get(spec.id)
+                    .is_some_and(|(known, _)| *known > generation);
+                let invalidated = state
+                    .minimum_generation
+                    .get(&provider)
+                    .is_some_and(|minimum| generation < *minimum)
+                    || state.maintenance.contains(&provider);
+                if !newer && !invalidated {
+                    state
+                        .results
+                        .insert(spec.id.to_owned(), (generation, detection.clone()));
+                }
+                !newer && !invalidated
+            };
+            if stored {
+                live.bump();
             }
             detection
         });
-        state.probes.insert(id.to_owned(), probe.clone());
+        if !updating {
+            state.probes.insert(id.to_owned(), probe.clone());
+        }
         probe
     }
 
@@ -239,6 +393,105 @@ impl Live {
             .results
             .get(spec.id)
             .map(|(_, detection)| detection.clone())
+    }
+
+    /// What `spec`'s row shows: its detection, or while detection answers again, the last one.
+    fn displayed(&self, spec: &AgentSpec) -> Option<Detection> {
+        let state = lock(&self.state);
+        state
+            .results
+            .get(spec.id)
+            .map(|(_, detection)| detection)
+            .or_else(|| state.shown.get(spec.id))
+            .cloned()
+    }
+
+    /// Takes `lane` for `provider`'s update, waiting its turn behind the update that holds it.
+    /// While it waits, the agent reads "queued behind" that update's agent.
+    async fn enter_lane(self: &Arc<Self>, lane: &str, provider: &str, name: &str) -> LaneHold {
+        let mutex = Arc::clone(lock(&self.state).lanes.entry(lane.to_owned()).or_default());
+        let guard = loop {
+            if let Ok(guard) = Arc::clone(&mutex).try_lock_owned() {
+                break guard;
+            }
+            let behind = lock(&self.state).lane_holders.get(lane).cloned();
+            if let Some(behind) = behind {
+                {
+                    let mut state = lock(&self.state);
+                    state.queued.insert(provider.to_owned(), lane.to_owned());
+                    state.updates.insert(
+                        provider.to_owned(),
+                        AgentUpdateState::Queued {
+                            behind,
+                            since: now(),
+                        },
+                    );
+                }
+                self.bump();
+                break Arc::clone(&mutex).lock_owned().await;
+            }
+            // The holder took the lane a moment ago and has not named itself yet.
+            tokio::task::yield_now().await;
+        };
+        {
+            let mut state = lock(&self.state);
+            state.queued.remove(provider);
+            state.lane_holders.insert(lane.to_owned(), name.to_owned());
+            // Anyone still waiting in this lane now waits behind this agent.
+            let waiting: Vec<String> = state
+                .queued
+                .iter()
+                .filter(|(_, waits_for)| waits_for.as_str() == lane)
+                .map(|(waiting, _)| waiting.clone())
+                .collect();
+            for waiting in waiting {
+                if let Some(AgentUpdateState::Queued { behind, .. }) =
+                    state.updates.get_mut(&waiting)
+                {
+                    name.clone_into(behind);
+                }
+            }
+        }
+        self.bump();
+        LaneHold {
+            _guard: guard,
+            live: Arc::clone(self),
+            lane: lane.to_owned(),
+        }
+    }
+
+    /// Fills the latest release of every detected installation (only `provider`'s, when given)
+    /// from the release cache, which asks the network only for an entry that is due.
+    async fn refill_releases(self: &Arc<Self>, provider: Option<&str>) {
+        let Some(cache) = lock(&self.state).release_cache.clone() else {
+            return;
+        };
+        let installations: Vec<_> = lock(&self.state)
+            .results
+            .iter()
+            .filter(|(id, _)| {
+                provider
+                    .is_none_or(|provider| crate::installation::provider_namespace(id) == provider)
+            })
+            .filter_map(|(id, (_, detection))| Some((id.clone(), detection.installation.clone()?)))
+            .collect();
+        let mut changed = false;
+        for (id, installation) in installations {
+            let Some(source) = crate::releases::ReleaseSource::for_installation(&installation)
+            else {
+                continue;
+            };
+            let latest = cache.refresh(&source, now()).await;
+            let release = (source.cache_key(), latest);
+            let mut state = lock(&self.state);
+            if state.releases.get(&id) != Some(&release) {
+                state.releases.insert(id, release);
+                changed = true;
+            }
+        }
+        if changed {
+            self.bump();
+        }
     }
 
     /// The cached detection, or the one in flight, or a new one.
@@ -261,11 +514,13 @@ impl Live {
         ))
     }
 
-    /// Probes every agent at once and waits for all of them.
+    /// Probes every agent at once and waits for all of them. An agent that is updating is left to
+    /// its update, which detects it when it ends.
     async fn detect_every(self: &Arc<Self>, fresh: bool) {
         let probes: Vec<Probe> = self
             .specs
             .iter()
+            .filter(|spec| !self.is_updating(crate::installation::provider_namespace(spec.id)))
             .map(|spec| self.probe(spec, fresh))
             .collect();
         // Held together, so one start leaving a probe early never cancels it under this wait.
@@ -280,6 +535,7 @@ impl Live {
         if let Some((_, detection)) = lock(&self.state).results.get_mut(spec.id) {
             detection.needs_download = needs_download;
         }
+        self.bump();
     }
 
     fn entry(&self, spec: &AgentSpec) -> AgentEntry {
@@ -293,22 +549,30 @@ impl Live {
                 false,
             );
         }
-        match self.cached(spec) {
+        let mut entry = match self.displayed(spec) {
             Some(detection) => {
                 let mut entry = entry(spec, detection.availability, detection.needs_download);
                 entry.installation = detection.installation;
+                let source = entry
+                    .installation
+                    .as_ref()
+                    .and_then(crate::releases::ReleaseSource::for_installation);
                 let state = lock(&self.state);
-                entry.latest_release = state.releases.get(spec.id).cloned();
+                entry.latest_release = state
+                    .releases
+                    .get(spec.id)
+                    .filter(|(key, _)| {
+                        source
+                            .as_ref()
+                            .is_some_and(|source| source.cache_key() == *key)
+                    })
+                    .map(|(_, latest)| latest.clone());
                 entry.harness = Some(crate::harness::harness_status(
                     &crate::harness::HarnessFacts {
                         availability: &entry.availability,
                         installation: entry.installation.as_ref(),
                         latest: entry.latest_release.as_ref(),
-                        has_source: entry
-                            .installation
-                            .as_ref()
-                            .and_then(crate::releases::ReleaseSource::for_installation)
-                            .is_some(),
+                        has_source: source.is_some(),
                         checks_enabled: state.release_checks_enabled,
                     },
                 ));
@@ -316,7 +580,12 @@ impl Live {
                 entry
             }
             None => entry(spec, Availability::Checking, false),
-        }
+        };
+        entry.update = lock(&self.state)
+            .updates
+            .get(crate::installation::provider_namespace(spec.id))
+            .cloned();
+        entry
     }
 
     async fn prepare_launch(
@@ -324,6 +593,10 @@ impl Live {
         spec: &AgentSpec,
         progress: mpsc::UnboundedSender<String>,
     ) -> Result<LaunchSpec, LaunchError> {
+        // A chat never starts a binary its updater is replacing: it waits, and says so.
+        if self.is_updating(crate::installation::provider_namespace(spec.id)) {
+            let _ = progress.send(format!("Waiting for the {} update to finish.", spec.name));
+        }
         let detection = self.detect(spec).await;
         let located = match (&detection.availability, detection.located) {
             (Availability::Ready { .. }, located) => located,
@@ -782,37 +1055,37 @@ impl Detector {
         let weak = Arc::downgrade(live);
         live.rt.spawn(async move {
             cache.load().await;
+            let cache = Arc::new(cache);
+            {
+                let Some(live) = weak.upgrade() else {
+                    return;
+                };
+                lock(&live.state).release_cache = Some(cache);
+                // Agents read "checking" until their release is known: say so at once.
+                live.bump();
+            }
+            // Every full detection fills releases from the cache too (an installation that
+            // changed, say); this loop asks again once the cache's entries are due.
             loop {
                 {
                     let Some(live) = weak.upgrade() else {
                         break;
                     };
                     live.detect_every(false).await;
-                    let installations: Vec<_> = lock(&live.state)
-                        .results
-                        .iter()
-                        .filter_map(|(id, (_, detection))| {
-                            Some((id.clone(), detection.installation.clone()?))
-                        })
-                        .collect();
-                    for (id, installation) in installations {
-                        let Some(source) =
-                            crate::releases::ReleaseSource::for_installation(&installation)
-                        else {
-                            continue;
-                        };
-                        let now = std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .map_or(0, |time| {
-                                i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
-                            });
-                        let latest = cache.refresh(&source, now).await;
-                        lock(&live.state).releases.insert(id, latest);
-                    }
+                    live.refill_releases(None).await;
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(15 * 60)).await;
             }
         });
+    }
+
+    /// Moves every time an agent's entry may read differently: a detection, a release check, an
+    /// update's progress. `None` for a fixed detector, whose entries change only when asked.
+    pub fn changes(&self) -> Option<watch::Receiver<u64>> {
+        match &self.mode {
+            Mode::Live(live) => Some(live.changes.subscribe()),
+            Mode::Fixed { .. } => None,
+        }
     }
     /// Desktop opt-in at real startup: when this computer has no usable Node.js, Ghost may fetch
     /// its own into `runtime` (`<data>/runtime`) for npm installs and adapters
@@ -882,14 +1155,15 @@ impl Detector {
         let Some(spec) = self.connection_for(id) else {
             return unavailable("This agent is not in the catalog.".into());
         };
+        // Answered at once while it updates: detection waits for the update to end.
+        if live.is_updating(crate::installation::provider_namespace(spec.id)) {
+            return unavailable(crate::maintenance::MaintenanceError::AlreadyRunning.to_string());
+        }
         let Some(installation) = live.detect(&spec).await.installation else {
             return unavailable("The agent installation is not ready.".into());
         };
         let env = live.env.get().await;
-        let update_unavailable = if lock(&live.state)
-            .maintenance
-            .contains(&installation.provider)
-        {
+        let update_unavailable = if live.is_updating(&installation.provider) {
             Some(crate::maintenance::MaintenanceError::AlreadyRunning.to_string())
         } else {
             crate::maintenance::update_command(&installation, &env.vars)
@@ -925,6 +1199,8 @@ impl Detector {
         }
         match &self.mode {
             Mode::Live(live) => {
+                // Not while holding a listing slot: other agents' listings go on meanwhile.
+                live.wait_for_update(id).await;
                 let _slot = live.listing_slots.acquire().await;
                 for spec in &live.specs {
                     if crate::installation::provider_namespace(spec.id) == id {
@@ -1037,6 +1313,10 @@ impl Detector {
                     let provider_gate = Arc::clone(&gate);
                     let task = SharedTask::spawn(&live.rt, async move {
                         let _provider = provider_gate.lock().await;
+                        // A listing runs the agent's own CLI: never while its updater replaces
+                        // it. An update that started meanwhile moved the generation floor, so
+                        // this listing is not published below and the next one reads afresh.
+                        owned.wait_for_update(&namespace).await;
                         let _slot = owned.listing_slots.acquire().await.ok()?;
                         let mut listings = crate::plugins::run_listings(
                             &installation,
@@ -1130,6 +1410,10 @@ impl Detector {
             return None;
         };
         let spec = self.connection_for(id)?;
+        // A chat's start reads the agent's files instead of waiting for its update.
+        if live.is_updating(crate::installation::provider_namespace(spec.id)) {
+            return None;
+        }
         let installation = live.detect(&spec).await.installation?;
         if !folder.is_absolute() || !folder.is_dir() {
             return None;
@@ -1159,6 +1443,11 @@ impl Detector {
         let Some(spec) = self.connection_for(id) else {
             return AgentAuthStatus::Unsupported;
         };
+        if live.is_updating(crate::installation::provider_namespace(spec.id)) {
+            return AgentAuthStatus::Unknown {
+                reason: format!("{} is updating.", spec.name),
+            };
+        }
         let Some(installation) = live.detect(&spec).await.installation else {
             return AgentAuthStatus::Unknown {
                 reason: "The agent installation is not ready.".into(),
@@ -1224,19 +1513,205 @@ impl Detector {
         }
     }
 
-    /// Explicit user action only. Serialize aliases of one provider and invalidate detection even
-    /// on failure, because a vendor installer may have partially changed its files; a failed
-    /// update then detects the agent again at once, so it does not sit unchecked until a refresh.
+    /// Explicit user action only. [`update_when`](Self::update_when), with nothing to check
+    /// before the vendor's command runs.
     pub async fn update(&self, id: &str) -> Result<(), crate::maintenance::MaintenanceError> {
-        let result = self.update_once(id).await;
-        if result.is_err()
-            && let Mode::Live(live) = &self.mode
-            && let Some(spec) = self.connection_for(id)
-        {
-            // The guard is gone: this probe's result is kept.
-            drop(live.probe(&spec, true));
+        self.update_when(id, || async { Ok(()) }).await
+    }
+
+    /// Explicit user action only. Updates of different agents run side by side; the ones that
+    /// would rewrite the same files take turns ([`crate::maintenance::update_lane`]), and a
+    /// second update of the same agent is refused. `ready` runs once the update's turn has come,
+    /// right before the vendor's command: its error ends the update with that text (a chat of the
+    /// agent started working while it waited, say).
+    ///
+    /// Detection is invalidated even on failure, because a vendor installer may have partially
+    /// changed its files; a failed update then detects the agent again at once, so it does not
+    /// sit unchecked until a refresh. How it ended stays on the agent's entry
+    /// ([`AgentUpdateState`]) for the rest of this run of Ghost.
+    pub async fn update_when<F, Fut>(
+        &self,
+        id: &str,
+        ready: F,
+    ) -> Result<(), crate::maintenance::MaintenanceError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<(), String>>,
+    {
+        use crate::maintenance::MaintenanceError;
+        let Mode::Live(live) = &self.mode else {
+            return Err(MaintenanceError::Unsupported);
+        };
+        let spec = self
+            .connection_for(id)
+            .ok_or(MaintenanceError::Unsupported)?;
+        let provider = crate::installation::provider_namespace(id).to_owned();
+        // Admission holds the selection gate only to mark the agent as updating, so a change of
+        // executable cannot slip in between; nothing is held while the update runs.
+        let (guard, selection) = {
+            let _selection = live.selection_gate.lock().await;
+            let mut state = lock(&live.state);
+            if !state.maintenance.insert(provider.clone()) {
+                return Err(MaintenanceError::AlreadyRunning);
+            }
+            // An earlier update's output says nothing about this one.
+            state.update_output.remove(&provider);
+            state.updates.insert(
+                provider.clone(),
+                AgentUpdateState::Updating { since: now() },
+            );
+            (
+                MaintenanceGuard {
+                    live: Arc::clone(live),
+                    provider: provider.clone(),
+                    active: true,
+                },
+                selection_of(&state, &provider),
+            )
+        };
+        live.bump();
+        let name = self
+            .agent(id)
+            .map_or_else(|| spec.name.to_owned(), |agent| agent.name.to_owned());
+        match self.run_update(live, &spec, &provider, &name, ready).await {
+            Ok((detection, from)) => {
+                let to = detection
+                    .installation
+                    .as_ref()
+                    .map(|installation| installation.version.clone())
+                    .unwrap_or_default();
+                let at = now();
+                let outcome = if to == from {
+                    AgentUpdateState::Unchanged { version: to, at }
+                } else {
+                    AgentUpdateState::Updated {
+                        from: Some(from).filter(|from| !from.is_empty()),
+                        to,
+                        at,
+                    }
+                };
+                guard.complete(&spec, detection, &selection, outcome);
+                // The agent's other connections run the same installation: detect them again
+                // now, so none of them still shows the version from before.
+                let siblings: Vec<Probe> = self
+                    .group(id)
+                    .into_iter()
+                    .filter(|sibling| {
+                        sibling.id != spec.id
+                            && crate::installation::provider_namespace(sibling.id) == provider
+                    })
+                    .map(|sibling| live.probe(sibling, true))
+                    .collect();
+                for sibling in &siblings {
+                    sibling.wait().await;
+                }
+                let refill = Arc::clone(live);
+                live.rt
+                    .spawn(async move { refill.refill_releases(Some(provider.as_str())).await });
+                Ok(())
+            }
+            Err(error) => {
+                guard.fail(error.to_string());
+                // The guard is gone: this probe's result is kept.
+                drop(live.probe(&spec, true));
+                Err(error)
+            }
         }
-        result
+    }
+
+    /// The update itself, once admitted: the installation as it is now, its turn in its lane, the
+    /// vendor's command and the version check after it. Gives the verified detection and the
+    /// version it updated from.
+    async fn run_update<F, Fut>(
+        &self,
+        live: &Arc<Live>,
+        spec: &AgentSpec,
+        provider: &str,
+        name: &str,
+        ready: F,
+    ) -> Result<(Detection, String), crate::maintenance::MaintenanceError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<(), String>>,
+    {
+        use crate::maintenance::{self, MaintenanceError};
+        let installation = live
+            .probe_as(spec, true, true)
+            .wait()
+            .await
+            .and_then(|detected| detected.installation)
+            .ok_or(MaintenanceError::Changed)?;
+        let env = live.env.get().await;
+        let command = maintenance::update_command(&installation, &env.vars)?;
+        maintenance::check_unchanged(&installation)?;
+        let _lane = live
+            .enter_lane(&maintenance::update_lane(&installation), provider, name)
+            .await;
+        ready().await.map_err(MaintenanceError::Refused)?;
+        // The update ahead in the lane may have moved things.
+        maintenance::check_unchanged(&installation)?;
+        live.set_update(provider, AgentUpdateState::Updating { since: now() });
+        // Drop cached aliases before starting so cancellation cannot leave stale metadata. Their
+        // rows keep showing the last detection until the update ends.
+        {
+            let mut state = lock(&live.state);
+            state.generation += 1;
+            let floor = state.generation;
+            state.minimum_generation.insert(provider.to_owned(), floor);
+            let dropped: Vec<String> = state
+                .results
+                .keys()
+                .filter(|id| crate::installation::provider_namespace(id) == provider)
+                .cloned()
+                .collect();
+            for id in dropped {
+                if let Some((_, detection)) = state.results.remove(&id) {
+                    state.shown.insert(id, detection);
+                }
+            }
+            state
+                .probes
+                .retain(|id, _| crate::installation::provider_namespace(id) != provider);
+        }
+        let output = maintenance::run(command, env, &live.registry, crate::INSTALL_TIMEOUT).await?;
+        // Kept whatever the result: a failure's reason, and a "success" that changed nothing, are
+        // both in what the command said.
+        lock(&live.state)
+            .update_output
+            .insert(provider.to_owned(), maintenance::readable_output(&output));
+        if output.timed_out {
+            return Err(MaintenanceError::TimedOut);
+        }
+        let code = output.exit.and_then(|exit| exit.code);
+        if code != Some(0) {
+            return Err(MaintenanceError::Failed(code));
+        }
+        // Keep the lane and the agent's update through verification. Releasing either first
+        // would let another updater replace the binary while this check is still deciding
+        // whether it succeeded.
+        let detection = live.probe_as(spec, true, true).wait().await;
+        let Some(detection) = detection
+            .filter(|detected| matches!(detected.availability, Availability::Ready { .. }))
+        else {
+            return Err(MaintenanceError::VerificationFailed);
+        };
+        Ok((detection, installation.version))
+    }
+
+    /// The agent's update now runs in the person's terminal instead: how the last one here ended
+    /// is no longer the agent's news. Nothing changes while one of its updates runs here.
+    pub fn forget_update(&self, id: &str) {
+        let Mode::Live(live) = &self.mode else {
+            return;
+        };
+        let provider = crate::installation::provider_namespace(id);
+        {
+            let mut state = lock(&live.state);
+            if state.maintenance.contains(provider) || state.updates.remove(provider).is_none() {
+                return;
+            }
+        }
+        live.bump();
     }
 
     /// What the last update of `id`'s provider printed in this run of Ghost, when it printed
@@ -1252,75 +1727,6 @@ impl Detector {
             .cloned()
     }
 
-    async fn update_once(&self, id: &str) -> Result<(), crate::maintenance::MaintenanceError> {
-        use crate::maintenance::{self, MaintenanceError};
-        let Mode::Live(live) = &self.mode else {
-            return Err(MaintenanceError::Unsupported);
-        };
-        let _selection = live
-            .selection_gate
-            .try_lock()
-            .map_err(|_| MaintenanceError::AlreadyRunning)?;
-        let spec = self
-            .connection_for(id)
-            .ok_or(MaintenanceError::Unsupported)?;
-        let provider = crate::installation::provider_namespace(id).to_owned();
-        if !lock(&live.state).maintenance.insert(provider.clone()) {
-            return Err(MaintenanceError::AlreadyRunning);
-        }
-        let guard = MaintenanceGuard {
-            live: Arc::clone(live),
-            provider: provider.clone(),
-            active: true,
-        };
-        // An earlier update's output says nothing about this one.
-        lock(&live.state).update_output.remove(&provider);
-        let installation = live
-            .probe(&spec, true)
-            .wait()
-            .await
-            .and_then(|detected| detected.installation)
-            .ok_or(MaintenanceError::Changed)?;
-        let env = live.env.get().await;
-        let command = maintenance::update_command(&installation, &env.vars)?;
-        maintenance::check_unchanged(&installation)?;
-        // Drop cached aliases before starting so cancellation cannot leave stale metadata.
-        {
-            let mut state = lock(&live.state);
-            state.generation += 1;
-            let floor = state.generation;
-            state.minimum_generation.insert(provider.clone(), floor);
-            state
-                .results
-                .retain(|id, _| crate::installation::provider_namespace(id) != provider);
-            state
-                .probes
-                .retain(|id, _| crate::installation::provider_namespace(id) != provider);
-        }
-        let output = maintenance::run(command, env, &live.registry, crate::INSTALL_TIMEOUT).await?;
-        // Kept whatever the result: a failure's reason, and a "success" that changed nothing, are
-        // both in what the command said.
-        lock(&live.state)
-            .update_output
-            .insert(provider.clone(), maintenance::readable_output(&output));
-        if output.timed_out {
-            return Err(MaintenanceError::TimedOut);
-        }
-        let code = output.exit.and_then(|exit| exit.code);
-        if code != Some(0) {
-            return Err(MaintenanceError::Failed(code));
-        }
-        // Keep the provider lock through verification. Releasing it first would let another
-        // updater replace the binary while this check is still deciding whether it succeeded.
-        let detection = live.probe(&spec, true).wait().await;
-        let Some(detection) = detection
-            .filter(|detected| matches!(detected.availability, Availability::Ready { .. }))
-        else {
-            return Err(MaintenanceError::VerificationFailed);
-        };
-        guard.complete(&spec, detection);
-        Ok(())
-    }
     /// Detects the catalog's agents. Detection starts in the background on `rt` at once and probes
     /// once the env resolves; `adapters_dir` is `<data root>/adapters`.
     pub fn new(
@@ -1380,6 +1786,7 @@ impl Detector {
             preferences,
             selection_gate: tokio::sync::Mutex::new(()),
             listing_slots: tokio::sync::Semaphore::new(2),
+            changes: watch::Sender::new(0),
             #[cfg(test)]
             listing_admission_gate: Mutex::new(None),
         });
@@ -1454,6 +1861,11 @@ impl Detector {
                     selections::refresh_preferences(live).await;
                     live.env.refresh();
                     live.detect_every(true).await;
+                    // An installation found now (or one on another channel) gets its release
+                    // without waiting for the next release check; the entries answer meanwhile.
+                    let refill = Arc::clone(live);
+                    live.rt
+                        .spawn(async move { refill.refill_releases(None).await });
                 }
             }
         }
@@ -1548,6 +1960,7 @@ fn entry(spec: &AgentSpec, availability: Availability, needs_download: bool) -> 
         harness: None,
         connections: None,
         terminal: crate::catalog::has_terminal(spec.agent),
+        update: None,
     }
 }
 

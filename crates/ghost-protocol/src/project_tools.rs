@@ -13,6 +13,12 @@ pub enum ProjectShell {
     CommandPrompt,
     Zsh,
     Bash,
+    /// Windows: Git for Windows' Bash, with the person's own startup files.
+    GitBash,
+    /// Windows: PowerShell 7 (`pwsh`), when installed.
+    Pwsh,
+    /// Windows: the default WSL distribution's shell, in the chat's folder.
+    Wsl,
 }
 
 /// Editors detected in their standard install locations, each started from its own detected

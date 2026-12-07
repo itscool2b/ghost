@@ -2,9 +2,9 @@
 // built and written into app/changelog-data.ts as that module is loaded. Every pull request merged
 // into main adds its line to the file (docs/developing-in-ghost.md, "Changelog"), and every push to
 // main rebuilds the site, so the page is current without anyone editing it.
-// `.github/scripts/check-changelog.mjs` keeps the file in the shape this reads. Only each line's
-// words and its pull request number reach the page; the links stay out, since they lead to a
-// private repository.
+// `.github/scripts/check-changelog.mjs` keeps the file in the shape this reads. Each line's words
+// and its pull request number reach the page, which links the number to the pull request in the
+// public repository (GitHub keeps the numbers across the repository's renames).
 //
 // The data replaces a real module rather than a virtual one on purpose: Vite names a shared chunk
 // after the module it holds, a virtual module's name starts with an underscore, and the Worker that

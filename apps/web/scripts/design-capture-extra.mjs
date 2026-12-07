@@ -13,6 +13,12 @@ export async function captureSiteRoutes(page, theme, save, base) {
     await save(page, theme, `web-${path}`, title, true);
   }
 
+  await page.goto(`${base}/404`);
+  await page
+    .getByRole("heading", { name: "This page does not exist. It may have moved." })
+    .waitFor();
+  await save(page, theme, "web-404", "Website: page not found");
+
   await page.goto(`${base}/third-party-notices`);
   await page.getByRole("heading", { name: "Third-party notices" }).waitFor();
   await save(page, theme, "web-notices", "Website: notices");

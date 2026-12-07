@@ -247,6 +247,14 @@ impl Detector {
         if let Some(index) = self.preferred(agent_of(id), &refs) {
             return Ok(group[index].clone());
         }
+        // Detecting each connection would wait for the update without a word: the start takes
+        // the connection the agent shows, and its preparation says it waits for the update.
+        if let Mode::Live(live) = &self.mode
+            && live.is_updating(crate::installation::provider_namespace(first.id))
+            && let Some(shown) = self.connection_for(id)
+        {
+            return Ok(shown);
+        }
         let mut found = Vec::new();
         for spec in &group {
             let availability = self.detect(spec).await;

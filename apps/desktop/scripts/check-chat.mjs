@@ -871,15 +871,26 @@ async function richAnswer(page, theme) {
 async function liveReasoning(page) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${url}/?preview=streaming`);
-  const line = page.getByTestId("working-line");
-  const words = page.getByTestId("working-reasoning");
-  await words.getByText(/Checking how the composer/).waitFor();
+  // Read in the frame the words arrive: the reasoning is done about half a second later, sooner
+  // than a slow runner's round trips (macOS WebKit, 6 December 2026).
+  const live = await (
+    await page.waitForFunction(() => {
+      const words = document.querySelector('[data-testid="working-reasoning"]');
+      if (!words?.textContent?.includes("Checking how the composer")) return null;
+      const lines = document.querySelectorAll('[data-testid="working-line"]');
+      return {
+        lines: lines.length,
+        hidden: lines[0]?.getAttribute("data-hidden") ?? null,
+        rows: document.querySelectorAll('[data-test-kind="thought"]').length,
+      };
+    })
+  ).jsonValue();
   // One live indicator: the working line, carrying the reasoning; no row of reasoning.
-  assert.equal(await line.count(), 1);
-  assert.equal(await line.getAttribute("data-hidden"), null, "reasoning hid the working line");
-  assert.equal(await page.locator('[data-test-kind="thought"]').count(), 0, "reasoning took a row");
+  assert.equal(live.lines, 1);
+  assert.equal(live.hidden, null, "reasoning hid the working line");
+  assert.equal(live.rows, 0, "reasoning took a row");
   // Done, it leaves the line and joins the calls after it.
-  await words.waitFor({ state: "detached" });
+  await page.getByTestId("working-reasoning").waitFor({ state: "detached" });
   assert.equal(
     await page.locator('[data-test-kind="thought"]').count(),
     0,
@@ -895,19 +906,25 @@ async function liveReasoning(page) {
   const quiet = await page.context().newPage();
   await quiet.emulateMedia({ reducedMotion: "reduce" });
   await quiet.goto(`${url}/?preview=streaming`);
-  const still = quiet.getByTestId("working-reasoning");
-  await still.getByText(/Checking how the composer/).waitFor();
-  assert.notEqual(await quiet.getByTestId("working-line").getAttribute("data-still"), null);
-  assert.equal(await quiet.locator(".chat-working-sheen").count(), 0);
-  assert.equal(
-    await still.evaluate(
-      (node) =>
-        node.getAnimations().filter((animation) => animation.playState === "running").length +
-        (getComputedStyle(node).color === "rgba(0, 0, 0, 0)" ? 1 : 0),
-    ),
-    0,
-    "reduced motion: the reasoning moves or vanishes",
-  );
+  // Read in the frame the words arrive, as above.
+  const held = await (
+    await quiet.waitForFunction(() => {
+      const words = document.querySelector('[data-testid="working-reasoning"]');
+      if (!words?.textContent?.includes("Checking how the composer")) return null;
+      return {
+        still:
+          document.querySelector('[data-testid="working-line"]')?.getAttribute("data-still") ??
+          null,
+        sheens: document.querySelectorAll(".chat-working-sheen").length,
+        moving:
+          words.getAnimations().filter((animation) => animation.playState === "running").length +
+          (getComputedStyle(words).color === "rgba(0, 0, 0, 0)" ? 1 : 0),
+      };
+    })
+  ).jsonValue();
+  assert.notEqual(held.still, null);
+  assert.equal(held.sheens, 0);
+  assert.equal(held.moving, 0, "reduced motion: the reasoning moves or vanishes");
   await quiet.close();
 }
 
@@ -2562,6 +2579,11 @@ try {
       code === 0 ? complete() : reject(new Error(`Header acceptance failed (${code ?? signal})`)),
     );
   });
+} catch (error) {
+  // A page that never loads may be the dev server's doing (a reload, a failed transform): say
+  // what it said last.
+  if (serverOutput) console.error(`The dev server's last output:\n${serverOutput}`);
+  throw error;
 } finally {
   server?.kill();
 }

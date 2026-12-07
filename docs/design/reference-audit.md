@@ -1,8 +1,12 @@
 # Reference audit
 
-Status: the current references are those of Main, the styling pass of 25 November 2026, in the first section. Everything after it supported earlier passes (Halo on 1 November, the website rebuilds of 10 and 17 November) and is kept as the record of where today's details came from. The observations do not establish visual approval or complete product parity.
+Status: the desktop's current references are those of Main, the styling pass of 25 November 2026. The website has none since 5 December 2026 (the first section). Everything else supported earlier passes (Halo on 1 November, the website rebuilds of 10, 17, 25 and 26 November) and is kept as the record of where today's details came from. The observations do not establish visual approval or complete product parity.
 
-## X Money, 26 November 2026 (current for the website)
+## The website, 5 December 2026: no reference
+
+The owner, of the site on X Money's frame: "The website looks kind of dog shit. It just needs to be looked like the best looking website of all time. I don't even know like what to tell you. Just take your vision and lock in." Offered X Money's frame improved or a redesign of Claude's own, they chose the redesign. The site now copies no other site: its frame, type, spacing and motion are its own, set out in [visual-language.md](visual-language.md) ("Website composition"), and the app is shown in real pictures of itself. What stays from the records below is what the owner settled along the way: the page always dark, a heading in two tones (ink, then grey), the word flip of the opening (taken from X Money on 26 November), the footer with the name drawn large in one hairline, and the live handoff window (taken from dot.com on 17 November). X Money's sidebar, its staggered six, its floating rate and the slab wing went with the frame. The review record is [checkpoint-2026-12-06-site.md](checkpoint-2026-12-06-site.md).
+
+## X Money, 26 November 2026 (superseded for the website on 5 December 2026)
 
 The owner, of the website: "X money has their website right in light mode, essentially copy MANY MANY ASPECTS OF IT ... copy X money, copy dot.com and add our own unique animations". Asked whether that meant a light site, they chose light and minutes later said "actually make it dark mode my bad", so the site copies X Money's dark version. The page is https://money.x.com/en ("X Money — Every dollar works harder on X"; x.money is a domain on sale and xmoney.com another company). It follows the system's appearance and has a System, Light and Dark switch in its footer. It was walked from top to bottom in Ghost's own browser beside the chat, in light and in dark (its `data-theme` attribute removed or set for the look, nothing stored), with computed styles read from the page at 1132px.
 
@@ -28,7 +32,7 @@ Measured:
 
 Kept apart on purpose: the small labels over its headings ("▪ X Money", "▪ Automatic growth") and the 01 to 06 over its six parts are eyebrows and numbered kickers, which Ghost never has; the short dashes behind its phones, because the owner disliked the site's "background of lines" the same day; the appearance switch, because the site is always dark; the live window under the opening is dot.com's, kept from the earlier page. Nothing of X Money's ships: no code, font, mark, artwork, illustration or copy.
 
-## Main, 25 November 2026 (current for the desktop; the website's part superseded by X Money)
+## Main, 25 November 2026 (current for the desktop; the website's part superseded by X Money, then by the site's own look)
 
 The owner asked for "the greatest styling pass of all time": a default look for the desktop called Main, a new website, and the remote page to match. For the desktop the models are the Grok Bot desktop app, audited below on 17 November, and the Synara ADE. For the website: polar.sh ("look how clean and sleek"), linear.app, ghost.ai ("the attention to detail is awesome") and x.ai/bot. Every page was walked from top to bottom in Ghost's own browser, section by section, at the owner's word ("make sure u actually scroll through the whole landing pages"), with computed styles read from the page. Nothing of any of them ships: no code, font, icon, artwork or copy.
 

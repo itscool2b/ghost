@@ -31,6 +31,7 @@
 //! thread ([`chatstore::ChatStore`]), and [`session::SessionManager`] runs the chats on top of it.
 
 pub mod agent_accounts;
+pub mod agent_terminals;
 pub mod agent_usage;
 pub mod browser_service;
 pub mod chatstore;
@@ -51,9 +52,11 @@ pub mod onboarding;
 pub mod owner;
 pub mod paths;
 pub mod profile;
+pub mod project_env;
 pub mod session;
 pub mod store;
 pub mod terminal;
+pub mod terminal_service;
 pub mod time;
 pub mod uninstall;
 

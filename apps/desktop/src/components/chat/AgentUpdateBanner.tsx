@@ -1,17 +1,22 @@
 import { AgentMark } from "@ghost/ui/graphite";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AgentMaintenance } from "../../bindings";
-import type { AgentUpdate } from "../../lib/agentUpdates";
+import { type AgentUpdate, updateLine, updateRunning, waitsFor } from "../../lib/agentUpdates";
 import { errorMessage } from "../../lib/errors";
 import type { TerminalTransport } from "../../lib/terminal";
 import { TerminalSheet } from "../TerminalSheet";
 
-/** What the notice needs from the shell: the vendor's update command and a fresh detection. */
+/** What the notices need from the shell: the vendor's update command and a fresh detection. */
 export interface AgentUpdateActions {
   maintenance(agentId: string): Promise<AgentMaintenance>;
+  /**
+   * Starts the agent's update and resolves when it ends. Its progress and how it ended reach the
+   * notice through the agent's entry (`AgentEntry.update`), not through this promise, which
+   * rejects alone when the update could not start (a chat of the agent works, say).
+   */
   update(agentId: string): Promise<void>;
-  /** Detects every agent again, so a finished update shows its new version. */
+  /** Detects every agent again: after an update in the terminal, which detection did not run. */
   refresh(): Promise<unknown>;
   /** Settings > Agents, where every agent's update and installation details are. */
   openAgents?: () => void;
@@ -23,112 +28,151 @@ export interface AgentUpdateActions {
   terminal?: TerminalTransport;
 }
 
-type Run =
-  | { readonly state: "idle" }
-  | { readonly state: "updating" }
-  | { readonly state: "failed"; readonly message: string }
-  /** The vendor's update finished, yet detection still finds the version it had. */
-  | { readonly state: "unchanged" };
+/** What an installation can do, as Rust answered: `"failed"` when it could not be asked. */
+export type Updatability = AgentMaintenance | "failed" | null;
+
+/** One question per installation and outcome: a new version, path or update state asks again. */
+function updatabilityKey(update: AgentUpdate): string {
+  return [update.agentId, update.version ?? "", update.path ?? "", update.run?.state ?? ""].join(
+    "|",
+  );
+}
 
 /**
- * One agent's newer release, a row in the notifications panel: it stays until its X, and while the
- * agent's chats have a turn under way it waits for them instead of offering Update. An agent whose
- * installation Ghost cannot update (another tool owns it) says why and points to Settings >
- * Agents. A failed update offers its command in Ghost's own terminal, where its output and
- * prompts show, and `onFailed` turns the bell red while it stands.
+ * What each notice's installation can do, asked once per installation and update outcome and
+ * shared by the rows and Update all: `null` while Rust has not answered.
+ */
+export function useUpdatability(
+  updates: readonly AgentUpdate[],
+  ask: (agentId: string) => Promise<AgentMaintenance>,
+): ReadonlyMap<string, Updatability> {
+  const answers = useRef(new Map<string, Updatability | "asking">());
+  const [, setAnswered] = useState(0);
+  const signature = updates.map(updatabilityKey).join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the installations' keys are the cue.
+  useEffect(() => {
+    for (const update of updates) {
+      const key = updatabilityKey(update);
+      if (answers.current.has(key)) continue;
+      answers.current.set(key, "asking");
+      ask(update.agentId).then(
+        (value) => {
+          answers.current.set(key, value);
+          setAnswered((count) => count + 1);
+        },
+        () => {
+          answers.current.set(key, "failed");
+          setAnswered((count) => count + 1);
+        },
+      );
+    }
+  }, [signature]);
+  const result = new Map<string, Updatability>();
+  for (const update of updates) {
+    const value = answers.current.get(updatabilityKey(update));
+    result.set(update.agentId, value === undefined || value === "asking" ? null : value);
+  }
+  return result;
+}
+
+/** Whether Update can run for this notice now. */
+export function canUpdate(
+  update: AgentUpdate,
+  maintenance: Updatability,
+  working: number,
+): boolean {
+  return (
+    update.latest !== null &&
+    maintenance !== null &&
+    maintenance !== "failed" &&
+    maintenance.update_unavailable === null &&
+    working === 0 &&
+    !updateRunning(update.run) &&
+    update.run?.state !== "unchanged"
+  );
+}
+
+/**
+ * One agent's update, a row in the notifications panel: a newer release, an update queued or
+ * running, how it ended. It stays until its X; a finished update's row also goes once the panel
+ * that showed it closes. While the agent's chats have a turn under way it waits for them instead
+ * of offering Update. An agent whose installation Ghost cannot update (another tool owns it) says
+ * why and points to Settings > Agents. A failed update offers its command in Ghost's own terminal,
+ * where its output and prompts show.
+ *
+ * Everything it says comes from the agent's entry, so it reads the same however often it is drawn
+ * again and wherever the update was started.
  */
 export function AgentUpdateBanner({
   update,
   working,
+  maintenance,
   actions,
   onDismiss,
-  onFailed,
 }: {
   readonly update: AgentUpdate;
   /** The agent's chats with a turn under way now. */
   readonly working: number;
+  readonly maintenance: Updatability;
   readonly actions: AgentUpdateActions;
   readonly onDismiss: () => void;
-  /** Whether the last update failed, told when that changes and `false` when the notice goes. */
-  readonly onFailed?: (failed: boolean) => void;
 }) {
   const text = useId();
-  const [maintenance, setMaintenance] = useState<AgentMaintenance | "failed" | null>(null);
-  const [run, setRun] = useState<Run>({ state: "idle" });
+  // Between the click and Rust's word that the update is queued or running.
+  const [starting, setStarting] = useState(false);
+  // Why a click could not start the update; it is Rust's account once the update started.
+  const [refused, setRefused] = useState<string | null>(null);
   const [terminal, setTerminal] = useState(false);
   const terminalExit = useRef<number | null>(null);
-  const failedChanged = useRef(onFailed);
-  failedChanged.current = onFailed;
-  const failed = run.state === "failed";
+  const runState = update.run?.state ?? null;
+  const running = updateRunning(update.run);
+  const latestRun = useRef(update.run);
+  latestRun.current = update.run;
+  // Rust's word replaces the click's own: a new state of the update ends "starting", and a
+  // failure Rust recorded is the one to show.
+  const runKey = update.run ? JSON.stringify(update.run) : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new state of the update is the cue.
   useEffect(() => {
-    failedChanged.current?.(failed);
-  }, [failed]);
-  useEffect(() => () => failedChanged.current?.(false), []);
+    setStarting(false);
+    if (latestRun.current?.state === "failed") setRefused(null);
+  }, [runKey]);
 
-  // What this installation can do, asked again for each release and installation. A new version
-  // means the last run's outcome no longer applies.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Another version or path asks again.
-  useEffect(() => {
-    let live = true;
-    setMaintenance(null);
-    setRun({ state: "idle" });
-    actions.maintenance(update.agentId).then(
-      (answer) => {
-        if (live) setMaintenance(answer);
-      },
-      () => {
-        if (live) setMaintenance("failed");
+  const start = () => {
+    const clicked = Date.now();
+    setRefused(null);
+    setStarting(true);
+    actions.update(update.agentId).then(
+      () => setStarting(false),
+      (reason) => {
+        setStarting(false);
+        // An update that started ends in Rust's account; only a refusal to start is the click's.
+        const run = latestRun.current;
+        if (run?.state === "failed" && run.at >= clicked) return;
+        setRefused(errorMessage(reason));
       },
     );
-    return () => {
-      live = false;
-    };
-  }, [actions, update.agentId, update.version, update.path]);
-
-  /** A finished update: the notice goes once detection sees the new version. */
-  const verify = async () => {
-    setRun({ state: "updating" });
-    // Until the refresh answers it reads as still updating; if the old version is still what
-    // Ghost finds, the update went to another copy than the one it runs.
-    await actions.refresh().catch(() => {});
-    setRun({ state: "unchanged" });
   };
 
-  const start = async () => {
-    setRun({ state: "updating" });
-    try {
-      await actions.update(update.agentId);
-    } catch (reason) {
-      setRun({ state: "failed", message: errorMessage(reason) });
-      return;
-    }
-    await verify();
-  };
-
-  const updatable =
-    maintenance !== null && maintenance !== "failed" && !maintenance.update_unavailable;
+  const line = updateLine(update);
   const blocked =
     maintenance === "failed"
       ? "Ghost couldn't check how to update it."
       : (maintenance?.update_unavailable ?? null);
-  const waiting =
-    working > 0
-      ? `Update once its ${working === 1 ? "working chat finishes" : `${working} working chats finish`}.`
-      : null;
-  const detail =
-    run.state === "unchanged"
-      ? `The update finished, but Ghost still finds ${update.version}${
-          update.path ? ` at ${update.path}` : ""
-        }. The newer release may not be out for this installation yet, or another copy was updated.`
-      : (blocked ?? waiting);
-  const canRun = updatable && working === 0 && run.state !== "unchanged";
-  const inTerminal = canRun && run.state === "failed" && actions.terminal !== undefined;
+  const offered = update.latest !== null && !running && runState !== "unchanged";
+  const waiting = offered ? waitsFor(working) : null;
+  const runnable = canUpdate(update, maintenance, working) && !starting;
+  const failed = runState === "failed";
+  const inTerminal = failed && runnable && actions.terminal !== undefined;
+  const busy = running || starting;
+  const finished = runState === "updated" && update.latest === null;
+  // Why it waits or cannot run, after what the update said.
+  const why = offered && !busy ? (blocked ?? waiting) : null;
 
-  // The agent's mark, what is new, why it waits (if it does), then its actions.
   return (
     <li
       className="chat-banner ui-toast"
-      data-level={run.state === "failed" ? "error" : undefined}
+      data-level={failed || refused ? "error" : undefined}
+      data-state={runState ?? (offered ? "available" : undefined)}
       data-testid="agent-update-banner"
       data-agent={update.agentId}
     >
@@ -138,16 +182,29 @@ export function AgentUpdateBanner({
       <div className="ui-toast-body">
         <div id={text} role="status">
           <p className="ui-toast-title">
-            {update.name} {update.latest} is available
+            {finished ? (
+              <Check className="agent-update-done" size={14} strokeWidth={2} aria-hidden="true" />
+            ) : null}
+            {line.title}
           </p>
-          <p className="ui-toast-detail">
-            You have {update.version}.{detail ? ` ${detail}` : null}
-          </p>
+          {line.detail && !line.failed ? (
+            <p className="ui-toast-detail">
+              {line.detail}
+              {why ? ` ${why}` : null}
+            </p>
+          ) : why ? (
+            <p className="ui-toast-detail">{why}</p>
+          ) : null}
+          {busy ? (
+            <div className="agent-update-progress" aria-hidden="true">
+              <span className="agent-update-progress-bar" />
+            </div>
+          ) : null}
         </div>
-        {run.state === "failed" ? (
+        {line.failed || refused ? (
           <p role="alert" className="ui-error ui-toast-detail">
-            The update failed. {run.message}
-            {inTerminal ? " Run it in the terminal to see why." : null}
+            {refused ?? line.detail}
+            {inTerminal && !refused ? " Run it in the terminal to see why." : null}
           </p>
         ) : null}
         <div className="ui-toast-actions">
@@ -164,38 +221,50 @@ export function AgentUpdateBanner({
               Run in terminal
             </button>
           ) : null}
-          {canRun ? (
-            <button
-              type="button"
-              className={`g-button ${inTerminal ? "" : "g-button-primary "}g-button-24`}
-              aria-describedby={text}
-              disabled={run.state === "updating"}
-              onClick={() => void start()}
-            >
-              {run.state === "updating"
-                ? "Updating…"
-                : run.state === "failed"
-                  ? "Try again"
-                  : "Update"}
-            </button>
-          ) : null}
-          {(blocked !== null || run.state === "unchanged") && actions.openAgents ? (
+          {busy ? (
+            // Off, but still focusable: the keyboard stays on the button it pressed.
             <button
               type="button"
               className="g-button g-button-24"
               aria-describedby={text}
-              onClick={actions.openAgents}
+              aria-disabled="true"
             >
-              Agents settings
+              {runState === "queued" ? "Waiting…" : "Updating…"}
             </button>
+          ) : runnable ? (
+            <button
+              type="button"
+              className={`g-button ${inTerminal ? "" : "g-button-primary "}g-button-24`}
+              aria-describedby={text}
+              onClick={start}
+            >
+              {failed || refused ? "Try again" : "Update"}
+            </button>
+          ) : null}
+          {(blocked !== null && offered) || runState === "unchanged" ? (
+            actions.openAgents ? (
+              <button
+                type="button"
+                className="g-button g-button-24"
+                aria-describedby={text}
+                onClick={actions.openAgents}
+              >
+                Agents settings
+              </button>
+            ) : null
           ) : null}
         </div>
       </div>
       <button
         type="button"
         className="g-button g-button-ghost g-button-24 g-button-icon ui-toast-close"
-        aria-label={`Dismiss the ${update.name} update notice`}
-        title="Dismiss until Ghost starts again"
+        aria-label={
+          finished
+            ? `Dismiss the ${update.name} update`
+            : `Dismiss the ${update.name} update notice`
+        }
+        title={finished ? "Dismiss" : "Dismiss until Ghost starts again"}
+        disabled={busy}
         onClick={onDismiss}
       >
         <X size={14} aria-hidden="true" />
@@ -213,10 +282,39 @@ export function AgentUpdateBanner({
           onClose={() => {
             setTerminal(false);
             // Checked once the person has read the output: a passing update makes this notice go.
-            if (terminalExit.current === 0) void verify();
+            if (terminalExit.current === 0) void actions.refresh().catch(() => {});
           }}
         />
       ) : null}
+    </li>
+  );
+}
+
+/**
+ * The panel's first row while two or more agents can update: one press starts them all. Each runs
+ * as its own would; the ones that share an installer's files take turns.
+ */
+export function UpdateAllRow({
+  count,
+  onUpdateAll,
+}: {
+  readonly count: number;
+  readonly onUpdateAll: () => void;
+}) {
+  return (
+    <li className="chat-banner ui-toast agent-update-all" data-testid="agent-update-all">
+      <div className="ui-toast-body">
+        <p className="ui-toast-title">{count} agent updates are available</p>
+        <div className="ui-toast-actions">
+          <button
+            type="button"
+            className="g-button g-button-primary g-button-24"
+            onClick={onUpdateAll}
+          >
+            Update all
+          </button>
+        </div>
+      </div>
     </li>
   );
 }

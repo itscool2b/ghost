@@ -1,6 +1,6 @@
 /*
- * The owner's admin page (pages/admin.tsx, admin/*): the site's own frame and palette, X Money's
- * dark version. Panels a step off the black page, ink for what is said and grey for what explains
+ * The owner's admin page (pages/admin.tsx, admin/*): the site's own frame and palette, always
+ * dark. Panels a step off the black page, ink for what is said and grey for what explains
  * it, hairlines between parts, the site's pills. Charts are the one ink at set strengths, never a
  * colour: thin columns rounded at the top and square on the baseline, ranked bars rounded at their
  * end, hairline grids. Red says something failed and amber asks for a look; nothing else is

@@ -1,4 +1,4 @@
-import { Logo } from "@ghost/ui/graphite";
+import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX, Logo } from "@ghost/ui/graphite";
 import type { ReactNode } from "react";
 
 /**
@@ -60,6 +60,29 @@ export function AppTile({ small = false }: { small?: boolean }) {
     <span className={small ? "app-tile app-tile-small" : "app-tile"}>
       <Logo size={small ? 44 : 68} />
     </span>
+  );
+}
+
+/**
+ * The wing drawn in one line, as the footer draws the name: once scripts are in it draws itself
+ * when it arrives, its outline and then its eyes, which blink now and then once drawn. Without
+ * scripts, or where motion is not welcome, it is simply there. Decorative.
+ */
+export function LineWing() {
+  const [width, height] = LOGO_VIEWBOX;
+  return (
+    <svg
+      className="line-wing"
+      viewBox={`-8 -8 ${width + 16} ${height + 16}`}
+      data-reveal=""
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path className="line-wing-outline" d={LOGO_OUTLINE_PATH} pathLength={1} />
+      {LOGO_EYE_PATHS.map((d) => (
+        <path key={d} className="line-wing-eye" d={d} pathLength={1} />
+      ))}
+    </svg>
   );
 }
 

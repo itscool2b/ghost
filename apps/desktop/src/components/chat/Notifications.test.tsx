@@ -22,7 +22,8 @@ describe("the notifications bell", () => {
     const html = renderToStaticMarkup(<Notifications items={[item("one"), item("two")]} />);
     expect(html).toContain('aria-label="Notifications, 2, 2 new"');
     expect(html).toContain('data-attention="new"');
-    expect(html).toContain('<h2 class="chat-inbox-title">Notifications</h2>');
+    // The title takes focus when the row the keyboard was on leaves and none follows.
+    expect(html).toContain('<h2 class="chat-inbox-title" tabindex="-1">Notifications</h2>');
     expect(html).toContain("<li>one</li><li>two</li>");
   });
 
@@ -48,5 +49,18 @@ describe("the notifications bell", () => {
     const html = renderToStaticMarkup(<Notifications items={news} />);
     expect(html).toContain('<span class="chat-inbox-count" aria-hidden="true">3</span>');
     expect(renderToStaticMarkup(<Notifications items={[]} />)).not.toContain("chat-inbox-count");
+  });
+
+  it("never counts a row that only acts on the others (Update all)", () => {
+    const all: NoticeItem = { ...item("update-all"), quiet: true };
+    const seen = new Set<string>();
+    expect(bellAttention([all], seen)).toBeNull();
+    expect(bellCount([all, item("a")], seen, bellAttention([all, item("a")], seen))).toBe("1");
+    const html = renderToStaticMarkup(<Notifications items={[all, item("a"), item("b")]} />);
+    expect(html).toContain('aria-label="Notifications, 2, 2 new"');
+    expect(html).toContain("<li>update-all</li><li>a</li><li>b</li>");
+    expect(renderToStaticMarkup(<Notifications items={[all]} />)).toContain(
+      'aria-label="Notifications, none"',
+    );
   });
 });

@@ -39,7 +39,8 @@ const EDITED_END = ", not by the user.";
  * Splits a sent message into the person's words and the memory attached after them. Only a block
  * with Aura's exact header counts, so a message that merely mentions project memory stays whole.
  */
-export function splitMemoryContext(sent: string): SentText {
+export function splitMemoryContext(whole: string): SentText {
+  const sent = withoutEnvNote(whole);
   for (let at = sent.indexOf(MARK); at >= 0; at = sent.indexOf(MARK, at + 1)) {
     const memory = parse(sent.slice(at + MARK.length));
     if (memory) return { text: sent.slice(0, at), memory };
@@ -48,12 +49,27 @@ export function splitMemoryContext(sent: string): SentText {
 }
 
 /**
+ * The note on the project's variables Ghost adds last, after any memory (`env_block` in
+ * `crates/ghost-core/src/chatstore/memory.rs`): their names, for the agent. The chat shows the
+ * person's words without it.
+ */
+const ENV_MARK = "\n\nProject environment (Ghost reference context)\n";
+const ENV_NOTE = "This project's environment variables ";
+
+export function withoutEnvNote(sent: string): string {
+  const at = sent.lastIndexOf(ENV_MARK);
+  if (at < 0 || !sent.startsWith(ENV_NOTE, at + ENV_MARK.length)) return sent;
+  return sent.slice(0, at);
+}
+
+/**
  * A prompt as a handoff quotes it, without the memory Ghost had attached after it. A handoff cuts
  * each prompt to a budget, so the block may stop anywhere: its heading, at the place Ghost puts
  * it, is enough here. Reading a handoff is the only use; a message is split with
  * [`splitMemoryContext`], which wants the whole block.
  */
-export function withoutMemory(prompt: string): string {
+export function withoutMemory(whole: string): string {
+  const prompt = withoutEnvNote(whole);
   const split = splitMemoryContext(prompt);
   if (split.memory) return split.text;
   const at = prompt.lastIndexOf(MARK);

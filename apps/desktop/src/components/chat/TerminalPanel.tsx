@@ -1,4 +1,5 @@
-import { ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { AgentMark } from "@ghost/ui/graphite";
+import { ChevronDown, Plus, Square, Trash2, X } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -12,6 +13,7 @@ import { rememberedNames } from "../../lib/terminalMemory";
 import {
   CLOSED_PANEL,
   clampHeight,
+  holdsShell,
   PANEL_HEIGHT_MAX,
   PANEL_HEIGHT_MIN,
   PANEL_ROOM_ABOVE,
@@ -25,6 +27,21 @@ import "./terminal-panel.css";
 
 /** One line for a tab that is not simply running: where it stands, never a filler caption. */
 export function tabStatusLine(tab: PanelTab): string | null {
+  if (tab.agent) {
+    // The agent's commands keep their output while the chat has them.
+    switch (tab.status.state) {
+      case "finished":
+        if (tab.agent.stopped) return `${tab.title} was stopped.`;
+        if (tab.status.exitCode === null) return `${tab.title} ended.`;
+        return tab.status.exitCode === 0
+          ? `${tab.title} finished.`
+          : `${tab.title} exited with code ${tab.status.exitCode}.`;
+      case "failed":
+        return tab.status.message;
+      default:
+        return null;
+    }
+  }
   switch (tab.status.state) {
     case "reviewing":
       return "Checking this chat's folder…";
@@ -51,12 +68,15 @@ export function tabStatusLine(tab: PanelTab): string | null {
 export function TerminalPanel({
   chatId,
   panels,
+  agent = null,
   onHidden,
   review,
   onRun,
 }: {
   readonly chatId: string;
   readonly panels: TerminalPanels;
+  /** The chat's agent: its mark is on the tabs of the commands it runs. */
+  readonly agent?: { readonly id: string; readonly name: string } | null;
   /** Starts Run again, for a Run tab that failed. */
   readonly onRun?: () => void;
   /** Focus goes back to the conversation when the panel hides from inside. */
@@ -239,7 +259,13 @@ export function TerminalPanel({
                 tabIndex={tab.id === panel.active ? 0 : -1}
                 data-state={tab.status.state}
                 data-testid="terminal-panel-tab"
-                title={tab.folder ? `${tab.title} in ${tab.folder}` : tab.title}
+                title={
+                  tab.agent
+                    ? `${tab.agent.name}: ${tab.agent.command} (${tab.agent.shell})`
+                    : tab.folder
+                      ? `${tab.title} in ${tab.folder}`
+                      : tab.title
+                }
                 onClick={(event) => {
                   if ((event.target as Element).closest("[data-close]")) {
                     void panels.closeTab(tab.id);
@@ -250,18 +276,31 @@ export function TerminalPanel({
                 onAuxClick={(event) => {
                   if (event.button === 1) void panels.closeTab(tab.id);
                 }}
-                onDoubleClick={() => setRenaming(tab.id)}
+                onDoubleClick={() => {
+                  if (!tab.agent) setRenaming(tab.id);
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Delete") {
                     event.preventDefault();
                     void panels.closeTab(tab.id);
-                  } else if (event.key === "F2") {
+                  } else if (event.key === "F2" && !tab.agent) {
                     event.preventDefault();
                     setRenaming(tab.id);
                   }
                 }}
               >
+                {tab.agent && agent ? (
+                  <span className="terminal-panel-tab-mark" aria-hidden="true">
+                    <AgentMark agent={agent.id} size={14} />
+                  </span>
+                ) : null}
                 <span className="terminal-panel-tab-title">{tab.title}</span>
+                {tab.agent ? (
+                  <span className="sr-only">
+                    {" "}
+                    (run by {agent?.name ?? "the agent"} as {tab.agent.name})
+                  </span>
+                ) : null}
                 {tab.status.state === "failed" ? <span className="sr-only"> (failed)</span> : null}
                 {tab.status.state === "finished" ? (
                   <span className="sr-only"> (exited)</span>
@@ -321,12 +360,34 @@ export function TerminalPanel({
             ))}
           </Popover>
         ) : null}
+        {active?.agent && active.status.state === "running" ? (
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-icon g-button-28"
+            aria-label={`Stop ${active.title}`}
+            title={`Stop ${active.title} and everything it started`}
+            data-testid="terminal-panel-stop"
+            onClick={() => {
+              // The button goes once the command has ended: focus waits on its tab instead.
+              document.getElementById(`${base}-${active.id}`)?.focus();
+              void panels.stopAgent(active.id);
+            }}
+          >
+            <Square size={14} />
+          </button>
+        ) : null}
         {active ? (
           <button
             type="button"
             className="g-button g-button-ghost g-button-icon g-button-28"
             aria-label={`Close ${active.title}`}
-            title={`Close ${active.title} and stop its shell`}
+            title={
+              active.agent
+                ? holdsShell(active.status)
+                  ? `Close ${active.title} and stop it`
+                  : `Close ${active.title}`
+                : `Close ${active.title} and stop its shell`
+            }
             onClick={() => void panels.closeTab(active.id)}
           >
             <Trash2 size={16} />
@@ -387,7 +448,7 @@ export function TerminalPanel({
             data-outcome={outcome}
           >
             <span>{status}</span>
-            {outcome === "failed" ? (
+            {outcome === "failed" && !active.agent ? (
               <button
                 type="button"
                 className="g-button g-button-24"

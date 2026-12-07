@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
+import { Arrow } from "../ui";
 import { AGENTS, SpriteMark } from "./Sprite";
 
 const agentList = `${AGENT_NAMES.slice(0, -1).join(", ")} and ${AGENT_NAMES.at(-1) ?? ""}`;
@@ -9,12 +10,12 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Is Ghost free?",
     answer:
-      "Yes. The desktop app is free and stays free. There is no Ghost account and nothing to sign up for.",
+      "Yes. The desktop app is free, MIT licensed, and needs no account. Remote access from a phone or an assistant is the one part that needs a Ghost account, and that account is free too.",
   },
   {
     question: "Is remote access free?",
     answer:
-      "For now, yes: reaching your computer from a phone or an assistant through Ghost's relay costs nothing. From late January or early February 2027, more than 2 connections at once will need a paid plan. Two stay free, and so does everything else in Ghost.",
+      "Remote access is free for now. From late January or early February 2027, more than 2 connections at once will need a paid plan. Reaching your computer through Ghost's relay needs a free Ghost account: an email address you confirm with a code, made in the app under Settings, Remote access. Everything else in Ghost stays free.",
   },
   {
     question: "Which agents does it run?",
@@ -32,6 +33,11 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
       "No. Ghost never reads, stores or proxies agent credentials. Each agent signs in through its own flow and keeps its own keys.",
   },
   {
+    question: "Can my agents use my project's secrets?",
+    answer:
+      "Yes, the ones you add to the project. They are sealed on your computer, the key kept in your system's secure storage, and given only to that project's chats. Ghost hides secret values in transcripts, but an agent that prints one has still read it, so add only what the work needs.",
+  },
+  {
     question: "Does it work offline?",
     answer:
       "Yes. Projects, chats and sessions are stored on your computer and the app needs no connection. Your agents may still need one for their own services.",
@@ -39,7 +45,7 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Does Ghost sync or upload my work?",
     answer:
-      "No. Chats, projects and settings stay on your computer. There is no Ghost account, so nothing is uploaded by one. Your agents still send what they need to their own services.",
+      "No. Chats, projects and settings stay on your computer. A Ghost account holds your email address, the computers you connect and your plan, never your chats or code. Your agents still send what they need to their own services.",
   },
   {
     question: "Which systems are supported?",
@@ -52,10 +58,10 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
 const CLOSE = 300;
 
 /**
- * Questions as X Money sets its own: the heading and one pill in the left half, the questions in
- * the right half with the first answer open, one open at a time; the open question stands on a
- * panel and its plus turns into a minus as its answer slides open. Built on <details>, so every
- * answer opens without JavaScript; the script adds the eased open and close and keeps one row open.
+ * Questions, in one column under the heading: plain rows between hairlines, the first answer open
+ * and one open at a time, its plus turning into a minus as the answer slides open. Built on
+ * <details>, so every answer opens without JavaScript; the script adds the eased open and close
+ * and keeps one row open.
  */
 export function Faq() {
   const list = useRef<HTMLDivElement>(null);
@@ -121,15 +127,15 @@ export function Faq() {
 
   return (
     <section className="section faq" id="faq" aria-labelledby="faq-title">
-      <div className="wrap two-col">
-        <div className="two-col-head faq-head">
-          <h2 id="faq-title" className="title">
-            Your questions, answered. <span className="tone">Plainly.</span>
-          </h2>
-          <a className="btn btn-primary btn-sm faq-link" href="/privacy">
-            Read the privacy notice
-          </a>
-        </div>
+      <div className="wrap center-head">
+        <h2 id="faq-title" className="title">
+          Your questions, answered. <span className="tone">Plainly.</span>
+        </h2>
+        <a className="text-link" href="/privacy">
+          Read the privacy notice <Arrow />
+        </a>
+      </div>
+      <div className="wrap">
         <div className="faq-list" ref={list}>
           {QUESTIONS.map((item, index) => (
             // The first answer stands open.

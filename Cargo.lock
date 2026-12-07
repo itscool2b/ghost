@@ -2065,11 +2065,14 @@ dependencies = [
 name = "ghost-core"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
+ "aho-corasick",
  "base64 0.22.1",
  "cap-fs-ext",
  "cap-std",
  "dirs 6.0.0",
  "futures",
+ "getrandom 0.4.3",
  "ghost-agents",
  "ghost-config",
  "ghost-drivers",
@@ -2093,6 +2096,7 @@ dependencies = [
  "tracing",
  "uuid",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

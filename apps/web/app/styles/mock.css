@@ -1,15 +1,14 @@
 /*
- * The illustrated app (home/Mock.tsx, HeroWindow.tsx, Scenes.tsx): the desktop in miniature, in its
- * flat look of 17 November 2026. The sidebar sits on the window's colour, the work happens on a
- * solid pane a step lighter in dark and white in light, 8px in from the window's edges, and one ink
- * at set strengths draws fields, controls and the open row. Depth is tone and one faint edge; no
- * glass, no blur, no glow. Its palette (--m-*) is set with the site's in base.css, and its text
- * takes the desktop's own greys (--g-fg-*), so the windows are light on a light page and dark on
- * a dark one.
+ * The app drawn in HTML (home/Mock.tsx and HeroWindow.tsx for the live handoff, Games.tsx and
+ * Away.tsx for two small drawings): the desktop in miniature, in its own measures and in Main,
+ * dark. The sidebar sits on the window's colour, the work happens on a solid pane a step lighter,
+ * 8px in from the window's edges, and one ink at set strengths draws fields, controls and the
+ * open row. Depth is tone and one faint edge; no glass, no blur, no glow. Its palette (--m-*) is
+ * set with the site's in base.css, and its text takes the desktop's own greys (--g-fg-*). It keeps
+ * the desktop's sizes rather than the site's scales, so check-styles.mjs holds it to the palette
+ * and leaves its measures alone.
  */
 
-.m-window,
-.m-pane,
 .hw {
   --g-fg-3: var(--m-fg-3);
 
@@ -22,39 +21,8 @@
   text-align: left;
 }
 
-.m-window *,
-.m-pane *,
 .hw * {
   box-sizing: border-box;
-}
-
-/* A pane on its own (the cards' pictures), its top corners showing over the card. */
-.m-pane {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 14px;
-  background-color: var(--m-surface);
-  box-shadow: 0 0 0 1px var(--m-ring);
-}
-
-.m-pane-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  padding: 16px 18px 0;
-}
-
-/* A whole window (New chat): the pane's colour, the frame's ring. */
-.m-window {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 14px;
-  background-color: var(--m-surface);
-  box-shadow: 0 0 0 1px rgb(var(--s-k) / 0.1);
 }
 
 .m-icon {
@@ -67,16 +35,13 @@
   font-weight: 500;
 }
 
-.m-quiet,
 .m-project,
 .m-model,
-.m-time,
-.m-elapsed {
+.m-time {
   color: var(--g-fg-3);
 }
 
-.m-time,
-.m-elapsed {
+.m-time {
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -89,11 +54,6 @@
   height: 26px;
   border-radius: 999px;
   color: var(--g-fg-3);
-}
-
-.m-count {
-  color: var(--g-fg-3);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The 2x3 loader walks its pixels while an agent works. */
@@ -252,6 +212,7 @@
   color: var(--g-fg-1);
   font-size: 13.5px;
   line-height: 21px;
+  text-wrap: pretty;
 }
 
 .m-actions {
@@ -365,8 +326,7 @@
 }
 
 .m-access,
-.m-agent-chip,
-.m-steer {
+.m-agent-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -417,17 +377,6 @@
   height: 9px;
   border-radius: 2px;
   background-color: var(--m-on-ink);
-}
-
-.m-steer {
-  padding: 0 1px 0 10px;
-  background-color: var(--m-fill);
-  color: var(--g-fg-1);
-}
-
-.m-steer .m-disc {
-  width: 24px;
-  height: 24px;
 }
 
 /* The handoff waits above the composer, its agent's mark at left and Preview at right. */
@@ -539,24 +488,12 @@
   color: var(--g-fg-1);
 }
 
-.m-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-fg-4);
-}
-
-.m-dot.is-volt {
-  background-color: var(--g-volt);
-}
-
 /* ------------------------------------------------------------------- the hero window */
 
 /*
- * dot.com's frame: 24px corners, with a hairline of the page's ink at 10% around the window in
- * light and none in dark, where the window's grey stands off the page by itself. The window is the
- * desktop's own: the sidebar on the window's colour and the open chat on its pane.
+ * The handoff's window: the site's one radius and one hairline around it, so the window's grey
+ * stands off the black page as the pictures do. The window is the desktop's own: the sidebar on
+ * the window's colour and the open chat on its pane.
  */
 .hw {
   display: flex;
@@ -697,7 +634,7 @@
   transform: none;
 }
 
-/* Arrivals in the live window: each new part settles out of a soft blur. */
+/* Arrivals in the live window: each new part rises a little and settles in. */
 .hw:not([data-settled]) .hw-turn > *,
 .hw:not([data-settled]) .m-turn > * {
   animation: m-arrive 560ms var(--s-expo) both;
@@ -711,7 +648,6 @@
   from {
     opacity: 0;
     transform: translateY(10px);
-    filter: blur(4px);
   }
 }
 
@@ -724,7 +660,6 @@
 @keyframes m-word {
   from {
     opacity: 0;
-    filter: blur(3px);
   }
 }
 
@@ -753,625 +688,308 @@
   from {
     opacity: 0;
     transform: translateY(8px) rotateX(-60deg) scale(0.94);
-    filter: blur(3px);
   }
 }
 
-/* ------------------------------------------------------------------- the cards' views */
+/* ------------------------------------------------------------------- two small drawings */
 
-/* The handoff: the end of a turn, then the handoff over the composer. */
-.work-view .handoff-stage {
-  display: flex;
-  flex-direction: column;
-}
-
-.work-view .handoff-prior {
-  flex: none;
-}
-
-.work-view .handoff-next {
-  display: grid;
-  gap: 8px;
-  padding: 14px 14px 0;
-}
-
-/* The queue: a running turn, then the queue and the composer docked under it. */
-.m-dock {
-  display: grid;
-  gap: 8px;
-  padding: 14px 14px 0;
-}
-
-.m-queue {
-  padding: 6px;
-  border-radius: 14px;
-  background-color: var(--m-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--m-rim),
-    var(--m-float);
-}
-
-.m-queue-head {
-  padding: 2px 8px 5px;
-  color: var(--g-fg-3);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.m-queue-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  padding: 0 8px 0 10px;
-  border-radius: 10px;
-  background-color: var(--m-card);
-  color: var(--g-fg-1);
-}
-
-.m-queue-row .m-icon {
-  color: var(--g-fg-3);
-}
-
-/* The Changes panel. */
-.m-tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  height: 40px;
-  padding: 0 6px;
-  border-bottom: 1px solid var(--m-rim);
-}
-
-.m-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  color: var(--g-fg-3);
-  font-weight: 500;
-}
-
-.m-tab.is-on {
-  background-color: var(--m-selected);
-  color: var(--g-fg-1);
-}
-
-.m-changes-body {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 10px;
-}
-
-.m-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 10px;
-  color: var(--g-fg-2);
-}
-
-.m-file code {
-  color: var(--g-fg-1);
-  font-family: var(--g-mono);
-  font-size: 11.5px;
-}
-
-.m-file.is-on {
-  background-color: var(--m-card);
-}
-
-.m-letter {
-  margin-left: auto;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: 11px;
-}
-
-.m-box {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1.5px var(--g-fg-4);
-  color: var(--m-on-ink);
-}
-
-.m-box.is-on {
-  background-color: var(--m-ink);
-  box-shadow: none;
-}
-
-.m-diff {
-  margin-top: 6px;
-  overflow: hidden;
-  border-radius: 12px;
-  background-color: var(--m-code);
+/*
+ * The Game pane and a phone, drawn in CSS for the pair of cards near the home page's foot (Games.tsx,
+ * Away.tsx), in the desktop's own measures like the live window above.
+ */
+/* A Game pane drawn in CSS: a frozen game, and the strip of pictures one action gives back. */
+.gamepane {
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  margin-bottom: -28px;
+  padding: 14px 14px 44px;
+  border-radius: 18px 18px 0 0;
+  background-color: var(--m-surface);
   box-shadow: inset 0 0 0 1px var(--m-rim-strong);
-  font-family: var(--g-mono);
-  font-size: 11px;
-  line-height: 20px;
+  color: var(--m-ink);
+  font-family: var(--g-sans);
+  text-align: left;
 }
 
-.m-diff-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-}
-
-.m-diff-head code {
-  color: var(--g-fg-1);
-}
-
-/* A change's band: the fold before it in the hunk colour, with its Revert at the right. */
-.m-diff-band {
+.gamepane-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 26px;
-  padding: 0 6px 0 12px;
-  background-color: var(--g-diff-hunk);
-  color: var(--g-fg-3);
-  font-family: var(--g-sans);
-  font-size: 11px;
+  gap: 12px;
+  padding: 0 2px 12px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-.m-diff-revert {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  color: var(--g-fg-2);
+.gamepane-title {
   font-weight: 500;
 }
 
-.m-diff-line {
-  display: grid;
-  grid-template-columns: 24px 24px 14px 1fr;
-  padding-right: 10px;
-  color: var(--g-fg-1);
-  white-space: pre;
-}
-
-.m-ln {
-  padding-right: 6px;
-  color: var(--g-fg-3);
-  text-align: right;
-}
-
-.m-sign {
-  color: var(--g-fg-3);
-}
-
-.m-diff-line.is-add {
-  background-color: var(--m-add-bg);
-}
-
-.m-diff-line.is-add .m-sign {
-  color: var(--m-green);
-}
-
-.m-diff-line.is-del {
-  background-color: var(--m-del-bg);
-}
-
-.m-diff-line.is-del .m-sign {
-  color: var(--m-red);
-}
-
-.m-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background-color: var(--m-fill);
-  color: var(--g-fg-1);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.m-button-primary {
-  background-color: var(--m-ink);
-  color: var(--m-on-ink);
-}
-
-/* The browser beside the chat: its tabs, its toolbar, and the page in Annotate. */
-.m-browser-tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: 38px;
-  padding: 0 8px;
-}
-
-.m-browser-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 12px 0 9px;
-  border-radius: 999px;
-  color: var(--g-fg-2);
-  font-weight: 500;
-}
-
-.m-browser-tab .m-icon {
-  color: var(--g-fg-3);
-}
-
-.m-browser-tab.is-on {
-  background-color: var(--m-selected);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--g-fg-1);
-}
-
-.m-browser-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  height: 40px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--m-rim);
-}
-
-.m-address {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 28px;
-  margin: 0 6px;
-  padding: 0 10px;
+.gamepane-state {
   overflow: hidden;
-  border-radius: 999px;
-  background-color: var(--m-fill);
-  color: var(--g-fg-1);
+  color: var(--m-fg-3);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.m-address .m-icon {
-  color: var(--g-fg-3);
-}
-
-.m-annotate {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px 0 8px;
-  border-radius: 999px;
-  background-color: var(--m-selected);
-  color: var(--g-fg-1);
-  font-weight: 500;
-}
-
-/* The page being built, drawn in the window's own tones, with one button picked. */
-.m-page {
+/* The game: a night sky, a ledge to reach, the ground, and the player picked out. */
+.gamepane-screen {
   position: relative;
-  flex: 1;
-  margin: 8px;
-  padding: 26px 24px;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 10px;
   background-color: var(--m-window);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
 }
 
-.m-page-hero {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
+.gamepane-moon {
+  position: absolute;
+  top: 16%;
+  right: 14%;
+  width: 11%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: rgb(var(--m-k) / 0.16);
 }
 
-.m-skel {
-  display: block;
-  height: 10px;
-  border-radius: 999px;
-  background-color: rgb(var(--m-k) / 0.12);
-}
-
-.m-skel-title {
-  width: 58%;
-  height: 16px;
+.gamepane-ledge {
+  position: absolute;
+  bottom: 46%;
+  left: 56%;
+  width: 26%;
+  height: 5%;
+  border-radius: 3px;
   background-color: rgb(var(--m-k) / 0.22);
 }
 
-.m-skel-line {
-  width: 42%;
-}
-
-.m-page-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.m-page-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background-color: var(--m-ink);
-  color: var(--m-on-ink);
-  font-weight: 500;
-}
-
-.m-page-quiet {
-  background-color: rgb(var(--m-k) / 0.1);
-  color: var(--g-fg-1);
-}
-
-/* The pick, outlined in the volt with its tag and size. */
-.m-picked {
-  outline: 1.5px solid var(--g-volt);
-  outline-offset: 3px;
-}
-
-.m-pick-tag {
+.gamepane-ground {
   position: absolute;
-  top: calc(100% + 8px);
+  inset: auto 0 0;
+  height: 18%;
+  background-color: rgb(var(--m-k) / 0.1);
+}
+
+/* The player, as the pane outlines what is pointed at, with its name over it. */
+.gamepane-pick {
+  position: absolute;
+  bottom: 18%;
+  left: 24%;
+  width: 7%;
+  height: 22%;
+  border-radius: 3px;
+  background-color: var(--m-ink);
+  box-shadow:
+    0 0 0 3px var(--m-window),
+    0 0 0 4px rgb(var(--m-k) / 0.7);
+}
+
+.gamepane-label {
+  position: absolute;
+  bottom: calc(100% + 10px);
   left: -4px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background-color: var(--g-volt);
-  color: var(--m-surface);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+  color: var(--m-ink);
   font-family: var(--g-mono);
-  font-size: 10.5px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 18px;
   white-space: nowrap;
 }
 
-/* The note beside the pick: a solid popover with the element, what should change, and its send. */
-.m-note {
-  position: absolute;
-  top: 22px;
-  right: 18px;
+/* Four pictures of one jump, left to right: what the agent sees of an action. */
+.gamepane-strip {
   display: grid;
-  gap: 8px;
-  width: 196px;
-  padding: 10px;
-  border-radius: 14px;
-  background-color: var(--m-raised);
-  box-shadow: var(--m-pop);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.m-note-target {
-  color: var(--g-fg-2);
-  font-family: var(--g-mono);
-  font-size: 11px;
-}
-
-.m-note-field {
-  padding: 6px 9px;
-  border-radius: 10px;
-  background-color: var(--m-fill);
+.gamepane-strip li {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: var(--m-window);
   box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--g-fg-1);
 }
 
-.m-note-foot {
+.gamepane-strip li::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 18%;
+  background-color: rgb(var(--m-k) / 0.1);
+}
+
+.gamepane-strip i {
+  position: absolute;
+  bottom: 18%;
+  left: 18%;
+  width: 9%;
+  height: 26%;
+  border-radius: 2px;
+  background-color: var(--m-ink);
+}
+
+.gamepane-strip li:nth-child(2) i {
+  bottom: 40%;
+  left: 36%;
+}
+
+.gamepane-strip li:nth-child(3) i {
+  bottom: 52%;
+  left: 54%;
+}
+
+.gamepane-strip li:nth-child(4) i {
+  bottom: 44%;
+  left: 70%;
+}
+
+.gamepane-note {
+  margin-top: 10px;
+  padding: 0 2px;
+  color: var(--m-fg-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* A phone drawn in CSS, showing this computer's chats as the remote page lists them. */
+.phone {
+  box-sizing: border-box;
+  width: 300px;
+  height: 440px;
+  margin-bottom: -40px;
+  padding: 9px 9px 0;
+  border-radius: 40px 40px 0 0;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim-strong);
+  color: var(--m-ink);
+  font-family: var(--g-sans);
+  text-align: left;
+}
+
+.phone-screen {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 18px 12px 0;
+  overflow: hidden;
+  border-radius: 31px 31px 0 0;
+  background-color: var(--m-surface);
 }
 
-/* The Dashboard: a line that sums it up, then three lanes with a card each. */
-.m-board-head {
-  display: grid;
-  gap: 2px;
-  padding: 16px 16px 12px;
+.phone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 14px;
 }
 
-.m-board-title {
-  color: var(--g-fg-1);
+.phone-title {
   font-size: 15px;
   line-height: 20px;
   font-weight: 500;
 }
 
-.m-board-sum {
-  color: var(--g-fg-3);
-}
-
-.m-lanes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 0 12px;
-}
-
-.m-lane {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.m-lane-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 4px;
-  color: var(--g-fg-1);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.m-check {
-  flex: none;
-}
-
-.m-lane-head .m-check {
-  color: var(--g-fg-2);
-}
-
-.m-board-card {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  padding: 10px;
-  border-radius: 12px;
-  background-color: var(--m-card);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-}
-
-.m-board-card[data-tone="needs"] {
-  box-shadow: inset 0 0 0 1px var(--g-volt);
-}
-
-.m-board-card > p {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.m-board-card-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--g-fg-1);
-  font-weight: 500;
-}
-
-.m-board-card-title > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.m-board-card-line {
-  margin-top: 4px;
-  color: var(--g-fg-2);
-}
-
-/* New chat. */
-.m-new {
-  display: grid;
-  place-items: center;
-}
-
-.m-new-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: min(88%, 400px);
-}
-
-.m-new-logo {
-  margin-bottom: 14px;
-  color: var(--g-fg-1);
-}
-
-.m-new-title {
-  margin-bottom: 20px;
-  color: var(--g-fg-1);
-  font-size: 19px;
-  line-height: 26px;
-  font-weight: 500;
-  letter-spacing: -0.012em;
-}
-
-.m-card {
-  width: 100%;
-  overflow: hidden;
-  border-radius: 18px;
-  background-color: var(--m-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--m-rim),
-    var(--m-float);
-}
-
-.m-card-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px;
-}
-
-.m-card-folder {
-  padding-left: 14px;
-  border-top: 1px solid var(--m-rim);
-}
-
-.m-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.m-pill {
+.phone-live {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 12px 0 6px;
-  border-radius: 999px;
-  background-color: var(--m-fill);
-  color: var(--g-fg-2);
-  font-weight: 500;
-  transition:
-    background-color 260ms var(--s-swift),
-    box-shadow 260ms var(--s-swift),
-    color 260ms var(--s-swift);
-}
-
-.m-pill.is-on {
-  background-color: var(--m-selected);
-  box-shadow: inset 0 0 0 1.5px var(--m-ink);
-  color: var(--g-fg-1);
-}
-
-.m-folder-icon {
-  color: var(--g-fg-3);
-}
-
-.m-path {
-  overflow: hidden;
-  color: var(--g-fg-1);
-  font-family: var(--g-mono);
+  gap: 6px;
+  color: var(--m-fg-3);
   font-size: 11.5px;
+  line-height: 16px;
+}
+
+.phone-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--m-green);
+}
+
+.phone-chats {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-chats li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 12px;
+}
+
+.phone-chats li[data-state="needs"] {
+  background-color: var(--m-fill);
+}
+
+.phone-chat {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-chat strong {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.m-card-folder .m-button {
-  margin-left: auto;
+.phone-chat span {
+  color: var(--m-fg-3);
+  font-size: 11.5px;
+  line-height: 16px;
 }
 
-.m-other {
-  display: inline-flex;
+.phone-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.phone-chats li[data-state="needs"] .phone-dot {
+  background-color: var(--m-ink);
+}
+
+.phone-chats li[data-state="working"] .phone-dot {
+  box-shadow: inset 0 0 0 1px var(--m-fg-3);
+}
+
+.phone-box {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  height: 44px;
   margin-top: 14px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  color: var(--g-fg-3);
-  transition:
-    background-color 260ms var(--s-swift),
-    color 260ms var(--s-swift);
+  padding: 0 8px 0 14px;
+  border-radius: 20px;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+  color: var(--m-fg-3);
+  font-size: 13px;
+  line-height: 18px;
 }
 
-.m-other.is-on {
-  background-color: var(--m-selected);
-  color: var(--g-fg-1);
+.phone-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: rgb(var(--m-k) / 0.13);
 }
 
 /* Reduced motion: loaders, carets and shimmers hold still; the live window never starts. */
@@ -1385,11 +1003,6 @@
   .m-loader rect[data-level="3"],
   .m-loader rect[data-level="2"] {
     opacity: 0.95;
-  }
-
-  .m-pill,
-  .m-other {
-    transition: none;
   }
 }
 
@@ -1448,42 +1061,6 @@
     gap: 8px;
     padding: 0;
   }
-
-  /* A card two to a row is narrow: its composer keeps attach, the agent and send. */
-  .work-view .m-access {
-    display: none;
-  }
-
-  /* The browser keeps its address and Annotate; the page keeps its picked button and the note. */
-  .m-browser-bar > .m-icon-button {
-    display: none;
-  }
-
-  .m-page-quiet {
-    display: none;
-  }
-
-  .m-skel-title {
-    width: 44%;
-  }
-
-  .m-skel-line {
-    width: 32%;
-  }
-
-  .m-note {
-    right: 12px;
-    width: 156px;
-  }
-
-  /* The Dashboard shows its first two lanes. */
-  .m-lanes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .m-lane:nth-child(3) {
-    display: none;
-  }
 }
 
 @media (max-width: 639px) {
@@ -1503,5 +1080,10 @@
   .hw .m-access,
   .m-handoff .m-strong {
     display: none;
+  }
+
+  .phone {
+    width: 260px;
+    height: 400px;
   }
 }

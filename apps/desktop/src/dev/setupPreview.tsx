@@ -18,6 +18,7 @@ import { InstallApiContext } from "../lib/setup-actions/api";
 import { WorkspaceStore } from "../lib/workspace";
 import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../lib/worktreeRecovery";
 import { createAccountsFixture } from "./accountsFixture";
+import { fakeAgentUpdates, fakeUpdateTerminal } from "./agentUpdateFixture";
 import { cloneFixture } from "./cloneFixture";
 import { fixtureFolderMatches } from "./folderMatches";
 import { installFixture } from "./installFixture";
@@ -160,8 +161,29 @@ const detected = (): AgentEntry[] =>
   agents.map((agent, index) =>
     index < resolved ? agent : { ...agent, availability: { state: "checking" } },
   );
-/** What the fixture's updater "printed" last. */
-let printed: string | null = null;
+// `?update=fail`: the vendor's command fails and leaves output behind. Otherwise Update finds the
+// newer release installed. Nothing here runs a command.
+const updater = fakeAgentUpdates(
+  () => agents,
+  {
+    claude: {
+      lane: "npm:C:/Users/fixture/AppData/Roaming/npm",
+      takes: 300,
+      outcomes: params.get("update") === "fail" ? ["fail"] : [],
+      printed: {
+        pass: "changed 1 package in 4s",
+        fail: [
+          "npm error code EBUSY",
+          "npm error syscall rename",
+          "npm error path C:/fixture/claude.exe",
+          "npm error errno -4082",
+          "npm error EBUSY: resource busy or locked",
+        ].join("\n"),
+      },
+    },
+  },
+  () => transport.agentsChanged(),
+);
 const transport = new FakeTransport({
   // Claude Code's details list one added account; nothing here stores or reads a token.
   accounts: createAccountsFixture(["Work"]),
@@ -186,29 +208,8 @@ const transport = new FakeTransport({
     update_unavailable:
       agentId === "claude" ? null : "Synthetic fixture: no vendor command can run here.",
   }),
-  // `?update=fail`: the vendor's command fails and leaves output behind. Otherwise Update finds
-  // the newer release installed. Nothing here runs a command.
-  agentUpdate: async (agentId) => {
-    await new Promise((done) => setTimeout(done, 300));
-    if (params.get("update") === "fail") {
-      printed = [
-        "npm error code EBUSY",
-        "npm error syscall rename",
-        "npm error path C:/fixture/claude.exe",
-        "npm error errno -4082",
-        "npm error EBUSY: resource busy or locked",
-      ].join("\n");
-      throw new Error("The vendor's command failed with exit code 1.");
-    }
-    printed = "changed 1 package in 4s";
-    const claude = agents.find((agent) => agent.id === agentId);
-    if (claude?.availability.state === "ready") {
-      claude.availability = { ...claude.availability, version: "2.1.314" };
-      if (claude.installation) claude.installation = { ...claude.installation, version: "2.1.314" };
-      claude.harness = { state: "up_to_date", version: "2.1.314", checked_at: Date.now() };
-    }
-  },
-  agentUpdateOutput: async () => printed,
+  agentUpdate: (agentId) => updater.update(agentId),
+  agentUpdateOutput: (agentId) => updater.output(agentId),
   // `?working=2`: two of Claude Code's chats have a turn under way, so its Update waits.
   chatsList: async () =>
     Array.from({ length: Number(params.get("working") ?? 0) }, (_, index) =>
@@ -221,6 +222,8 @@ const transport = new FakeTransport({
     ),
   pickFolder: async () => "C:/fixture/Orbit",
 });
+// A failed update's "Run in terminal": the vendor's output, then the newer release installed.
+transport.updateTerminal = fakeUpdateTerminal(updater, () => agents, "2.1.310", "2.1.314");
 // The phone page: Android not set up yet (`&phone=ready` has it set up). `window.deviceFixture`
 // records what the page asked for.
 const devices = (() => {

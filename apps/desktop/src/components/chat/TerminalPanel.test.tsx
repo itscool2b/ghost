@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { AgentTerminalEvent } from "../../bindings";
 import type { ProjectToolsApi } from "../../lib/projectTools";
 import type { TerminalTransport } from "../../lib/terminal";
 import { TerminalPanels } from "../../lib/terminalPanel";
@@ -80,6 +81,84 @@ describe("the terminal panel", () => {
     expect(tabStatusLine({ ...tab, status: { state: "failed", message: "Refused." } })).toBe(
       "Refused.",
     );
+  });
+
+  it("says how an agent's command ended, and that it was stopped", () => {
+    const agent = {
+      terminal: "x",
+      name: "t2",
+      command: "pnpm test",
+      shell: "Git Bash",
+      stopped: false,
+    };
+    const tab = {
+      id: "agent-1",
+      chatId: "chat",
+      purpose: "agent" as const,
+      title: "pnpm test",
+      named: false,
+      shell: null,
+      folder: "C:/worktrees/sidebar",
+      agent,
+    };
+    const finished = (exitCode: number | null) =>
+      ({ state: "finished", exitCode, truncated: false }) as const;
+    expect(tabStatusLine({ ...tab, status: { state: "running" } })).toBeNull();
+    expect(tabStatusLine({ ...tab, status: finished(0) })).toBe("pnpm test finished.");
+    expect(tabStatusLine({ ...tab, status: finished(1) })).toBe("pnpm test exited with code 1.");
+    expect(tabStatusLine({ ...tab, status: finished(null) })).toBe("pnpm test ended.");
+    expect(
+      tabStatusLine({ ...tab, agent: { ...agent, stopped: true }, status: finished(null) }),
+    ).toBe("pnpm test was stopped.");
+  });
+
+  it("marks the agent's tabs and offers Stop while a command runs", () => {
+    const store = panels(vi.fn());
+    let listener: ((event: AgentTerminalEvent) => void) | null = null;
+    store.connectAgents(
+      {
+        list: async () => [],
+        read: vi.fn(),
+        write: vi.fn(),
+        stop: vi.fn(),
+        listen: (next) => {
+          listener = next;
+          return () => {};
+        },
+      },
+      () => ({
+        attach: vi.fn(),
+        detach: vi.fn(),
+        focus: vi.fn(),
+        dispose: vi.fn(async () => {}),
+      }),
+    );
+    const terminal = {
+      id: "x",
+      chat_id: "chat",
+      name: "t1",
+      command: "pnpm dev",
+      shell: "Git Bash",
+      folder: "C:/worktrees/sidebar",
+      started_at: 1,
+      ended_at: null,
+      exit_code: null,
+      running: true,
+      stopped: false,
+    };
+    (listener as unknown as (event: AgentTerminalEvent) => void)({
+      news: { terminal, started: true },
+      opens: true,
+    });
+    const html = renderToStaticMarkup(
+      <TerminalPanel chatId="chat" panels={store} agent={{ id: "claude", name: "Claude Code" }} />,
+    );
+    expect(html).toContain(">pnpm dev<");
+    expect(html).toContain("run by Claude Code as t1");
+    expect(html).toContain('title="t1: pnpm dev (Git Bash)"');
+    expect(html).toContain('aria-label="Stop pnpm dev"');
+    expect(html).toContain('title="Close pnpm dev and stop it"');
+    expect(html).toContain('class="terminal-panel-tab-mark"');
   });
 });
 

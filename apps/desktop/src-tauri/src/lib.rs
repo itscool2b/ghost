@@ -19,6 +19,7 @@
 
 pub mod agent_account_commands;
 pub mod agent_installation_commands;
+pub mod agent_terminal;
 mod agent_tokens;
 pub mod appearance;
 pub mod bindings;
@@ -59,6 +60,7 @@ pub mod os;
 pub mod plugin_library;
 pub mod processes;
 pub mod profile_commands;
+pub mod project_env_commands;
 pub mod project_tools;
 pub mod remote;
 mod remote_callback;
@@ -283,6 +285,7 @@ fn setup(app: &mut tauri::App, launch: LaunchOptions) {
     appearance::refresh(app.handle());
     memory_commands::forward_changes(app.handle());
     coordinator_commands::forward_changes(app.handle());
+    commands::forward_agent_changes(app.handle());
 
     #[cfg(unix)]
     {

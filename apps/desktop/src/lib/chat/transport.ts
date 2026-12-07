@@ -1,3 +1,4 @@
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AgentAuthStatus,
   AgentEntry,
@@ -19,6 +20,7 @@ import type {
   UiAnswer,
 } from "../../bindings";
 import { type AgentAccountsApi, agentAccountsApi } from "../agentAccounts";
+import { type AgentTerminalApi, tauriAgentTerminalApi } from "../agentTerminal";
 import { type BrowserStore, browserStore } from "../browser";
 import { changesApi } from "../changes";
 import { type ChatImagesApi, chatImagesApi } from "../chatImages";
@@ -62,6 +64,7 @@ import {
   chatsList,
   envRefresh,
   envStatus,
+  inTauri,
   pickFolder,
   statusSubscribe,
   storageStatus,
@@ -89,6 +92,8 @@ export interface Transport {
   readonly images?: ChatImagesApi;
   /** Reviewed project shells and editors for a saved chat's folder (the docked terminal panel). */
   readonly projectTools?: ProjectToolsApi;
+  /** Commands agents run through Ghost's terminal tools, shown in the same panel. */
+  readonly agentTerminals?: AgentTerminalApi;
   /** Added agent accounts, for continuing a chat past a usage limit on another one. */
   readonly accounts?: AgentAccountsApi;
   /** A chat's file names, checked against its folder and opened in the person's editor. */
@@ -115,6 +120,11 @@ export interface Transport {
   agentSetConnection(agentId: string, connection: string | null): Promise<AgentEntry[]>;
   agentsList(): Promise<AgentEntry[]>;
   agentsRefresh(): Promise<AgentEntry[]>;
+  /**
+   * Calls `changed` whenever an agent's entry may read differently: a detection ended, a release
+   * check answered, an update was queued, started or ended. Answers how to stop listening.
+   */
+  onAgentsChanged?(changed: () => void): () => void;
   envStatus(): Promise<EnvStatus>;
   envRefresh(): Promise<EnvStatus>;
   pickFolder(): Promise<string | null>;
@@ -167,6 +177,28 @@ export interface Transport {
   revealLog(chatId: string): Promise<void>;
 }
 
+/** The window event Rust sends when an agent's entry may read differently (commands.rs). */
+export const AGENTS_CHANGED = "auracode-agents-changed";
+
+function onAgentsChanged(changed: () => void): () => void {
+  if (!inTauri()) return () => {};
+  let disposed = false;
+  let stop: UnlistenFn | null = null;
+  void listen(AGENTS_CHANGED, () => {
+    if (!disposed) changed();
+  })
+    .then((unlisten) => {
+      if (disposed) unlisten();
+      else stop = unlisten;
+    })
+    .catch(() => {});
+  return () => {
+    disposed = true;
+    stop?.();
+    stop = null;
+  };
+}
+
 /** The shell, through the typed command wrappers. */
 export const tauriTransport: Transport = {
   browser: browserStore,
@@ -181,6 +213,7 @@ export const tauriTransport: Transport = {
   composer: composerApi,
   images: chatImagesApi,
   projectTools: projectToolsApi,
+  agentTerminals: tauriAgentTerminalApi,
   setup: worktreeSetupApi,
   accounts: agentAccountsApi,
   agentMaintenance,
@@ -191,6 +224,7 @@ export const tauriTransport: Transport = {
   agentSetConnection,
   agentsList,
   agentsRefresh,
+  onAgentsChanged,
   envStatus,
   envRefresh,
   pickFolder,

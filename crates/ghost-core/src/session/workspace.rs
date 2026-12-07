@@ -141,14 +141,20 @@ impl SessionManager {
         chat_id: &str,
         archived: bool,
     ) -> Result<WorkspaceChat, SessionError> {
-        self.organize_chat(
-            chat_id,
-            OrganizationCommand::ArchiveChat {
-                id: chat_id.into(),
-                archived,
-            },
-        )
-        .await
+        let archived_chat = self
+            .organize_chat(
+                chat_id,
+                OrganizationCommand::ArchiveChat {
+                    id: chat_id.into(),
+                    archived,
+                },
+            )
+            .await?;
+        // An archived chat's commands in the agent terminal end with it.
+        if archived && let Some(terminals) = self.shared().agent_terminals() {
+            terminals.stop_chat(chat_id).await;
+        }
+        Ok(archived_chat)
     }
 
     /// Names the agent, model and thinking level this chat plans or builds with, or clears it. A
@@ -242,16 +248,20 @@ impl SessionManager {
                 ));
             }
         }
-        self.organize_chat(
-            chat_id,
-            OrganizationCommand::MoveChat {
-                id: chat_id.into(),
-                project_id: request.project_id,
-                folder_id: request.folder_id,
-                preserves_folder,
-            },
-        )
-        .await
+        let moved = self
+            .organize_chat(
+                chat_id,
+                OrganizationCommand::MoveChat {
+                    id: chat_id.into(),
+                    project_id: request.project_id,
+                    folder_id: request.folder_id,
+                    preserves_folder,
+                },
+            )
+            .await?;
+        // Another project's variables now: its agent gets them as a change to its own.
+        self.chat_env_changed(chat_id).await;
+        Ok(moved)
     }
 
     /// What a picked folder already is on this device: the project folders it is, however the
