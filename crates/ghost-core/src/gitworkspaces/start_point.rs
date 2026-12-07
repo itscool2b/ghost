@@ -60,11 +60,6 @@ impl StartPoint {
     pub(super) fn label(&self) -> &str {
         self.remote_branch.as_deref().unwrap_or(&self.branch)
     }
-
-    /// True when the start is a remote-tracking reference, which any fetch may move on.
-    pub(super) fn is_remote(&self) -> bool {
-        self.reference.starts_with("refs/remotes/")
-    }
 }
 
 pub(super) struct StartRequest<'a> {
@@ -163,7 +158,7 @@ impl GitWorkspaces {
             },
         };
         let local_ref = format!("refs/heads/{branch}");
-        let local = if request.local.iter().any(|name| *name == branch) {
+        let local = if request.local.contains(&branch) {
             resolve_commit(git, root, &local_ref).await.ok()
         } else {
             None

@@ -745,12 +745,12 @@ async fn local_commits_are_never_dropped_for_the_latest() {
         preview.warnings
     );
     // Both moved on: the local commits stay, and the plan says what the start lacks.
-    let rig = rig().await;
-    let origin = with_origin(&rig).await;
-    commit_file(&rig, &rig.work, "not pushed\n").await;
-    let local = head(&rig, &rig.work, "HEAD").await;
-    merged_on_host(&rig, &origin).await;
-    let preview = plan(&rig, request(&rig, "chat")).await;
+    let moved = super::tests::rig().await;
+    let origin = with_origin(&moved).await;
+    commit_file(&moved, &moved.work, "not pushed\n").await;
+    let local = head(&moved, &moved.work, "HEAD").await;
+    merged_on_host(&moved, &origin).await;
+    let preview = plan(&moved, request(&moved, "chat")).await;
     assert_eq!(preview.starting_commit, local);
     assert_eq!(preview.starting_remote, None);
     assert!(

@@ -59,7 +59,7 @@ jobs:
   check:
     name: check (${{ inputs.os || 'linux' }})
     # Ubuntu 22.04 for the oldest libraries the release packages support, as CI and Build use.
-    runs-on: ${{ inputs.os == 'windows' && 'windows-2025' || inputs.os == 'macos' && 'macos-26' || 'ubuntu-22.04' }}
+    runs-on: ${{ inputs.os == 'windows' && 'windows-2025' || inputs.os == 'macos' && 'macos-26-intel' || 'ubuntu-22.04' }}
     # A cold Windows cache took 27 minutes of Clippy and 39 of tests in CI (2026-11-09).
     timeout-minutes: 150
     env:
