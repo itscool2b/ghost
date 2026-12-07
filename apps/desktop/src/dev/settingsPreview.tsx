@@ -388,7 +388,6 @@ function Preview() {
       account={account}
       workspace={customize.workspace}
       projectId={target.type === "global" ? null : "fixture-project"}
-      activeChatId={target.type === "chat" ? target.chat_id : undefined}
       chatLabel={target.type === "chat" ? "Fixture chat folder" : undefined}
       services={customize.services}
       agents={agents}

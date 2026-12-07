@@ -77,17 +77,6 @@ export function createCustomizeFixture() {
         update: unsupported,
       },
       agentTerminal: nativeTerminal,
-      mcpApi: {
-        snapshot: async () => ({ revision: 1, servers: [] }),
-        save: unsupported,
-        remove: unsupported,
-        credentials: unsupported,
-        import: unsupported,
-        export: unsupported,
-        test: unsupported,
-        sessionAction: unsupported,
-        importNative: unsupported,
-      },
     },
   };
   void workspace.refresh();

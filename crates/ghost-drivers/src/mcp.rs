@@ -239,14 +239,12 @@ pub(crate) mod tests {
             definition: McpDefinition {
                 id: "a071f5e0-2902-4283-afc4-15110ad75553".into(),
                 name: "docs".into(),
-                project_id: None,
                 enabled: true,
                 transport: McpTransport::Http {
                     url: "https://example.test/mcp".into(),
                 },
                 env_keys: vec![],
                 header_keys: vec!["X-Key".into()],
-                agents: None,
             },
             revision: 3,
             credentials: McpCredentials {

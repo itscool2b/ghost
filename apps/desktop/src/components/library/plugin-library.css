@@ -1,12 +1,12 @@
-/* Agent navigation and the selected agent's grouped, scrollable library. */
+/* Customize: one card of agents, each one press from its own program. */
 
-/* Align Refresh with the right edge of the selected agent's content. */
+/* Align Refresh with the right edge of the agents' card. */
 .plugins-screen .library-heading {
   width: 100%;
   max-width: 988px;
 }
 
-/* One column: the agents, then the servers every agent shares. */
+/* One column: the agents, then any notice. */
 .customize-page {
   display: flex;
   flex: 1;
@@ -25,320 +25,6 @@
   flex-direction: column;
   gap: var(--g-space-16);
   max-width: 700px;
-}
-
-.plugins-agent-head {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-height: 44px;
-}
-
-.plugins-agent-head-mark {
-  display: inline-flex;
-  flex: none;
-}
-
-.plugins-agent-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.plugins-agent-title h2 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-semibold);
-}
-
-.plugins-agent-title p {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-agent-title code,
-.plugins-note code {
-  font-family: var(--g-mono);
-  color: var(--g-fg-2);
-}
-
-.plugins-agent-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--g-space-8);
-}
-
-/* Routine status stays inline; updates and errors retain their attention surface. */
-.plugins-harness {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-8);
-  min-height: 20px;
-  padding: 0;
-  border-radius: var(--g-radius-12);
-  background-color: transparent;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.plugins-harness > span:not([class]) {
-  flex: 1;
-  min-width: 0;
-}
-
-.plugins-harness[data-tone] {
-  min-height: 44px;
-  padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-16);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-}
-
-.plugins-note,
-.plugins-summary {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.plugins-note {
-  color: var(--g-fg-3);
-}
-
-/* The fine print of shared servers, closed until asked for. */
-.plugins-more {
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.plugins-more > summary {
-  width: fit-content;
-  color: var(--g-fg-2);
-  cursor: pointer;
-  border-radius: var(--g-radius-6);
-}
-
-.plugins-more > summary:hover {
-  color: var(--g-fg-1);
-}
-
-.plugins-more > summary:focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-}
-
-.plugins-more > ul {
-  display: grid;
-  gap: var(--g-space-8);
-  margin: var(--g-space-12) 0 0;
-  padding-left: var(--g-space-20);
-  max-width: 68ch;
-  color: var(--g-fg-3);
-}
-
-/* ------------------------------------------------------------------ features and rows */
-
-.plugins-feature {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-8);
-  padding-top: var(--g-space-8);
-}
-
-.plugins-feature-head h3,
-.plugins-available-head h4 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-semibold);
-}
-
-.plugins-count {
-  color: var(--g-fg-3);
-  font-weight: var(--g-weight-regular);
-  font-variant-numeric: tabular-nums;
-}
-
-.plugins-source {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
-}
-
-.plugins-source[data-failed] {
-  color: var(--g-red);
-}
-
-/* A marketplace list adds to itself: its heading and source on the left, Add on the right. */
-.plugins-feature-head:has(.plugins-add) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--g-space-16);
-  align-items: center;
-}
-
-.plugins-feature-head .plugins-add {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.plugins-rows {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--g-space-4) var(--g-space-16);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* 60px rows, as on Agents: a 28px action and two lines of text both centre on the grid. */
-.plugins-row {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-height: 60px;
-  padding: var(--g-space-8);
-  border-radius: var(--g-radius-10);
-  contain: layout style;
-}
-
-@media (hover: hover) {
-  .plugins-row:hover {
-    background-color: var(--g-glass-control);
-  }
-}
-
-@media (max-width: 1100px) {
-  .plugins-rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.plugins-row-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.plugins-row-text strong {
-  overflow: hidden;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.plugins-row-text small {
-  overflow: hidden;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.plugins-row-state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--g-space-8);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-row-off {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--g-fg-4);
-}
-
-.plugins-row-spacer {
-  flex: none;
-  width: 28px;
-}
-
-.plugins-none {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-available {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-8);
-  padding-top: var(--g-space-8);
-}
-
-.plugins-available-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-16);
-}
-
-.plugins-search {
-  flex: none;
-  width: 280px;
-}
-
-.plugins-empty {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.plugins-empty h2 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-semibold);
-}
-
-.plugins-empty p {
-  margin: 0;
-}
-
-/* Placed by its trigger; the frosted surface and its inset rim are the shared menu's (.g-menu). */
-.plugins-menu {
-  position: fixed;
-  z-index: 50;
-}
-
-/* An item's preview and copy, and the copy history, open as one large dialog each. */
-.plugins-item-dialog .library-detail,
-.plugins-item-dialog .library-history {
-  padding: 0;
-  overflow: visible;
-}
-
-/* ------------------------------------------------------------------ universal plugins */
-
-/* Ghost's own plugins, for every agent: each a card on the settings group's glass, its mark,
-   name and what it does beside the switch that turns it off everywhere, its settings below. */
-.plugins-universal-logo {
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
 }
 
 .plugins-universal-card {
@@ -486,64 +172,15 @@
   background-color: transparent;
 }
 
-/* The shared servers take the column's width, as the agents above them do. */
-.customize-page > .shared-mcp-panel {
-  max-width: none;
-}
-
 /*
  * Customize's agents (AgentCustomize.tsx): one card of rows, each the agent's mark, its name and
- * version, and at the right what can be done to it as 28px pills: MCP servers and Plugins as
- * ghosts, Open as the outline. An opened agent's terminal hangs under its own row, in the card.
+ * version, and at the right one 28px outline pill, Manage plugins and MCP servers. An opened
+ * agent's terminal hangs under its own row, in the card.
  */
 .customize-agents {
   display: flex;
   flex-direction: column;
   gap: var(--g-space-12);
-}
-
-.customize-section-head > h2 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: -0.01em;
-}
-
-.customize-section-head > p {
-  margin: var(--g-space-2) 0 0;
-  max-width: 600px;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-/* Where the agents open: Home or Project as one segmented pill, the project's folder beside it,
-   and one grey line saying what that place holds. */
-.customize-scope {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--g-space-8) var(--g-space-12);
-}
-
-.customize-scope .g-segmented {
-  margin: 0;
-  border: 0;
-}
-
-.customize-scope-folder {
-  min-width: 180px;
-  max-width: 320px;
-}
-
-.customize-scope-note {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
 .customize-card {
@@ -685,7 +322,7 @@
   min-width: 0;
 }
 
-.agent-terminal-head h3 {
+.agent-terminal-head h2 {
   position: absolute;
   width: 1px;
   height: 1px;

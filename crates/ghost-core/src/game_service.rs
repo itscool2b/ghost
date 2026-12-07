@@ -49,6 +49,7 @@ pub struct GameToolReply {
 
 pub type GameFuture = Pin<Box<dyn Future<Output = GameToolReply> + Send>>;
 pub type WantedFuture = Pin<Box<dyn Future<Output = bool> + Send>>;
+pub type EngineFuture = Pin<Box<dyn Future<Output = Option<ResolvedMcpServer>> + Send>>;
 
 /// The app's games, as sessions see them.
 pub trait GameBridge: Send + Sync {
@@ -65,6 +66,11 @@ pub trait GameBridge: Send + Sync {
     ) -> GameFuture;
     /// A session of `chat_id` was given the tools, or let go of them, for the pane to say.
     fn granted(&self, chat_id: &str, granted: bool);
+    /// The MCP server of the engine a game chat's project is made with (Unreal's, Roblox
+    /// Studio's), when it is within reach now; `None` for any other game, or one not running.
+    fn engine_server(&self, _chat_id: String, _folder: PathBuf) -> EngineFuture {
+        Box::pin(async { None })
+    }
 }
 
 pub(crate) struct GameGrant {
@@ -193,7 +199,6 @@ impl GameGrant {
             definition: McpDefinition {
                 id: SERVER_ID.into(),
                 name: SERVER_NAME.into(),
-                project_id: None,
                 enabled: true,
                 transport: McpTransport::Stdio {
                     command: exe.to_string_lossy().into_owned(),
@@ -204,7 +209,6 @@ impl GameGrant {
                     "GHOST_GAME_HELPER_TOKEN".into(),
                 ],
                 header_keys: vec![],
-                agents: None,
             },
             revision: 1,
             credentials: McpCredentials {

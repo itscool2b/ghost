@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { customizeCommands } from "./customize";
+import { customizeHint } from "./customize";
 
-describe("the commands Customize types", () => {
+describe("what Customize says to type", () => {
   it("names only commands seen in each agent", () => {
-    expect(customizeCommands("claude")).toEqual({ mcp: "/mcp", plugins: "/plugin" });
-    expect(customizeCommands("codex")).toEqual({ mcp: "/mcp", plugins: null });
-    expect(customizeCommands("pi")).toEqual({ mcp: "/mcp", plugins: null });
+    expect(customizeHint("claude")).toBe("Type /mcp for MCP servers or /plugin for plugins.");
+    expect(customizeHint("codex")).toBe("Type /mcp for MCP servers.");
+    expect(customizeHint("pi")).toBe("Type /mcp for MCP servers.");
     // Grok Build manages MCP servers outside a session; its plugins command is the one it lists.
-    expect(customizeCommands("grok")).toEqual({ mcp: null, plugins: "/plugins" });
-    expect(customizeCommands("hermes")).toEqual({ mcp: null, plugins: null });
+    expect(customizeHint("grok")).toBe("Type /plugins for plugins.");
+    expect(customizeHint("hermes")).toBe("Type / to see what it offers.");
   });
 });

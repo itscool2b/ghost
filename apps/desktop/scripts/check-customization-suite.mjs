@@ -42,7 +42,6 @@ try {
     ["check-customization.mjs", [url], root],
     ["check-new-chat-selection.mjs", [url], root],
     ["check-project-memory.mjs", [url], root],
-    ["check-shared-mcp.mjs", ["--server", url], app],
   ]) {
     await new Promise((complete, reject) => {
       const check = spawn(process.execPath, [resolve(app, "scripts", script), ...args], {

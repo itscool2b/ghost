@@ -274,7 +274,6 @@ jobs:
             target/chat-auth-browser
             target/customization-browser
             target/project-memory-browser
-            target/shared-mcp-browser
             target/dictation-browser
             target/images-browser
             target/dashboard-browser

@@ -90,7 +90,6 @@ export function App({
     target?: InstructionsTarget;
     chatLabel?: string;
     projectId?: string | null;
-    activeChatId?: string;
     /** A setting's row to show, as a search result would (its `data-setting`). */
     setting?: string;
   }>({
@@ -389,9 +388,7 @@ export function App({
             onAutomations={() => openSettings("remote", { setting: "New automation" })}
             dashboardOpen={dashboardOpen}
             onDashboard={() => setDashboardOpen((open) => !open)}
-            onCustomize={(projectId, activeChatId) =>
-              openSettings("plugins", { projectId, activeChatId })
-            }
+            onCustomize={(projectId) => openSettings("plugins", { projectId })}
             onOpenMemory={(projectId) => openSettings("memory", { projectId })}
             onSettings={() => openSettings("general")}
             onInstructions={(target, chatLabel) => {
@@ -407,7 +404,6 @@ export function App({
                     : null;
               openSettings("instructions", {
                 projectId: projectId ?? null,
-                activeChatId: target.type === "chat" ? target.chat_id : undefined,
                 target,
                 chatLabel,
               });
@@ -422,7 +418,6 @@ export function App({
             chatLabel={settingsEntry.chatLabel}
             workspace={workspace}
             projectId={settingsEntry.projectId ?? null}
-            activeChatId={settingsEntry.activeChatId}
             initialSetting={settingsEntry.setting}
             agents={{ app: chats, transport }}
             backLabel={settingsReturn === "setup" ? "Back to setup" : "Back to chats"}

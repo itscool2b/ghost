@@ -571,8 +571,7 @@ struct Prepared {
     /// The chat's agent gets the game tools: its folder holds a game, or the person turned Game
     /// on for it.
     game: bool,
-    /// Shared MCP servers this agent cannot take, said in the chat as it starts.
-    mcp_notice: Option<String>,
+    /// MCP servers Ghost adds besides its own tools: a game engine's, for a game chat.
     mcp_servers: Vec<ghost_protocol::mcp::ResolvedMcpServer>,
     /// The connection the start uses.
     spec: Box<AgentSpec>,
@@ -3928,7 +3927,7 @@ impl ChatActor {
         .ok();
         let mut servers = prepared.mcp_servers;
         if prepared.memory_mcp_available
-            && let Some(helper) = self.memory_grant.as_ref().and_then(|grant| grant.mcp(None))
+            && let Some(helper) = self.memory_grant.as_ref().and_then(|grant| grant.mcp())
         {
             servers.push(helper);
         }
@@ -4413,15 +4412,6 @@ The person continues this conversation here, in your terminal. Reply only that y
         if !prepared.memory_mcp_available {
             self.push(GhostEvent::Notice{level:NoticeLevel::Info,message:"Project memory remains visible reference context. Optional memory tools were omitted because native MCP configuration needs review or uses Ghost's reserved server name.".into()},None);
         }
-        if let Some(message) = prepared.mcp_notice.clone() {
-            self.push(
-                GhostEvent::Notice {
-                    level: NoticeLevel::Info,
-                    message,
-                },
-                None,
-            );
-        }
         // The connection the preparation chose is the one this start runs and its session records.
         let spec = (*prepared.spec).clone();
         self.spec = Some(spec.clone());
@@ -4619,8 +4609,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                 if self.chat.agent_host == ghost_protocol::agents::AgentHost::Native
                     && prepared.memory_mcp_available
                     && spec.kind != ghost_protocol::DriverKind::Headless
-                    && let Some(helper) =
-                        self.memory_grant.as_ref().and_then(|grant| grant.mcp(None))
+                    && let Some(helper) = self.memory_grant.as_ref().and_then(|grant| grant.mcp())
                 {
                     servers.push(helper);
                 }
@@ -8390,14 +8379,9 @@ async fn prepare(
     })?;
     let account = start_account(accounts, &spec, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
-    let (mcp_servers, memory_mcp_available, mcp_notice) =
-        super::shared_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector)
-            .await
-            .map_err(|message| StartFailure {
-                kind: ErrorKind::AgentUnavailable,
-                message,
-                folder: None,
-            })?;
+    let own_mcp =
+        super::launch_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector).await;
+    let memory_mcp_available = own_mcp.ghost_tools;
     let coordinated = matches!(
         context
             .store
@@ -8408,11 +8392,28 @@ async fn prepare(
         Ok(crate::chatstore::coordinator::Reply::Member(Some(_)))
     );
     // Asked here, off the actor's thread: it reads a few of the folder's files.
-    let game = match games {
+    let game = match &games {
         Some(games) if matches!(agent_host, ghost_protocol::agents::AgentHost::Native) => {
-            games.wanted(chat_id, folder_key.clone()).await
+            games.wanted(chat_id.clone(), folder_key.clone()).await
         }
         _ => false,
+    };
+    // A game chat in an Unreal or Roblox project also gets the engine's own MCP server while it
+    // is running (docs/game.md, "Other engines"), unless the agent has a server of that name.
+    let mcp_servers = match &games {
+        Some(games)
+            if game
+                && memory_mcp_available
+                && spec.kind != ghost_protocol::DriverKind::Headless =>
+        {
+            games
+                .engine_server(chat_id, folder_key.clone())
+                .await
+                .filter(|server| !own_mcp.names.contains(&server.definition.name))
+                .into_iter()
+                .collect()
+        }
+        _ => Vec::new(),
     };
     let folder_context = super::workspace_folders::resolve(
         context,
@@ -8429,7 +8430,6 @@ async fn prepare(
         memory_mcp_available,
         coordinated,
         game,
-        mcp_notice,
         mcp_servers,
         spec,
         folder_context,

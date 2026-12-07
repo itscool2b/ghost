@@ -148,10 +148,8 @@ pub async fn agent_login_start(
 }
 
 /// An agent's own program, from Customize: what typing its name in a terminal starts, in the
-/// person's home folder or, with `folder_id`, in one of their projects' folders. Rust finds that
-/// folder by its ID among Ghost's projects; the page never sends a path. The page asked for it
-/// with one press (Open, MCP servers or Plugins), so it starts at once; closing the terminal ends
-/// it, and nothing else does.
+/// person's home folder. The page asked for it with one press (Manage plugins and MCP servers),
+/// so it starts at once; closing the terminal ends it, and nothing else does.
 #[tauri::command]
 #[specta::specta]
 pub async fn agent_customize_start(
@@ -159,7 +157,6 @@ pub async fn agent_customize_start(
     state: State<'_, AppState>,
     terminal_id: String,
     agent_id: String,
-    folder_id: Option<String>,
     rows: u16,
     cols: u16,
 ) -> Result<String, AppError> {
@@ -178,10 +175,7 @@ pub async fn agent_customize_start(
         .validate()
         .map_err(|_| TerminalError::Resize)?;
     let ticket = state.terminals.claim(owner, &terminal_id)?;
-    let spec = state
-        .sessions()?
-        .prepare_customize(&agent_id, folder_id.as_deref())
-        .await?;
+    let spec = state.sessions()?.prepare_customize(&agent_id).await?;
     if !page.is_current() {
         return Err(TerminalError::Closed.into());
     }

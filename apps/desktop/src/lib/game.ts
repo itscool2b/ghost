@@ -12,7 +12,6 @@ import {
   type GameAsset,
   type GameAssetData,
   type GameAssets,
-  type GameConnected,
   type GameEngine,
   type GameExport,
   type GameInput,
@@ -80,8 +79,6 @@ export interface GameApi {
   startProject(chatId: string, starter: Starter): Promise<GameToolsChange>;
   /** Whether the agent tools of the chat's engine (Unity, Unreal, Roblox) are within reach. */
   probe(chatId: string): Promise<EngineProbe | null>;
-  /** Adds the engine's own MCP server to the chat's project. */
-  connect(chatId: string): Promise<GameConnected>;
   /** Turns Game on for this chat and gives its agent the tools. */
   turnOn(chatId: string, on: boolean): Promise<GameToolsChange>;
   turnedOn(chatId: string): Promise<boolean>;
@@ -133,7 +130,6 @@ export const tauriGameApi: GameApi = {
   picture: (chatId) => settle(commands.gamePicture(chatId)),
   startProject: (chatId, starter) => settle(commands.gameStartProject(chatId, starter)),
   probe: (chatId) => settle(commands.gameProbe(chatId)),
-  connect: (chatId) => settle(commands.gameConnect(chatId)),
   turnOn: (chatId, on) => settle(commands.gameTurnOn(chatId, on)),
   turnedOn: (chatId) => settle(commands.gameTurnedOn(chatId)),
   listen: (listener) => {

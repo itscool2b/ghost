@@ -54,7 +54,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Customize",
-    body: "Each agent's MCP servers and plugins, one press away, the servers every agent shares, and the instructions and memory your agents read.",
+    body: "One press opens an agent to manage its plugins and MCP servers, beside the instructions and memory your agents read.",
   },
   {
     id: "dashboard",

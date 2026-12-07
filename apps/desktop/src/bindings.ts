@@ -199,13 +199,6 @@ export const commands = {
 	 */
 	gameProbe: (chatId: string) => typedError<EngineProbe | null, AppError>(__TAURI_INVOKE("game_probe", { chatId })),
 	/**
-	 *  The person pressed "Add to this project" on a Connect card: the engine's own MCP server, as
-	 *  its maker's guide gives it, becomes one of the MCP servers of the chat's project, for the
-	 *  agents that can take it. The person's, from the pane: no tool calls this, and the address or
-	 *  program is Ghost's own constant for that engine, never the page's.
-	 */
-	gameConnect: (chatId: string) => typedError<GameConnected, AppError>(__TAURI_INVOKE("game_connect", { chatId })),
-	/**
 	 *  The person turned Game on for this chat (a folder a game is about to be made in), or asked
 	 *  for the game tools in a chat whose folder became a game after its agent started. The chat's
 	 *  idle session starts again, since an agent's tools are fixed when its session starts.
@@ -245,15 +238,6 @@ export const commands = {
 	 *  listing reruns. Otherwise a listing is reused until its agent's installed version changes.
 	 */
 	pluginLibrarySnapshot: (refresh: boolean, channel: Channel<PluginLibrary>) => typedError<PluginLibrary, AppError>(__TAURI_INVOKE("plugin_library_snapshot", { refresh, channel })),
-	sharedMcpSnapshot: () => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_snapshot")),
-	sharedMcpTest: (expected: number, id: string, projectId: string | null, chatId: string | null) => typedError<McpTestResult, AppError>(__TAURI_INVOKE("shared_mcp_test", { expected, id, projectId, chatId })),
-	sharedMcpSessionAction: (chatId: string, serverName: string, action: McpSessionAction) => typedError<McpActionResult, AppError>(__TAURI_INVOKE("shared_mcp_session_action", { chatId, serverName, action })),
-	sharedMcpSave: (expected: number, definition: McpDefinition) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_save", { expected, definition })),
-	sharedMcpDelete: (expected: number, id: string, projectId: string | null) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_delete", { expected, id, projectId })),
-	sharedMcpCredentials: (expected: number, id: string, projectId: string | null, credentials: McpCredentials) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_credentials", { expected, id, projectId, credentials })),
-	sharedMcpImport: (expected: number, document: string) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_import", { expected, document })),
-	sharedMcpImportNative: (expected: number, projectId: string | null, document: string) => typedError<McpSnapshot, AppError>(__TAURI_INVOKE("shared_mcp_import_native", { expected, projectId, document })),
-	sharedMcpExport: () => typedError<string, AppError>(__TAURI_INVOKE("shared_mcp_export")),
 	coordinatorSnapshot: (projectId: string) => typedError<CoordinatorSnapshot, AppError>(__TAURI_INVOKE("coordinator_snapshot", { projectId })),
 	/**  Every coordinator and worker chat, for the sidebar's marks. */
 	coordinatorMembers: () => typedError<CoordinationMember[], AppError>(__TAURI_INVOKE("coordinator_members")),
@@ -382,12 +366,10 @@ export const commands = {
 	agentLoginStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_login_start", { terminalId, agentId, rows, cols })),
 	/**
 	 *  An agent's own program, from Customize: what typing its name in a terminal starts, in the
-	 *  person's home folder or, with `folder_id`, in one of their projects' folders. Rust finds that
-	 *  folder by its ID among Ghost's projects; the page never sends a path. The page asked for it
-	 *  with one press (Open, MCP servers or Plugins), so it starts at once; closing the terminal ends
-	 *  it, and nothing else does.
+	 *  person's home folder. The page asked for it with one press (Manage plugins and MCP servers),
+	 *  so it starts at once; closing the terminal ends it, and nothing else does.
 	 */
-	agentCustomizeStart: (terminalId: string, agentId: string, folderId: string | null, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, folderId, rows, cols })),
+	agentCustomizeStart: (terminalId: string, agentId: string, rows: number, cols: number) => typedError<string, AppError>(__TAURI_INVOKE("agent_customize_start", { terminalId, agentId, rows, cols })),
 	/**
 	 *  `claude setup-token` in the terminal sheet, for Add account: the vendor's browser sign-in that
 	 *  prints the token the person pastes. Like the sign-in, only the sheet's Start runs it.
@@ -2654,13 +2636,6 @@ export type GameAssets = {
 	cut: boolean,
 };
 
-/**  What connecting an engine's own agent tools to a project did. */
-export type GameConnected = 
-/**  The engine's server is one of this project's MCP servers now. */
-"added" | 
-/**  It already was. */
-"already";
-
 export type GameEngine = 
 /**  Godot 4, which Ghost runs itself. */
 "godot" | 
@@ -3547,66 +3522,8 @@ export type ManagedWorktree = {
 	port?: number | null,
 };
 
-export type McpActionResult = {
-	state: string,
-	message: string,
-	authorization_url: string | null,
-	servers: McpRuntimeServer[],
-};
-
-/**  This type never enters UI snapshots or protocol logs. */
-export type McpCredentials = {
-	env: { [key in string]: string },
-	headers: { [key in string]: string },
-};
-
-export type McpDefinition = {
-	/**  Stable Ghost ID, shared by an all-project definition and its project override. */
-	id: string,
-	name: string,
-	/**  None means all projects. A project UUID means every folder and worktree in that project. */
-	project_id: string | null,
-	enabled: boolean,
-	transport: McpTransport,
-	env_keys: string[],
-	header_keys: string[],
-	/**
-	 *  The agents that load this server, by agent ID (`claude`, `codex`). None means every
-	 *  agent that can take shared servers, including ones installed later. Left out of the JSON
-	 *  when None, so a definition for every agent reads exactly as before this field existed.
-	 */
-	agents?: string[] | null,
-};
-
 /**  An MCP server's state, in the few words every agent's states come to. */
 export type McpLoadState = "connected" | "starting" | "needs_sign_in" | "failed" | "off" | "unknown";
-
-export type McpRecord = {
-	definition: McpDefinition,
-	revision: number,
-	missing_credentials: string[],
-};
-
-export type McpRuntimeServer = {
-	name: string,
-	state: string,
-	authentication: string,
-	tool_count: number,
-};
-
-export type McpSessionAction = "status" | "login" | "restart";
-
-export type McpSnapshot = {
-	revision: number,
-	servers: McpRecord[],
-};
-
-export type McpTestResult = {
-	state: string,
-	message: string,
-};
-
-export type McpTransport = { type: "stdio"; command: string; args: string[] } | { type: "http"; url: string } | { type: "sse"; url: string };
 
 /**  A note with its text. */
 export type MemoryNote = {

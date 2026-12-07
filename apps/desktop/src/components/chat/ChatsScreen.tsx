@@ -257,7 +257,7 @@ export function ChatsScreen({
   /** Opens Settings on the automations. */
   readonly onAutomations?: () => void;
   readonly onSettings?: () => void;
-  readonly onCustomize?: (projectId: string | null, activeChatId?: string) => void;
+  readonly onCustomize?: (projectId: string | null) => void;
   /** Opens Settings' Instructions on a scope: global, a project folder, or a chat's folder. */
   readonly onInstructions?: (target: InstructionsTarget, chatLabel?: string) => void;
   readonly active?: boolean;
@@ -643,7 +643,6 @@ export function ChatsScreen({
                     selectedProject?.id ??
                       (selected === null ? draft.context?.projectId : null) ??
                       null,
-                    selected ?? undefined,
                   )
               : undefined
           }

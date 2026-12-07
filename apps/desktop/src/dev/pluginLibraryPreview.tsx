@@ -13,15 +13,12 @@ import { createRoot } from "react-dom/client";
 import type {
   AgentPlugins,
   FeatureListing,
-  McpDefinition,
-  McpSnapshot,
   PluginEntry,
   PluginLibrary,
   TerminalChunk,
 } from "../bindings";
 import { PluginLibraryScreen } from "../components/library/PluginLibraryScreen";
 import type { PluginsApi } from "../lib/plugins/api";
-import type { SharedMcpApi } from "../lib/sharedMcp";
 import type { TerminalTransport } from "../lib/terminal";
 
 declare global {
@@ -32,7 +29,6 @@ declare global {
       typed?: Record<string, string>;
       finishProvider?: (agentId: string) => void;
       finish?: () => void;
-      supplyProjects?: () => void;
       unmount?: () => void;
     };
   }
@@ -74,13 +70,10 @@ const FOLDER = "From the agent's folder.";
 /**
  * An agent's own program, as Customize opens it: it prints its first lines and waits, as a real
  * one waits for a command. What is typed into it is kept in `window.pluginsFixture.typed`, by
- * agent, so a check can see that MCP servers typed `/mcp`. Each start is recorded as
- * `open:<agent>`, with `@<folder ID>` when it opened in a project's folder.
+ * agent, so a check can see that Ghost typed nothing and the person's keys reach it. Each start
+ * is recorded as `open:<agent>`.
  */
-export function nativeTerminal(
-  provider: string,
-  folderId: string | null = null,
-): TerminalTransport {
+export function nativeTerminal(provider: string): TerminalTransport {
   let shown = false;
   let closed: (() => void) | null = null;
   // `?asks`: Claude Code asks whether the folder is trusted before its prompt, as it does the
@@ -94,7 +87,7 @@ export function nativeTerminal(
   return {
     reserve: async () => "native-terminal",
     start: async () => {
-      window.pluginsFixture.calls.push(`open:${provider}${folderId ? `@${folderId}` : ""}`);
+      window.pluginsFixture.calls.push(`open:${provider}`);
       return "native-terminal";
     },
     read: () =>
@@ -471,104 +464,6 @@ export function pluginFixture(mode: string): PluginLibrary {
 export function mountPluginLibraryPreview(container: HTMLElement, mode: string) {
   window.pluginsFixture = { calls: [] };
   const calls = window.pluginsFixture.calls;
-  let mcp: McpSnapshot = {
-    revision: 1,
-    servers: [
-      {
-        definition: {
-          id: "6a83dedb-b8d1-4a0d-98d2-7f058ac6f737",
-          name: "project_docs",
-          project_id: "7cc769fb-ae40-44c1-8baa-fc2210f3bebe",
-          enabled: true,
-          transport: { type: "http", url: "https://mcp.example.test" },
-          env_keys: [],
-          header_keys: ["Authorization"],
-        },
-        revision: 1,
-        missing_credentials: ["headers/Authorization"],
-      },
-    ],
-  };
-  function mutate(expected: number, work: () => void) {
-    if (expected !== mcp.revision)
-      throw new Error("Shared MCP changed elsewhere. Refresh and review.");
-    work();
-    mcp = { ...mcp, revision: mcp.revision + 1 };
-    return structuredClone(mcp);
-  }
-  const mcpApi: SharedMcpApi = {
-    snapshot: async () => structuredClone(mcp),
-    save: async (expected, definition) =>
-      mutate(expected, () => {
-        calls.push(`mcp:save:${definition.name}`);
-        const at = mcp.servers.findIndex(
-          (s) =>
-            s.definition.id === definition.id && s.definition.project_id === definition.project_id,
-        );
-        const record = {
-          definition,
-          revision: at < 0 ? 1 : (mcp.servers[at]?.revision ?? 0) + 1,
-          missing_credentials: definition.header_keys
-            .map((k) => `headers/${k}`)
-            .concat(definition.env_keys.map((k) => `env/${k}`)),
-        };
-        if (at < 0) mcp.servers.push(record);
-        else mcp.servers[at] = record;
-      }),
-    remove: async (expected, definition) =>
-      mutate(expected, () => {
-        mcp.servers = mcp.servers.filter(
-          (s) =>
-            s.definition.id !== definition.id || s.definition.project_id !== definition.project_id,
-        );
-        calls.push("mcp:remove");
-      }),
-    credentials: async (expected, definition, credentials) =>
-      mutate(expected, () => {
-        calls.push("mcp:credentials");
-        const row = mcp.servers.find((s) => s.definition.id === definition.id);
-        if (row)
-          row.missing_credentials = definition.header_keys
-            .filter((k) => !credentials.headers[k])
-            .map((k) => `headers/${k}`)
-            .concat(definition.env_keys.filter((k) => !credentials.env[k]).map((k) => `env/${k}`));
-      }),
-    import: async (expected, text) =>
-      mutate(expected, () => {
-        const doc = JSON.parse(text) as { definitions: McpDefinition[] };
-        mcp.servers = doc.definitions.map((definition) => ({
-          definition,
-          revision: 1,
-          missing_credentials: [],
-        }));
-        calls.push("mcp:import");
-      }),
-    importNative: async (_expected, projectId) => {
-      calls.push(`mcp:import-native:${projectId ?? "all"}`);
-      throw new Error("Synthetic native import review. No real files are read.");
-    },
-    export: async () =>
-      JSON.stringify({ version: 1, definitions: mcp.servers.map((s) => s.definition) }, null, 2),
-    test: async () => {
-      calls.push("mcp:test");
-      return {
-        state: "connected",
-        message: "Synthetic MCP initialization succeeded. No native process was started.",
-      };
-    },
-    sessionAction: async (_chat, name, action) => {
-      calls.push(`mcp:session:${action}`);
-      return {
-        state: action === "restart" ? "restarting" : "observed",
-        message: "Synthetic session response. No native process was started.",
-        authorization_url: null,
-        servers:
-          action === "status"
-            ? [{ name, state: "connected", authentication: "oauth", tool_count: 2 }]
-            : [],
-      };
-    },
-  };
   const complete = pluginFixture(mode);
   let library = complete;
   const pending: {
@@ -638,41 +533,9 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
       };
     },
   };
-  const initial =
-    mode === "plugins-mcp"
-      ? "shared"
-      : mode === "plugins-pi"
-        ? "pi"
-        : mode === "plugins-failed"
-          ? "codex"
-          : "claude";
+  const initial = mode === "plugins-pi" ? "pi" : mode === "plugins-failed" ? "codex" : "claude";
   const root = createRoot(container);
   window.pluginsFixture.unmount = () => root.unmount();
-  const delayedProjects = new URLSearchParams(window.location.search).has("delayedProjects");
-  const folder = (id: string, name: string, worktreeOf: string | null = null) => ({
-    id,
-    display_name: name,
-    folder_state: "ok" as const,
-    worktree_of: worktreeOf,
-  });
-  const fixtureProjects = [
-    {
-      id: "7cc769fb-ae40-44c1-8baa-fc2210f3bebe",
-      name: "Aura project",
-      // A worktree Ghost made is never a place to open in.
-      folders: [folder("aura-folder", "aura"), folder("aura-worktree", "aura-fix", "/aura")],
-    },
-    {
-      id: "site-project",
-      name: "Site",
-      folders: [folder("site-web", "web"), folder("site-api", "api")],
-    },
-  ];
-  let projects = delayedProjects ? [] : fixtureProjects;
-  window.pluginsFixture.supplyProjects = () => {
-    projects = fixtureProjects;
-    render();
-  };
   const render = () =>
     root.render(
       <StrictMode>
@@ -681,10 +544,6 @@ export function mountPluginLibraryPreview(container: HTMLElement, mode: string) 
             initialAgent={initial}
             api={api}
             agentTerminal={nativeTerminal}
-            mcpApi={mcpApi}
-            projects={projects}
-            initialProjectId={delayedProjects ? null : fixtureProjects[0]?.id}
-            activeChatId="synthetic-chat"
             onBack={() => calls.push("back")}
             onAgents={() => calls.push("agents")}
           />

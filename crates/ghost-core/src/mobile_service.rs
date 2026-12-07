@@ -154,7 +154,6 @@ impl MobileGrant {
             definition: McpDefinition {
                 id: SERVER_ID.into(),
                 name: SERVER_NAME.into(),
-                project_id: None,
                 enabled: true,
                 transport: McpTransport::Stdio {
                     command: exe.to_string_lossy().into_owned(),
@@ -162,7 +161,6 @@ impl MobileGrant {
                 },
                 env_keys: vec!["GHOST_MOBILE_ENDPOINT".into(), "GHOST_MOBILE_TOKEN".into()],
                 header_keys: vec![],
-                agents: None,
             },
             revision: 1,
             credentials: McpCredentials {

@@ -105,10 +105,7 @@ const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
 
 /** Fixture services for the pages Customize used to hold (development previews only). */
 export interface CustomizeServices {
-  readonly plugins?: Pick<
-    ComponentProps<typeof PluginLibraryScreen>,
-    "api" | "agentTerminal" | "mcpApi"
-  >;
+  readonly plugins?: Pick<ComponentProps<typeof PluginLibraryScreen>, "api" | "agentTerminal">;
   readonly instructions?: ComponentProps<typeof InstructionsPanel>["api"];
   readonly memory?: ComponentProps<typeof ProjectMemoryPanel>["api"];
   /** Universal plugins' browser (its status, history and Clear browsing data). */
@@ -177,7 +174,6 @@ export function SettingsScreen({
   instructionsOpenOnLoad,
   workspace,
   projectId = null,
-  activeChatId,
   services,
   agents,
   dataCleanup,
@@ -218,7 +214,6 @@ export function SettingsScreen({
   readonly workspace?: WorkspaceStore;
   /** The project those pages open on, when Settings opened from one. */
   readonly projectId?: string | null;
-  readonly activeChatId?: string;
   readonly services?: CustomizeServices;
   /** The agents' store and transport for the Agents page; without them it is not offered. */
   readonly agents?: { readonly app: AppStore; readonly transport: Transport };
@@ -531,9 +526,6 @@ export function SettingsScreen({
               {...services?.plugins}
               embedded
               titled={false}
-              initialProjectId={projectId}
-              projects={projects ?? []}
-              activeChatId={activeChatId}
               onBack={onBack}
               onAgents={() => open("agents")}
             />,

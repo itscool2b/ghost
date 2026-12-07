@@ -221,16 +221,15 @@ export function agentLoginStart(
 }
 /**
  * An agent's own program in a reserved terminal, from Customize: what typing its name starts, in
- * the home folder or in a project's folder, named by its ID (Rust finds the path).
+ * the home folder.
  */
 export function agentCustomizeStart(
   terminalId: string,
   agentId: string,
-  folderId: string | null,
   rows: number,
   cols: number,
 ): Promise<string> {
-  return settle(commands.agentCustomizeStart(terminalId, agentId, folderId, rows, cols));
+  return settle(commands.agentCustomizeStart(terminalId, agentId, rows, cols));
 }
 /** The agent's own update command in a reserved terminal, after Update failed in the background. */
 export function agentUpdateStart(

@@ -193,7 +193,6 @@ impl CoordinatorGrant {
             definition: McpDefinition {
                 id: SERVER_ID.into(),
                 name: SERVER_NAME.into(),
-                project_id: None,
                 enabled: true,
                 transport: McpTransport::Stdio {
                     command: exe.to_string_lossy().into_owned(),
@@ -204,7 +203,6 @@ impl CoordinatorGrant {
                     "GHOST_PROJECT_TOKEN".into(),
                 ],
                 header_keys: vec![],
-                agents: None,
             },
             revision: 1,
             credentials: McpCredentials {

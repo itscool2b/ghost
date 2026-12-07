@@ -137,7 +137,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     page: "plugins",
     title: "Customize",
-    words: "mcp servers marketplaces skills extensions tools",
+    words: "manage plugins mcp servers marketplaces skills extensions tools",
   },
   {
     page: "browser",

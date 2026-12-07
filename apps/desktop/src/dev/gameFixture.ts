@@ -8,7 +8,6 @@ import type {
   GameAsset,
   GameAssetData,
   GameAssets,
-  GameConnected,
   GameExport,
   GameInput,
   GameLog,
@@ -235,8 +234,6 @@ export class FakeGame implements GameApi {
   everyChat = false;
   /** What a look for another engine's tools finds. */
   probed: EngineProbe | null = null;
-  /** Whether the engine's server was added to the project already. */
-  #connected = false;
   /** What `turnOn` answers. */
   toolsChange: GameToolsChange = "restarting";
   /** Where the fixture's last frame drew its player, in the picture's pixels. */
@@ -598,12 +595,6 @@ export class FakeGame implements GameApi {
     this.calls.push("probe");
     const engine = this.#of(chatId)?.project?.engine;
     return this.probed ?? (engine ? { engine, ready: false, detail: "" } : null);
-  }
-  async connect(): Promise<GameConnected> {
-    this.calls.push("connect");
-    const result = this.#connected ? "already" : "added";
-    this.#connected = true;
-    return result;
   }
   async turnOn(chatId: string, on: boolean): Promise<GameToolsChange> {
     this.calls.push(`turnOn:${on}`);

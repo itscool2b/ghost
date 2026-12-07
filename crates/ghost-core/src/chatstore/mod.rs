@@ -110,29 +110,6 @@ impl fmt::Debug for ChatStore {
 }
 
 impl ChatStore {
-    pub async fn shared_mcp(
-        &self,
-        command: crate::mcp::Command,
-    ) -> Result<crate::mcp::Reply, StoreError> {
-        let (reply, answer) = oneshot::channel();
-        if !command.writes() {
-            return self
-                .request(Request::SharedMcp { command, reply }, answer)
-                .await?;
-        }
-        if self.is_paused() {
-            return Err(self.timed_out());
-        }
-        let permits = tokio::time::timeout(REQUEST_TIMEOUT, self.permits(command.bytes()))
-            .await
-            .map_err(|_| self.timed_out())?
-            .ok_or(StoreError::Closed)?;
-        self.shared.push(
-            Work::Request(Request::SharedMcp { command, reply }),
-            Some(permits),
-        );
-        answer.await.map_err(|_| StoreError::Closed)?
-    }
     pub(crate) async fn memory(
         &self,
         command: memory::Command,

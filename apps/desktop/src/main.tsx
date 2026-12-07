@@ -102,7 +102,6 @@ void appearanceReady.then((setUp) => {
         );
       else if (
         mode === "plugins" ||
-        mode === "plugins-mcp" ||
         mode === "plugins-pi" ||
         mode === "plugins-update" ||
         mode === "plugins-failed" ||
