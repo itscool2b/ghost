@@ -195,12 +195,14 @@ async fn stopping_named_chats_or_folders_leaves_the_others() {
     );
     let elsewhere = rig._dir.path().join("elsewhere");
     std::fs::create_dir(&elsewhere).unwrap();
+    // One chat at a time: each takes the next driver once its start is prepared, so two starting
+    // together could take each other's.
     let one = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &one.id, SessionStatus::Ready).await;
     let two = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &two.id, SessionStatus::Ready).await;
     let three = rig.manager.create_chat("mock", &elsewhere).await.unwrap();
-    for chat in [&one.id, &two.id, &three.id] {
-        status(&rig, chat, SessionStatus::Ready).await;
-    }
+    status(&rig, &three.id, SessionStatus::Ready).await;
     rig.manager.send(&two.id, "work".into()).await.unwrap();
     two_handle.wait_for(CommandMatch::Prompt).await;
     // A folder's idle agents only: the working one and the other folder's are left.

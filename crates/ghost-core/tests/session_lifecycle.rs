@@ -750,9 +750,11 @@ async fn a_start_is_refused_only_when_every_agent_is_busy() {
     ]);
     let (third, _) = ScriptedDriver::new(vec![ready_step("third")]);
     let h = Harness::with(vec![working, asking, third], two_agents());
+    // One chat at a time: each takes the next driver once its start is prepared, so two starting
+    // together could take each other's.
     let a = h.chat().await;
-    let b = h.chat().await;
     h.status(&a.id, SessionStatus::Ready).await;
+    let b = h.chat().await;
     h.status(&b.id, SessionStatus::Ready).await;
     h.manager.send(&a.id, "work".into()).await.expect("send");
     prompt_turn(&working_handle).await;
