@@ -337,16 +337,19 @@ jobs:
           bash .github/scripts/test.sh
           bash .github/scripts/test-export-bindings.sh
   layout:
-    name: layout (${{ matrix.engine }}, ${{ matrix.theme }})
+    name: layout (${{ matrix.engine }}, ${{ matrix.theme }}, ${{ matrix.size }})
     needs: bindings
     if: ${{ !cancelled() && !inputs.checkpoint_benchmarks && (needs.bindings.result == 'success' || needs.bindings.result == 'skipped') }}
     runs-on: macos-26-intel
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      # One size per job: both in one WebKit walk took 15 minutes, and 20 on a slow runner
+      # (6 December 2026), against the step's 20.
       matrix:
         engine: [chromium, webkit]
         theme: [light, dark]
+        size: [1440x900, 960x640]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -374,12 +377,12 @@ jobs:
         run: >-
           pnpm --filter @ghost/desktop exec node scripts/check-layout.mjs
           --engines ${{ matrix.engine }} --themes ${{ matrix.theme }}
-          --sizes 1440x900,960x640 --focus-steps 120
+          --sizes ${{ matrix.size }} --focus-steps 120
       - name: Keep layout evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: layout-browser-${{ matrix.engine }}-${{ matrix.theme }}
+          name: layout-browser-${{ matrix.engine }}-${{ matrix.theme }}-${{ matrix.size }}
           path: target/layout-browser
           if-no-files-found: warn
           retention-days: 7
