@@ -1,5 +1,5 @@
 //! Library roots: where each agent keeps its personal configuration, from the same resolved
-//! environment agents start with. The plugin library reads them; shared MCP adds a project's.
+//! environment agents start with. The plugin library reads them.
 
 use std::path::{Path, PathBuf};
 

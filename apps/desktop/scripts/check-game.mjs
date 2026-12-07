@@ -139,8 +139,8 @@ export async function checkGame(browser, url, out, engine) {
         `${label}: what the look found`,
       );
       assert.equal(await connect.getByTestId("game-probe").getAttribute("data-ready"), null);
-      // Unity is connected from its own CLI: there is no server for Ghost to add.
-      assert.equal(await connect.getByTestId("game-connect-add").count(), 0);
+      // Nothing on the card adds a server: Ghost connects Unreal's and Roblox's as a chat starts.
+      assert.equal(await connect.getByRole("button", { name: /Add to/ }).count(), 0);
       assert.deepEqual(
         await connect.locator("a").evaluateAll((links) => links.map((link) => link.href)),
         [
@@ -166,26 +166,16 @@ export async function checkGame(browser, url, out, engine) {
         async () => (await connect.getByTestId("game-probe").getAttribute("data-ready")) === "",
         `${label}: Unreal's server answers`,
       );
-      assert.ok(!(await calls(page)).includes("connect"), `${label}: nothing added unasked`);
-      await connect.getByTestId("game-connect-add").click();
-      await called(page, "connect", label);
-      await until(
-        async () => /^Added\./.test(await connect.getByTestId("game-connected").textContent()),
-        `${label}: added to the project`,
-      );
-      await connect.getByTestId("game-connect-add").click();
-      await until(
-        async () => /already one of this project's MCP servers/.test(await connect.textContent()),
-        `${label}: a second press adds nothing`,
-      );
+      assert.match(await connect.textContent(), /Ghost connects it to Unreal's server/);
+      assert.equal(await connect.getByRole("button", { name: /Add to/ }).count(), 0);
       await axe(page, `${label} unreal`);
       await shot("unreal");
 
       await open("roblox");
       await connect.getByRole("heading", { name: "Connect Roblox Studio for obby" }).waitFor();
-      assert.equal(await connect.locator(".game-steps > li").count(), 3);
+      assert.equal(await connect.locator(".game-steps > li").count(), 2);
       assert.match(await connect.textContent(), /Enable Studio as MCP server/);
-      await connect.getByTestId("game-connect-add").waitFor();
+      assert.match(await connect.textContent(), /Ghost connects it to Studio's own launcher/);
       assert.equal(
         await connect.locator("a").getAttribute("href"),
         "https://create.roblox.com/docs/studio/mcp",

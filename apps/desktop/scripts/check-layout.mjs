@@ -317,7 +317,9 @@ const OPENERS = {
   },
   // An agent opened from Customize: its terminal under its row, in the page.
   "customize-open": async (page) => {
-    await page.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Manage plugins and MCP servers for Claude Code", exact: true })
+      .click();
     await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
   },
   queued: (page) => queueTwo(page),

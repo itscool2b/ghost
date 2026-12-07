@@ -139,13 +139,12 @@ impl MemoryGrant {
             abort: task.abort_handle(),
         })
     }
-    pub(crate) fn mcp(&self, project: Option<String>) -> Option<ResolvedMcpServer> {
+    pub(crate) fn mcp(&self) -> Option<ResolvedMcpServer> {
         let path = crate::paths::helper_program()?;
         Some(ResolvedMcpServer {
             definition: McpDefinition {
                 id: "ghost-project-memory".into(),
                 name: "ghost_project_memory".into(),
-                project_id: project,
                 enabled: true,
                 transport: McpTransport::Stdio {
                     command: path.to_string_lossy().into_owned(),
@@ -153,7 +152,6 @@ impl MemoryGrant {
                 },
                 env_keys: vec!["GHOST_MEMORY_ENDPOINT".into(), "GHOST_MEMORY_TOKEN".into()],
                 header_keys: vec![],
-                agents: None,
             },
             revision: 1,
             credentials: McpCredentials {

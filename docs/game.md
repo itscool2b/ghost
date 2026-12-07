@@ -219,17 +219,22 @@ A Unity, Unreal or Roblox project gets a **Connect** card in the pane instead of
   Unreal one loopback connection to port 8000, closed at once; for Unity whether its CLI is in a
   folder of `PATH`; for Roblox whether Studio's launcher file is there. Nothing is run and
   nothing is sent.
-- **Add to this project**, for Unreal and Roblox: the maker's MCP server becomes one of the MCP
-  servers of the chat's project (Settings > Customize shows it, and it can be removed
-  there). The address or program is Ghost's own constant for that engine, the person presses
-  it, and no tool does. Unity has no server for Ghost to add: its CLI configures each agent.
+- **The engine's server joins a game chat by itself**, for Unreal and Roblox (since 6 December
+  2026, when shared servers went; before, an Add to this project press saved it as one of the
+  project's shared servers). When a chat that gets the game tools starts in such a project and
+  the look above finds the engine's tools within reach, the agent also gets the maker's MCP
+  server (`AgentBridge::engine_server`), unless it has a server of that name already. Nothing
+  stores it: a chat that starts while the editor is closed starts without it. The address or
+  program is Ghost's own for that engine, every program by its absolute path (a bare name
+  would be looked for in the project's folder, where the agent starts it), and no tool adds it. Unity has no server for
+  Ghost to add: its CLI configures each agent.
 - What the maker says about reach: Unreal's server has no sign-in, and Roblox's lets a connected
   agent change what is in an open place.
 
 ## Who may do what
 
 - **Only the person**: get Godot, start a game from one of Ghost's starters, turn Game on for a
-  chat, add another engine's server to a project, give the game a window of its own, open
+  chat, turn an engine's own MCP server on (in the engine), give the game a window of its own, open
   Godot's editor, point at something, keep a run for the agent, turn a value from the pane, turn
   Game off. None of these is a tool, and `helper.rs` tests that no tool
   name fetches, installs, exports, publishes or uploads, and that none takes a chat or a folder.

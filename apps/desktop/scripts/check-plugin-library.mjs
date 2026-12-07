@@ -1,7 +1,7 @@
 /**
  * Customize in Chromium and WebKit, on synthetic fixtures (?preview=plugins, plugins-update,
- * plugins-failed, plugins-pi). The page opens each agent's own program for its own settings and
- * draws none of them. No agent, CLI or vendor command runs, and no real configuration is read.
+ * plugins-failed, plugins-pi). Each agent is one row with one press that opens its own program
+ * in the home folder, where it manages its plugins and MCP servers; the page draws none of them. No agent, CLI or vendor command runs, and no real configuration is read.
  * Every view's axe audit must be clean.
  * Usage: node scripts/check-plugin-library.mjs [--server URL]
  */
@@ -48,98 +48,13 @@ const row = (page, agentId) =>
 /** Every agent shows as soon as it is known: nothing waits on reading its settings. */
 async function checkProgressive(page) {
   await page.goto(`${url}/?preview=plugins-progressive`);
-  await row(page, "claude")
-    .getByRole("button", { name: "Open Claude Code", exact: true })
-    .waitFor();
+  await manage(row(page, "claude"), "Claude Code").waitFor();
   assert.equal(await page.getByText("Looking for your agents…").count(), 0);
 }
 
-/**
- * Where the agents open: Home or a project's folder. Opened from a project it starts on that
- * project; Home and Project switch, the folder is chosen among the projects' own folders (never
- * a worktree Ghost made), and each opening asks for the folder by its ID. Without projects there
- * is nothing to choose.
- */
-async function checkScope(page, engine) {
-  await page.goto(`${url}/?preview=plugins`);
-  const scope = page.getByTestId("customize-scope");
-  await scope.waitFor();
-  const home = scope.getByRole("button", { name: "Home", exact: true });
-  const project = scope.getByRole("button", { name: "Project", exact: true });
-  const folder = scope.getByRole("combobox", { name: "Project folder" });
-  assert.equal(await project.getAttribute("aria-pressed"), "true");
-  assert.equal(await folder.getAttribute("data-value"), "aura-folder");
-  await scope
-    .getByText("Agents open in Aura project, for what they keep for this project only.")
-    .waitFor();
-  for (const scheme of ["dark", "light"]) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await audit(page, `${engine} ${scheme} Customize scope`);
-    await page.screenshot({
-      path: resolve(out, `${engine}-${scheme}-customize-scope.png`),
-      clip: { x: 0, y: 0, width: 1440, height: 520 },
-    });
-  }
-  await page.emulateMedia({ colorScheme: "dark" });
-
-  // Home: the agent opens in the home folder, and the project folder waits for Project.
-  await home.click();
-  assert.equal(await home.getAttribute("aria-pressed"), "true");
-  assert.equal(await folder.count(), 0);
-  await scope
-    .getByText("Agents open in your home folder, for what they keep for every project.")
-    .waitFor();
-  let before = (await calls(page)).length;
-  const claude = row(page, "claude");
-  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
-  await claude.getByText("Opened in your home folder.", { exact: false }).waitFor();
-  assert.deepEqual(await started(page, before), ["open:claude"]);
-  await claude.getByRole("button", { name: "Close Claude Code", exact: true }).click();
-  await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
-
-  // Project goes back to its folder; another project's folder is one choice away. A project with
-  // several folders names each after it; a worktree Ghost made is not listed at all.
-  await project.click();
-  assert.equal(await folder.getAttribute("data-value"), "aura-folder");
-  await folder.click();
-  const options = await page.getByRole("option").allTextContents();
-  assert.deepEqual(
-    options.map((text) => text.trim()),
-    ["Aura project", "Site / web", "Site / api"],
-  );
-  await page.getByRole("option", { name: "Site / api", exact: true }).click();
-  await audit(page, `${engine} a project folder chosen`);
-  assert.equal(await folder.getAttribute("data-value"), "site-api");
-  await scope
-    .getByText("Agents open in Site / api, for what they keep for this project only.")
-    .waitFor();
-  before = (await calls(page)).length;
-  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
-  await claude.getByText("Opened in Site / api.", { exact: false }).waitFor();
-  assert.deepEqual(await started(page, before), ["open:claude@site-api"]);
-  await page.screenshot({ path: resolve(out, `${engine}-customize-scope-project.png`) });
-  await claude.getByRole("button", { name: "Close Claude Code", exact: true }).click();
-  await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
-  // Home and back keeps the folder chosen.
-  await home.click();
-  await project.click();
-  assert.equal(await folder.getAttribute("data-value"), "site-api");
-
-  // No projects yet: no choice, and the agents open at home.
-  await page.goto(`${url}/?preview=plugins&delayedProjects`);
-  await row(page, "claude")
-    .getByRole("button", { name: "Open Claude Code", exact: true })
-    .waitFor();
-  assert.equal(await page.getByTestId("customize-scope").count(), 0);
-  before = (await calls(page)).length;
-  await row(page, "claude").getByRole("button", { name: "Open Claude Code", exact: true }).click();
-  await row(page, "claude").getByText("Opened in your home folder.", { exact: false }).waitFor();
-  assert.deepEqual(await started(page, before), ["open:claude"]);
-  await page.goto(`${url}/?preview=plugins`);
-  await row(page, "claude")
-    .getByRole("button", { name: "Open Claude Code", exact: true })
-    .waitFor();
-}
+/** An agent's one press. */
+const manage = (agentRow, name) =>
+  agentRow.getByRole("button", { name: `Manage plugins and MCP servers for ${name}`, exact: true });
 
 async function checkLibrary(page, engine) {
   await checkProgressive(page);
@@ -147,85 +62,67 @@ async function checkLibrary(page, engine) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`${url}/?preview=plugins`);
     await page.getByRole("heading", { name: "Customize", exact: true }).waitFor();
-    await page.getByRole("heading", { name: "Your agents", exact: true }).waitFor();
-    await page.getByRole("heading", { name: "Servers for every agent", exact: true }).waitFor();
-    // Each installed agent is a row with the presses for what it has: no tip to read, no
-    // command to remember. Nothing the page used to read from the agents' files is drawn.
+    // Each installed agent is a row with one press, and nothing else: no shared servers, no
+    // Home or Project, nothing read from the agents' files.
     const claude = row(page, "claude");
-    for (const name of ["Claude Code MCP servers", "Claude Code plugins", "Open Claude Code"])
-      await claude.getByRole("button", { name, exact: true }).waitFor();
-    for (const gone of ["Available from your marketplaces", "Add marketplace", "Copy history"])
-      assert.equal(await page.getByText(gone, { exact: false }).count(), 0, gone);
+    await manage(claude, "Claude Code").waitFor();
+    assert.equal(await claude.getByRole("button").count(), 1, "one press a row");
+    for (const gone of [
+      "Servers for every agent",
+      "Add server",
+      "Home",
+      "Project folder",
+      "Available from your marketplaces",
+    ])
+      assert.equal(await page.getByText(gone, { exact: true }).count(), 0, gone);
+    assert.equal(await page.getByTestId("customize-scope").count(), 0);
     assert.equal(await page.locator("kbd").count(), 0, "no commands to read");
     await audit(page, `${engine} ${scheme} Customize`);
     await page.screenshot({ path: resolve(out, `${engine}-${scheme}-customize.png`) });
   }
   await page.emulateMedia({ colorScheme: "dark" });
 
-  // MCP servers: the agent's own program opens under its row, in the page, and /mcp is typed
-  // into it once it has drawn its prompt. Opening it reads nothing of the agent's.
+  // The agent's own program opens under its row, in the page, in the home folder. Ghost types
+  // nothing into it; the head says what to type.
   const claude = row(page, "claude");
   const before = (await calls(page)).length;
-  await claude.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
+  await manage(claude, "Claude Code").click();
   const terminal = claude.getByTestId("agent-terminal");
   await terminal.waitFor();
   await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
   assert.equal(await page.getByRole("dialog").count(), 0, "the terminal is in the page");
-  await page.waitForFunction(() => window.pluginsFixture.typed?.claude === "/mcp\r", null, {
-    timeout: 15_000,
-  });
-  // Opened from a project, Customize opens the agents in that project's folder, named by its ID.
-  assert.deepEqual((await calls(page)).slice(before), ["open:claude@aura-folder"]);
-  await terminal.getByText("Opened in Aura project.", { exact: false }).waitFor();
-  // What the keyboard types goes to the program.
+  assert.deepEqual(await started(page, before), ["open:claude"]);
+  await terminal
+    .getByText("Type /mcp for MCP servers or /plugin for plugins.", { exact: false })
+    .waitFor();
+  await terminal.getByText("Changes here are Claude Code's own.", { exact: false }).waitFor();
+  // What the keyboard types goes to the program, and only that.
   assert.equal(
     await page.evaluate(() => document.activeElement?.closest(".agent-terminal-view") !== null),
     true,
     "the terminal did not take the keyboard",
   );
-  await terminal.getByText("Changes here are Claude Code's own.", { exact: false }).waitFor();
-  await audit(page, `${engine} an agent's own program`);
-  await page.screenshot({ path: resolve(out, `${engine}-customize-open.png`) });
-
-  // An agent that asks something first (Claude Code's folder trust) is never answered for the
-  // person: nothing is typed until they answer, then the command goes in.
-  await page.goto(`${url}/?preview=plugins&asks`);
-  const asked = row(page, "claude");
-  await asked.getByRole("button", { name: "Claude Code MCP servers", exact: true }).click();
-  await asked.getByText("Claude Code asks something first.", { exact: false }).waitFor();
-  await page.waitForTimeout(2500);
-  assert.equal(await page.evaluate(() => window.pluginsFixture.typed?.claude), "");
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.pluginsFixture.typed?.claude === "\r/mcp\r", null, {
-    timeout: 15_000,
-  });
-  await page.goto(`${url}/?preview=plugins`);
-  await row(page, "claude")
-    .getByRole("button", { name: "Open Claude Code", exact: true })
-    .waitFor();
-
-  // Plugins on another agent: one terminal at a time, the first closes.
-  const grok = row(page, "grok");
-  if (await grok.count()) {
-    await grok.getByRole("button", { name: "Grok Build plugins", exact: true }).click();
-    await grok.getByTestId("agent-terminal").waitFor();
-    await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
-    await page.waitForFunction(() => window.pluginsFixture.typed?.grok === "/plugins\r", null, {
-      timeout: 15_000,
-    });
-    await grok.getByRole("button", { name: "Close Grok Build", exact: true }).click();
-    await grok.getByTestId("agent-terminal").waitFor({ state: "detached" });
-  }
-
-  await checkScope(page, engine);
-
-  // Open just opens: nothing is typed.
-  await claude.getByRole("button", { name: "Open Claude Code", exact: true }).click();
-  await page.locator('[data-testid="agent-terminal"][data-state="running"]').waitFor();
   await page.waitForTimeout(1200);
   assert.equal(await page.evaluate(() => window.pluginsFixture.typed?.claude), "");
-  await claude.getByRole("button", { name: "Close Claude Code", exact: true }).click();
+  await page.keyboard.type("/mcp");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.pluginsFixture.typed?.claude === "/mcp\r");
+  for (const scheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await audit(page, `${engine} ${scheme} an agent's own program`);
+    await page.screenshot({ path: resolve(out, `${engine}-${scheme}-customize-open.png`) });
+  }
+  await page.emulateMedia({ colorScheme: "dark" });
+
+  // Another agent: one terminal at a time, the first closes. One with no known command is told
+  // where its commands are.
+  const hermes = row(page, "hermes");
+  const other = (await hermes.count()) ? hermes : row(page, "codex");
+  await other.getByRole("button").click();
+  await other.getByTestId("agent-terminal").waitFor();
   await claude.getByTestId("agent-terminal").waitFor({ state: "detached" });
+  await other.getByRole("button", { name: /^Close / }).click();
+  await other.getByTestId("agent-terminal").waitFor({ state: "detached" });
 
   // Agents that are not here are one line, with where to get them.
   const missing = page.getByTestId("customize-missing");
@@ -297,7 +194,7 @@ try {
       await checkLibrary(page, engine);
       assert.deepEqual(errors, []);
       console.log(
-        `${engine}: each agent's own program with its commands, agents that cannot be opened, and the shared servers passed with clean axe audits`,
+        `${engine}: one press a row, each agent's own program at home with nothing typed, and agents that cannot be opened passed with clean axe audits`,
       );
     } finally {
       await browser.close();

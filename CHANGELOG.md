@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-07
+
+- Customize is one button per agent. Manage plugins and MCP servers opens the agent in a terminal, where you change them with its own commands; Ghost no longer types a command for you. MCP servers shared with every agent and the Home or Project choice are gone, along with any shared servers you added. A game chat in an Unreal or Roblox project now connects to the engine's own tools by itself while the editor runs. ([#276](https://github.com/itscool2b/ghost/pull/276))
+
 ## 2026-12-06
 
 - Projects get their own page, and agents get a terminal. A project's page shows its chats, the agents you use most and what they got done, and keeps variables and secrets that its chats get without you restarting anything. Agents run commands in a terminal under the chat, which you can watch, type in or stop. Updating one agent no longer clears the other update notices, several agents can update at once, and each says when it is done. A system notification names the agent and the chat. ([#275](https://github.com/itscool2b/ghost/pull/275))

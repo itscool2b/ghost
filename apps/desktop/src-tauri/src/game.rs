@@ -216,6 +216,43 @@ impl ghost_core::game_service::GameBridge for AgentBridge {
     fn granted(&self, chat_id: &str, granted: bool) {
         self.games.tools_granted(chat_id, granted);
     }
+
+    fn engine_server(
+        &self,
+        chat_id: String,
+        folder: PathBuf,
+    ) -> ghost_core::game_service::EngineFuture {
+        let games = self.games.clone();
+        Box::pin(async move {
+            let project = games.look(&chat_id, &folder).await?;
+            let (name, transport) = vendor_server(project.engine)?;
+            // Not running (the editor closed, its server off): the agent starts without it,
+            // instead of with a server that fails.
+            if !ghost_game::probe::probe(project.engine).await.ready {
+                return None;
+            }
+            Some(engine_definition(name, transport))
+        })
+    }
+}
+
+/// An engine's server as Ghost adds it to a launch: no secrets, its name as the maker gives it.
+fn engine_definition(
+    name: &str,
+    transport: ghost_protocol::mcp::McpTransport,
+) -> ghost_protocol::mcp::ResolvedMcpServer {
+    ghost_protocol::mcp::ResolvedMcpServer {
+        definition: ghost_protocol::mcp::McpDefinition {
+            id: format!("ghost-engine-{name}"),
+            name: name.to_owned(),
+            enabled: true,
+            transport,
+            env_keys: Vec::new(),
+            header_keys: Vec::new(),
+        },
+        revision: 1,
+        credentials: ghost_protocol::mcp::McpCredentials::default(),
+    }
 }
 
 /// Web games, for the tools: the app's browser, where a game that is a page runs
@@ -840,18 +877,11 @@ pub async fn game_probe(
     Ok(Some(ghost_game::probe::probe(project.engine).await))
 }
 
-/// What connecting an engine's own agent tools to a project did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum GameConnected {
-    /// The engine's server is one of this project's MCP servers now.
-    Added,
-    /// It already was.
-    Already,
-}
-
 /// The MCP server an engine's maker gives for it, as its own guide writes it. `None` for
-/// engines that are connected another way (Unity, from its own CLI) or run by Ghost.
+/// engines that are connected another way (Unity, from its own CLI) or run by Ghost. A game
+/// chat's agent gets it at its start while the engine's tools are within reach
+/// ([`AgentBridge::engine_server`]): the address or program is this constant, never a page's or
+/// a tool's.
 fn vendor_server(engine: GameEngine) -> Option<(&'static str, ghost_protocol::mcp::McpTransport)> {
     use ghost_protocol::mcp::McpTransport;
     match engine {
@@ -861,90 +891,34 @@ fn vendor_server(engine: GameEngine) -> Option<(&'static str, ghost_protocol::mc
                 url: ghost_game::probe::UNREAL_MCP.to_owned(),
             },
         )),
-        GameEngine::Roblox if cfg!(windows) => Some((
-            "Roblox_Studio",
-            McpTransport::Stdio {
-                command: "cmd.exe".to_owned(),
-                args: vec![
-                    "/c".to_owned(),
-                    "%LOCALAPPDATA%\\Roblox\\mcp.bat".to_owned(),
-                ],
-            },
-        )),
-        GameEngine::Roblox if cfg!(target_os = "macos") => Some((
-            "Roblox_Studio",
-            McpTransport::Stdio {
-                command: "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP".to_owned(),
-                args: Vec::new(),
-            },
-        )),
+        GameEngine::Roblox => {
+            // Every program by its absolute path, resolved here: the agent starts the server in
+            // the project's folder, where a bare name could find a program the repository holds.
+            let launcher =
+                ghost_game::probe::roblox_launcher().filter(|path| path.is_absolute())?;
+            let transport = if cfg!(windows) {
+                // A batch file runs through Windows' own command interpreter.
+                let system = std::env::var_os("SystemRoot")
+                    .map(PathBuf::from)
+                    .filter(|path| path.is_absolute())?;
+                McpTransport::Stdio {
+                    command: system
+                        .join("System32")
+                        .join("cmd.exe")
+                        .to_string_lossy()
+                        .into_owned(),
+                    args: vec!["/c".to_owned(), launcher.to_string_lossy().into_owned()],
+                }
+            } else {
+                McpTransport::Stdio {
+                    command: launcher.to_string_lossy().into_owned(),
+                    args: Vec::new(),
+                }
+            };
+            Some(("Roblox_Studio", transport))
+        }
         _ => None,
     }
-}
-
-/// The person pressed "Add to this project" on a Connect card: the engine's own MCP server, as
-/// its maker's guide gives it, becomes one of the MCP servers of the chat's project, for the
-/// agents that can take it. The person's, from the pane: no tool calls this, and the address or
-/// program is Ghost's own constant for that engine, never the page's.
-#[tauri::command]
-#[specta::specta]
-pub async fn game_connect(
-    state: State<'_, AppState>,
-    games: State<'_, Games>,
-    chat_id: String,
-) -> Result<GameConnected, AppError> {
-    use ghost_core::mcp::Command;
-    let folder = folder_of(&state, &chat_id).await?;
-    let project = games.look(&chat_id, &folder).await.ok_or_else(|| {
-        AppError::invalid_argument("This chat's folder holds no game Ghost knows.")
-    })?;
-    let (name, transport) = vendor_server(project.engine).ok_or_else(|| {
-        AppError::invalid_argument(format!(
-            "{} is not connected through an MCP server Ghost can add.",
-            project.engine.name()
-        ))
-    })?;
-    let sessions = state.sessions()?;
-    let workspace = sessions
-        .workspace_snapshot(ghost_protocol::workspace::WorkspaceFilter {
-            include_archived: true,
-            project_id: None,
-        })
-        .await?;
-    let project_id = workspace
-        .chats
-        .iter()
-        .find(|entry| entry.chat.id == chat_id)
-        .map(|entry| entry.project_id.clone())
-        .ok_or_else(|| AppError::invalid_argument("That chat is in no project."))?;
-    let snapshot = sessions.shared_mcp(Command::Snapshot).await?;
-    let taken = snapshot.servers.iter().any(|server| {
-        server.definition.name == name
-            && server
-                .definition
-                .project_id
-                .as_deref()
-                .is_none_or(|scope| scope == project_id)
-    });
-    if taken {
-        return Ok(GameConnected::Already);
-    }
-    sessions
-        .shared_mcp(Command::Save {
-            expected: snapshot.revision,
-            definition: ghost_protocol::mcp::McpDefinition {
-                id: uuid::Uuid::now_v7().to_string(),
-                name: name.to_owned(),
-                project_id: Some(project_id),
-                enabled: true,
-                transport,
-                env_keys: Vec::new(),
-                header_keys: Vec::new(),
-                agents: None,
-            },
-        })
-        .await?;
-    Ok(GameConnected::Added)
 }
 
 /// Whether the person turned Game on for this chat themselves.
@@ -990,6 +964,20 @@ pub async fn game_agent_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An engine's server names every program by its absolute path, with nothing left for a shell
+    /// to expand: the agent starts it in the project's folder.
+    #[test]
+    fn engine_servers_name_programs_by_absolute_path() {
+        for engine in [GameEngine::Unreal, GameEngine::Roblox] {
+            if let Some((_, ghost_protocol::mcp::McpTransport::Stdio { command, args })) =
+                vendor_server(engine)
+            {
+                assert!(Path::new(&command).is_absolute(), "{command}");
+                assert!(args.iter().all(|arg| !arg.contains('%')), "{args:?}");
+            }
+        }
+    }
 
     fn task() -> (tokio::task::JoinHandle<()>, AbortHandle) {
         let task = tokio::spawn(std::future::pending::<()>());

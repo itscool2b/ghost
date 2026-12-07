@@ -68,7 +68,6 @@ pub mod repository_publication_commands;
 pub mod reveal;
 pub mod search_commands;
 pub mod sessions;
-pub mod shared_mcp;
 pub mod smoke;
 pub mod speech;
 pub mod state;

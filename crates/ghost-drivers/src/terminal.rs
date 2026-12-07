@@ -798,7 +798,6 @@ mod tests {
             definition: McpDefinition {
                 id: "61a6ce00-b99f-4f8a-9148-8f880f3c735f".into(),
                 name: name.into(),
-                project_id: None,
                 enabled: true,
                 transport,
                 env_keys: if http {
@@ -811,7 +810,6 @@ mod tests {
                 } else {
                     vec![]
                 },
-                agents: None,
             },
             revision: 1,
             credentials: McpCredentials {

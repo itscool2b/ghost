@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EngineProbe, GameProject } from "../../bindings";
-import { errorMessage } from "../../lib/errors";
 import type { GameApi } from "../../lib/game";
 
 type Connected = "unity" | "unreal" | "roblox";
@@ -15,8 +14,6 @@ interface Guide {
   readonly steps: readonly Step[];
   /** What the maker says about who can reach the tools. */
   readonly caution: string | null;
-  /** Ghost can add the maker's MCP server to the chat's project. */
-  readonly addable: boolean;
   readonly links: readonly (readonly [string, string])[];
 }
 
@@ -60,7 +57,6 @@ const GUIDES: Readonly<Record<Connected, Guide>> = {
       ],
     ],
     caution: null,
-    addable: false,
     links: [
       [
         "Unity's guide for agents",
@@ -83,12 +79,11 @@ const GUIDES: Readonly<Record<Connected, Guide>> = {
         ". Its settings are under Edit > Editor Preferences > Agentic Workflows > Model Context Protocol.",
       ],
       [
-        "Press Add to this project below, then start a new chat here, or stop and start this chat's agent. Agents that take MCP servers over HTTP get Unreal's tools.",
+        "Start a new chat here, or stop and start this chat's agent, while the editor runs: Ghost connects it to Unreal's server. Agents that take MCP servers over HTTP get Unreal's tools.",
       ],
     ],
     caution:
       "Unreal's server has no sign-in: while the editor runs, any program on this computer can call its tools.",
-    addable: true,
     links: [
       [
         "Epic's guide",
@@ -105,13 +100,11 @@ const GUIDES: Readonly<Record<Connected, Guide>> = {
         "In Roblox Studio open Assistant, press the three dots, choose Manage MCP Servers, and turn on Enable Studio as MCP server.",
       ],
       [
-        "Press Add to this project below, which adds Studio's own launcher as an MCP server. Or turn your agent on under Quick connect in Studio.",
+        "Restart Studio, then start a new chat here, or stop and start this chat's agent: Ghost connects it to Studio's own launcher. Or turn your agent on under Quick connect in Studio.",
       ],
-      ["Restart Studio, then start a new chat here, or stop and start this chat's agent."],
     ],
     caution:
       "A connected agent can read and change what is in your open places. Studio does not publish for it.",
-    addable: true,
     links: [["Roblox's guide", "https://create.roblox.com/docs/studio/mcp"]],
   },
 };
@@ -124,8 +117,9 @@ export function connected(engine: GameProject["engine"]): engine is Connected {
 /**
  * A project made with Unity, Unreal or Roblox (docs/game.md, "Other engines"): what its maker's
  * own agent tools are, the maker's steps to turn them on, whether they are within reach on this
- * computer now, and, where the maker gives an MCP server, one press that adds it to the chat's
- * project. Adding it is the person's: no agent's tool does.
+ * computer now. Where the maker gives an MCP server (Unreal, Roblox), a game chat's agent gets it
+ * as it starts while the engine's tools are within reach; no setting holds it, and no agent's
+ * tool adds it.
  */
 export function EngineConnect({
   chatId,
@@ -141,8 +135,6 @@ export function EngineConnect({
   const guide = connected(project.engine) ? GUIDES[project.engine] : null;
   const [probe, setProbe] = useState<EngineProbe | null>(null);
   const [looking, setLooking] = useState(true);
-  const [added, setAdded] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const look = useCallback(() => {
     setLooking(true);
     api.probe(chatId).then(
@@ -155,18 +147,6 @@ export function EngineConnect({
   }, [api, chatId]);
   useEffect(look, [look]);
   if (!guide) return null;
-  const add = () => {
-    setProblem(null);
-    api.connect(chatId).then(
-      (result) =>
-        setAdded(
-          result === "added"
-            ? `Added. New chats in this project get ${guide.name}'s tools; stop and start this chat's agent to use them here.`
-            : `${guide.name}'s server is already one of this project's MCP servers.`,
-        ),
-      (error) => setProblem(errorMessage(error)),
-    );
-  };
   return (
     <div
       className="game-message game-connect"
@@ -215,27 +195,7 @@ export function EngineConnect({
           Check again
         </button>
       </p>
-      {added ? (
-        <output className="game-note" data-testid="game-connected">
-          {added}
-        </output>
-      ) : null}
-      {problem ? (
-        <p className="ui-error" role="alert">
-          {problem}
-        </p>
-      ) : null}
       <div className="game-actions">
-        {guide.addable ? (
-          <button
-            type="button"
-            className="g-button g-button-primary g-button-28"
-            data-testid="game-connect-add"
-            onClick={add}
-          >
-            Add to this project
-          </button>
-        ) : null}
         {guide.links.map(([label, href]) => (
           <a
             key={href}

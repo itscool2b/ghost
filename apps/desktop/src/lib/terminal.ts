@@ -32,17 +32,11 @@ export const terminalTransport: TerminalTransport = {
   close: terminalClose,
 };
 
-/**
- * An agent's own program, opened from Customize: one terminal for each opening, in the home
- * folder (`folderId` null) or in that project folder.
- */
-export function customizeTransport(
-  _agentId: string,
-  folderId: string | null = null,
-): TerminalTransport {
+/** An agent's own program, opened from Customize: one terminal for each opening, in the home folder. */
+export function customizeTransport(_agentId: string): TerminalTransport {
   return {
     ...terminalTransport,
-    start: (id, agentId, size) => agentCustomizeStart(id, agentId, folderId, size.rows, size.cols),
+    start: (id, agentId, size) => agentCustomizeStart(id, agentId, size.rows, size.cols),
   };
 }
 
