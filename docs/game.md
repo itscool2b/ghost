@@ -225,7 +225,8 @@ A Unity, Unreal or Roblox project gets a **Connect** card in the pane instead of
   the look above finds the engine's tools within reach, the agent also gets the maker's MCP
   server (`AgentBridge::engine_server`), unless it has a server of that name already. Nothing
   stores it: a chat that starts while the editor is closed starts without it. The address or
-  program is Ghost's own constant for that engine, and no tool adds it. Unity has no server for
+  program is Ghost's own for that engine, every program by its absolute path (a bare name
+  would be looked for in the project's folder, where the agent starts it), and no tool adds it. Unity has no server for
   Ghost to add: its CLI configures each agent.
 - What the maker says about reach: Unreal's server has no sign-in, and Roblox's lets a connected
   agent change what is in an open place.

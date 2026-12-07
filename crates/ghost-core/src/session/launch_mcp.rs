@@ -260,6 +260,26 @@ fn with_answer(read: OwnServers, asked: Option<Vec<String>>) -> OwnServers {
     }
 }
 
+impl SessionManager {
+    pub async fn mcp_session_action(
+        &self,
+        chat_id: &str,
+        server_name: String,
+        action: McpSessionAction,
+    ) -> Result<McpActionResult, SessionError> {
+        tokio::time::timeout(
+            super::OPTION_TIMEOUT,
+            self.ask(chat_id, |reply| super::actor::ChatMsg::McpAction {
+                server_name: server_name.clone(),
+                action,
+                reply,
+            }),
+        )
+        .await
+        .unwrap_or(Err(SessionError::SessionNotReady))
+    }
+}
+
 #[cfg(test)]
 mod launch_tests {
     use super::{OwnServers, own_servers, with_answer};
@@ -404,25 +424,5 @@ mod launch_tests {
         assert!(!own.user && !own.project);
         // And an inventory that could not be made counts as the stricter case.
         assert!(!OwnServers::default().project);
-    }
-}
-
-impl SessionManager {
-    pub async fn mcp_session_action(
-        &self,
-        chat_id: &str,
-        server_name: String,
-        action: McpSessionAction,
-    ) -> Result<McpActionResult, SessionError> {
-        tokio::time::timeout(
-            super::OPTION_TIMEOUT,
-            self.ask(chat_id, |reply| super::actor::ChatMsg::McpAction {
-                server_name: server_name.clone(),
-                action,
-                reply,
-            }),
-        )
-        .await
-        .unwrap_or(Err(SessionError::SessionNotReady))
     }
 }

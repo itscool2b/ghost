@@ -891,23 +891,32 @@ fn vendor_server(engine: GameEngine) -> Option<(&'static str, ghost_protocol::mc
                 url: ghost_game::probe::UNREAL_MCP.to_owned(),
             },
         )),
-        GameEngine::Roblox if cfg!(windows) => Some((
-            "Roblox_Studio",
-            McpTransport::Stdio {
-                command: "cmd.exe".to_owned(),
-                args: vec![
-                    "/c".to_owned(),
-                    "%LOCALAPPDATA%\\Roblox\\mcp.bat".to_owned(),
-                ],
-            },
-        )),
-        GameEngine::Roblox if cfg!(target_os = "macos") => Some((
-            "Roblox_Studio",
-            McpTransport::Stdio {
-                command: "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP".to_owned(),
-                args: Vec::new(),
-            },
-        )),
+        GameEngine::Roblox => {
+            // Every program by its absolute path, resolved here: the agent starts the server in
+            // the project's folder, where a bare name could find a program the repository holds.
+            let launcher =
+                ghost_game::probe::roblox_launcher().filter(|path| path.is_absolute())?;
+            let transport = if cfg!(windows) {
+                // A batch file runs through Windows' own command interpreter.
+                let system = std::env::var_os("SystemRoot")
+                    .map(PathBuf::from)
+                    .filter(|path| path.is_absolute())?;
+                McpTransport::Stdio {
+                    command: system
+                        .join("System32")
+                        .join("cmd.exe")
+                        .to_string_lossy()
+                        .into_owned(),
+                    args: vec!["/c".to_owned(), launcher.to_string_lossy().into_owned()],
+                }
+            } else {
+                McpTransport::Stdio {
+                    command: launcher.to_string_lossy().into_owned(),
+                    args: Vec::new(),
+                }
+            };
+            Some(("Roblox_Studio", transport))
+        }
         _ => None,
     }
 }
@@ -955,6 +964,20 @@ pub async fn game_agent_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An engine's server names every program by its absolute path, with nothing left for a shell
+    /// to expand: the agent starts it in the project's folder.
+    #[test]
+    fn engine_servers_name_programs_by_absolute_path() {
+        for engine in [GameEngine::Unreal, GameEngine::Roblox] {
+            if let Some((_, ghost_protocol::mcp::McpTransport::Stdio { command, args })) =
+                vendor_server(engine)
+            {
+                assert!(Path::new(&command).is_absolute(), "{command}");
+                assert!(args.iter().all(|arg| !arg.contains('%')), "{args:?}");
+            }
+        }
+    }
 
     fn task() -> (tokio::task::JoinHandle<()>, AbortHandle) {
         let task = tokio::spawn(std::future::pending::<()>());
