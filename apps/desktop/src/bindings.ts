@@ -390,7 +390,7 @@ export const commands = {
 	chatTerminalReserve: () => typedError<string, AppError>(__TAURI_INVOKE("chat_terminal_reserve")),
 	/**
 	 *  Opens a chat in its agent's own interface in a reserved terminal (`chat_terminal_reserve`): the
-	 *  chat is prepared as a start would be (folder, account, shared MCP, project memory, its
+	 *  chat is prepared as a start would be (folder, account, Ghost's tools, project memory, its
 	 *  session), then its agent's interactive interface starts there. While it runs, the chat's
 	 *  session is the terminal's; `chat_terminal_ended` hands it back.
 	 */

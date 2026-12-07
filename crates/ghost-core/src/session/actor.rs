@@ -3811,7 +3811,7 @@ impl ChatActor {
 
     /// The prepared start, as the terminal's launch: the chat's session continues (a new session
     /// of an agent that takes an ID takes one now and is saved, so Chat continues it later), with
-    /// the same account, shared MCP and project memory a driver would get.
+    /// the same account, Ghost's tools and project memory a driver would get.
     fn spawn_terminal(&mut self, prepared: Prepared) {
         use ghost_drivers::terminal::{TerminalAgent, TerminalOptions, TerminalSession};
         let Some(reply) = self.terminal_request.take() else {

@@ -211,7 +211,7 @@ jobs:
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-new-chat-worktree.mjs
 
-      - name: Check Customize, native controls, project memory and shared MCP fixtures
+      - name: Check Customize, native controls and project memory fixtures
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:customization
