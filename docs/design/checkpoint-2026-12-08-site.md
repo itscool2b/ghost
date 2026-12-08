@@ -8,9 +8,9 @@ Evidence here is of three kinds, and they are not the same thing:
 
 - **The built site, in pictures**: the production build (`react-router build`) served as plain files by a small static server, so without the Worker and its headers, and photographed part by part with Playwright. Chromium with motion on at 1440, 1024, 768, 390 and 320; at 1440 again with reduced motion, and again without scripts; WebKit for the parts named below.
 - **The development site**: the branch served by `react-router dev` and opened in Ghost's own browser beside the chat, 1132 pixels wide at 1.5x with motion on, where the owner could watch. It shows layout, type, pictures and motion, not the Worker's headers.
-- **Tests**: the site's static tests and its browser tests. The browser tests ran on Windows in Chromium and WebKit; CI has not run them yet.
+- **Tests**: the site's static tests and its browser tests. The browser tests ran on Windows in Chromium and WebKit; CI runs them again from the pull request.
 
-The preview at `preview.onghost.dev` has not been built: nothing has been pushed, as the owner asked.
+Nothing was pushed until the owner had seen the second build ("dont deploy anyting when ur done. i need changes when ur done"); they then said to publish it. The preview at `preview.onghost.dev`, which serves the pages through the Worker with its headers, is built from the pull request, and what it and CI showed is written there, not here.
 
 ## What changed
 
@@ -70,8 +70,8 @@ The Worker's own tests need `worker-build` and were left to CI.
 - **The stylesheet's order.** Seven rules stood before less specific ones they were meant to follow. They are in order (the plus of the viewer's parts and of the questions is one rule now), and the pictures before and after are the same.
 - **Dead rules.** The first build's grain layer and two button sizes nothing used are removed, and an empty wrapper the hairline left behind in the questions.
 
-## Not yet
+## Not in this record
 
-The owner's review and the changes they ask for; then CI, the preview with the Worker's headers, and the deploy.
+CI, the preview with the Worker's headers and the deploy: they follow the push, and the pull request says how they went. A real phone and Safari itself were not used.
 
 Seen and left alone: when the window changes size during the page cross-fade (`@view-transition`, older than this change), Chromium drops the transition and logs an unhandled rejection ("Transition was aborted because of invalid state. Viewport size changed"). It showed only while frames were resized during a load; nothing changes on screen. WebKit on Windows, the test engine, draws the variable fonts lighter than Chromium does; Safari itself was not opened.

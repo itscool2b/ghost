@@ -231,6 +231,35 @@ Before a change that people can see is merged:
 The tour stop and the changelog line below are part of the same habit: a feature is introduced
 and announced when it lands, and it looks finished when it lands.
 
+## The website
+
+The rule (owner, 8 December 2026): **whenever the app changes, keep the website in mind.**
+"whenever we make changes to app KEEP IN MIND changes to the site. doesnt ened to update site
+everytime but should keep in mind". The site shows the app and says what it does, so a change to
+the app can leave the site showing or saying something that is no longer so. The site does not
+have to change with every pull request; the question is asked with every one.
+
+What on the site follows the app:
+
+- **Its pictures of the app.** The viewer on the home page looks into real pictures of the
+  browser, the agent terminal, Changes, the project page, its variables and the Dashboard, and
+  the link-preview card shows the window. `apps/web/scripts/product-images.mjs` takes them all
+  again from the desktop's own previews.
+- **The app drawn in the page.** The opening's window and the agents' bands are the app drawn in
+  CSS (`apps/web/app/styles/mock.css`), each band in its agent's theme (`[data-stage]` in
+  `base.css`, copied from `packages/ui/src/graphite/themes.css`). A change to the chat, the
+  sidebar, the message box or a theme shows there; the site's static tests fail when a theme's
+  colours and its band's no longer match.
+- **Its lists.** The agents Ghost runs (`apps/web/app/agents.ts`), the viewer's parts and the
+  tiles under it (`apps/web/app/home/Features.tsx`), and the questions (`Faq.tsx`). A new agent,
+  or a feature worth telling of, belongs in them; one that is removed leaves them.
+- **What it claims.** The lines on games, remote access, sign-ins and approvals, the systems on
+  the download page, and the Ghost Plus pages. When what is true changes (a system, a limit, a
+  price), the sentence changes.
+
+When the site should change, it changes in the same pull request or the one after, to the
+standard in "Looks" above. When nothing on it is touched by the change, nothing is done.
+
 ## Version
 
 `VERSION` (three numbers, `major.minor.patch`) is the version Ghost is published as. A pull request
