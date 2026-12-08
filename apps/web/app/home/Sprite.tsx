@@ -1,5 +1,13 @@
 import { AGENT_BRAND_IDS, type AgentBrandId } from "@ghost/ui";
-import { agentCode, agentLogo, LogoSymbol, logoSide } from "@ghost/ui/graphite";
+import {
+  agentCode,
+  agentLogo,
+  LOGO_EYE_PATHS,
+  LOGO_OUTLINE_PATH,
+  LOGO_VIEWBOX,
+  LogoSymbol,
+  logoSide,
+} from "@ghost/ui/graphite";
 
 /** Every agent with a designed brand, in brand order (never the generic one). */
 export const AGENTS: readonly AgentBrandId[] = AGENT_BRAND_IDS.filter((id) => id !== "generic");
@@ -9,6 +17,7 @@ const symbolId = (agent: string) => `agent-logo-${agent}`;
 /**
  * Each agent's own mark, defined once for the whole page. The home page shows the marks dozens of
  * times; drawing every copy inline made the HTML four times heavier (one mark is 50 KB of paths).
+ * With them, the wing in one line (#wing-line), which the drawings place wherever it flies.
  */
 export function AgentSprite() {
   return (
@@ -18,6 +27,12 @@ export function AgentSprite() {
           const logo = agentLogo(agent);
           return logo ? <LogoSymbol key={agent} logo={logo} id={symbolId(agent)} /> : null;
         })}
+        <symbol id="wing-line" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
+          <path d={LOGO_OUTLINE_PATH} pathLength={1} />
+          {LOGO_EYE_PATHS.map((d) => (
+            <path key={d} d={d} pathLength={1} />
+          ))}
+        </symbol>
       </defs>
     </svg>
   );

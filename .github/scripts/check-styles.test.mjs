@@ -271,6 +271,15 @@ test("the website's sheets keep to its scales, its palettes and nothing that blu
   assert.match(site(".a { filter: drop-shadow(0 0 8px var(--s-ink)); }", "mock.css")[0], /glows/);
   assert.match(site(".a { box-shadow: 0 0 24px var(--s-ink); }", "base.css")[0], /soft shadow/);
   assert.match(site(".a { text-shadow: 0 0 6px var(--m-fg-1); }", "mock.css")[0], /soft shadow/);
+  // An arrival may sharpen out of a blur in its keyframes; nothing rests blurred, nothing glows.
+  assert.deepEqual(site("@keyframes in { from { opacity: 0; filter: blur(14px); } }"), []);
+  assert.deepEqual(site("@keyframes in { 0%, 50% { filter: blur(6px); } }", "base.css"), []);
+  assert.match(site(".a { filter: blur(4px); }")[0], /at rest/);
+  assert.match(site("@media (x) { .a { filter: blur(4px); } }")[0], /at rest/);
+  assert.match(
+    site("@keyframes in { from { filter: drop-shadow(0 0 8px var(--s-ink)); } }")[0],
+    /glows/,
+  );
   // The drawn app keeps the desktop's measures: only its palette and the no-blur rule apply.
   assert.deepEqual(site(".a { padding: 18px; font-size: 13px; }", "mock.css"), []);
   // The site itself is clean.

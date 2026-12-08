@@ -248,12 +248,23 @@ export function Header({
   );
 }
 
-/** The agent picker pill on the composer's right: the agent's mark, its name and the model. */
-export function AgentChip({ agent, model }: { agent: AgentBrandId; model?: string }) {
+/**
+ * The agent picker pill on the composer's right: the agent's mark, its name and the model. An agent
+ * without a designed brand (any ACP agent) shows the name it was given.
+ */
+export function AgentChip({
+  agent,
+  model,
+  name,
+}: {
+  agent: AgentBrandId;
+  model?: string;
+  name?: string;
+}) {
   return (
     <span className="m-agent-chip" data-agent={agent}>
       <SpriteMark agent={agent} size={16} />
-      <span className="m-strong">{AGENT_BRANDS[agent].name}</span>
+      <span className="m-strong">{name ?? AGENT_BRANDS[agent].name}</span>
       {model ? <span className="m-model">{model}</span> : null}
       <Icon name="chevron-down" size={12} />
     </span>
@@ -302,6 +313,7 @@ export function Streamed({ text }: { text: string }) {
  */
 export function Composer({
   agent,
+  name,
   model,
   text,
   typed,
@@ -310,6 +322,8 @@ export function Composer({
   access = "Full access",
 }: {
   agent: AgentBrandId;
+  /** The agent's name where it has no designed brand. */
+  name?: string;
   model?: string;
   text?: ReactNode;
   typed?: boolean;
@@ -334,7 +348,7 @@ export function Composer({
         </span>
         <span className="m-controls-end">
           {/* Keyed by agent so a new pick flips in rather than repainting in place. */}
-          <AgentChip key={agent} agent={agent} model={model} />
+          <AgentChip key={agent} agent={agent} model={model} name={name} />
           {send}
         </span>
       </div>
@@ -409,11 +423,11 @@ export function Stat({ add, del }: { add?: number; del?: number }) {
 }
 
 /** The agent's name over its turn, with its mark. */
-export function TurnAgent({ agent }: { agent: AgentBrandId }) {
+export function TurnAgent({ agent, name }: { agent: AgentBrandId; name?: string }) {
   return (
     <p className="m-turn-agent">
       <SpriteMark agent={agent} size={16} />
-      {AGENT_BRANDS[agent].name}
+      {name ?? AGENT_BRANDS[agent].name}
     </p>
   );
 }

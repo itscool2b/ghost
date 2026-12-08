@@ -1,5 +1,5 @@
 /*
- * Inner pages, in the home page's language: a two-tone title (ink, then grey on its own line)
+ * Inner pages, in the home page's language: a title in one ink (its second sentence on its own line)
  * that stands on its own, a grey line under it, and flat panels a step off the black page edged
  * with one hairline. Nothing sits above a title.
  */
@@ -61,7 +61,6 @@
 
 .page-title > span {
   display: block;
-  color: var(--s-soft);
 }
 
 .page-lead {

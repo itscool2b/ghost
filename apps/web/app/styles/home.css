@@ -1,58 +1,46 @@
 /*
- * The home page (docs/design/visual-language.md, "Website"): a statement in the middle over a real
- * picture of the app, then parts that each open on a heading in two tones (what it names in ink,
- * what it says in grey) with room around them, and the product shown as itself: real pictures,
- * the live handoff drawn in HTML, and two small drawings. One ink, one grey, no colour but what
- * means something inside the product, nothing that glows and nothing that blurs.
+ * The home page (docs/design/visual-language.md, "Website"). Grok's frame: a warm black page,
+ * headings in one ink that stand alone, the app shown as itself. Wabi's serif, and its way of
+ * standing the product on a wash of colour: here the colour is the agents' own, laid as plates
+ * (base.css). Venice's motion: words and cards that sharpen out of a blur as they arrive, drawings
+ * made by hand whose line boils, a band of facts that slides with the scroll. Every size here is on
+ * the site's scales (base.css).
  */
 
-.home {
-  overflow-x: clip;
-}
-
-/* A part of the page: room above it; the last part keeps room under it before the foot. */
 .section {
-  padding-top: var(--s-section);
+  margin-top: var(--s-section);
 }
 
-.home > .section:last-child {
-  padding-bottom: var(--s-section);
-}
-
-/* A heading at left with its line at right, their feet on one line from 1024px. */
-.split-head {
+/* A part's heading and its line, at the column's left under its hairline. */
+.section-head {
   display: grid;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
+  max-width: 920px;
 }
 
-@media (min-width: 1024px) {
-  .split-head {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
-    align-items: end;
-    gap: var(--sp-16);
-  }
+.section-head .lead {
+  max-width: var(--s-text);
 }
 
 /* ---------------------------------------------------------------------------------- hero */
 
 .hero {
-  padding-top: var(--sp-24);
+  padding-top: var(--sp-32);
 }
 
-.hero-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+/* The statement at left over seven columns, its line at right over four (Grok's opening). */
+.hero-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--sp-8);
+  align-items: start;
 }
 
 .hero-title {
-  max-width: 960px;
-  color: var(--s-ink);
-  font-size: var(--t-8);
-  line-height: var(--l-8);
-  font-weight: 500;
-  letter-spacing: -0.045em;
+  grid-column: 1 / span 8;
+  grid-row: 1;
+  font-size: var(--t-9);
+  line-height: var(--l-9);
   text-wrap: balance;
 }
 
@@ -60,163 +48,765 @@
   display: block;
 }
 
-/*
- * The opening's words: each rises from under its own line, tipped back, and settles, 55ms after
- * the one before (Words.tsx). The line clips a rising word; nothing fades, so a word is readable
- * or not there yet. The clip leaves room for descenders.
- */
-.word {
-  display: inline-block;
-  overflow: clip;
-  padding: 0 0.04em 0.14em;
-  margin: 0 -0.04em -0.14em;
-  vertical-align: top;
-}
-
-.word-in {
-  display: inline-block;
-  transform-origin: 50% 100%;
-  animation: word-in var(--d-slow) var(--s-flip) calc(120ms + var(--w, 0) * 55ms) both;
-}
-
-@keyframes word-in {
-  from {
-    transform: perspective(800px) translateY(112%) rotateX(-40deg);
-  }
-}
-
 .hero-lead {
-  max-width: 600px;
-  margin-top: var(--sp-6);
-  color: var(--s-soft);
-  font-size: var(--t-4);
-  line-height: var(--l-4);
-  text-wrap: balance;
+  grid-column: 9 / span 4;
+  grid-row: 1;
+  padding-top: var(--sp-3);
+  text-wrap: pretty;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  grid-column: 1 / span 8;
+  grid-row: 2;
   gap: var(--sp-3);
-  margin-top: var(--sp-8);
-}
-
-.hero-actions .github-mark {
-  flex: none;
+  margin-top: var(--sp-10);
 }
 
 .hero-version {
+  grid-column: 1 / span 8;
+  grid-row: 3;
   margin-top: var(--sp-4);
-  color: var(--s-faint);
+  color: var(--s-soft);
   font-size: var(--t-1);
   line-height: var(--l-1);
-  font-variant-numeric: tabular-nums;
 }
 
-.hero-picture {
+.hero-stage {
   margin-top: var(--sp-16);
 }
 
+.hero-tilt {
+  transform-origin: 50% 0;
+}
+
 /*
- * The window leans back and comes upright as the page scrolls, settled before it reaches the
- * middle of the window. Tied to the scroll itself, so it needs no script and runs both ways;
- * browsers without scroll timelines, and visitors who ask for less motion, see it upright.
+ * The plate under the window: the colour of the agent the chat is with. A handoff floods it with
+ * the next agent's from where the message box sends (base.css, .plate-flood).
  */
+.hero-plate {
+  --flood-x: 80%;
+  --flood-y: 90%;
+
+  padding: var(--sp-14);
+  border-radius: var(--r-stage);
+}
+
+.hero-stage .hw {
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+}
+
+/*
+ * The opening plays as the page opens, once scripts are in: the statement's words sharpen into
+ * place one after another, then the line, the pills and the version, then the window rises.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .hero-title .word-in {
+    animation: word-in var(--d-word) var(--s-out) calc(120ms + var(--w, 0) * 60ms) both;
+  }
+
+  html.js :is(.hero-lead, .hero-actions, .hero-version) {
+    animation: arrive-soft var(--d-soft) var(--s-out) both;
+  }
+
+  html.js .hero-lead {
+    animation-delay: 420ms;
+  }
+
+  html.js .hero-actions {
+    animation-delay: 520ms;
+  }
+
+  html.js .hero-version {
+    animation-delay: 600ms;
+  }
+
+  html.js .hero-stage {
+    animation: arrive var(--d-arrive) var(--s-out) 380ms both;
+  }
+}
+
+/* Where the browser ties motion to the scroll, the window leans back and comes upright with it. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .hero-shot {
-      transform-origin: 50% 0%;
-      animation: hero-upright linear both;
+    .hero-tilt {
+      animation: tilt linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 45%;
+      animation-range: entry 10% cover 45%;
     }
   }
 }
 
-@keyframes hero-upright {
+@keyframes tilt {
   from {
-    transform: perspective(2400px) rotateX(14deg) scale(0.94);
+    transform: perspective(1800px) rotateX(13deg) scale(0.94);
+  }
+
+  to {
+    transform: none;
   }
 }
 
 /* -------------------------------------------------------------------------------- agents */
 
-.agent-chips {
+/*
+ * The spectrum: ten plates side by side, each its agent's own colour. A closed band is a spine,
+ * the agent's mark over its name set down the band; the open one is wide, its name across the top
+ * and the app's chat in that agent's theme under it. A band opening takes its room from the one
+ * closing, so the strip's width never changes. The open band's chat keeps the width the band will
+ * have once open (the strip is the container that measure is taken from), so it is uncovered as
+ * the band grows instead of being laid out again every frame.
+ */
+.spectrum {
+  container-type: inline-size;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--sp-3);
-  max-width: 920px;
-  margin: var(--sp-12) auto 0;
+  gap: var(--sp-2);
+  height: 560px;
+  margin: var(--sp-12) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.agent-chip {
-  display: inline-flex;
+.hue {
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex-grow var(--d-slow) var(--s-glide);
+}
+
+.hue:has(> details[open]) {
+  flex-grow: 11.4;
+}
+
+.hue > details {
+  height: 100%;
+}
+
+.hue-head {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   box-sizing: border-box;
-  height: 48px;
-  padding: 0 var(--sp-5) 0 var(--sp-3);
-  border-radius: var(--r-pill);
-  background-color: var(--s-panel);
-  box-shadow: inset 0 0 0 1px var(--s-line);
-  color: var(--s-ink);
+  height: 100%;
+  padding: var(--sp-5) 0;
   font-size: var(--t-3);
   line-height: var(--l-3);
   font-weight: 500;
   white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
 }
 
-.agent-chip-more {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--s-line-strong);
-  color: var(--s-soft);
+.hue-head::-webkit-details-marker {
+  display: none;
 }
 
-.agent-plus {
+.hue-head:focus-visible {
+  outline-color: var(--s-plate-ink);
+  outline-offset: -6px;
+  border-radius: var(--r-card);
+}
+
+.hue-head .g-agent-mark,
+.hue-plus {
+  flex: none;
+}
+
+.hue-plus {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
   border-radius: var(--r-xs);
-  box-shadow: inset 0 0 0 1px var(--s-line-strong);
+  background-color: var(--s-plate-ink);
+  color: var(--st-accent);
+}
+
+.hue-name {
+  writing-mode: vertical-rl;
+}
+
+.hue details[open] > .hue-head {
+  flex-direction: row;
+  gap: var(--sp-3);
+  height: auto;
+  padding: var(--sp-6) var(--sp-6) 0;
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  letter-spacing: -0.012em;
+  cursor: default;
+}
+
+.hue details[open] .hue-name {
+  writing-mode: horizontal-tb;
+}
+
+.hue-colours {
+  padding: var(--sp-1) var(--sp-6) 0;
+  color: var(--s-plate-soft);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+  white-space: nowrap;
+}
+
+.hue-art {
+  position: absolute;
+  top: 112px;
+  bottom: var(--sp-5);
+  left: var(--sp-5);
+  width: calc((100cqw - 9 * var(--sp-2)) * 11.4 / 20.4 - 2 * var(--sp-5));
+}
+
+.hue-art .hw-main {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js .hue details[open] :is(.hue-name, .hue-colours) {
+    animation: hue-in var(--d-soft) var(--s-out) 120ms both;
+  }
+
+  html.js .hue details[open] .hue-art {
+    animation: hue-rise var(--d-arrive) var(--s-out) 80ms both;
+  }
+}
+
+@keyframes hue-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+@keyframes hue-rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+
+/* ------------------------------------------------------------------------------ features */
+
+/*
+ * The viewer: the parts of the app named down the left, the open one's sentence under its name and
+ * a dot of its colour before it; at right a plate in that colour with the app on it, a real picture
+ * cropped to the part or a drawing that plays. The plate's colour passes from part to part. The
+ * frame and each part's picture share one place (the picture is positioned on the viewer, not in
+ * its row), so opening a part changes the picture without moving the list.
+ */
+.viewer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  column-gap: var(--sp-8);
+  align-content: start;
+  min-height: 660px;
+  margin-top: var(--sp-12);
+}
+
+.viewer-frame,
+.feat-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc((100% - var(--sp-8)) / 3 + var(--sp-8));
+}
+
+.viewer-frame {
+  transition: --st-accent var(--d-slow) var(--s-swift);
+}
+
+.feat-art {
+  overflow: hidden;
+  border-radius: var(--r-card);
+}
+
+.feat[data-id="browser"],
+.viewer:has(.feat[data-id="browser"][open]) .viewer-frame {
+  --st-accent: var(--c-periwinkle);
+}
+
+.feat[data-id="terminal"],
+.viewer:has(.feat[data-id="terminal"][open]) .viewer-frame {
+  --st-accent: var(--c-phosphor);
+}
+
+.feat[data-id="changes"],
+.viewer:has(.feat[data-id="changes"][open]) .viewer-frame {
+  --st-accent: var(--c-clay);
+}
+
+.feat[data-id="worktrees"],
+.viewer:has(.feat[data-id="worktrees"][open]) .viewer-frame {
+  --st-accent: var(--c-lavender);
+}
+
+.feat[data-id="project"],
+.viewer:has(.feat[data-id="project"][open]) .viewer-frame {
+  --st-accent: var(--c-amber);
+}
+
+.feat[data-id="environment"],
+.viewer:has(.feat[data-id="environment"][open]) .viewer-frame {
+  --st-accent: var(--c-gold);
+}
+
+.feat[data-id="memory"],
+.viewer:has(.feat[data-id="memory"][open]) .viewer-frame {
+  --st-accent: var(--c-pink);
+}
+
+.feat[data-id="dashboard"],
+.viewer:has(.feat[data-id="dashboard"][open]) .viewer-frame {
+  --st-accent: var(--c-ice);
+}
+
+.feat {
+  grid-column: 1;
+  border-top: 1px solid var(--s-line);
+}
+
+.feat:last-of-type {
+  border-bottom: 1px solid var(--s-line);
+}
+
+.feat-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
   color: var(--s-ink);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
 }
 
-/* Once scripts are in, the pills rise into place one after another as the row arrives. */
-html.js .agent-chips[data-reveal] > .agent-chip {
-  opacity: 0;
-  transform: translateY(var(--sp-2));
+.feat-title::-webkit-details-marker {
+  display: none;
+}
+
+/* The open part's dot, in its plate's colour: it grows out of nothing as the part opens. */
+.feat-title::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: calc(-1 * var(--sp-5));
+  border-radius: var(--r-pill);
+  background-color: var(--st-accent);
+  scale: 0;
   transition:
-    opacity var(--d-slow) var(--s-expo),
-    transform var(--d-slow) var(--s-expo);
-  transition-delay: calc(var(--i, 0) * 45ms);
+    scale var(--d-swap) var(--s-press),
+    margin-right var(--d-swap) var(--s-glide);
 }
 
-html.js .agent-chips[data-revealed] > .agent-chip {
-  opacity: 1;
-  transform: none;
+.feat[open] > .feat-title::before {
+  margin-right: 0;
+  scale: 1;
+}
+
+.feat-title > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  transition: translate var(--d-base) var(--s-glide);
+}
+
+.feat:not([open]) > .feat-title:hover > span:first-of-type {
+  translate: 6px 0;
+}
+
+/*
+ * A plus that turns to a minus when its part opens: two bars, one of them turning. The questions'
+ * rows carry it, and so do the viewer's parts where the viewer is an accordion (under 1024px).
+ */
+.feat-icon,
+.faq-icon {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--s-soft);
+}
+
+.feat-icon {
+  display: none;
+}
+
+:is(.feat-icon, .faq-icon) > span {
+  position: absolute;
+  top: 7.5px;
+  left: 0;
+  width: 16px;
+  height: 1px;
+  background-color: currentColor;
+  transition:
+    rotate var(--d-base) var(--s-glide),
+    opacity var(--d-base) var(--s-glide);
+}
+
+:is(.feat-icon, .faq-icon) > span + span {
+  rotate: 90deg;
+}
+
+.feat[open] .feat-icon > span + span,
+.faq-item:is([data-state="open"], [open]:not([data-state])) .faq-icon > span + span {
+  rotate: 0deg;
+  opacity: 0;
+}
+
+.feat-text {
+  max-width: 340px;
+  padding-bottom: var(--sp-5);
+  color: var(--s-soft);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+  text-wrap: pretty;
+}
+
+/* The time the open part has left before the next one opens: a hairline of ink running out. */
+.feat-progress {
+  display: block;
+  height: 1px;
+  margin-bottom: -1px;
+  background-color: var(--s-ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/*
+ * The app on the plate: a window with the plate's colour over it and at both its sides, running off
+ * the plate's foot, as a card's picture does on Grok's page.
+ */
+.feat-shot {
+  position: absolute;
+  inset: var(--sp-12) var(--sp-12) 0;
+  overflow: hidden;
+  container-type: size;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background-color: var(--m-window);
+  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+}
+
+/*
+ * No crop stops mid-word at the frame's edge. One the app runs on past, at its right, goes back
+ * into the window's dark over the frame's last sixth.
+ */
+.feat-shot[data-fade="right"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 18%;
+  background-image: linear-gradient(90deg, transparent, var(--m-window));
+  pointer-events: none;
+}
+
+.feat-shot img {
+  display: block;
+  width: calc(var(--z, 1) * 100%);
+  max-width: none;
+  height: auto;
+  transform: translate(calc(var(--sx, 0) * -100%), calc(var(--sy, 0) * -100%));
+}
+
+/*
+ * The frame changes shape with the window, and the picture always fills it: never so small that it
+ * would end above the frame's foot (`--ar` is the picture's width over its height).
+ */
+@supports (width: 1cqh) {
+  .feat-shot img {
+    width: max(calc(var(--z, 1) * 100cqw), calc(102cqh * var(--ar, 1.6) / (1 - var(--sy, 0))));
+  }
+}
+
+/*
+ * A crop that cuts through the chat beside its pane comes in out of the window's dark: the picture
+ * fades in from --sx of its own width, where the frame's edge falls on it, over a fifth of the
+ * frame. It ends at the window's own right edge, and keeps that edge at the frame's when the
+ * picture grows to fill a tall frame, giving up some of the chat beside it.
+ */
+.feat-shot[data-fade="left"] img {
+  --fade: linear-gradient(
+    90deg,
+    transparent calc(var(--sx, 0) * 100%),
+    rgb(var(--s-dark-k) / 1) calc(var(--sx, 0) * 100% + 20% / var(--z, 1))
+  );
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(calc(var(--sy, 0) * -100%));
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+/*
+ * A drawn part is a card of its own in the middle of the plate, half as large again as the app
+ * draws it (mock.css reads --drawn-zoom).
+ */
+.feat-shot[data-drawn] {
+  inset: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.feat-drawn {
+  --drawn-zoom: 1.5;
+
+  display: grid;
+  align-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--sp-12);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js .feat[open] .feat-text {
+    animation: arrive-soft var(--d-soft) var(--s-out) 80ms both;
+  }
+
+  html.js .feat[open] .feat-shot {
+    animation: shot-in var(--d-arrive) var(--s-out) both;
+  }
+
+  html.js .viewer[data-auto][data-revealed] .feat[open] .feat-progress {
+    animation: progress 7000ms linear both;
+  }
+
+  /* Held, the time stops running out: this has to outweigh the shorthand above, which sets it running. */
+  html.js .viewer[data-auto][data-revealed][data-held] .feat[open] .feat-progress {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes shot-in {
+  from {
+    opacity: 0;
+    transform: translate(40px, 40px);
+  }
+}
+
+@keyframes progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/*
+ * The rest of the workspace: eight cards, four to a row, each with its glyph drawn by hand on a
+ * chip of colour. Under the pointer the chip tips and its line boils.
+ */
+.more {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-16) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more-item {
+  padding: var(--sp-6);
+  border-radius: var(--r-card);
+  background-color: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-line);
+}
+
+.more-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--sp-12);
+  border-radius: var(--r);
+  transition: transform var(--d-soft) var(--s-press);
+}
+
+.more-item:nth-child(8n + 1) .more-mark {
+  --st-accent: var(--c-clay);
+}
+
+.more-item:nth-child(8n + 2) .more-mark {
+  --st-accent: var(--c-lavender);
+}
+
+.more-item:nth-child(8n + 3) .more-mark {
+  --st-accent: var(--c-gold);
+}
+
+.more-item:nth-child(8n + 4) .more-mark {
+  --st-accent: var(--c-phosphor);
+}
+
+.more-item:nth-child(8n + 5) .more-mark {
+  --st-accent: var(--c-pink);
+}
+
+.more-item:nth-child(8n + 6) .more-mark {
+  --st-accent: var(--c-periwinkle);
+}
+
+.more-item:nth-child(8n + 7) .more-mark {
+  --st-accent: var(--c-amber);
+}
+
+.more-item:nth-child(8n + 8) .more-mark {
+  --st-accent: var(--c-ice);
+}
+
+.more-item:hover .more-mark {
+  transform: rotate(-8deg) scale(1.08);
+}
+
+.more-glyph {
+  width: 28px;
+  color: var(--s-plate-ink);
+  stroke-width: 1.4;
+}
+
+.more-item h3 {
+  color: var(--s-ink);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
+  font-weight: 500;
+}
+
+.more-item p {
+  margin-top: var(--sp-1);
+  color: var(--s-soft);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+  text-wrap: pretty;
 }
 
 /* ------------------------------------------------------------------------------- handoff */
 
-.handoff-window {
-  margin-top: var(--sp-12);
+/*
+ * The thread: each part of the conversation is the app's chat on a plate that runs from the colour
+ * of the agent it begins with to the one it ends with, and beside it, in the serif, what the part
+ * shows; the words stay in view while their part scrolls by. In the chat each step sits on a line
+ * down its left, in the colour of the agent the chat is with at that step.
+ */
+.thread {
+  display: grid;
+  gap: var(--sp-20);
+  margin-top: var(--sp-16);
 }
 
-.handoff-window .hw {
-  height: 620px;
+.thread-part {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--sp-12);
+  align-items: start;
 }
 
-/* Three plain facts in a row: a name in ink and a line in grey, each over a hairline. */
+.thread-note {
+  position: sticky;
+  top: calc(var(--s-nav-h) + var(--sp-16));
+  padding-top: var(--sp-4);
+}
+
+.thread-note h3 {
+  color: var(--s-ink);
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  text-wrap: balance;
+}
+
+.thread-note p {
+  max-width: 400px;
+  margin-top: var(--sp-4);
+  color: var(--s-soft);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
+  text-wrap: pretty;
+}
+
+.thread-stage {
+  --drift: 28px;
+
+  padding: var(--sp-12);
+}
+
+.beats {
+  margin: 0;
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-6);
+  border-radius: var(--r-md);
+  background-color: var(--m-window);
+  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+  color: var(--m-ink);
+  list-style: none;
+}
+
+.beat {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: var(--sp-4);
+  align-items: start;
+  padding-bottom: var(--sp-6);
+}
+
+.beat:last-child {
+  padding-bottom: 0;
+}
+
+/* The line: each step draws its own stretch of it, in the colour of the agent that holds the chat. */
+.beat::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 10.5px;
+  width: 1px;
+  background-color: var(--st-accent);
+}
+
+.beat:first-child::before {
+  top: 11px;
+}
+
+.beat:last-child::before {
+  bottom: auto;
+  height: 11px;
+}
+
+.beat-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-xs);
+  background-color: var(--m-window);
+}
+
+.beat-ring {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--st-accent);
+  border-radius: var(--r-pill);
+  box-sizing: border-box;
+}
+
+.beat-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .points {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-8);
-  margin: var(--sp-10) 0 0;
+  margin: var(--sp-20) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -228,270 +818,262 @@ html.js .agent-chips[data-revealed] > .agent-chip {
 
 .points h3 {
   color: var(--s-ink);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   font-weight: 500;
 }
 
 .points p {
   margin-top: var(--sp-2);
   color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
   text-wrap: pretty;
 }
 
-/* ------------------------------------------------------------------------------ features */
+/* -------------------------------------------------------------------------------- scenes */
 
-.feature-rows {
+/*
+ * Games and remote access, a part each: the heading, its line and three plain statements beside a
+ * drawing made by hand, in black on a plate of colour, like a poster. The second part stands the
+ * other way round.
+ */
+.scene-grid {
   display: grid;
-  gap: var(--sp-32);
-  margin-top: var(--sp-20);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--sp-8);
+  align-items: start;
+}
+
+/* The words lay themselves out on the part's own grid: the heading and its line across the top. */
+.scene-text {
+  display: contents;
+}
+
+.scene-text > .title,
+.scene-text > .lead {
+  grid-column: 1 / -1;
+}
+
+.scene-text > .title {
+  max-width: 920px;
+}
+
+.scene-text > .lead {
+  margin-top: var(--sp-4);
 }
 
 /*
- * A part of the app: its words and its picture side by side from 1024px, the picture taking more
- * of the row and the rows taking turns at either side; a wide picture takes the whole column, with
- * its words over it in two halves.
+ * The plate stays in view while the statements beside it scroll by. It is a container, so the
+ * drawing on it knows how wide it stands (below).
  */
-.feature {
+.scene-art {
+  --drift: 44px;
+
+  position: sticky;
+  container-type: inline-size;
+  top: calc(var(--s-nav-h) + var(--sp-10));
+  grid-column: 6 / span 7;
+  grid-row: 3;
+  margin-top: var(--sp-12);
+  padding: var(--sp-12);
+}
+
+.scene-grid[data-flip] .scene-art {
+  grid-column: 1 / span 7;
+}
+
+/* --line is the drawing's line in its own units, which the wings drawn into it keep (Games.tsx). */
+.scene-drawing {
+  --line: 1.5;
+
+  color: var(--s-plate-ink);
+  stroke-width: calc(var(--line) * 1px);
+}
+
+/*
+ * On a phone the plate is about half as wide, and the drawing with it: its line would thin to
+ * under a pixel and its words to specks. So the line is drawn heavier there, and the words and the
+ * boxes that hold them are left out.
+ */
+@container (max-width: 460px) {
+  /* Without the words under it, the drawing stands a little low to sit in the plate's middle. */
+  .scene-drawing {
+    --line: 2.4;
+
+    transform: translateY(1.9cqw);
+  }
+
+  .scene-drawing :is(text, .label) {
+    display: none;
+  }
+}
+
+.spec {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  align-items: center;
-  gap: var(--sp-16);
-}
-
-.feature[data-side="left"] {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-}
-
-.feature[data-side="left"] .feature-text {
-  order: 2;
-}
-
-.feature[data-wide] {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-10);
-}
-
-.feature[data-wide] .feature-text {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--sp-16);
-}
-
-.feature-text h3 {
-  color: var(--s-ink);
-  font-size: var(--t-6);
-  line-height: var(--l-6);
-  font-weight: 500;
-  letter-spacing: -0.028em;
-  text-wrap: balance;
-}
-
-.feature-lead {
-  max-width: 460px;
-  margin-top: var(--sp-4);
-  color: var(--s-soft);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
-  text-wrap: pretty;
-}
-
-.feature[data-wide] .feature-lead {
-  margin-top: 0;
-}
-
-.feature-points {
-  display: grid;
-  gap: var(--sp-2);
-  margin: var(--sp-6) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.feature-points li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-3);
-  color: var(--s-ink);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-}
-
-.feature-points li::before {
-  content: "";
-  flex: none;
-  width: 12px;
-  height: 1px;
-  background-color: var(--s-line-strong);
-  transform: translateY(-4px);
-}
-
-/* Once scripts are in, a picture rises into place as it arrives. */
-html.js .feature-picture[data-reveal] {
-  opacity: 0;
-  transform: translateY(var(--sp-8));
-  transition:
-    opacity var(--d-slow) var(--s-expo),
-    transform 1000ms var(--s-expo);
-}
-
-html.js .feature-picture[data-revealed] {
-  opacity: 1;
-  transform: none;
-}
-
-/* The rest of the workspace: short entries, four to a line, under one hairline. */
-.more {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-12) var(--sp-8);
-  margin: var(--sp-32) 0 0;
-  padding: var(--sp-16) 0 0;
-  border-top: 1px solid var(--s-line);
-  list-style: none;
-}
-
-.more-item {
-  display: grid;
-  align-content: start;
-  gap: var(--sp-2);
-}
-
-.more-glyph {
-  margin-bottom: var(--sp-2);
-  color: var(--s-ink);
-}
-
-.more-item strong {
-  color: var(--s-ink);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
-  font-weight: 500;
-}
-
-.more-item span {
-  color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-  text-wrap: pretty;
-}
-
-/* ---------------------------------------------------------------------------------- pair */
-
-/* Games and remote access: two cards side by side, each with its drawing running off its foot. */
-.pair-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-6);
-}
-
-.pair-card {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: var(--sp-12) var(--sp-12) 0;
-  border-radius: var(--r);
-  background-color: var(--s-panel);
-  box-shadow: inset 0 0 0 1px var(--s-line);
-}
-
-.pair-card .title {
-  font-size: var(--t-6);
-  line-height: var(--l-6);
-  letter-spacing: -0.028em;
-}
-
-.pair-card .lead {
-  margin-top: var(--sp-4);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
-}
-
-.pair-list {
-  display: grid;
-  gap: var(--sp-4);
-  margin: var(--sp-8) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pair-list h3 {
-  color: var(--s-ink);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-  font-weight: 500;
-}
-
-.pair-list p {
-  margin-top: var(--sp-1);
-  color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-  text-wrap: pretty;
-}
-
-.pair-art {
-  display: grid;
-  flex: 1;
-  place-items: end center;
-  padding-top: var(--sp-12);
-}
-
-/* ------------------------------------------------------------------------------ download */
-
-.get-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-4);
   margin: var(--sp-12) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.get-card {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: var(--sp-5);
-  box-sizing: border-box;
-  padding: var(--sp-8);
-  border-radius: var(--r);
-  background-color: var(--s-panel);
-  box-shadow: inset 0 0 0 1px var(--s-line);
+.spec li {
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--s-line);
 }
 
-.get-glyph {
-  color: var(--s-ink);
+.spec li:last-child {
+  padding-bottom: 0;
 }
 
-.get-name h3 {
+.spec h3 {
   color: var(--s-ink);
-  font-size: var(--t-5);
-  line-height: var(--l-5);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
-.get-name p {
-  margin-top: var(--sp-2);
+.spec p {
+  margin-top: var(--sp-1);
   color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
   text-wrap: pretty;
 }
 
-.get-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
+/* In a scene the statements stand beside the plate: at its left, or at its right when it is flipped. */
+.scene-text > .spec {
+  grid-column: 1 / span 5;
+  grid-row: 3;
 }
 
-.get-more {
-  margin-top: var(--sp-8);
-  text-align: center;
+.scene-grid[data-flip] .scene-text > .spec {
+  grid-column: 8 / span 5;
+}
+
+/* --------------------------------------------------------------------------------- trust */
+
+.trust-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-12);
+}
+
+.trust-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--sp-7);
+  border-radius: var(--r-card);
+  background-color: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-line);
+}
+
+.trust-card > h3 {
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+.trust-card > p {
+  margin-top: var(--sp-2);
+  margin-bottom: var(--sp-6);
+  color: var(--s-soft);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+  text-wrap: pretty;
+}
+
+/*
+ * Each drawing stands at its card's foot, so the three line up whatever their sentences' length,
+ * on a plate of its own colour. The drawings read the plate's width (mock.css): in a narrow one
+ * the sign-ins lose their words and the relay stands in a column.
+ */
+.trust-art {
+  display: grid;
+  align-content: center;
+  min-height: 212px;
+  margin-top: auto;
+  padding: var(--sp-5);
+  border-radius: var(--r-md);
+  container-type: inline-size;
+}
+
+/* On a wide plate a drawing keeps its own size, in the plate's middle. */
+.trust-art > * {
+  justify-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 340px;
+}
+
+.trust-card:nth-child(3n + 1) .trust-art {
+  --st-accent: var(--c-periwinkle);
+}
+
+.trust-card:nth-child(3n + 2) .trust-art {
+  --st-accent: var(--c-clay);
+}
+
+.trust-card:nth-child(3n + 3) .trust-art {
+  --st-accent: var(--c-gold);
+}
+
+/* As a card arrives, its sign-ins settle in one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .trust-card[data-revealed] .signins li {
+    animation: arrive-soft var(--d-soft) var(--s-out) calc(360ms + var(--i, 0) * 120ms) both;
+  }
+}
+
+/* ---------------------------------------------------------------------------------- band */
+
+/*
+ * Venice's band: two lines of facts in the serif, running off both edges between hairlines. They
+ * slide against each other with the scroll where motion is welcome; still, they stand offset.
+ */
+.band {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--s-section);
+  padding: var(--sp-10) 0;
+  overflow: hidden;
+  border-block: 1px solid var(--s-line);
+}
+
+.band-track {
+  display: flex;
+  width: max-content;
+  font-size: var(--t-7);
+  line-height: var(--l-7);
+  white-space: nowrap;
+}
+
+.band-row[data-row="1"] .band-track {
+  transform: translateX(-14%);
+}
+
+.band-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding-right: var(--sp-8);
+}
+
+.band-item .g-logo {
+  flex: none;
+  color: var(--s-art-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js .band[data-scroll] .band-row[data-row="0"] .band-track {
+    transform: translateX(calc(var(--p, 0.5) * -22%));
+  }
+
+  html.js .band[data-scroll] .band-row[data-row="1"] .band-track {
+    transform: translateX(calc(-22% + var(--p, 0.5) * 22%));
+  }
 }
 
 /* ----------------------------------------------------------------------------------- faq */
@@ -512,43 +1094,17 @@ html.js .feature-picture[data-revealed] {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-5) 0;
+  padding: var(--sp-6) 0;
   color: var(--s-ink);
   font-size: var(--t-4);
   line-height: var(--l-4);
-  font-weight: 500;
+  font-weight: 400;
   list-style: none;
   cursor: pointer;
 }
 
 .faq-item > summary::-webkit-details-marker {
   display: none;
-}
-
-.faq-icon {
-  position: relative;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--s-ink);
-}
-
-.faq-icon > span {
-  position: absolute;
-  top: 6.5px;
-  left: 0;
-  width: 14px;
-  height: 1px;
-  background-color: currentColor;
-  transition: rotate var(--d-base) var(--s-glide);
-}
-
-.faq-icon > span + span {
-  rotate: 90deg;
-}
-
-.faq-item:is([data-state="open"], [open]:not([data-state])) .faq-icon > span + span {
-  rotate: 0deg;
 }
 
 .faq-body {
@@ -582,6 +1138,134 @@ html.js .feature-picture[data-revealed] {
   padding-bottom: var(--sp-6);
 }
 
+/* ---------------------------------------------------------------------------------- close */
+
+/*
+ * The last plate: the closing words large in the serif with the way to get Ghost under them, the
+ * wing drawn large beside them. Each agent's colour floods in from the wing in its turn.
+ */
+.close {
+  --flood-x: 77%;
+  --flood-y: 48%;
+  --drift: 56px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--sp-12);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 560px;
+  padding: var(--sp-16);
+  border-radius: var(--r-stage);
+}
+
+.close-title {
+  font-size: var(--t-8);
+  line-height: var(--l-8);
+}
+
+.close-line {
+  display: block;
+}
+
+.close-text .lead {
+  max-width: 460px;
+  margin-top: var(--sp-6);
+  color: var(--s-plate-soft);
+}
+
+.close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-10);
+}
+
+.close-art {
+  display: grid;
+  place-items: center;
+}
+
+.close .boil-wing {
+  width: 100%;
+  max-width: 440px;
+  color: var(--s-plate-ink);
+  stroke-width: 7;
+}
+
+.get-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin: var(--sp-20) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.get-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--sp-5);
+  box-sizing: border-box;
+  padding: var(--sp-7);
+  border-radius: var(--r-card);
+  background-color: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-line);
+}
+
+.get-glyph {
+  color: var(--s-ink);
+}
+
+.get-name h3 {
+  color: var(--s-ink);
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+.get-name p {
+  margin-top: var(--sp-2);
+  color: var(--s-soft);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+  text-wrap: pretty;
+}
+
+.get-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.get-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2) var(--sp-6);
+  margin-top: var(--sp-8);
+  color: var(--s-soft);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+}
+
+/* ---------------------------------------------------------------------------------- drift */
+
+/*
+ * What stands on a plate drifts over it as the page scrolls (enhance.tsx sets --p), a little
+ * faster than the plate itself, so it reads as standing above the colour. How far is the plate's
+ * own --drift, a share of its margin, so nothing reaches the plate's edge: less on a narrower
+ * plate, and none on a phone, where the margin is a few pixels.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .scene-art[data-scroll] .scene-drawing,
+  html.js .thread-stage[data-scroll] .beats,
+  html.js .close[data-scroll] .close-art {
+    translate: 0 calc((0.5 - var(--p, 0.5)) * var(--drift));
+  }
+}
+
 /* ------------------------------------------------------------------------------ stillness */
 
 @media (prefers-reduced-motion: reduce) {
@@ -589,15 +1273,14 @@ html.js .feature-picture[data-revealed] {
     animation: none;
   }
 
-  html.js .agent-chips[data-reveal] > .agent-chip,
-  html.js .feature-picture[data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
   .faq-body,
-  .faq-icon > span {
+  .faq-icon > span,
+  .feat-icon > span,
+  .feat-title::before,
+  .feat-title > span:first-of-type,
+  .more-mark,
+  .hue,
+  .viewer-frame {
     transition: none;
   }
 }
@@ -605,136 +1288,368 @@ html.js .feature-picture[data-revealed] {
 /* ---------------------------------------------------------------------------------- sizes */
 
 @media (max-width: 1279px) {
-  .more {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .hero-title {
+    grid-column: 1 / -1;
+  }
+
+  .hero-lead {
+    grid-column: 1 / span 8;
+    grid-row: 2;
+    margin-top: var(--sp-6);
+    padding-top: 0;
+  }
+
+  .hero-actions {
+    grid-row: 3;
+  }
+
+  .hero-version {
+    grid-row: 4;
+  }
+
+  .hero-plate {
+    padding: var(--sp-10);
+  }
+
+  .thread-stage {
+    --drift: 16px;
+
+    padding: var(--sp-8);
+  }
+
+  /* The closing words keep their two lines: more of the plate for them, less for the wing. */
+  .close {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--sp-8);
+    padding: var(--sp-12);
   }
 }
 
 @media (max-width: 1023px) {
   .hero {
-    padding-top: var(--sp-16);
+    padding-top: var(--sp-20);
   }
 
-  .hero-title {
-    font-size: var(--t-7);
-    line-height: var(--l-7);
-    letter-spacing: -0.04em;
+  /* One column: twelve with their gaps would hold the page wider than a small phone. */
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero-picture {
-    margin-top: var(--sp-12);
+  .hero-lead,
+  .hero-actions,
+  .hero-version {
+    grid-column: 1 / -1;
   }
 
-  .handoff-window .hw {
+  .hero-stage .handoff-window .hw {
     height: 560px;
   }
 
-  .feature-rows {
-    gap: var(--sp-24);
-    margin-top: var(--sp-16);
+  .hero-plate {
+    padding: var(--sp-6);
+    border-radius: var(--r-card);
   }
 
-  /* In one column a part's words stand over its picture. */
-  .feature,
-  .feature[data-side="left"],
-  .feature[data-wide] .feature-text {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-8);
+  /* The bands lie one over another: a row each, the open one tall enough for its chat. */
+  .spectrum {
+    flex-direction: column;
+    height: auto;
   }
 
-  .feature[data-side="left"] .feature-text {
-    order: 0;
+  .hue,
+  .hue:has(> details[open]) {
+    flex: none;
   }
 
-  .feature[data-wide] .feature-text {
-    gap: var(--sp-4);
+  .hue > details {
+    height: auto;
   }
 
-  .feature-body p {
-    max-width: 600px;
+  .hue-head,
+  .hue details[open] > .hue-head {
+    flex-direction: row;
+    gap: var(--sp-3);
+    height: auto;
+    padding: var(--sp-4) var(--sp-5);
+    font-size: var(--t-4);
+    line-height: var(--l-4);
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+
+  .hue details[open] > .hue-head {
+    padding-bottom: 0;
+  }
+
+  .hue-name {
+    writing-mode: horizontal-tb;
+  }
+
+  .hue-colours {
+    padding: var(--sp-1) var(--sp-5) 0;
+  }
+
+  .hue-art {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    height: 400px;
+    margin: var(--sp-4) var(--sp-3) var(--sp-3);
+  }
+
+  /* An accordion: the frame opens under its part, a plate of its own. */
+  .viewer {
+    display: block;
+    min-height: 0;
+  }
+
+  .viewer-frame {
+    display: none;
+  }
+
+  .feat-icon {
+    display: block;
+  }
+
+  .feat-text {
+    max-width: 520px;
+  }
+
+  .feat-art {
+    position: relative;
+    left: auto;
+    aspect-ratio: 4 / 3;
+    margin-bottom: var(--sp-6);
+    background-color: var(--st-accent);
+    background-image: linear-gradient(
+      160deg,
+      rgb(var(--s-k) / 0.24) 0%,
+      rgb(var(--s-k) / 0) 40%,
+      rgb(var(--s-dark-k) / 0) 62%,
+      rgb(var(--s-dark-k) / 0.2) 100%
+    );
+  }
+
+  .feat-shot {
+    inset: var(--sp-8) var(--sp-8) 0;
+  }
+
+  .feat-drawn {
+    --drawn-zoom: 1.25;
+
+    padding: var(--sp-8);
   }
 
   .more {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: var(--sp-24);
   }
 
-  .pair-grid,
+  .thread-part,
+  .close {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the wing over the words, and the colour floods in from it. */
+  .close {
+    --flood-x: 24%;
+    --flood-y: 16%;
+    --drift: 16px;
+
+    gap: var(--sp-10);
+    min-height: 0;
+    padding: var(--sp-10);
+    border-radius: var(--r-card);
+  }
+
+  .close-art {
+    order: -1;
+    justify-items: start;
+  }
+
+  .close .boil-wing {
+    max-width: 240px;
+  }
+
+  .thread-part {
+    gap: var(--sp-8);
+  }
+
+  .thread-note {
+    position: static;
+    padding-top: 0;
+  }
+
+  /* One column: the heading, its line, the plate, then the statements. */
+  .scene-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scene-art {
+    --drift: 24px;
+
+    position: relative;
+    top: auto;
+    grid-row: 3;
+    padding: var(--sp-8);
+  }
+
+  .scene-text > .spec {
+    grid-row: 4;
+  }
+
+  .scene-text > .spec,
+  .scene-art,
+  .scene-grid[data-flip] .scene-text > .spec,
+  .scene-grid[data-flip] .scene-art {
+    grid-column: 1 / -1;
+  }
+
+  .trust-cards,
   .get-cards {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 560px;
-    margin-inline: auto;
+  }
+}
+
+/* Three across in a narrow column, the relay stands in a column: the plates keep one height. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .trust-art {
+    min-height: 232px;
+  }
+}
+
+/*
+ * Between a phone and a desk the cards lie down, one to a row across the column: the words at
+ * left, and the drawing or the downloads at right.
+ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .trust-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    column-gap: var(--sp-8);
+  }
+
+  .trust-card > h3 {
+    grid-column: 1;
+    align-self: end;
+  }
+
+  .trust-card > p {
+    grid-column: 1;
+    align-self: start;
+    max-width: 400px;
+    margin-bottom: 0;
+  }
+
+  .trust-art {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .get-card {
+    grid-template-rows: auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .get-actions {
+    justify-content: flex-end;
+    max-width: 340px;
+  }
+}
+
+@media (max-width: 767px) {
+  .points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thread-stage {
+    --drift: 0px;
+
+    padding: var(--sp-5);
+  }
+
+  .beats {
+    padding: var(--sp-5) var(--sp-4);
   }
 }
 
 @media (max-width: 639px) {
   .hero {
-    padding-top: var(--sp-12);
+    padding-top: var(--sp-14);
   }
 
-  .hero-title {
-    font-size: var(--t-6);
-    line-height: var(--l-6);
-    letter-spacing: -0.035em;
+  .hero-actions .btn {
+    width: 100%;
   }
 
-  .hero-lead {
-    font-size: var(--t-3);
-    line-height: var(--l-3);
+  .hero-stage {
+    margin-top: var(--sp-12);
   }
 
-  .hero-picture {
-    margin-top: var(--sp-10);
+  .hero-plate {
+    padding: var(--sp-3);
+    border-radius: var(--r-md);
   }
 
-  .agent-chips {
-    gap: var(--sp-2);
-    margin-top: var(--sp-10);
+  .hue-art {
+    height: 360px;
   }
 
-  .agent-chip {
-    height: 40px;
-    padding: 0 var(--sp-4) 0 var(--sp-2);
-    gap: var(--sp-2);
-    font-size: var(--t-2);
-    line-height: var(--l-2);
+  .feat-shot {
+    inset: var(--sp-5) var(--sp-5) 0;
   }
 
-  .handoff-window .hw {
-    height: 480px;
-  }
+  .feat-drawn {
+    --drawn-zoom: 1;
 
-  .points {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-6);
-  }
-
-  .feature-text h3 {
-    font-size: var(--t-5);
-    line-height: var(--l-5);
+    padding: var(--sp-4);
   }
 
   .more {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-8);
-    padding-top: var(--sp-12);
   }
 
-  .pair-card {
-    padding: var(--sp-8) var(--sp-6) 0;
+  .more-mark {
+    margin-bottom: var(--sp-6);
   }
 
-  .pair-card .title {
-    font-size: var(--t-5);
-    line-height: var(--l-5);
+  .thread {
+    gap: var(--sp-16);
   }
 
-  .get-card {
+  .thread-stage {
+    padding: var(--sp-3);
+  }
+
+  .scene-art {
+    --drift: 0px;
+
+    padding: var(--sp-5);
+  }
+
+  .band-track {
+    font-size: var(--t-6);
+    line-height: var(--l-6);
+  }
+
+  .close {
+    --drift: 0px;
+
     padding: var(--sp-6);
   }
 
+  .close .boil-wing {
+    max-width: 180px;
+  }
+
+  .close-actions .btn {
+    width: 100%;
+  }
+
   .faq-item > summary {
-    font-size: var(--t-3);
-    line-height: var(--l-3);
+    padding: var(--sp-5) 0;
   }
 }

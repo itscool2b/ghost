@@ -41,7 +41,9 @@
  * Those and mock.css (the app drawn in miniature, at the desktop's own measures) and admin.css (the
  * owner's tool page) fail, outside base.css's palettes, on a raw colour (rgb() of a palette's
  * channels at an alpha passes), and everywhere on what blurs or glows: a blur or drop-shadow
- * filter, a backdrop filter, a soft shadow.
+ * filter, a backdrop filter, a soft shadow. One motion is allowed (owner, 8 December 2026, after
+ * Venice): what arrives may sharpen out of a blur, so a blur filter inside @keyframes passes.
+ * Nothing rests blurred, and a drop shadow fails there too.
  *
  * Other custom property definitions are not checked: a value given a name is a token by
  * definition. The allowlist below holds the few justified exceptions, each with its reason; an
@@ -103,18 +105,6 @@ export const ALLOWLIST = [
     file: "packages/ui/src/graphite/graphite.css",
     fragment: "--g-button-h: 44px",
     reason: "The remote page's answers on a phone, 44px touch targets.",
-  },
-  {
-    file: "apps/web/app/styles/home.css",
-    fragment: "padding: 0 0.04em 0.14em",
-    reason:
-      "Each of the opening's words rises from under a clip at its own line; the clip leaves room for the letters' overhang and descenders, in em so it follows the type's size.",
-  },
-  {
-    file: "apps/web/app/styles/home.css",
-    fragment: "margin: 0 -0.04em -0.14em",
-    reason:
-      "Takes back the room the opening's word clips leave for overhang and descenders, so the words set where they would without it.",
   },
 ];
 
@@ -181,6 +171,16 @@ function blocksOf(text) {
     } else if (character === ";") start = at + 1;
   }
   return blocks;
+}
+
+/** Whether an offset is inside a @keyframes rule, in any of its frames. */
+function inKeyframes(blocks, offset) {
+  return blocks.some(
+    (block) =>
+      block.open < offset &&
+      offset < block.close &&
+      /^@(?:-webkit-)?keyframes\b/i.test(block.prelude),
+  );
 }
 
 /** The selector of the innermost rule around an offset. */
@@ -293,14 +293,21 @@ export function siteScaleProblems(property, value) {
   return problems;
 }
 
-/** A raw colour outside the palettes, or anything that blurs or glows, in one declaration. */
-export function sitePaletteProblems(property, value, tokens = false) {
+/**
+ * A raw colour outside the palettes, or anything that blurs or glows, in one declaration. In a
+ * keyframe (`moving`), a blur filter passes: an arrival sharpening out of a blur.
+ */
+export function sitePaletteProblems(property, value, tokens = false, moving = false) {
   const problems = [];
   const plain = value.trim();
   if (/backdrop-filter$/.test(property) && plain !== "none")
     problems.push("a backdrop filter; nothing on the site blurs");
-  else if (/filter$/.test(property) && /(?:blur|drop-shadow)\(/i.test(value))
-    problems.push("a blur or drop-shadow filter; nothing on the site blurs or glows");
+  else if (/filter$/.test(property) && /drop-shadow\(/i.test(value))
+    problems.push("a drop-shadow filter; nothing on the site glows");
+  else if (/filter$/.test(property) && /blur\(/i.test(value) && !moving)
+    problems.push(
+      "a blur filter at rest; nothing on the site rests blurred (an arrival's @keyframes may blur)",
+    );
   if (property === "box-shadow" || property === "text-shadow") {
     for (const layer of splitTop(value)) {
       if (/^(?:none|inherit|initial|unset)$/.test(layer)) continue;
@@ -332,6 +339,7 @@ export function sitePaletteProblems(property, value, tokens = false) {
 export function lintSiteSheet(css, name, allowlist = ALLOWLIST) {
   const file = `${SITE_STYLES}/${name}`;
   const text = stripComments(css);
+  const blocks = blocksOf(text);
   const found = [];
   for (const match of text.matchAll(
     /(?<=[{;]\s*)(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]+)(?=[;}])/g,
@@ -342,7 +350,12 @@ export function lintSiteSheet(css, name, allowlist = ALLOWLIST) {
       ...(SITE_SCALED.has(name) && !property.startsWith("--")
         ? siteScaleProblems(property, value)
         : []),
-      ...sitePaletteProblems(property, value, name === SITE_TOKEN_FILE),
+      ...sitePaletteProblems(
+        property,
+        value,
+        name === SITE_TOKEN_FILE,
+        inKeyframes(blocks, match.index),
+      ),
     ];
     if (problems.length === 0) continue;
     const entry = allowedBy(allowlist, file, declaration);
@@ -677,7 +690,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ];
     if (problems.length === 0) {
       console.log(
-        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control. The website's sheets keep to its scales and palettes, and nothing on it blurs or glows.",
+        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control. The website's sheets keep to its scales and palettes, and nothing on it rests blurred or glows.",
       );
     } else {
       for (const { file, line, declaration, problem } of problems) {

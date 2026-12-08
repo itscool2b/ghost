@@ -3,6 +3,7 @@ import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
 import { Arrow } from "../ui";
 import { AGENTS, SpriteMark } from "./Sprite";
+import { Words } from "./Words";
 
 const agentList = `${AGENT_NAMES.slice(0, -1).join(", ")} and ${AGENT_NAMES.at(-1) ?? ""}`;
 
@@ -128,8 +129,11 @@ export function Faq() {
   return (
     <section className="section faq" id="faq" aria-labelledby="faq-title">
       <div className="wrap center-head">
-        <h2 id="faq-title" className="title">
-          Your questions, answered. <span className="tone">Plainly.</span>
+        <h2 id="faq-title" className="title" data-reveal="words">
+          <Words text="Your questions, answered." />{" "}
+          <span className="title-line">
+            <Words text="Plainly." from={3} />
+          </span>
         </h2>
         <a className="text-link" href="/privacy">
           Read the privacy notice <Arrow />

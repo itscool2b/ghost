@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkVersion, inApp, newer, newestTag, parse } from "./check-version.mjs";
+import {
+  checkVersion,
+  inApp,
+  lockBlocks,
+  lockfileSparesApp,
+  newer,
+  newestTag,
+  parse,
+} from "./check-version.mjs";
 
 test("a version is three plain numbers", () => {
   assert.deepEqual(parse("0.2.1\n"), [0, 2, 1]);
@@ -59,4 +67,120 @@ test("pull requests gather into one release until a build is made", () => {
   // main is what was published: the first pull request after it raises VERSION.
   assert.equal(checkVersion("0.3.0", "0.3.0", ["crates/a.rs"], "0.3.0").length, 1);
   assert.equal(checkVersion("0.3.0", "0.3.0", ["crates/a.rs"], null).length, 1);
+});
+
+/** A small lockfile in pnpm's shape: the package manager's document, then the project's. */
+const lockfile = ({ web = "", desktop = "", packages = "", snapshots = "", overrides = "" } = {}) =>
+  `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.15.0
+        version: 12.15.0
+
+packages:
+
+  'pnpm@12.15.0':
+    resolution: {integrity: sha512-pnpm}
+
+snapshots:
+
+  'pnpm@12.15.0': {}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+overrides:
+  ws: 8.23.0
+${overrides}
+importers:
+
+  .:
+    devDependencies:
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5
+
+  apps/desktop:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+${desktop}
+  apps/web:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+${web}
+packages:
+
+  react@19.3.1:
+    resolution: {integrity: sha512-react}
+
+  vitest@5.0.5:
+    resolution: {integrity: sha512-vitest}
+${packages}
+snapshots:
+
+  react@19.3.1: {}
+
+  vitest@5.0.5:
+    dependencies:
+      tinyexec: 1.3.1
+${snapshots}`;
+
+const FONT = {
+  importer: `      '@fontsource-variable/source-serif-4':
+        specifier: 5.3.2
+        version: 5.3.2
+`,
+  package: `
+  '@fontsource-variable/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-font}
+`,
+  snapshot: `
+  '@fontsource-variable/source-serif-4@5.3.2': {}
+`,
+};
+
+test("a lockfile that moved only for the website does not change the app", () => {
+  const blocks = lockBlocks(lockfile());
+  assert.ok(blocks.has("2\nimporters\napps/web"), "a workspace is a block of its own");
+  assert.ok(blocks.has("2\nsnapshots\nvitest@5.0.5"), "and so is a package entry");
+  assert.ok(blocks.has("1\nsnapshots\n'pnpm@12.15.0'"), "in either document");
+  assert.match(blocks.get("2\noverrides"), /ws: 8\.23\.0/, "the rest is kept whole");
+
+  assert.equal(lockfileSparesApp(lockfile(), lockfile()), true);
+  // The website gains a font: its workspace changes, and a package entry comes.
+  const font = lockfile({ web: FONT.importer, packages: FONT.package, snapshots: FONT.snapshot });
+  assert.equal(lockfileSparesApp(lockfile(), font), true);
+  assert.equal(lockfileSparesApp(font, lockfile()), true, "and goes again");
+  // The same dependency in the app's workspace is the app's.
+  const mine = lockfile({
+    desktop: FONT.importer,
+    packages: FONT.package,
+    snapshots: FONT.snapshot,
+  });
+  assert.equal(lockfileSparesApp(lockfile(), mine), false);
+  // A package the app may resolve to reads differently: the app's.
+  const moved = lockfile().replace("tinyexec: 1.3.1", "tinyexec: 1.3.2");
+  assert.equal(lockfileSparesApp(lockfile(), moved), false);
+  const rebuilt = lockfile().replace("sha512-react", "sha512-other");
+  assert.equal(lockfileSparesApp(lockfile(), rebuilt), false);
+  // So is what holds for every workspace, and the tooling's own versions.
+  assert.equal(lockfileSparesApp(lockfile(), lockfile({ overrides: "  undici: 7.30.1\n" })), false);
+  const tooling = lockfile().replace("version: 5.0.5", "version: 5.0.6");
+  assert.equal(lockfileSparesApp(lockfile(), tooling), false);
+  const manager = lockfile().replaceAll("12.15.0", "12.16.0");
+  assert.equal(lockfileSparesApp(lockfile(), manager), false);
+  // Windows line endings are the same file.
+  assert.equal(lockfileSparesApp(lockfile(), font.replaceAll("\n", "\r\n")), true);
 });

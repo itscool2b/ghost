@@ -1,5 +1,8 @@
-import { useRef } from "react";
-import { HeroWindow, useHandoffLoop } from "./HeroWindow";
+import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
+import type { CSSProperties, ReactNode } from "react";
+import { Stat, Tool } from "./Mock";
+import { SpriteMark } from "./Sprite";
+import { Words } from "./Words";
 
 const POINTS: readonly { title: string; text: string }[] = [
   {
@@ -17,33 +20,197 @@ const POINTS: readonly { title: string; text: string }[] = [
 ];
 
 /**
- * The handoff, shown live: the heading at left with its line at right, then the app drawn in HTML
- * (HeroWindow.tsx) replaying one session handed from agent to agent: a message typed, the agent
- * thinking, a tool, the reply, and the next message handed on. It runs while it is on screen, the
- * tab is visible and motion is welcome; otherwise it is the printed frame. Decorative: the words
- * around it say what it shows. Three plain facts stand under it.
+ * One step of the conversation on the thread. `holder` is the agent the chat is with at that step:
+ * the thread's line takes its colour (base.css, [data-stage]). The step's mark sits on the line:
+ * the agent's own for its turns, a ring for yours and for a pause.
+ */
+function Beat({
+  holder,
+  mark,
+  children,
+}: {
+  holder: AgentBrandId;
+  mark?: AgentBrandId;
+  children: ReactNode;
+}) {
+  return (
+    <li className="beat" data-stage={holder} data-reveal="soft">
+      <span className="beat-node" aria-hidden="true">
+        {mark ? <SpriteMark agent={mark} size={22} /> : <i className="beat-ring" />}
+      </span>
+      <div className="beat-body">{children}</div>
+    </li>
+  );
+}
+
+/** An agent's turn: its name, then what it did and said. */
+function Turn({ agent, children }: { agent: AgentBrandId; children: ReactNode }) {
+  return (
+    <div className="m-turn">
+      <p className="m-turn-agent">{AGENT_BRANDS[agent].name}</p>
+      {children}
+    </div>
+  );
+}
+
+/** Where the chat changed hands, as the app marks it between turns. */
+function Handed({ to }: { to: AgentBrandId }) {
+  return (
+    <p className="hw-handed">
+      <span className="hw-handed-rule" />
+      Handed to {AGENT_BRANDS[to].name}
+      <span className="hw-handed-rule" />
+    </p>
+  );
+}
+
+/**
+ * Codex writes the plan, the chat is handed to Claude Code, and Claude Code builds it; then Claude
+ * Code reaches its usage limit, the app's own card offers another account (UsageLimitCard.tsx in
+ * the desktop app, its words), and the same conversation goes on there.
+ */
+const PARTS: readonly {
+  id: string;
+  title: string;
+  text: string;
+  /** The agent the part begins with, and the colour of the one it ends with. */
+  from: AgentBrandId;
+  to: string;
+  beats: ReactNode;
+}[] = [
+  {
+    id: "plan",
+    from: "codex",
+    to: "var(--c-clay)",
+    title: "Plan with one, build with another.",
+    text: "Let one agent write the plan and hand the chat to another to build it. The next one starts with everything the last one did.",
+    beats: (
+      <>
+        <Beat holder="codex">
+          <p className="m-user">Plan the sidebar change before anything is built.</p>
+        </Beat>
+        <Beat holder="codex" mark="codex">
+          <Turn agent="codex">
+            <p className="m-prose">
+              Plan ready: split the sidebar into project groups and chat rows, and keep keyboard
+              focus on new activity.
+            </p>
+          </Turn>
+        </Beat>
+        <Beat holder="claude-code" mark="claude-code">
+          <Handed to="claude-code" />
+        </Beat>
+        <Beat holder="claude-code">
+          <p className="m-user">Build it.</p>
+        </Beat>
+        <Beat holder="claude-code" mark="claude-code">
+          <Turn agent="claude-code">
+            <Tool icon="edit" verb="Edited" object="src/Sidebar.tsx">
+              <Stat add={42} del={17} />
+            </Tool>
+            <p className="m-prose">Built as planned. Focus stays on the open chat.</p>
+          </Turn>
+        </Beat>
+      </>
+    ),
+  },
+  {
+    id: "limit",
+    from: "claude-code",
+    to: "var(--c-clay)",
+    title: "Past a usage limit, keep going.",
+    text: "When an account runs out, continue on another and the conversation carries on. Your message waits in the queue until it does.",
+    beats: (
+      <>
+        <Beat holder="claude-code" mark="claude-code">
+          <Turn agent="claude-code">
+            <Tool icon="edit" verb="Edited" object="src/Sidebar.test.tsx">
+              <Stat add={18} />
+            </Tool>
+          </Turn>
+        </Beat>
+        <Beat holder="claude-code">
+          <div className="limit">
+            <p className="limit-title">Usage limit reached.</p>
+            <p className="limit-text">
+              Your message waits in the queue. Continue on another account and Claude Code picks up
+              the same conversation.
+            </p>
+            <p className="limit-actions">
+              <span className="limit-button is-primary">Continue with Work</span>
+              <span className="limit-button">Add account…</span>
+            </p>
+          </div>
+        </Beat>
+        <Beat holder="claude-code" mark="claude-code">
+          <Turn agent="claude-code">
+            <p className="m-prose">
+              Picked up where the last turn stopped. Both sidebar tests pass.
+            </p>
+          </Turn>
+        </Beat>
+      </>
+    ),
+  },
+];
+
+/**
+ * The handoff as one conversation, read down a thread: each step on a line that takes the colour
+ * of the agent the chat is with, the agent's mark where it speaks. Each part of it is the app's
+ * chat on a plate that runs from the colour of the agent it begins with to the one it ends with.
+ * Beside each part, what it shows, in the serif, staying in view while its part scrolls by. The steps arrive as
+ * they come into view (Venice's arrivals) and the line draws down to each; without scripts, or
+ * where motion is not welcome, the whole thread is simply there. The chat is drawn in the app's
+ * measures and hidden from assistive technology: the words beside it say what it shows. Three
+ * plain facts follow.
  */
 export function Handoff() {
-  const frame = useRef<HTMLDivElement>(null);
-  const state = useHandoffLoop(frame);
   return (
-    <section className="section handoff" id="handoff" aria-labelledby="handoff-title" data-zone="">
-      <div className="wrap split-head">
-        <h2 id="handoff-title" className="title">
-          Switch agents mid-chat. <span className="tone">The whole conversation goes along.</span>
-        </h2>
-        <p className="lead">
-          Start with one agent, finish with another. Ghost keeps one chat across all of them, in one
-          window.
-        </p>
-      </div>
+    <section className="section handoff" id="handoff" aria-labelledby="handoff-title">
       <div className="wrap">
-        <div className="handoff-window" ref={frame} aria-hidden="true">
-          <HeroWindow state={state} />
+        <div className="section-head">
+          <h2 id="handoff-title" className="title" data-reveal="words">
+            <Words text="Switch agents mid-chat." />{" "}
+            <span className="title-line">
+              <Words text="The whole conversation goes along." from={3} />
+            </span>
+          </h2>
+          <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
+            Start with one agent, finish with another. Ghost keeps one chat across all of them, in
+            one window.
+          </p>
+        </div>
+        <div className="thread">
+          {PARTS.map((part) => (
+            <article key={part.id} className="thread-part" aria-labelledby={`thread-${part.id}`}>
+              <div className="thread-note" data-reveal="soft">
+                <h3 id={`thread-${part.id}`} className="serif">
+                  {part.title}
+                </h3>
+                <p>{part.text}</p>
+              </div>
+              <div
+                className="thread-stage plate"
+                data-stage={part.from}
+                data-blend=""
+                data-reveal="card"
+                data-scroll=""
+                style={{ "--plate-to": part.to } as CSSProperties}
+              >
+                <ol className="beats mini" aria-hidden="true">
+                  {part.beats}
+                </ol>
+              </div>
+            </article>
+          ))}
         </div>
         <ul className="points">
-          {POINTS.map((point) => (
-            <li key={point.title}>
+          {POINTS.map((point, index) => (
+            <li
+              key={point.title}
+              data-reveal="soft"
+              style={{ "--delay": `${index * 90}ms` } as CSSProperties}
+            >
               <h3>{point.title}</h3>
               <p>{point.text}</p>
             </li>

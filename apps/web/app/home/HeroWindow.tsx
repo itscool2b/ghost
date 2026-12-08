@@ -23,7 +23,7 @@ import { SpriteMark } from "./Sprite";
  * One session handed from agent to agent: each turn is a real kind of work (an edit, a test run, a
  * search) and each handoff is the app's own "Next message includes a handoff" flow.
  */
-interface Turn {
+export interface Turn {
   readonly agent: AgentBrandId;
   readonly prompt: string;
   readonly thought: string;
@@ -167,7 +167,9 @@ function advance(state: HandoffState): HandoffState {
   return { k, phase: "pick", lap: k === 0 ? state.lap + 1 : state.lap, settled: false };
 }
 
-const turnAt = (k: number): Turn => TURNS[(k + TURNS.length) % TURNS.length] ?? (TURNS[0] as Turn);
+/** The session's turn at `k`, counted round: the turn before the first is the last. */
+export const turnAt = (k: number): Turn =>
+  TURNS[(k + TURNS.length) % TURNS.length] ?? (TURNS[0] as Turn);
 
 /**
  * Runs the handoff loop while the hero is on screen, the tab is visible and motion is allowed.

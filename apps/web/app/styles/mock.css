@@ -21,7 +21,8 @@
   text-align: left;
 }
 
-.hw * {
+.hw *,
+.mini * {
   box-sizing: border-box;
 }
 
@@ -691,318 +692,781 @@
   }
 }
 
-/* ------------------------------------------------------------------- two small drawings */
+/* ------------------------------------------------------------------- drawings by hand */
 
 /*
- * The Game pane and a phone, drawn in CSS for the pair of cards near the home page's foot (Games.tsx,
- * Away.tsx), in the desktop's own measures like the live window above.
+ * What the drawings made by hand (ui.tsx, Boil; Games.tsx, Away.tsx) set over their boiling line or
+ * draw in a way of their own: words in the drawing's units, a dashed line, a quieter line, and the
+ * small filled marks. They are drawn in black on a plate of colour.
  */
-/* A Game pane drawn in CSS: a frozen game, and the strip of pictures one action gives back. */
-.gamepane {
-  box-sizing: border-box;
-  width: min(100%, 440px);
-  margin-bottom: -28px;
-  padding: 14px 14px 44px;
-  border-radius: 18px 18px 0 0;
-  background-color: var(--m-surface);
-  box-shadow: inset 0 0 0 1px var(--m-rim-strong);
-  color: var(--m-ink);
+.scene-drawing text {
   font-family: var(--g-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+}
+
+.scene-drawing text.ink {
+  opacity: 1;
+}
+
+.scene-drawing .dash {
+  stroke-dasharray: 3 5;
+}
+
+.scene-drawing .soft {
+  opacity: 0.45;
+}
+
+.scene-drawing .boil-over :is(.accent, .live, .needs) {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.scene-drawing .accent {
+  fill: var(--st-accent);
+}
+
+.scene-drawing .live {
+  fill: var(--m-green);
+}
+
+.scene-drawing .needs {
+  fill: var(--m-amber);
+}
+
+/* A message on its way: a dot that runs each leg of the way out, while motion is welcome. */
+.packet-run {
+  stroke-width: 6;
+  stroke-dasharray: 0.001 2;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js .boil[data-revealed] .packet-run {
+    animation: packet-run 2600ms linear 2400ms infinite;
+  }
+
+  html.js .boil[data-revealed] .packet-run + .packet-run {
+    animation-delay: 3700ms;
+  }
+}
+
+@keyframes packet-run {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+
+  8%,
+  40% {
+    opacity: 1;
+  }
+
+  48%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ an agent's own chat */
+
+/*
+ * The chat in an agent's open band (Agents.tsx): the live window's pane at the band's height, in
+ * that agent's theme (base.css, .themed, sets --m-* and --g-fg-*). When a band opens its turn
+ * arrives afresh: the message, then the turn a part at a time.
+ */
+.hw.sw {
+  width: min(100%, 1040px);
+  height: 100%;
+  border-radius: 20px;
+}
+
+.sw-transcript {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 20px;
+  width: 100%;
+  max-width: 640px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 18px 28px 22px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 56px);
+  mask-image: linear-gradient(to bottom, transparent, #000 56px);
+}
+
+.sw-next {
+  flex: none;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+}
+
+/* The pane alone, without the window's sidebar: its margin on every side. */
+.hw.sw > .hw-main {
+  margin: 8px;
+}
+
+.hw.sw .m-user {
+  animation: m-arrive 560ms var(--s-expo) both;
+}
+
+.hw.sw .m-turn > :nth-child(1) {
+  animation-delay: 120ms;
+}
+
+.hw.sw .m-turn > :nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.hw.sw .m-turn > :nth-child(3) {
+  animation-delay: 280ms;
+}
+
+.hw.sw .m-turn > :nth-child(4) {
+  animation-delay: 360ms;
+}
+
+.hw.sw .m-turn > :nth-child(5) {
+  animation-delay: 440ms;
+}
+
+/* ------------------------------------------------------------------------ small drawings */
+
+/*
+ * Parts of the app outside a window, for the stories and cards (Handoff.tsx, Trust.tsx): the
+ * window's parts at the window's measures.
+ */
+.mini {
+  --g-fg-3: var(--m-fg-3);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  color: var(--g-fg-1);
+  font-family: var(--g-sans);
+  font-size: 12.5px;
+  line-height: 18px;
   text-align: left;
 }
 
-.gamepane-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px 12px;
-  font-size: 13px;
-  line-height: 18px;
+/* The thread (Handoff.tsx): its steps space themselves, each drawing its stretch of the line. */
+.beats.mini {
+  gap: 0;
 }
 
-.gamepane-title {
+/* The usage-limit card (UsageLimitCard.tsx in the desktop app): what happened, and the ways on. */
+.limit {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+}
+
+.limit-title {
+  color: var(--g-fg-1);
   font-weight: 500;
 }
 
-.gamepane-state {
+.limit-text {
+  color: var(--g-fg-2);
+  text-wrap: pretty;
+}
+
+.limit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.limit-button,
+.approval-button {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background-color: var(--m-fill);
+  color: var(--g-fg-1);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.limit-button.is-primary,
+.approval-button.is-primary {
+  background-color: var(--m-ink);
+  color: var(--m-on-ink);
+}
+
+/* The permission card (PermissionCard.tsx in the desktop app): the command, where, the options. */
+.approval {
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+}
+
+.approval-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--g-fg-1);
+  font-weight: 500;
+}
+
+.approval-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: var(--m-fill);
+  font-family: var(--g-mono);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+.approval-rows dt {
+  color: var(--g-fg-3);
+}
+
+.approval-rows dd {
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
-  color: var(--m-fg-3);
+  color: var(--g-fg-1);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The game: a night sky, a ledge to reach, the ground, and the player picked out. */
-.gamepane-screen {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 10px;
-  background-color: var(--m-window);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-}
-
-.gamepane-moon {
-  position: absolute;
-  top: 16%;
-  right: 14%;
-  width: 11%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background-color: rgb(var(--m-k) / 0.16);
-}
-
-.gamepane-ledge {
-  position: absolute;
-  bottom: 46%;
-  left: 56%;
-  width: 26%;
-  height: 5%;
-  border-radius: 3px;
-  background-color: rgb(var(--m-k) / 0.22);
-}
-
-.gamepane-ground {
-  position: absolute;
-  inset: auto 0 0;
-  height: 18%;
-  background-color: rgb(var(--m-k) / 0.1);
-}
-
-/* The player, as the pane outlines what is pointed at, with its name over it. */
-.gamepane-pick {
-  position: absolute;
-  bottom: 18%;
-  left: 24%;
-  width: 7%;
-  height: 22%;
-  border-radius: 3px;
-  background-color: var(--m-ink);
-  box-shadow:
-    0 0 0 3px var(--m-window),
-    0 0 0 4px rgb(var(--m-k) / 0.7);
-}
-
-.gamepane-label {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: -4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--m-ink);
-  font-family: var(--g-mono);
-  font-size: 11px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
-/* Four pictures of one jump, left to right: what the agent sees of an action. */
-.gamepane-strip {
+/* The options: the one that allows once across the card, the other two under it. */
+.approval-actions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-  margin: 10px 0 0;
+}
+
+.approval-button {
+  justify-content: center;
+  transition: scale 200ms var(--s-press);
+}
+
+.approval-button.is-primary {
+  grid-column: 1 / -1;
+}
+
+/* Allow once gives under the press, then the card is answered. */
+.approval[data-step="1"] .approval-button.is-primary {
+  scale: 0.92;
+}
+
+/* Answered: as tall as the options it replaces, so the card keeps its size. */
+.approval-done {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 6px 8px;
+  height: 58px;
+  padding: 0 4px;
+  color: var(--g-fg-1);
+  font-size: 12px;
+  animation: m-arrive 420ms var(--s-expo) both;
+}
+
+.approval-done .m-check {
+  color: var(--m-green);
+}
+
+.approval-result {
+  grid-column: 2;
+  color: var(--m-green);
+  font-family: var(--g-mono);
+  font-size: 11.5px;
+}
+
+/* Each agent with its own sign-in, which the agent keeps. */
+.signins {
+  display: grid;
+  gap: 6px;
+  margin: 0;
   padding: 0;
+  color: var(--m-ink);
+  font-family: var(--g-sans);
+  font-size: 12.5px;
+  line-height: 18px;
   list-style: none;
 }
 
-.gamepane-strip li {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 6px;
-  background-color: var(--m-window);
+.signins li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px 0 10px;
+  border-radius: 12px;
+  background-color: var(--m-raised);
   box-shadow: inset 0 0 0 1px var(--m-rim);
 }
 
-.gamepane-strip li::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 18%;
-  background-color: rgb(var(--m-k) / 0.1);
-}
-
-.gamepane-strip i {
-  position: absolute;
-  bottom: 18%;
-  left: 18%;
-  width: 9%;
-  height: 26%;
-  border-radius: 2px;
-  background-color: var(--m-ink);
-}
-
-.gamepane-strip li:nth-child(2) i {
-  bottom: 40%;
-  left: 36%;
-}
-
-.gamepane-strip li:nth-child(3) i {
-  bottom: 52%;
-  left: 54%;
-}
-
-.gamepane-strip li:nth-child(4) i {
-  bottom: 44%;
-  left: 70%;
-}
-
-.gamepane-note {
-  margin-top: 10px;
-  padding: 0 2px;
-  color: var(--m-fg-3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-/* A phone drawn in CSS, showing this computer's chats as the remote page lists them. */
-.phone {
-  box-sizing: border-box;
-  width: 300px;
-  height: 440px;
-  margin-bottom: -40px;
-  padding: 9px 9px 0;
-  border-radius: 40px 40px 0 0;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim-strong);
-  color: var(--m-ink);
-  font-family: var(--g-sans);
-  text-align: left;
-}
-
-.phone-screen {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 18px 12px 0;
-  overflow: hidden;
-  border-radius: 31px 31px 0 0;
-  background-color: var(--m-surface);
-}
-
-.phone-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 6px 14px;
-}
-
-.phone-title {
-  font-size: 15px;
-  line-height: 20px;
+.signin-name {
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.phone-live {
+.signin-state {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
   color: var(--m-fg-3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* On a narrow plate (home.css, .trust-art) the lock alone says it, so each agent's name keeps its line. */
+@container (max-width: 247px) {
+  .signin-words {
+    display: none;
+  }
+}
+
+/* This computer, the relay and a phone, with what passes between them going by sealed. */
+.relay {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  color: var(--m-fg-3);
+  font-family: var(--g-sans);
   font-size: 11.5px;
   line-height: 16px;
 }
 
-.phone-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--m-green);
+.relay-node {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  white-space: nowrap;
 }
 
-.phone-chats {
+.relay-node .m-icon {
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: 14px;
+  background-color: var(--m-raised);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+  color: var(--m-ink);
+}
+
+.relay-middle {
+  color: var(--m-ink);
+}
+
+.relay-note {
+  margin-top: -6px;
+  color: var(--m-fg-3);
+}
+
+.relay-line {
+  position: relative;
+  margin-top: 21px;
+  border-top: 1px dashed var(--m-rim-strong);
+  container-type: inline-size;
+}
+
+.packet {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--m-ink);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .packet {
+    animation: packet 2400ms var(--s-swift) 2 backwards;
+  }
+
+  .relay-line ~ .relay-line .packet {
+    animation-delay: 1200ms;
+  }
+}
+
+@keyframes packet {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  6%,
+  44% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(100cqw - 7px));
+  }
+}
+
+/*
+ * On a narrow plate the three stand in a column, each with its name beside it, and what passes
+ * between them goes down the dashed line: side by side they would have no room left for the line.
+ */
+@container (max-width: 279px) {
+  .relay {
+    grid-template-columns: auto;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .relay-node {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 0 12px;
+    text-align: left;
+  }
+
+  .relay-middle > :first-child {
+    grid-row: 1 / span 2;
+  }
+
+  .relay-note {
+    grid-column: 2;
+    margin-top: 0;
+  }
+
+  .relay-line {
+    width: 0;
+    height: 32px;
+    margin: 0 0 0 20px;
+    border-top: 0;
+    border-left: 1px dashed var(--m-rim-strong);
+    container-type: size;
+  }
+
+  .packet {
+    top: 0;
+    left: -3px;
+    animation-name: packet-down;
+  }
+}
+
+@keyframes packet-down {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  6%,
+  44% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+    transform: translateY(calc(100cqh - 7px));
+  }
+}
+
+/* ------------------------------------------------------------ the feature cards' drawings */
+
+/*
+ * Two parts of the app drawn for the viewer (Features.tsx), each a card of its own in the middle
+ * of the viewer's plate, at the size the viewer asks for (home.css, --drawn-zoom).
+ */
+.trees,
+.memo {
+  position: relative;
+  box-sizing: border-box;
+  zoom: var(--drawn-zoom, 1);
+  color: var(--m-ink);
+  font-family: var(--g-sans);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: left;
+}
+
+/* Worktrees: three chats branching off the project, each on a branch of its own. */
+.trees {
   display: grid;
-  gap: 2px;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 12px 12px 34px;
+  background-color: var(--m-window);
+  list-style: none;
+}
+
+.tree {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+
+/* The project's line comes down from the top and branches off to each chat's worktree. */
+.tree::before,
+.tree::after {
+  content: "";
+  position: absolute;
+  left: -14px;
+  background-color: var(--m-rim-strong);
+}
+
+.tree::before {
+  top: 50%;
+  width: 14px;
+  height: 1px;
+}
+
+.tree::after {
+  top: -4px;
+  bottom: 0;
+  width: 1px;
+}
+
+.tree:first-child::after {
+  top: -12px;
+}
+
+.tree:last-child::after {
+  bottom: 50%;
+}
+
+.tree:first-child {
+  background-color: var(--m-selected);
+  box-shadow: inset 0 0 0 1px var(--m-rim);
+}
+
+.tree-branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--m-fg-3);
+  font-family: var(--g-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.tree-branch svg {
+  flex: none;
+}
+
+.tree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-chat {
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-state {
+  display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-items: center;
+  gap: 6px;
+  color: var(--m-fg-3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.tree-state[data-working] {
+  color: var(--m-ink);
+}
+
+/* Project memory: a note agents keep, its newest line just added, with who added it and Undo. */
+.memo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 26px;
+  background-color: var(--m-surface);
+}
+
+.memo-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--m-fg-3);
+}
+
+.memo-title {
+  color: var(--m-ink);
+  font-weight: 500;
+}
+
+.memo-meta {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+
+.memo-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.phone-chats li {
+.memo-lines li {
+  display: flex;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--g-fg-2);
+}
+
+.memo-lines li::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background-color: var(--m-fg-3);
+}
+
+.memo-lines .memo-new {
+  background-color: var(--m-add-bg);
+  color: var(--m-ink);
+}
+
+.memo-lines .memo-new::before {
+  background-color: var(--m-green);
+}
+
+/* The new line wraps as it types: its letters stand in place and appear one after another. */
+.memo-new .m-typed,
+.memo-new .m-char {
+  display: inline;
+}
+
+.memo-new .m-char {
+  white-space: pre-wrap;
+}
+
+.memo-by {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 8px;
-  border-radius: 12px;
-}
-
-.phone-chats li[data-state="needs"] {
-  background-color: var(--m-fill);
-}
-
-.phone-chat {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.phone-chat strong {
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.phone-chat span {
+  gap: 6px;
   color: var(--m-fg-3);
   font-size: 11.5px;
-  line-height: 16px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 360ms var(--s-expo),
+    transform 480ms var(--s-expo);
 }
 
-.phone-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.memo-by[data-shown] {
+  opacity: 1;
+  transform: none;
 }
 
-.phone-chats li[data-state="needs"] .phone-dot {
-  background-color: var(--m-ink);
+.memo-undo {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: var(--m-fill);
+  color: var(--m-ink);
+  font-weight: 500;
 }
 
-.phone-chats li[data-state="working"] .phone-dot {
-  box-shadow: inset 0 0 0 1px var(--m-fg-3);
+/* In a narrow frame the drawings keep what tells their story: the newest lines, the open tab. */
+@container (max-width: 400px) {
+  .memo-meta {
+    display: none;
+  }
+
+  .memo-lines li:nth-child(-n + 2) {
+    display: none;
+  }
+
+  .memo {
+    gap: 8px;
+    padding: 12px 14px 24px;
+  }
 }
 
-.phone-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  margin-top: 14px;
-  padding: 0 8px 0 14px;
-  border-radius: 20px;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--m-fg-3);
-  font-size: 13px;
-  line-height: 18px;
-}
+/*
+ * The narrowest frames: each worktree's state goes under its chat, and the note keeps only its new
+ * line, so nothing has to squeeze and Undo stays in view.
+ */
+@container (max-width: 280px) {
+  .tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.phone-send {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background-color: rgb(var(--m-k) / 0.13);
+  .tree-state {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .memo-lines li:nth-child(3) {
+    display: none;
+  }
 }
 
 /* Reduced motion: loaders, carets and shimmers hold still; the live window never starts. */
 @media (prefers-reduced-motion: reduce) {
   .m-loader rect,
   .m-caret,
-  .m-shimmer {
+  .m-shimmer,
+  .approval-done {
     animation: none;
   }
 
   .m-loader rect[data-level="3"],
   .m-loader rect[data-level="2"] {
     opacity: 0.95;
+  }
+
+  .hw.sw .m-user,
+  .hw.sw .m-turn > *,
+  .hw.sw .m-agent-chip {
+    animation: none;
+  }
+
+  .approval-button,
+  .memo-by {
+    transition: none;
   }
 }
 
@@ -1063,6 +1527,29 @@
   }
 }
 
+/* On a phone the stage's window is the open chat alone, as the desktop's narrowest window is. */
+@media (max-width: 767px) {
+  .hw.sw .hw-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hw.sw .hw-side {
+    display: none;
+  }
+
+  .hw.sw .hw-main {
+    margin: 8px;
+  }
+
+  .sw-transcript {
+    padding: 14px 16px 18px;
+  }
+
+  .sw-next {
+    padding: 0 10px 10px;
+  }
+}
+
 @media (max-width: 639px) {
   .hw-transcript {
     padding: 14px 16px 60px;
@@ -1081,9 +1568,47 @@
   .m-handoff .m-strong {
     display: none;
   }
+}
 
-  .phone {
-    width: 260px;
-    height: 400px;
-  }
+/*
+ * On a plate (Trust.tsx) the small drawings are pieces of the window, dark with its dark edge, and
+ * what is written beside them is in the plate's ink.
+ */
+.plate .signins li,
+.plate .approval,
+.plate .relay-node .m-icon {
+  background-color: var(--m-window);
+  box-shadow:
+    inset 0 0 0 1px var(--m-rim),
+    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+}
+
+.plate .relay,
+.plate .relay-note {
+  color: var(--s-plate-soft);
+}
+
+.plate .relay-middle {
+  color: var(--s-plate-ink);
+  font-weight: 500;
+}
+
+.plate .relay-note {
+  font-weight: 400;
+}
+
+.plate .relay-line {
+  border-color: rgb(var(--s-dark-k) / 0.5);
+}
+
+.plate .packet {
+  background-color: var(--s-plate-ink);
+}
+
+/* On the viewer's plate a drawn part is a card of its own, with the window's dark edge. */
+.feat-drawn > :is(.trees, .memo) {
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 1px var(--m-rim),
+    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
 }

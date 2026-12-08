@@ -9,8 +9,10 @@ import {
   useLocation,
   useRouteError,
 } from "react-router";
-// Geist and Geist Mono, the site's only faces, come with Graphite.
+// Geist and Geist Mono come with Graphite; Source Serif 4 sets the statements (OFL-1.1, with its
+// optical sizes, from @fontsource-variable/source-serif-4).
 import "@ghost/ui/graphite.css";
+import "@fontsource-variable/source-serif-4/opsz.css";
 import "./styles/index.css";
 import { BOOT_SCRIPT, Enhancements } from "./enhance";
 import { ErrorPage, FAILED_META, MISSING_META } from "./error-page";
@@ -43,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
         ) : null}
         <meta
           name="theme-color"
-          content={tool ? "#0a0a0a" : "#000000"}
+          content={tool ? "#0a0a0a" : "#131211"}
           media={tool ? "(prefers-color-scheme: dark)" : undefined}
         />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -58,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="Every coding agent, in one window: Ghost's window, a coding agent's chat beside the sidebar."
+          content="Every coding agent, one ecosystem: Ghost's window, a coding agent's chat beside the sidebar."
         />
         <meta name="twitter:card" content="summary_large_image" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, hashed boot script. */}

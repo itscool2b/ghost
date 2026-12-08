@@ -32,10 +32,11 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
 ];
 
 /**
- * The footer on every page (kept as it was: the owner liked it), under a hairline: the wordmark
- * with what it stands for at left, then columns of small links. Under it, as X Money closes its
- * pages on its own name, the name drawn very large in one hairline and cut off by the page's foot,
- * drawing itself as it arrives (enhance.tsx marks it). Decorative: the wordmark above names Ghost.
+ * The footer on every page (its parts kept: the owner liked it), laid out as Grok closes its pages:
+ * the wordmark and its line at left, a hairline standing between them and the columns of small
+ * links, and the operator's copyright under them. Under it, as X Money closes its pages on its own
+ * name, the name drawn very large in one hairline and cut off by the page's foot, drawing itself
+ * as it comes up the screen (enhance.tsx). Decorative: the wordmark above names Ghost.
  */
 export function SiteFooter() {
   return (
@@ -44,15 +45,11 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div className="footer-home">
             <a href="/" aria-label="Ghost home">
-              <Wordmark size={17} />
+              <Wordmark size={20} />
             </a>
             <p className="footer-statement">Your agents. Your machine.</p>
-            <p className="footer-legal" data-testid="footer-copyright">
-              © 2026 BASH.AI LLC. All rights reserved.
-              <br />
-              Ghost ADE is a product of BASH.AI LLC. Source code is available under the MIT License.
-            </p>
           </div>
+          <span className="footer-rule" aria-hidden="true" />
           <nav className="footer-links" aria-label="Footer">
             <div className="footer-cols">
               {COLUMNS.map((column) => (
@@ -70,8 +67,13 @@ export function SiteFooter() {
             </div>
           </nav>
         </div>
+        <p className="footer-legal" data-testid="footer-copyright">
+          © 2026 BASH.AI LLC. All rights reserved.
+          <br />
+          Ghost ADE is a product of BASH.AI LLC. Source code is available under the MIT License.
+        </p>
       </div>
-      <div className="footer-mark" data-reveal="" aria-hidden="true">
+      <div className="footer-mark" data-scroll="" aria-hidden="true">
         <svg viewBox="0 40 1000 250" aria-hidden="true" focusable="false">
           <text x="0" y="330" fontSize="386" textLength="1000" lengthAdjust="spacing">
             Ghost
