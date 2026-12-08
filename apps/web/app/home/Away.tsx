@@ -1,6 +1,6 @@
 import type { AgentBrandId } from "@ghost/ui";
 import type { CSSProperties } from "react";
-import { Boil } from "../ui";
+import { Boil, LineWing } from "../ui";
 import { boxPath, ringPath } from "./lines";
 import { Words } from "./Words";
 
@@ -151,16 +151,7 @@ function RemoteDrawing() {
         <path d="M355 96v-3.5a5 5 0 0 1 10 0V96" pathLength={1} />
       </g>
       <g style={{ "--i": 3 } as CSSProperties}>
-        <use
-          href="#wing-line"
-          x={250}
-          y={36}
-          width={76}
-          height={(76 * 440) / 1044}
-          style={
-            { strokeWidth: `calc(var(--line) * ${(1044 / 76).toFixed(2)}px)` } as CSSProperties
-          }
-        />
+        <LineWing x={250} y={36} width={76} />
       </g>
       <g style={{ "--i": 4 } as CSSProperties}>
         <path d={boxPath(380, 52, 156, 300, 26)} pathLength={1} />
@@ -191,10 +182,10 @@ function RemoteDrawing() {
 }
 
 /**
- * Ghost from somewhere else, a part of its own: the drawing first, in black on a plate of green,
- * then the heading, a grey
- * paragraph that says what remote access needs, and three plain statements. The drawing is an
- * illustration of a supported state, hidden from assistive technology.
+ * Ghost from somewhere else, a part of its own: the heading, a grey paragraph that says what
+ * remote access needs, and three plain statements beside the drawing, which stands on the page in
+ * its white line with each chat's agent a spot of its own colour. The drawing is an illustration of
+ * a supported state, hidden from assistive technology.
  */
 export function Away() {
   return (
@@ -225,7 +216,7 @@ export function Away() {
             ))}
           </ul>
         </div>
-        <div className="scene-art plate" data-stage="opencode" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-reveal="card" data-scroll="">
           <RemoteDrawing />
         </div>
       </div>

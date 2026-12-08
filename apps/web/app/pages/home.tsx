@@ -21,11 +21,13 @@ export const meta = () =>
 
 /**
  * The home page (docs/design/visual-language.md, "Website"): Grok's frame, Wabi's serif, Venice's
- * motion and its boiling hand-drawn line, in Ghost's own dark. The statement over the app itself,
- * live; the agents it runs, each a swatch of its own theme; everything around the chat, in a viewer
- * of real pictures, and the rest in tiles; the handoff as one conversation down a thread; games and
- * remote access, each beside a drawing in boiling line; what stays yours; a band of plain facts;
- * answers; and where to get it. Every part is whole without scripts.
+ * motion and its boiling hand-drawn line, in Ghost's own dark. Nothing stands on a field of colour:
+ * the app stands on the page or in a dark card, a drawing made by hand is in every part, and an
+ * agent's colour is a small solid shape. The statement over the app itself, live, with the wing
+ * resting on it; the agents it runs, each a swatch of its own theme; everything around the chat, in
+ * a viewer of real pictures, and the rest in tiles; the handoff as one conversation down a thread;
+ * games and remote access, each beside a drawing in boiling line; what stays yours; a band of plain
+ * facts; answers; and where to get it. Every part is whole without scripts.
  */
 export default function Home() {
   return (

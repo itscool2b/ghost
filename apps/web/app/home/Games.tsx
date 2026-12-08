@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Boil } from "../ui";
+import { Boil, LineWing } from "../ui";
 import { boxPath, ringPath } from "./lines";
 import { Words } from "./Words";
 
@@ -18,7 +18,7 @@ const WAYS: readonly { title: string; text: string }[] = [
   },
 ];
 
-/** The wing (#wing-line in the page's sprite) as the game's player, `width` wide. */
+/** The wing as the game's player, `width` wide. */
 function Player({
   x,
   y,
@@ -30,19 +30,7 @@ function Player({
   width: number;
   faded?: boolean;
 }) {
-  return (
-    <use
-      href="#wing-line"
-      className={faded ? "faded" : undefined}
-      x={x}
-      y={y}
-      width={width}
-      height={(width * 440) / 1044}
-      // The wing's own units are about twenty times the drawing's: its line keeps the drawing's
-      // weight (--line, home.css).
-      style={{ strokeWidth: `calc(var(--line) * ${(1044 / width).toFixed(2)}px)` } as CSSProperties}
-    />
-  );
+  return <LineWing x={x} y={y} width={width} className={faded ? "faded" : undefined} />;
 }
 
 /** The strip's four frames, each a step of the jump: where the player stands in it. */
@@ -139,8 +127,8 @@ function GameDrawing() {
 
 /**
  * Games, a part of its own: the heading, a grey paragraph and three plain statements beside the
- * Game pane drawn by hand in black on a plate of lavender, its line boiling while it is on screen. The drawing is an illustration
- * of a supported state, hidden from assistive technology.
+ * Game pane drawn by hand, standing on the page in its white line and boiling while it is on
+ * screen. The drawing is an illustration of a supported state, hidden from assistive technology.
  */
 export function Games() {
   return (
@@ -171,7 +159,7 @@ export function Games() {
             ))}
           </ul>
         </div>
-        <div className="scene-art plate" data-stage="antigravity" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-reveal="card" data-scroll="">
           <GameDrawing />
         </div>
       </div>

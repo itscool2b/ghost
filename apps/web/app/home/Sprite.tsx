@@ -14,10 +14,22 @@ export const AGENTS: readonly AgentBrandId[] = AGENT_BRAND_IDS.filter((id) => id
 
 const symbolId = (agent: string) => `agent-logo-${agent}`;
 
+/** The wing in one line (#wing-line), which the drawings place wherever it flies (ui.tsx, LineWing). */
+function WingSymbol() {
+  return (
+    <symbol id="wing-line" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
+      <path d={LOGO_OUTLINE_PATH} pathLength={1} />
+      {LOGO_EYE_PATHS.map((d) => (
+        <path key={d} d={d} pathLength={1} />
+      ))}
+    </symbol>
+  );
+}
+
 /**
  * Each agent's own mark, defined once for the whole page. The home page shows the marks dozens of
  * times; drawing every copy inline made the HTML four times heavier (one mark is 50 KB of paths).
- * With them, the wing in one line (#wing-line), which the drawings place wherever it flies.
+ * With them, the wing in one line, for the drawings.
  */
 export function AgentSprite() {
   return (
@@ -27,12 +39,18 @@ export function AgentSprite() {
           const logo = agentLogo(agent);
           return logo ? <LogoSymbol key={agent} logo={logo} id={symbolId(agent)} /> : null;
         })}
-        <symbol id="wing-line" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
-          <path d={LOGO_OUTLINE_PATH} pathLength={1} />
-          {LOGO_EYE_PATHS.map((d) => (
-            <path key={d} d={d} pathLength={1} />
-          ))}
-        </symbol>
+        <WingSymbol />
+      </defs>
+    </svg>
+  );
+}
+
+/** The wing's symbol alone, for a page whose drawing flies it and shows no agent's mark. */
+export function WingSprite() {
+  return (
+    <svg className="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <WingSymbol />
       </defs>
     </svg>
   );

@@ -1,5 +1,5 @@
-import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX, Logo } from "@ghost/ui/graphite";
-import type { ReactNode } from "react";
+import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * An inner page, in the home page's language: a title in one ink at the statement's size (its
@@ -48,18 +48,6 @@ export function Page({
         {children}
       </div>
     </main>
-  );
-}
-
-/**
- * The app as an object: the Ghost logo on a disc of the page's ink. Decorative; the page around
- * it names the app.
- */
-export function AppTile({ small = false }: { small?: boolean }) {
-  return (
-    <span className={small ? "app-tile app-tile-small" : "app-tile"}>
-      <Logo size={small ? 44 : 68} />
-    </span>
   );
 }
 
@@ -159,6 +147,38 @@ export function WingLines() {
         <path key={d} className="wing-eye" d={d} pathLength={1} />
       ))}
     </>
+  );
+}
+
+/**
+ * The wing in one line, `width` wide, for a drawing made by hand to place wherever it flies: the
+ * game's player, the relay, whoever answers. It points at #wing-line in the page's sprite
+ * (home/Sprite.tsx: the home page's, or WingSprite on another page). The wing's own units are many times a
+ * small drawing's, so its line is set to keep the drawing's weight (--line, in the drawing's own
+ * units: home.css, mock.css).
+ */
+export function LineWing({
+  x,
+  y,
+  width,
+  className,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  className?: string;
+}) {
+  const [wide, tall] = LOGO_VIEWBOX;
+  return (
+    <use
+      href="#wing-line"
+      className={className}
+      x={x}
+      y={y}
+      width={width}
+      height={(width * tall) / wide}
+      style={{ strokeWidth: `calc(var(--line) * ${(wide / width).toFixed(2)}px)` } as CSSProperties}
+    />
   );
 }
 

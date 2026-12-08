@@ -2,10 +2,12 @@
  * onghost.dev's system (owner, 8 December 2026: "COPY THEM ALL": grok.com/product/bot for the frame,
  * the palette and the cards, wabi.ai for the serif, the tactile pills and the agent rail, venice.inc
  * for the motion; docs/design/visual-language.md, "Website"). Always dark: a warm black page, cards
- * a step off it, headings in one white ink, one grey for what explains, and hairlines. Colour is
- * the agents' own, laid as plates (below) that the app and the drawings stand on. A serif for the opening and
- * the closing statement, Geist for everything else. The app is shown as itself: real pictures of
- * the desktop app (public/product) and the app drawn in HTML in its own Main palette.
+ * a step off it, headings in one white ink, one grey for what explains, and hairlines. Nothing
+ * stands on a field of colour: the app and every card stand on the black, a step lighter, as
+ * Grok's do, and the drawings made by hand stand on the page itself in its white line, as Venice's
+ * do. Colour is the agents' own and it is small: a mark, a spot, a thread's line. A serif for the
+ * opening and the closing statement, Geist for everything else. The app is shown as itself: real
+ * pictures of the desktop app (public/product) and the app drawn in HTML in its own Main palette.
  *
  * The site's palette, scales and layout are here: --s-* for colour and layout, --sp-* for space,
  * --t-* and --l-* for type, --r* for corners and --d-* for time. The drawn app wears the desktop's
@@ -45,13 +47,10 @@
   --s-selection: rgb(255 255 255 / 0.22);
   --s-green: #3dd68c;
   --s-red: #ff5c5c;
-  /* On a plate of colour the ink is the page's black; what explains is the same black, thinner. */
-  --s-plate-ink: #131211;
-  --s-plate-soft: rgb(19 18 17 / 0.84);
-  --s-plate-line: rgb(19 18 17 / 0.16);
   /*
    * The agents' own colours, one each, as their themes have them ([data-stage] below, --st-accent;
-   * static.test.mjs holds the two equal): the page's only colour.
+   * static.test.mjs holds the two equal): the page's only colour, and never a field of it. It is a
+   * spot beside an agent's name, the line of its turn in a chat, or a small shape in a drawing.
    */
   --c-clay: #d97757;
   --c-ice: #e9eef4;
@@ -136,12 +135,11 @@
   --t-9: 80px;
   --l-9: 78px;
 
-  /* Corners: a mark, a field, a vignette, a card, the stage, and the pill. */
+  /* Corners: a mark, a field, a vignette, a card, and the pill. */
   --r-xs: 6px;
   --r: 12px;
   --r-md: 20px;
   --r-card: 28px;
-  --r-stage: 48px;
   --r-pill: 999px;
 
   /* Time and easing. */
@@ -767,6 +765,17 @@ svg {
   stroke: none;
 }
 
+/* A spot in a drawing: a small solid shape in the colour of the agent it stands for ([data-stage]). */
+.boil .dot {
+  fill: var(--st-accent);
+  stroke: none;
+}
+
+/* A lit one: something connected, in the page's green. */
+.boil .dot.live {
+  fill: var(--s-green);
+}
+
 .boil .faded {
   opacity: 0.36;
 }
@@ -788,21 +797,21 @@ svg {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.js .boil[data-reveal] .boil-take :is(path, use):not(.dash, .fill) {
+  html.js .boil[data-reveal] .boil-take :is(path, use):not(.dash, .fill, .dot) {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
   }
 
-  html.js .boil[data-reveal] :is(.dash, .fill, .boil-over) {
+  html.js .boil[data-reveal] :is(.dash, .fill, .dot, .boil-over) {
     opacity: 0;
   }
 
-  html.js .boil[data-revealed] .boil-take :is(path, use):not(.dash, .fill) {
+  html.js .boil[data-revealed] .boil-take :is(path, use):not(.dash, .fill, .dot) {
     stroke-dashoffset: 0;
     transition: stroke-dashoffset var(--d-draw) var(--s-glide) calc(var(--i, 0) * 110ms);
   }
 
-  html.js .boil[data-revealed] :is(.dash, .fill, .boil-over) {
+  html.js .boil[data-revealed] :is(.dash, .fill, .dot, .boil-over) {
     opacity: 1;
     transition: opacity var(--d-arrive) var(--s-swift) calc(700ms + var(--i, 0) * 110ms);
   }
@@ -854,118 +863,25 @@ svg {
   }
 }
 
-/* ------------------------------------------------------------------------------- plates */
+/* ------------------------------------------------------------------------------ surfaces */
 
 /*
- * Colour (owner, 8 December 2026: the page was all grey and white). It is the agents' own, each
- * one's as its theme in the app has it ([data-stage] sets --st-accent), laid as a plate: a rounded
- * field of one colour that the app or a drawing stands on, as Wabi stands its window on a wash and
- * Grok's bots carry theirs. On a plate the ink is the page's black. A plate is flat: light falls
- * across it from one corner (a gradient of white to black at an alpha over the one colour), and
- * film grain sits over the colour and under what stands on it. Nothing glows. A plate between two
- * agents (data-blend) runs from one colour down to the other (--plate-to).
+ * Colour (owner, 8 December 2026, of the fields of colour the app and the drawings stood on:
+ * "they r too corny. Please looo at the reference sites I gave"). None of the three puts a block of
+ * colour behind anything: Grok stands its product and every card on its warm black, a step lighter
+ * each, and keeps its colour to the small solid shapes its bots are; Venice is black and white, its
+ * drawing straight on the page; Wabi has one soft sky and small objects. So here: the app stands on
+ * the page or in a card (--s-card with a hairline inside its edge), a drawing made by hand stands
+ * on the page in the page's white line, and an agent's colour is a spot: a small solid shape beside
+ * its name, or in a drawing where that agent is meant ([data-stage] sets --st-accent). An agent's
+ * band wears that agent's theme as the app does, which is dark. Nothing glows.
  */
-.plate {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: var(--r-card);
-  color: var(--s-plate-ink);
-}
-
-.plate,
-.plate-flood {
+.spot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
   background-color: var(--st-accent);
-  background-image: linear-gradient(
-    160deg,
-    rgb(var(--s-k) / 0.24) 0%,
-    rgb(var(--s-k) / 0) 40%,
-    rgb(var(--s-dark-k) / 0) 62%,
-    rgb(var(--s-dark-k) / 0.14) 100%
-  );
-}
-
-.plate[data-blend] {
-  background-image:
-    linear-gradient(
-      160deg,
-      rgb(var(--s-k) / 0.24) 0%,
-      rgb(var(--s-k) / 0) 40%,
-      rgb(var(--s-dark-k) / 0) 62%,
-      rgb(var(--s-dark-k) / 0.14) 100%
-    ),
-    linear-gradient(180deg, var(--st-accent) 22%, var(--plate-to) 78%);
-}
-
-/* On a plate the ring that shows where the keyboard is takes the plate's ink. */
-.plate :focus-visible {
-  outline-color: var(--s-plate-ink);
-}
-
-/*
- * On a plate the pills turn over: the one that acts is a sheet of the page's dark, the quiet one a
- * line in the plate's ink.
- */
-.plate .btn-primary {
-  background-color: var(--s-plate-ink);
-  background-image: linear-gradient(180deg, rgb(var(--s-k) / 0.12) 0%, rgb(var(--s-k) / 0) 100%);
-  box-shadow: inset 0 1px 0 rgb(var(--s-k) / 0.16);
-  color: var(--s-ink);
-}
-
-.plate .btn-primary:hover:not(:disabled) {
-  background-color: var(--s-panel);
-  background-image: none;
-}
-
-.plate .btn-quiet {
-  background-color: rgb(var(--s-dark-k) / 0.06);
-  background-image: none;
-  box-shadow: inset 0 0 0 1px rgb(var(--s-dark-k) / 0.42);
-  color: var(--s-plate-ink);
-}
-
-.plate .btn-quiet:hover:not(:disabled) {
-  background-color: rgb(var(--s-dark-k) / 0.14);
-}
-
-.plate::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: url("/grain.svg");
-  background-size: 240px 240px;
-  opacity: 0.2;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-/*
- * When a plate changes hands its new colour floods in from where the hand was (--flood-x and
- * --flood-y), over the old one: the flood is a second field over the plate's own, keyed to the new
- * agent so it starts afresh each time.
- */
-.plate-flood {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .plate-flood[data-flood] {
-    animation: flood 1300ms var(--s-swift) both;
-  }
-}
-
-@keyframes flood {
-  from {
-    clip-path: circle(0% at var(--flood-x, 86%) var(--flood-y, 92%));
-  }
-
-  to {
-    clip-path: circle(125% at var(--flood-x, 86%) var(--flood-y, 92%));
-  }
 }
 
 /*

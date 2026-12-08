@@ -333,14 +333,14 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
 /**
  * What the app does, as a viewer: the parts of the app listed at left, the open one's sentence
  * under its name, and at right a frame that opens on it, a real picture of the app or, for two
- * parts, a drawing that plays, standing on a plate of colour that changes with the part. The list
+ * parts, a drawing that plays, in a card a step off the page. The list
  * is a set of disclosures that keep one open, so it works
  * without scripts; once they are in, on a wide screen where motion is welcome, it moves on by
  * itself every few seconds (a line under the open part runs out the time) until the visitor picks
  * one. It holds while the pointer or focus is on it, and (as a zone, enhance.tsx) while it is
  * scrolled out of the window, so it is found as it was left. On narrow screens the frame opens under the
  * part, an accordion. Then the rest of the workspace, eight tiles, each with a glyph drawn by
- * hand on a chip of colour, boiling under the pointer.
+ * hand in the page's white line, boiling under the pointer.
  */
 export function Features() {
   const [at, setAt] = useState(0);
@@ -413,7 +413,7 @@ export function Features() {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setWithin(false);
           }}
         >
-          <div className="viewer-frame plate" aria-hidden="true" />
+          <div className="viewer-frame" aria-hidden="true" />
           {FEATURES.map((feature, index) => (
             <details
               key={feature.id}
@@ -479,7 +479,7 @@ export function Features() {
               data-reveal="card"
               style={{ "--delay": `${(index % 4) * 70}ms` } as CSSProperties}
             >
-              <span className="more-mark plate">
+              <span className="more-mark">
                 <Boil
                   id={`more-${item.id}`}
                   className="more-glyph"

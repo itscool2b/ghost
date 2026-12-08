@@ -374,20 +374,20 @@ try {
         }, id);
         assert.equal(await part.locator(".feat-text").isVisible(), true, `${id}: its words`);
         assert.equal(await part.locator(".feat-shot").isVisible(), true, `${id}: its frame`);
-        // The frame stands beside the list, inside the viewer's plate.
+        // The frame stands beside the list, inside the viewer's card.
         const placed = await part.evaluate((node) => {
           const shot = node.querySelector(".feat-shot").getBoundingClientRect();
-          const plate = node.parentElement.querySelector(".viewer-frame").getBoundingClientRect();
+          const card = node.parentElement.querySelector(".viewer-frame").getBoundingClientRect();
           const name = node.querySelector("summary").getBoundingClientRect();
           return (
-            shot.left >= plate.left - 0.5 &&
-            shot.right <= plate.right + 0.5 &&
-            shot.top >= plate.top - 0.5 &&
-            shot.bottom <= plate.bottom + 0.5 &&
-            name.right <= plate.left + 0.5
+            shot.left >= card.left - 0.5 &&
+            shot.right <= card.right + 0.5 &&
+            shot.top >= card.top - 0.5 &&
+            shot.bottom <= card.bottom + 0.5 &&
+            name.right <= card.left + 0.5
           );
         });
-        assert.ok(placed, `${id}: the frame stands on the plate, beside the list`);
+        assert.ok(placed, `${id}: the frame stands in the viewer's card, beside the list`);
       }
       await parts.last().locator("summary").click();
       await page.waitForTimeout(200);
@@ -413,7 +413,11 @@ try {
       const still = await page.evaluate(() => ({
         added: document.querySelector(".memo-new")?.textContent,
         by: document.querySelector(".memo-by")?.hasAttribute("data-shown"),
-        hidden: [...document.querySelectorAll("[data-reveal], .word-in, .beat, .tree, .boil-take")]
+        hidden: [
+          ...document.querySelectorAll(
+            "[data-reveal], .word-in, .beat, .tree, .boil-take, .boil .dot",
+          ),
+        ]
           .filter(
             (element) =>
               getComputedStyle(element).opacity !== "1" &&
@@ -434,14 +438,54 @@ try {
         "Picked up where the last turn stopped. Both sidebar tests pass.",
       ])
         assert.equal(await page.locator(".beats").getByText(line).isVisible(), true, line);
-      // The two parts of the handoff each stand on a plate, the two drawings on theirs, the
-      // three small drawings on theirs; and the last plate rests in the first agent's colour.
-      assert.equal(await page.locator(".thread-stage.plate:visible").count(), 2);
-      assert.equal(await page.locator(".scene-art.plate .scene-drawing:visible").count(), 2);
-      assert.equal(await page.locator(".trust-art.plate:visible").count(), 3);
-      assert.equal(await page.locator(".close.plate").getAttribute("data-stage"), "claude-code");
-      assert.equal(await page.locator(".close .plate-flood[data-flood]").count(), 0);
+      // Nothing stands on a field of colour. The wing drawn by hand rests on the opening's
+      // window, and where motion is not welcome it neither hops nor looks about; each part of the
+      // handoff is the app's chat with a drawing under its words; the two drawings and the three
+      // small ones stand on the page; the questions have a drawing of their own.
+      assert.equal(await page.locator(".plate, .plate-flood").count(), 0);
+      assert.equal(await page.locator(".hero-perch .boil-wing").isVisible(), true);
+      assert.deepEqual(
+        await page
+          .locator(".hero-perch")
+          .evaluate((perch) => [
+            perch.hasAttribute("data-hop"),
+            perch.style.getPropertyValue("--look-x"),
+          ]),
+        [false, ""],
+        "the wing on the window rests",
+      );
+      assert.equal(await page.locator(".thread-stage:visible").count(), 2);
+      assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
+      assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 2);
+      assert.equal(await page.locator(".trust-art:visible").count(), 3);
+      assert.equal(await page.locator(".faq-sketch").isVisible(), true);
+      // Colour is small, and each agent's own: the spot at the foot of every closed band and the
+      // one beside the open band's words, and at the close the nine agents flying after the wing.
+      const spots = await page
+        .locator("ul.spectrum .spot:visible")
+        .evaluateAll((all) =>
+          all.map((spot) => [
+            spot.closest(".hue").getAttribute("data-stage"),
+            getComputedStyle(spot).backgroundColor,
+          ]),
+        );
+      assert.equal(spots.length, 10, "a spot on every band");
+      assert.equal(new Set(spots.map(([agent]) => agent)).size, 10, "one on each");
+      assert.equal(new Set(spots.map(([, colour]) => colour)).size, 10, "each its own colour");
       assert.equal(await page.locator(".close .boil-wing").isVisible(), true);
+      const flock = await page
+        .locator(".close .boil-take:first-of-type .dot")
+        .evaluateAll((all) => all.map((spot) => getComputedStyle(spot).fill));
+      assert.equal(flock.length, 9, "the nine agents fly after the wing");
+      assert.equal(new Set(flock).size, 9, "each in its own colour");
+      assert.deepEqual(
+        [...flock].sort(),
+        spots
+          .filter(([agent]) => agent !== "generic")
+          .map(([, colour]) => colour)
+          .sort(),
+        "the same colours as on their bands",
+      );
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
         .locator(".handoff-window")
@@ -668,26 +712,40 @@ try {
         null,
         { timeout: 10000 },
       );
-      // The plate under the window is flooded with the colour of the agent the chat goes to.
+      // The wing resting on the window hops when the chat changes hands.
+      await motion.evaluate(() =>
+        document
+          .querySelector(".hero-perch")
+          .scrollIntoView({ block: "center", behavior: "instant" }),
+      );
       await motion.waitForFunction(
-        () => {
-          const flood = document.querySelector(".hero-plate .plate-flood");
-          return (
-            !!flood &&
-            flood.getAttribute("data-stage") !==
-              document.querySelector(".hero-plate")?.getAttribute("data-stage")
-          );
-        },
+        () => document.querySelector(".hero-perch")?.hasAttribute("data-hop"),
         null,
         { timeout: 20000 },
       );
+      // Its eyes follow the pointer, as the app's own wing's do: far to the left, they look left.
+      // (Where nothing hovers, they stay as drawn.)
+      const look = () =>
+        motion.evaluate(() =>
+          document.querySelector(".hero-perch").style.getPropertyValue("--look-x"),
+        );
+      await motion.mouse.move(40, 450);
+      if (await motion.evaluate(() => matchMedia("(hover: hover)").matches))
+        await motion.waitForFunction(
+          () =>
+            Number.parseFloat(
+              document.querySelector(".hero-perch").style.getPropertyValue("--look-x"),
+            ) < -0.5,
+        );
+      else assert.equal(await look(), "", "the wing looks ahead where nothing hovers");
+      await motion.mouse.move(0, 0);
       // In view, the strip opens the next agent's band by itself, one at a time.
       await motion.locator("ul.spectrum").scrollIntoViewIfNeeded();
       await motion.evaluate(() =>
         document.querySelector("ul.spectrum").scrollIntoView({ block: "center" }),
       );
-      // (The strip, the viewer and the last plate keep their own time, 3.4 to 7 seconds a turn: the
-      // waits on them take the usual cap, which a slow machine needs.)
+      // (The strip and the viewer keep their own time, 3.4 to 7 seconds a turn: the waits on them
+      // take the usual cap, which a slow machine needs.)
       await motion.waitForFunction(() => {
         const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
           band.querySelector(":scope > details[open]"),
@@ -742,9 +800,9 @@ try {
         document.querySelector(".viewer").hasAttribute("data-off"),
       );
       assert.equal(await running(), "paused", "the viewer holds while it is out of the window");
-      // A block that takes focus arrives at once, with the plate it stands on, however far from
-      // the window it is: the keyboard gets to a control before the scroll has brought its block
-      // in, and the browser shows what takes focus only just inside the window.
+      // A block that takes focus arrives at once, however far from the window it is: the keyboard
+      // gets to a control before the scroll has brought its block in, and the browser shows what
+      // takes focus only just inside the window.
       const blocksOf = () =>
         motion.evaluate(() => {
           const arrivals = [];
@@ -756,11 +814,11 @@ try {
             arrivals.push(block.hasAttribute("data-revealed"));
           return arrivals;
         });
-      assert.deepEqual(await blocksOf(), [false, false], "the last plate waits below the window");
+      assert.deepEqual(await blocksOf(), [false], "the close waits below the window");
       await motion.evaluate(() =>
         document.querySelector(".close-actions a").focus({ preventScroll: true }),
       );
-      assert.deepEqual(await blocksOf(), [true, true], "a block that takes focus arrives");
+      assert.deepEqual(await blocksOf(), [true], "a block that takes focus arrives");
       await motion.evaluate(() => document.activeElement.blur());
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
@@ -787,11 +845,12 @@ try {
         null,
         { timeout: 8000 },
       );
-      // In view, the last plate is flooded with the next agent's colour.
-      await motion.waitForFunction(() => {
-        const flood = document.querySelector(".close .plate-flood[data-flood]");
-        return !!flood && flood.getAttribute("data-stage") !== "claude-code";
-      });
+      // The nine agents have come in after it, each spot in place.
+      await motion.waitForFunction(() =>
+        [...document.querySelectorAll(".get .boil-wing .dot")].every(
+          (spot) => getComputedStyle(spot).opacity === "1",
+        ),
+      );
       // Drawn, it boils: the three takes show one after another.
       assert.ok(
         await motion.evaluate(() =>
@@ -864,7 +923,7 @@ try {
       const staticPage = await nojs.newPage();
       // Without scripts the page is whole: the agents as a list of bands with the first one open,
       // the viewer with its first part open and the rest a press away, the eight tiles, the
-      // thread played out, the wing drawn in one tracing, the first answer open.
+      // thread played out, every drawing whole in one tracing, the first answer open.
       await staticPage.goto(base);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
@@ -909,7 +968,7 @@ try {
           () =>
             [
               ...document.querySelectorAll(
-                "[data-reveal], .word-in, .beat, .tree, .boil-take:first-of-type",
+                "[data-reveal], .word-in, .beat, .tree, .boil-take:first-of-type, .boil .dot",
               ),
             ].filter((element) => getComputedStyle(element).opacity !== "1").length,
         ),

@@ -695,9 +695,9 @@
 /* ------------------------------------------------------------------- drawings by hand */
 
 /*
- * What the drawings made by hand (ui.tsx, Boil; Games.tsx, Away.tsx) set over their boiling line or
- * draw in a way of their own: words in the drawing's units, a dashed line, a quieter line, and the
- * small filled marks. They are drawn in black on a plate of colour.
+ * What the drawings made by hand (ui.tsx, Boil; Games.tsx, Away.tsx, Sketch.tsx) set over their
+ * boiling line or draw in a way of their own: words in the drawing's units, a dashed line, a
+ * quieter line, and the small filled marks. They stand on the page in its white line.
  */
 .scene-drawing text {
   font-family: var(--g-sans);
@@ -711,12 +711,37 @@
   opacity: 1;
 }
 
-.scene-drawing .dash {
+:is(.scene-drawing, .sketch) .dash {
   stroke-dasharray: 3 5;
 }
 
-.scene-drawing .soft {
+:is(.scene-drawing, .sketch) .soft {
   opacity: 0.45;
+}
+
+/*
+ * A small drawing beside the words (Sketch.tsx): its line is a pixel and a half at its own size.
+ * --line is that line in the drawing's own units, which the wings drawn into it keep (ui.tsx).
+ */
+.sketch {
+  --line: 1.5;
+
+  stroke-width: calc(var(--line) * 1px);
+}
+
+.sketch text {
+  font-family: var(--g-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+}
+
+/* On a phone a drawing stands at nine tenths of its size or less: its words are set larger. */
+@media (max-width: 639px) {
+  .sketch text {
+    font-size: 13px;
+  }
 }
 
 .scene-drawing .boil-over :is(.accent, .live, .needs) {
@@ -1037,7 +1062,7 @@
   white-space: nowrap;
 }
 
-/* On a narrow plate (home.css, .trust-art) the lock alone says it, so each agent's name keeps its line. */
+/* In a narrow box (home.css, .trust-art) the lock alone says it, so each agent's name keeps its line. */
 @container (max-width: 247px) {
   .signin-words {
     display: none;
@@ -1129,7 +1154,7 @@
 }
 
 /*
- * On a narrow plate the three stand in a column, each with its name beside it, and what passes
+ * In a narrow box the three stand in a column, each with its name beside it, and what passes
  * between them goes down the dashed line: side by side they would have no room left for the line.
  */
 @container (max-width: 279px) {
@@ -1193,8 +1218,8 @@
 /* ------------------------------------------------------------ the feature cards' drawings */
 
 /*
- * Two parts of the app drawn for the viewer (Features.tsx), each a card of its own in the middle
- * of the viewer's plate, at the size the viewer asks for (home.css, --drawn-zoom).
+ * Two parts of the app drawn for the viewer (Features.tsx), each a piece of the window in the
+ * middle of the viewer's card, at the size the viewer asks for (home.css, --drawn-zoom).
  */
 .trees,
 .memo {
@@ -1571,44 +1596,16 @@
 }
 
 /*
- * On a plate (Trust.tsx) the small drawings are pieces of the window, dark with its dark edge, and
- * what is written beside them is in the plate's ink.
+ * In a card (Trust.tsx) the small drawings are pieces of the window: its own dark, a step under the
+ * card, edged with its own hairline.
  */
-.plate .signins li,
-.plate .approval,
-.plate .relay-node .m-icon {
+.trust-art :is(.signins li, .approval, .relay-node .m-icon) {
   background-color: var(--m-window);
-  box-shadow:
-    inset 0 0 0 1px var(--m-rim),
-    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+  box-shadow: inset 0 0 0 1px var(--m-frame);
 }
 
-.plate .relay,
-.plate .relay-note {
-  color: var(--s-plate-soft);
-}
-
-.plate .relay-middle {
-  color: var(--s-plate-ink);
-  font-weight: 500;
-}
-
-.plate .relay-note {
-  font-weight: 400;
-}
-
-.plate .relay-line {
-  border-color: rgb(var(--s-dark-k) / 0.5);
-}
-
-.plate .packet {
-  background-color: var(--s-plate-ink);
-}
-
-/* On the viewer's plate a drawn part is a card of its own, with the window's dark edge. */
+/* In the viewer's card a drawn part is a piece of the window too. */
 .feat-drawn > :is(.trees, .memo) {
   border-radius: 14px;
-  box-shadow:
-    inset 0 0 0 1px var(--m-rim),
-    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+  box-shadow: inset 0 0 0 1px var(--m-frame);
 }

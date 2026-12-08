@@ -68,6 +68,12 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.doesNotMatch(remote, /<html[^>]*data-theme=/);
   assert.match(remote, /<meta name="color-scheme" content="dark light"/);
   const downloads = await readFile(new URL("download/index.html", root), "utf8");
+  // Beside its title the page has a drawing made by hand, with the wing's symbol it flies.
+  assert.match(
+    downloads,
+    /<div class="page-art" aria-hidden="true"><svg class="sprite"[^>]*><defs><symbol id="wing-line"/,
+  );
+  assert.match(downloads, /<span class="boil sketch download-sketch" data-boil="always"/);
   assert.match(downloads, /macOS/);
   assert.match(downloads, /Windows/);
   assert.match(downloads, /Linux/);
@@ -127,14 +133,21 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     (statement[1].match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
     "Every coding agent, one ecosystem.".split(" ").length,
   );
-  // The opening's window stands on a plate in the colour of the agent the chat is with; nothing
-  // floods it until the session moves.
-  assert.match(home, /<div class="hero-plate plate" data-stage="claude-code">/);
-  assert.match(home, /<i class="plate-flood" data-stage="claude-code" aria-hidden="true">/);
-  // The agents are a list of ten bands, the nine and any ACP agent, each a plate of its agent's own
-  // colour and a disclosure in one group, the first open: the strip works without scripts.
+  // Nothing on the page stands on a field of colour (owner, 8 December 2026: "too corny"): no
+  // plate, and nothing that floods or blends one.
+  assert.doesNotMatch(home, /class="[^"]*\bplate\b/);
+  assert.doesNotMatch(home, /plate-flood|data-flood|data-blend/);
+  // The opening's window stands on the page itself, and the wing drawn by hand rests on its top
+  // edge, still until the chat changes hands.
+  assert.match(
+    home,
+    /<div class="hero-tilt"><div class="hero-perch"><span class="boil boil-wing" data-boil="always"/,
+  );
+  // The agents are a list of ten bands, the nine and any ACP agent, each a card in its agent's own
+  // theme and a disclosure in one group, the first open: the strip works without scripts. Each
+  // has a spot of its agent's colour at its foot and another beside the words for its colours.
   assert.match(home, /<ul class="spectrum" aria-label="Agents Ghost runs">/);
-  const bands = [...home.matchAll(/<li class="hue plate themed" data-stage="([a-z-]+)"/g)].map(
+  const bands = [...home.matchAll(/<li class="hue themed" data-stage="([a-z-]+)"/g)].map(
     (match) => match[1],
   );
   assert.deepEqual(bands, [
@@ -149,6 +162,17 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "hermes",
     "generic",
   ]);
+  assert.equal(
+    (
+      home.match(/<span class="hue-name">[^<]+<\/span><i class="spot" aria-hidden="true"><\/i>/g) ??
+      []
+    ).length,
+    10,
+  );
+  assert.equal(
+    (home.match(/<p class="hue-colours"><i class="spot" aria-hidden="true"><\/i>/g) ?? []).length,
+    10,
+  );
   assert.equal((home.match(/<details name="agent"/g) ?? []).length, 10);
   assert.equal((home.match(/<details name="agent" open="">/g) ?? []).length, 1);
   assert.match(home, /<span class="hue-name">Any agent that speaks ACP<\/span>/);
@@ -156,8 +180,9 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   // Every part of the page is in the markup: eight parts of the app in the viewer, each a
   // disclosure with its words and a picture or a drawing, the first open; the eight entries of the
   // rest, each with a glyph drawn by hand; the handoff as a thread in two parts, its chat drawn and
-  // hidden from assistive technology; three things that stay yours with their drawings; the band of
-  // facts (said elsewhere, so hidden from assistive technology) and nine questions.
+  // hidden from assistive technology, with a drawing made by hand under each part's words; three
+  // things that stay yours with their drawings; the band of facts (said elsewhere, so hidden from
+  // assistive technology) and nine questions under a drawing of their own.
   const parts = [...home.matchAll(/<details class="feat" data-id="([a-z]+)" name="feature"/g)].map(
     (match) => match[1],
   );
@@ -175,25 +200,37 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.equal((home.match(/<li class="more-item"/g) ?? []).length, 8);
   assert.equal((home.match(/<span class="boil more-glyph" data-boil="hover"/g) ?? []).length, 8);
   assert.equal((home.match(/<article class="thread-part"/g) ?? []).length, 2);
+  assert.equal((home.match(/<div class="thread-stage" data-reveal="card">/g) ?? []).length, 2);
   assert.equal(
-    (home.match(/<div class="thread-stage plate" data-stage="[a-z-]+" data-blend=""/g) ?? [])
-      .length,
+    (home.match(/<span class="boil sketch thread-sketch" data-boil="always"/g) ?? []).length,
     2,
   );
   assert.equal((home.match(/<ol class="beats mini" aria-hidden="true">/g) ?? []).length, 2);
   assert.doesNotMatch(home, /cinematic/);
   assert.equal((home.match(/<article class="trust-card"/g) ?? []).length, 3);
   assert.equal(
-    (home.match(/<div class="trust-art plate" data-zone="" aria-hidden="true">/g) ?? []).length,
+    (home.match(/<div class="trust-art" data-zone="" aria-hidden="true">/g) ?? []).length,
     3,
   );
-  // The close is the last plate, in the first agent's colour until scripts move it on, with the
-  // wing drawn by hand on it.
+  // The close is a statement on the page, and beside it the wing drawn by hand with the nine
+  // agents flying after it, each a spot of its own colour, in each of the drawing's three takes.
+  assert.match(home, /<div class="close" data-scroll=""><div class="close-text">/);
+  assert.match(home, /<div class="close-art"><span class="boil boil-wing" data-boil="always"/);
+  const flight = /<div class="close-art">([\s\S]*?)<\/div>/.exec(home)?.[1] ?? "";
+  const flock = [...flight.matchAll(/<path class="dot" data-stage="([a-z-]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.equal(flock.length, 27);
+  assert.deepEqual(
+    [...new Set(flock)],
+    bands.filter((agent) => agent !== "generic"),
+  );
+  // Each system's glyph is drawn by hand too.
+  assert.equal((home.match(/<span class="boil get-glyph" data-boil="hover"/g) ?? []).length, 3);
   assert.match(
     home,
-    /<div class="close plate" data-stage="claude-code" data-reveal="card" data-scroll=""><i class="plate-flood" data-stage="claude-code" aria-hidden="true"><\/i>/,
+    /<div class="wrap center-head"><span class="boil sketch faq-sketch" data-boil="always"/,
   );
-  assert.match(home, /<div class="close-art"><span class="boil boil-wing" data-boil="always"/);
   assert.match(home, /<div class="band" data-scroll="" aria-hidden="true">/);
   assert.equal((home.match(/<details class="faq-item"/g) ?? []).length, 9);
   assert.equal(
@@ -226,15 +263,11 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     home,
     /<h2 id="games-title" class="title" data-reveal="words">.*?<span class="title-line">/,
   );
-  // Games and remote access: a part each, its drawing made by hand on a plate of colour and hidden
+  // Games and remote access: a part each, its drawing made by hand standing on the page and hidden
   // from assistive technology.
-  assert.match(
-    home,
-    /<div class="scene-art plate" data-stage="antigravity" data-reveal="card" data-scroll="">/,
-  );
-  assert.match(
-    home,
-    /<div class="scene-art plate" data-stage="opencode" data-reveal="card" data-scroll="">/,
+  assert.equal(
+    (home.match(/<div class="scene-art" data-reveal="card" data-scroll="">/g) ?? []).length,
+    2,
   );
   assert.equal(
     (
@@ -294,7 +327,7 @@ test("the agent stage wears each agent's dark theme as the desktop does", async 
     for (const [role, token] of Object.entries(roles))
       assert.equal(ours[role], desktop[token], `${stage}: ${role} is the desktop's ${token}`);
   }
-  // The page's colours are those same accents, one each (base.css, --c-*): a plate is its agent's.
+  // The page's colours are those same accents, one each (base.css, --c-*): a spot is its agent's.
   const colours = {
     clay: "claude-code",
     ice: "codex",
@@ -426,6 +459,8 @@ test("the Ghost Plus pages say what the plan is and are linked from no other pag
   assert.match(plus, /25 at once/);
   assert.match(plus, /\$5/);
   assert.match(plus, /\$48 a year/);
+  // Beside its title, the connections drawn by hand.
+  assert.match(plus, /<span class="boil sketch plus-sketch" data-boil="always"/);
   const done = await readFile(new URL("plus/done/index.html", root), "utf8");
   assert.match(done, /<meta name="robots" content="noindex, nofollow"/);
   // They are served only where accounts are on, so no page that is always served leads to one.

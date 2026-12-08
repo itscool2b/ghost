@@ -107,10 +107,10 @@ function Pane({ entry }: { entry: Entry }) {
 }
 
 /**
- * Every agent Ghost runs, as a spectrum: ten bands side by side, each a plate of its agent's own
- * colour with the agent's mark and name on it. One band is open, and shows the app's chat in that
- * agent's theme (the desktop's palettes, themes.css); the rest stand closed beside it like the
- * spines of books. The bands are disclosures that keep one open, so the strip works without
+ * Every agent Ghost runs, as a spectrum: ten bands side by side, each a card in its agent's own
+ * theme as the app wears it (the desktop's palettes, themes.css), with the agent's mark and name
+ * on it and a spot of the theme's one colour. One band is open, and shows the app's chat in that
+ * theme; the rest stand closed beside it like the spines of books. The bands are disclosures that keep one open, so the strip works without
  * scripts. Once they are in, on a wide screen, the band under the pointer opens, and while nobody
  * is choosing the strip opens the next one by itself every few seconds, as long as it is on screen,
  * the tab is visible and motion is welcome. On narrow screens the bands lie one over another, an
@@ -179,7 +179,7 @@ export function Agents() {
           {ENTRIES.map((entry, index) => (
             <li
               key={entry.id}
-              className="hue plate themed"
+              className="hue themed"
               data-stage={entry.id}
               data-reveal="card"
               style={{ "--delay": `${index * 55}ms` } as CSSProperties}
@@ -207,9 +207,13 @@ export function Agents() {
                 >
                   <Mark agent={entry.id} />
                   <span className="hue-name">{entry.label}</span>
+                  <i className="spot" aria-hidden="true" />
                 </summary>
                 <div className="hue-body">
-                  <p className="hue-colours">{COLOURS[entry.id]}</p>
+                  <p className="hue-colours">
+                    <i className="spot" aria-hidden="true" />
+                    {COLOURS[entry.id]}
+                  </p>
                   <div className="hue-art">
                     <Pane entry={entry} />
                   </div>
