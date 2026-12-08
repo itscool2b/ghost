@@ -1493,6 +1493,7 @@ impl Backend for AppBackend {
                     title: Some(title.to_owned()),
                     bring_changes: false,
                     run_setup: false,
+                    from_remote: true,
                 })
                 .await
                 .map_err(|error| failed(error.into()))?;

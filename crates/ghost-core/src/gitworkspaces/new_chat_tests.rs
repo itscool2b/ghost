@@ -10,6 +10,7 @@ fn request<'a>(rig: &'a Rig, chat_id: &'a str) -> NewChatRequest<'a> {
         branch: None,
         title: None,
         bring_changes: false,
+        from_remote: true,
     }
 }
 
@@ -401,6 +402,7 @@ async fn without_git_only_a_folder_lacking_repository_metadata_falls_back_to_dir
         branch: None,
         title: None,
         bring_changes: false,
+        from_remote: true,
     };
     assert!(matches!(
         service.new_chat_preview(request()).await.expect("direct"),
@@ -557,4 +559,359 @@ async fn rollback_removes_only_an_unchanged_new_worktree_and_branch() {
     );
     assert!(Path::new(&worktree.path).join("draft.txt").exists());
     assert!(branch_present(&rig, &worktree.branch).await);
+}
+
+/// Runs a fixture Git command in `folder` and returns its output.
+async fn git_in(rig: &Rig, folder: &Path, values: &[&str]) -> String {
+    git::text(
+        &rig.git
+            .run(folder, git::args(values), 64 * 1024)
+            .await
+            .expect("fixture git"),
+    )
+    .expect("text")
+}
+
+/// A bare `origin` holding the rig's main, with `origin/HEAD` set, as a clone has.
+async fn with_origin(rig: &Rig) -> PathBuf {
+    let origin = rig.work.with_file_name("origin.git");
+    let path = origin.to_string_lossy().into_owned();
+    git_in(
+        rig,
+        &rig.work,
+        &["init", "-q", "--bare", "-b", "main", &path],
+    )
+    .await;
+    git_in(rig, &rig.work, &["remote", "add", "origin", &path]).await;
+    git_in(rig, &rig.work, &["push", "-q", "origin", "main"]).await;
+    git_in(rig, &rig.work, &["remote", "set-head", "origin", "main"]).await;
+    origin
+}
+
+/// A commit on origin's main, as if a pull request were merged on the host. The project folder
+/// does not know of it until it fetches.
+async fn merged_on_host(rig: &Rig, origin: &Path) -> String {
+    let main = git_in(rig, origin, &["rev-parse", "refs/heads/main"]).await;
+    let tree = git_in(rig, origin, &["rev-parse", "refs/heads/main^{tree}"]).await;
+    let commit = git_in(
+        rig,
+        origin,
+        &[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@localhost",
+            "-c",
+            "commit.gpgSign=false",
+            "commit-tree",
+            &tree,
+            "-p",
+            &main,
+            "-m",
+            "merged on the host",
+        ],
+    )
+    .await;
+    git_in(
+        rig,
+        origin,
+        &["update-ref", "refs/heads/main", &commit, &main],
+    )
+    .await;
+    commit
+}
+
+#[tokio::test]
+async fn new_chats_start_from_the_latest_default_branch_however_stale_the_folder_is() {
+    let rig = rig().await;
+    let origin = with_origin(&rig).await;
+    let stale = head(&rig, &rig.work, "HEAD").await;
+    // The folder sits on an old branch of its own, as a project folder nobody pulls does.
+    git_in(&rig, &rig.work, &["checkout", "-q", "-b", "old-work"]).await;
+    let merged = merged_on_host(&rig, &origin).await;
+    let preview = plan(&rig, request(&rig, "chat")).await;
+    assert_eq!(preview.starting_branch, "main");
+    assert_eq!(preview.starting_remote.as_deref(), Some("origin/main"));
+    assert_eq!(preview.remote.as_deref(), Some("origin"));
+    assert_eq!(preview.starting_commit, merged);
+    assert_eq!(preview.start_note, None);
+    assert_eq!(
+        preview.chip.label,
+        format!("Worktree from origin/main on {}", preview.branch)
+    );
+    assert!(preview.local_branches.contains(&"main".to_owned()));
+    // Fetching moved only the remote-tracking reference.
+    assert_eq!(head(&rig, &rig.work, "refs/heads/main").await, stale);
+    assert_eq!(
+        head(&rig, &rig.work, "refs/remotes/origin/main").await,
+        merged
+    );
+    assert_eq!(
+        git_in(&rig, &rig.work, &["branch", "--show-current"]).await,
+        "old-work"
+    );
+    // A later fetch moves the remote branch on; the chat still starts where it was reviewed.
+    let later = merged_on_host(&rig, &origin).await;
+    git_in(&rig, &rig.work, &["fetch", "-q", "origin"]).await;
+    let worktree = rig
+        .service
+        .new_chat_apply("chat", &preview.token)
+        .await
+        .expect("apply");
+    assert_eq!(
+        worktree.state,
+        WorktreeState::Ready,
+        "{:?}",
+        worktree.detail
+    );
+    assert_eq!(head(&rig, Path::new(&worktree.path), "HEAD").await, merged);
+    assert_eq!(head(&rig, &rig.work, "refs/heads/main").await, stale);
+    // Without the latest, the local branch is the start, as it is.
+    let local = plan(
+        &rig,
+        NewChatRequest {
+            from_remote: false,
+            ..request(&rig, "second")
+        },
+    )
+    .await;
+    assert_eq!(local.starting_commit, stale);
+    assert_eq!(local.starting_remote, None);
+    assert_eq!(local.remote.as_deref(), Some("origin"));
+    assert_ne!(local.starting_commit, later);
+}
+
+#[tokio::test]
+async fn an_unreachable_remote_starts_from_the_copy_fetched_earlier_and_says_so() {
+    let rig = rig().await;
+    let origin = with_origin(&rig).await;
+    let stale = head(&rig, &rig.work, "HEAD").await;
+    let merged = merged_on_host(&rig, &origin).await;
+    git_in(&rig, &rig.work, &["fetch", "-q", "origin"]).await;
+    let gone = rig.work.with_file_name("gone.git");
+    git_in(
+        &rig,
+        &rig.work,
+        &["remote", "set-url", "origin", &gone.to_string_lossy()],
+    )
+    .await;
+    let preview = plan(&rig, request(&rig, "chat")).await;
+    assert_eq!(preview.starting_commit, merged);
+    assert_eq!(preview.starting_remote.as_deref(), Some("origin/main"));
+    let note = preview.start_note.expect("note");
+    assert!(
+        note.contains("Could not fetch the latest origin/main") && note.contains("fetched earlier"),
+        "{note}"
+    );
+    // With no copy fetched before, the local branch is the start.
+    git_in(&rig, &rig.work, &["remote", "set-head", "origin", "-d"]).await;
+    git_in(
+        &rig,
+        &rig.work,
+        &["update-ref", "-d", "refs/remotes/origin/main"],
+    )
+    .await;
+    let local = plan(&rig, request(&rig, "second")).await;
+    assert_eq!(local.starting_branch, "main");
+    assert_eq!(local.starting_commit, stale);
+    assert_eq!(local.starting_remote, None);
+    assert!(
+        local
+            .start_note
+            .as_deref()
+            .is_some_and(|note| note.contains("may be behind origin/main")),
+        "{:?}",
+        local.start_note
+    );
+}
+
+#[tokio::test]
+async fn local_commits_are_never_dropped_for_the_latest() {
+    // Ahead: the local branch has everything the remote has, and more.
+    let rig = rig().await;
+    with_origin(&rig).await;
+    commit_file(&rig, &rig.work, "not pushed\n").await;
+    let ahead = head(&rig, &rig.work, "HEAD").await;
+    let preview = plan(&rig, request(&rig, "chat")).await;
+    assert_eq!(preview.starting_commit, ahead);
+    assert_eq!(preview.starting_remote, None);
+    assert_eq!(preview.start_note, None);
+    assert!(
+        preview
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("has 1 commit that origin/main does not")),
+        "{:?}",
+        preview.warnings
+    );
+    // Both moved on: the local commits stay, and the plan says what the start lacks.
+    let moved = super::tests::rig().await;
+    let origin = with_origin(&moved).await;
+    commit_file(&moved, &moved.work, "not pushed\n").await;
+    let local = head(&moved, &moved.work, "HEAD").await;
+    merged_on_host(&moved, &origin).await;
+    let preview = plan(&moved, request(&moved, "chat")).await;
+    assert_eq!(preview.starting_commit, local);
+    assert_eq!(preview.starting_remote, None);
+    assert!(
+        preview
+            .start_note
+            .as_deref()
+            .is_some_and(|note| note.contains("both moved on") && note.contains("lacks 1 commit")),
+        "{:?}",
+        preview.start_note
+    );
+}
+
+#[tokio::test]
+async fn a_branch_starts_from_the_remote_branch_it_tracks_or_else_from_itself() {
+    let rig = rig().await;
+    let origin = with_origin(&rig).await;
+    git_in(&rig, &rig.work, &["branch", "feature"]).await;
+    let feature = head(&rig, &rig.work, "refs/heads/feature").await;
+    let unpushed = plan(
+        &rig,
+        NewChatRequest {
+            start_branch: Some("feature"),
+            ..request(&rig, "chat")
+        },
+    )
+    .await;
+    assert_eq!(unpushed.starting_branch, "feature");
+    assert_eq!(unpushed.starting_commit, feature);
+    assert_eq!(unpushed.starting_remote, None);
+    assert_eq!(unpushed.remote.as_deref(), Some("origin"));
+    assert_eq!(unpushed.start_note, None);
+    assert!(
+        unpushed
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("origin has no feature branch")),
+        "{:?}",
+        unpushed.warnings
+    );
+    // An upstream under another name is the remote branch it starts from, as in T3 Code.
+    let merged = merged_on_host(&rig, &origin).await;
+    git_in(
+        &rig,
+        &rig.work,
+        &["branch", "--set-upstream-to=origin/main", "feature"],
+    )
+    .await;
+    let tracked = plan(
+        &rig,
+        NewChatRequest {
+            start_branch: Some("feature"),
+            ..request(&rig, "second")
+        },
+    )
+    .await;
+    assert_eq!(tracked.starting_branch, "feature");
+    assert_eq!(tracked.starting_remote.as_deref(), Some("origin/main"));
+    assert_eq!(tracked.starting_commit, merged);
+    // A branch only the remote has starts a chat from the latest, never with changes brought.
+    git_in(
+        &rig,
+        &rig.work,
+        &["push", "-q", "origin", "feature:refs/heads/release"],
+    )
+    .await;
+    let release = plan(
+        &rig,
+        NewChatRequest {
+            start_branch: Some("release"),
+            ..request(&rig, "third")
+        },
+    )
+    .await;
+    assert_eq!(release.starting_branch, "release");
+    assert_eq!(release.starting_remote.as_deref(), Some("origin/release"));
+    assert_eq!(release.starting_commit, feature);
+    assert_eq!(
+        release.local_branches.first().map(String::as_str),
+        Some("release")
+    );
+    assert!(
+        rig.service
+            .new_chat_preview(NewChatRequest {
+                start_branch: Some("release"),
+                bring_changes: true,
+                ..request(&rig, "fourth")
+            })
+            .await
+            .expect_err("remote only")
+            .to_string()
+            .contains("existing local branch")
+    );
+}
+
+#[tokio::test]
+async fn a_fetch_never_runs_a_program_the_repository_names() {
+    for (key, value) in [
+        ("core.sshCommand", "fixture-ssh"),
+        ("credential.helper", "fixture-helper"),
+    ] {
+        let rig = rig().await;
+        let origin = with_origin(&rig).await;
+        let pushed = head(&rig, &rig.work, "refs/remotes/origin/main").await;
+        let merged = merged_on_host(&rig, &origin).await;
+        git_in(&rig, &rig.work, &["config", key, value]).await;
+        let preview = plan(&rig, request(&rig, "chat")).await;
+        assert_eq!(preview.starting_commit, pushed, "{key}: not fetched");
+        assert_ne!(preview.starting_commit, merged);
+        assert_eq!(preview.starting_remote.as_deref(), Some("origin/main"));
+        let note = preview.start_note.expect("note");
+        assert!(
+            note.contains(&key.to_ascii_lowercase()) && note.contains("did not fetch"),
+            "{note}"
+        );
+    }
+    // A remote helper address is a program too.
+    let rig = rig().await;
+    with_origin(&rig).await;
+    git_in(
+        &rig,
+        &rig.work,
+        &["remote", "set-url", "origin", "fixture::somewhere"],
+    )
+    .await;
+    let preview = plan(&rig, request(&rig, "chat")).await;
+    assert!(
+        preview
+            .start_note
+            .as_deref()
+            .is_some_and(|note| note.contains("remote helper (fixture::)")),
+        "{:?}",
+        preview.start_note
+    );
+}
+
+#[tokio::test]
+async fn bringing_changes_starts_from_the_folders_own_branch_without_fetching() {
+    let rig = rig().await;
+    let origin = with_origin(&rig).await;
+    let current = head(&rig, &rig.work, "HEAD").await;
+    merged_on_host(&rig, &origin).await;
+    std::fs::write(rig.work.join("file.txt"), "working\n").expect("edit");
+    let preview = plan(
+        &rig,
+        NewChatRequest {
+            bring_changes: true,
+            ..request(&rig, "chat")
+        },
+    )
+    .await;
+    assert_eq!(preview.starting_branch, "main");
+    assert_eq!(preview.starting_commit, current);
+    assert_eq!(preview.starting_remote, None);
+    assert_eq!(
+        preview.remote.as_deref(),
+        Some("origin"),
+        "named for the switch"
+    );
+    assert_eq!(
+        head(&rig, &rig.work, "refs/remotes/origin/main").await,
+        current,
+        "nothing was fetched"
+    );
 }

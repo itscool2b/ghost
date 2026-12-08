@@ -1032,6 +1032,7 @@ impl SessionManager {
                     title: Some(title.clone()),
                     bring_changes: false,
                     run_setup: false,
+                    from_remote: true,
                 })
                 .await
                 .map_err(no_worktree)?

@@ -53,7 +53,37 @@ still verifies its reviewed Git state and refuses changed or missing repositorie
 worktrees show branch/source labels in folder choices, are omitted as New chat source folders and
 remain available as legitimate Move chat destinations.
 
+## Where a new worktree chat starts
+
+A new worktree chat starts from the latest commit on the project's default branch at its remote
+(`origin/main` for most projects), not from whatever the project folder has checked out. People
+rarely pull in the folder they opened, so starting from it gave chats code weeks old (7 December
+2026: a folder left on an old branch, its local main 236 commits behind). This follows Orca, which
+starts from the remote's default branch, and T3 Code, which fetches first.
+
+- **Fetch first.** While the chat is reviewed, Ghost fetches that one branch from the remote the
+  starting branch tracks (else `origin`, else the only remote): `+refs/heads/B:refs/remotes/R/B`,
+  no tags, no pruning, no submodules, 60 seconds at most, with the same pinned settings as every
+  network Git call (no prompts, no repository hooks, `protocol.ext` off, the person's own SSH and
+  credential helpers only). A repository whose own settings name a program Git would run to fetch,
+  or a remote reached through a remote helper, is not fetched, and a note under New chat's row
+  says why. A fetch is reused for 30 seconds, so changing a choice does not fetch again.
+- **Never drop local work.** When the local branch has commits the remote one lacks, the chat
+  starts from the local branch and the review says how many. When both have moved on, it starts
+  from the local branch and says how many remote commits it lacks.
+- **Offline is fine.** When the fetch fails, the chat starts from the copy fetched earlier (or the
+  local branch when there is none), and the same note says so.
+- **Latest from origin** is a switch in the worktree menu, on by default. Off, the chat starts from
+  the local branch as it is, with no fetch. Bringing the folder's changes along always starts from
+  the folder's own branch, so the switch is off while that is on.
+- **Applying** checks the reviewed commit, not the remote branch, because any later fetch moves it.
+  A review that fetched lasts two minutes instead of ten, and Create reviews again before it
+  creates, so the commit is never older than that.
+
+Bot task chats and coordinated-project workers start the same way.
+
 Focused verification lives in the core setup-attempt, session worktree-setup, worktree-chat and
-terminal tests. `check-setup-recovery.mjs`, also called by the settings acceptance checker,
+terminal tests, and the start point's in `new_chat_tests.rs` (a bare `origin` next to a stale
+folder). `check-setup-recovery.mjs`, also called by the settings acceptance checker,
 exercises the normal composer, setup terminal, failure/retry, restart and chatless recovery with
 in-memory fixtures. It starts no agent, modifies no repository and opens no real folder.

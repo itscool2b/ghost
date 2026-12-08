@@ -83,6 +83,7 @@ impl SessionManager {
                 branch: present(&input.branch),
                 title,
                 bring_changes: input.bring_changes,
+                from_remote: input.from_remote,
             })
             .await
             .map_err(|error| invalid(error.to_string()))?;

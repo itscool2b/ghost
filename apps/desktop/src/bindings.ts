@@ -5261,7 +5261,11 @@ export type WorktreeChatInput = {
 	/**  The project folder the worktree is created from. It must be a repository root. */
 	folder_id: string,
 	agent_id: string,
-	/**  A local branch to start from. `None` starts from the source folder's current branch. */
+	/**
+	 *  A branch to start from: a local branch, or one only the remote has when starting from the
+	 *  latest. `None` starts from the repository's default branch (what `origin/HEAD` names, else
+	 *  `main` or `master`), or from the source folder's current branch when bringing changes.
+	 */
 	start_branch: string | null,
 	/**  The new branch. `None` picks a unique `ghost/<slug>` name. An existing branch is never reused. */
 	branch: string | null,
@@ -5271,6 +5275,11 @@ export type WorktreeChatInput = {
 	bring_changes: boolean,
 	/**  Run the source folder's saved worktree setup after creation. */
 	run_setup: boolean,
+	/**
+	 *  Fetch the starting branch from the remote branch it tracks first, and start from the latest
+	 *  commit there unless the local branch has commits it lacks. Not used when bringing changes.
+	 */
+	from_remote: boolean,
 };
 
 export type WorktreeChatPlan = {
@@ -5278,12 +5287,24 @@ export type WorktreeChatPlan = {
 	source: GitWorkspace,
 	starting_branch: string,
 	starting_commit: string,
+	/**  The remote branch the starting commit is from (`origin/main`), fetched now or earlier. */
+	starting_remote: string | null,
+	/**
+	 *  The remote the starting branch is fetched from when starting from the latest. `None` when
+	 *  it has none. Brought changes start from the folder's own branch and fetch nothing.
+	 */
+	remote: string | null,
+	/**  Why the start may not be the latest (the remote could not be reached, or both moved on). */
+	start_note: string | null,
 	branch: string,
 	/**  True when the branch name was generated rather than typed. */
 	branch_generated: boolean,
 	path: string,
 	bring_changes: boolean,
-	/**  Local branches the starting branch can be chosen from, most recent first (bounded). */
+	/**
+	 *  Branches the starting branch can be chosen from: local branches, most recent first, after
+	 *  the starting branch when only the remote has it (bounded).
+	 */
 	local_branches: string[],
 	/**  The saved setup recipe that will run after creation, if any. */
 	setup: WorktreeSetupInput | null,

@@ -3,6 +3,7 @@ import { ChevronDown, Folder, GitBranch } from "lucide-react";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import {
   startingBranch,
+  startingLabel,
   startsAtCurrent,
   type WorktreeChoiceView,
   type WorktreeField,
@@ -20,7 +21,7 @@ export function chipText(view: WorktreeChoiceView): {
 } {
   const local = view.options.mode === "local";
   const current = view.plan?.source.branch ?? null;
-  const from = local ? current : startingBranch(view);
+  const from = local ? current : startingLabel(view);
   const branch = local ? null : (view.options.branch ?? view.plan?.branch ?? null);
   const mode = local ? "Local" : "Worktree";
   const words = local
@@ -71,8 +72,11 @@ function placement(element: HTMLElement | null): {
 /**
  * The one chip row under the New chat card (Codex's per-thread Local or Worktree, after Grok's
  * composer chips): where the chat will work, from which branch, on which new branch. The defaults
- * need no click. The chip opens a popover in the picker's shape to switch to Local, start from
- * another local branch, name the branch, and bring uncommitted changes or skip the saved setup.
+ * need no click. The start is the latest of the default branch on origin (Orca's default, fetched
+ * first as T3 Code's Start from remote does). The chip opens a popover in the picker's shape to
+ * switch to Local, start from another branch, start from the local branch as it is instead of the
+ * latest, name the branch, and bring uncommitted changes or skip the saved setup. A line under the
+ * chip says when the start may not be the latest.
  * Every change is reviewed by Rust; a refused one goes back, with its reason beside its control.
  */
 export function WorktreeChip({
@@ -135,7 +139,10 @@ export function WorktreeChip({
   const current = view.plan?.source.branch ?? null;
   const branches = view.plan?.local_branches ?? [];
   const start = startingBranch(view);
-  const atCurrent = startsAtCurrent(view, view.options.startBranch);
+  const atCurrent = startsAtCurrent(view, view.options);
+  // The remote the start is fetched from; a repository without one has no such switch.
+  const remote = view.plan?.remote ?? null;
+  const latest = view.options.fromRemote && !view.options.bringChanges;
   // Copying working files while an agent edits them could catch a half-made change.
   const copyBlocked = atCurrent && view.options.bringChanges && busyChats > 0;
   const setup = setupLine(view);
@@ -263,8 +270,7 @@ export function WorktreeChip({
                       view.error?.field === "start" ? `${id}-start-error` : undefined
                     }
                     onChange={(event) => {
-                      const name = event.currentTarget.value;
-                      onPropose({ startBranch: name === current ? null : name }, "start");
+                      onPropose({ startBranch: event.currentTarget.value }, "start");
                     }}
                   >
                     {branches.map((name) => (
@@ -333,12 +339,41 @@ export function WorktreeChip({
                 <h2 id={`${id}-options`} className="sr-only">
                   Options
                 </h2>
+                {remote ? (
+                  <label className="new-chat-worktree-switch">
+                    <span className="new-chat-worktree-switch-text">
+                      Latest from {remote}
+                      <small>
+                        {view.options.bringChanges
+                          ? `Off while bringing changes, which start from ${current ?? "the current branch"} as it is.`
+                          : latest
+                            ? `Fetches ${remote} first, so the worktree has everything merged there.`
+                            : `Starts from your local ${start ?? "branch"} as it is.`}
+                      </small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-checked={latest}
+                      className="g-switch"
+                      data-testid="new-chat-worktree-latest"
+                      checked={latest}
+                      disabled={disabled || view.options.bringChanges}
+                      onChange={(event) =>
+                        onPropose({ fromRemote: event.currentTarget.checked }, "remote")
+                      }
+                    />
+                  </label>
+                ) : null}
+                {error("remote")}
                 <label className="new-chat-worktree-switch">
                   <span className="new-chat-worktree-switch-text">
                     Bring uncommitted changes
                     <small>
                       {!atCurrent
-                        ? `Only when starting from ${current ?? "the current branch"}.`
+                        ? current
+                          ? `Starts from ${current} as it is, where your changes are.`
+                          : "Switch the project folder to a branch to bring its changes."
                         : copyBlocked
                           ? `${busyChats === 1 ? "A chat is" : `${busyChats} chats are`} working in this folder, so its files can still change. Stop ${busyChats === 1 ? "it" : "them"} to copy them, or create without your changes.`
                           : "Copies your working files. The project folder keeps them too."}
@@ -350,7 +385,7 @@ export function WorktreeChip({
                     aria-checked={view.options.bringChanges}
                     className="g-switch"
                     checked={view.options.bringChanges}
-                    disabled={disabled || !atCurrent}
+                    disabled={disabled || current === null}
                     onChange={(event) =>
                       onPropose({ bringChanges: event.currentTarget.checked }, "bring")
                     }
@@ -419,11 +454,33 @@ export function WorktreeChip({
           <PixelLoader size={12} tempo="thinking" />
         </span>
       ) : null}
-      {view.unavailable && local ? (
-        <p className="new-chat-worktree-note" data-testid="new-chat-worktree-reason">
-          {view.unavailable}
+    </div>
+  );
+}
+
+/**
+ * What the chip cannot say in its few words, as quiet lines under New chat's row rather than
+ * inside it, where a sentence pushed the chip and the agent's facts onto lines of their own: why a
+ * worktree is unavailable, and where a worktree starts when it is not the latest (origin out of
+ * reach, or the local branch has moved on).
+ */
+export function WorktreeNotes({ view }: { readonly view: WorktreeChoiceView }) {
+  if (view.kind !== "git") return null;
+  const local = view.options.mode === "local";
+  const reason = view.unavailable && local ? view.unavailable : null;
+  const start = !local && !view.pending ? (view.plan?.start_note ?? null) : null;
+  return (
+    <>
+      {reason ? (
+        <p className="new-chat-note" data-testid="new-chat-worktree-reason">
+          {reason}
         </p>
       ) : null}
-    </div>
+      {start ? (
+        <p className="new-chat-note" data-testid="new-chat-worktree-start-note">
+          {start}
+        </p>
+      ) : null}
+    </>
   );
 }

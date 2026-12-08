@@ -800,7 +800,7 @@
 /*
  * Where the chat works, directly under the card (Codex's per-thread Local or Worktree, drawn as
  * Grok's composer chip): one 28px pill whose icon sits on the 16px axis and whose words read
- * "Worktree from main on ghost/...", the connectives in fg-3 and the branches in mono. Bare at rest
+ * "Worktree from origin/main on ghost/...", the connectives in fg-3 and the branches in mono. Bare at rest
  * since Main, like the chips in the box above it: a line of the page until the hand is on it.
  */
 .new-chat-worktree {
@@ -908,17 +908,6 @@
   display: inline-flex;
   align-items: center;
   height: var(--g-control);
-}
-
-/* A reason or a next step on its own line under the chip, on the same 16px axis. */
-.new-chat-worktree-note {
-  flex: 1 0 100%;
-  margin: 0;
-  padding: 0 var(--g-space-8);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
 }
 
 /*
@@ -1090,6 +1079,11 @@
 @media (hover: hover) {
   .new-chat-worktree-switch:hover:not(:has(> input:disabled)) {
     background-color: var(--g-glass-control-hover);
+  }
+
+  /* The hover fill takes the dark theme's third grey below 4.5:1 (axe, 7 December 2026). */
+  .new-chat-worktree-switch:hover:not(:has(> input:disabled)) small {
+    color: var(--g-fg-2);
   }
 }
 

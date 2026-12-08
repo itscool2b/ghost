@@ -14,6 +14,7 @@ mkdir -p "$suite/bin" "$suite/apps/desktop/src"
 printf 'export type Fixture = string;\n' >"$suite/apps/desktop/src/bindings.ts"
 cat >"$suite/bin/cargo" <<'EOF'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >"$FAKE_CARGO_ARGS"
 [ "${FAKE_CARGO_FAIL:-0}" = 0 ] || exit 9
 if [ "${FAKE_EMPTY:-0}" = 0 ]; then
   printf 'test bindings::tests::export_bindings ... ok\n'
@@ -30,7 +31,7 @@ diff) exit "${FAKE_DIFF:-0}" ;;
 esac
 EOF
 chmod +x "$suite/bin/cargo" "$suite/bin/git"
-export PATH="$suite/bin:$PATH"
+export PATH="$suite/bin:$PATH" FAKE_CARGO_ARGS="$suite/cargo-args"
 cd "$suite"
 run_case() {
   local name=$1 mode=$2 expected=$3 artifact=$4 status=0
@@ -56,3 +57,9 @@ export FAKE_CARGO_FAIL=0 FAKE_UNTRACKED=1
 run_case untracked refresh 1 no
 export FAKE_UNTRACKED=0
 run_case invalid_mode invalid 2 no
+# The scope: ghost-desktop alone by default, the whole workspace when CI's Rust job reuses its build.
+run_case package_scope check 0 yes
+grep -qx 'test --locked -p ghost-desktop --lib export_bindings -- --color never' cargo-args || { cat cargo-args; exit 1; }
+BINDINGS_SCOPE=workspace run_case workspace_scope check 0 yes
+grep -qx 'test --locked --workspace --lib export_bindings -- --color never' cargo-args || { cat cargo-args; exit 1; }
+BINDINGS_SCOPE=everything run_case invalid_scope check 2 no

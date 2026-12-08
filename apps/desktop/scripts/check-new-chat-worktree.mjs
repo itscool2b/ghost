@@ -2,8 +2,10 @@
  * New chat in its own worktree, in Chromium and WebKit, against the development fixture that
  * imitates Rust's review (src/dev/newChatWorktreeFixture.ts). No Git command, folder or agent runs.
  *
- * It checks that a Git project folder defaults to a worktree that Create makes with no other click;
- * that the chip's popover switches to Local, starts from another branch, keeps the generated name,
+ * It checks that a Git project folder defaults to a worktree from the latest on origin that Create
+ * makes with no other click; that the chip's popover switches to Local, starts from another branch
+ * (the latest of it, or the local branch as it is), keeps the generated name, brings changes from the
+ * folder's own branch, says under the chip when origin was out of reach,
  * refuses an existing branch name beside the field (and Create stops on it), and names a branch
  * with Enter without creating the chat; that a folder with no commit falls back to Local with its
  * reason and a plain folder shows no chip; that a stale review is reviewed again before the next
@@ -114,19 +116,22 @@ async function inspect(engine, launcher) {
     // A Git project folder: Worktree by default, and Create makes it with no other click.
     await open(page, "new-worktree");
     const chip = await chipReady(page, "worktree");
-    assert.equal(await chip.getAttribute("data-test-start"), "main");
+    assert.equal(await chip.getAttribute("data-test-start"), "origin/main");
     assert.equal(await chip.getAttribute("data-test-branch"), "ghost/7f3a9c2e");
     // The chip says where the chat works; the line under the card adds no sentence for a Git folder.
-    assert.match(await chip.locator("summary").innerText(), /^Worktree\s+from\s+main\b/);
+    assert.match(await chip.locator("summary").innerText(), /^Worktree\s+from\s+origin\/main\b/);
     assert.equal(await page.getByText("Starts in a separate worktree", { exact: true }).count(), 0);
     assert.equal(
       await chip.locator("summary").getAttribute("aria-label"),
-      "Worktree from main on ghost/7f3a9c2e. Where this chat works",
+      "Worktree from origin/main on ghost/7f3a9c2e. Where this chat works",
     );
     await audit(page, "worktree-chip", engine, scans);
     await page.getByTestId("new-chat-create").click();
     await page.locator('[data-test-phase="live"]').waitFor();
-    assert.deepEqual(await calls(page), ["review:current:generated:false:true", "apply:fixture-1"]);
+    assert.deepEqual(await calls(page), [
+      "review:default:generated:false:true:latest",
+      "apply:fixture-1",
+    ]);
 
     // The popover: another start keeps the generated name; Escape returns focus to the chip.
     await open(page, "new-worktree");
@@ -142,15 +147,25 @@ async function inspect(engine, launcher) {
     );
     await choose(page.getByLabel("Start from", { exact: true }), "release/1.4");
     await page
-      .locator('[data-testid="new-chat-worktree"][data-test-start="release/1.4"]')
+      .locator('[data-testid="new-chat-worktree"][data-test-start="origin/release/1.4"]')
       .waitFor();
     await reviewed(page);
     assert.equal(await chip.getAttribute("data-test-branch"), "ghost/7f3a9c2e");
+    const latest = page.getByRole("switch", { name: /Latest from origin/ });
+    assert.equal(await latest.isChecked(), true, "the latest from origin by default");
     assert.equal(
       await page.getByRole("switch", { name: /Bring uncommitted changes/ }).isDisabled(),
-      true,
-      "changes come along only from the current branch",
+      false,
+      "bringing changes moves the start to the current branch",
     );
+    await page.getByText("Starts from main as it is, where your changes are.").waitFor();
+    // The local branch as it is: the chip names the branch, not origin's.
+    await latest.click();
+    await page
+      .locator('[data-testid="new-chat-worktree"][data-test-start="release/1.4"]')
+      .waitFor();
+    await reviewed(page);
+    await page.getByText("Starts from your local release/1.4 as it is.").waitFor();
     await page.keyboard.press("Escape");
     assert.equal(await page.locator(".new-chat-worktree-popover").getAttribute("open"), null);
     assert.equal(
@@ -158,8 +173,9 @@ async function inspect(engine, launcher) {
       true,
       "Escape returns focus to the chip",
     );
-    assert.deepEqual((await calls(page)).slice(-1), [
-      "review:release/1.4:ghost/7f3a9c2e:false:true",
+    assert.deepEqual((await calls(page)).slice(-2), [
+      "review:release/1.4:ghost/7f3a9c2e:false:true:latest",
+      "review:release/1.4:ghost/7f3a9c2e:false:true:local",
     ]);
 
     // An existing branch name is refused beside its field; Create stops and shows it again.
@@ -192,7 +208,7 @@ async function inspect(engine, launcher) {
     await page.keyboard.press("Escape");
     await page.getByTestId("new-chat-create").click();
     await page.locator('[data-test-phase="live"]').waitFor();
-    assert.equal((await calls(page)).at(-1), "apply:fixture-3");
+    assert.equal((await calls(page)).at(-1), "apply:fixture-4");
 
     // Local, chosen in the popover, creates the chat in the project folder.
     await open(page, "new-worktree");
@@ -206,9 +222,34 @@ async function inspect(engine, launcher) {
     await page.getByTestId("new-chat-create").click();
     await page.locator('[data-test-phase="live"]').waitFor();
     assert.deepEqual(await calls(page), [
-      "review:current:generated:false:true",
+      "review:default:generated:false:true:latest",
       "create-local:folder-auracode",
     ]);
+
+    // Bringing changes starts from the folder's own branch as it is; the latest switch waits.
+    await open(page, "new-worktree");
+    await chipReady(page, "worktree");
+    await openPopover(page);
+    await page.getByRole("switch", { name: /Bring uncommitted changes/ }).click();
+    await page.locator('[data-testid="new-chat-worktree"][data-test-start="main"]').waitFor();
+    await reviewed(page);
+    const waiting = page.getByRole("switch", { name: /Latest from origin/ });
+    assert.equal(await waiting.isDisabled(), true);
+    assert.equal(await waiting.isChecked(), false);
+    await page.getByText("Off while bringing changes, which start from main as it is.").waitFor();
+    await audit(page, "bring-changes", engine, scans);
+    await page.keyboard.press("Escape");
+    assert.deepEqual((await calls(page)).slice(-1), ["review:main:ghost/7f3a9c2e:true:true:local"]);
+
+    // Origin out of reach: the copy fetched earlier, and a line under the chip that says so.
+    await open(page, "new-offline");
+    const offline = await chipReady(page, "worktree");
+    await page
+      .getByTestId("new-chat-worktree-start-note")
+      .filter({ hasText: "Could not fetch the latest origin/main" })
+      .waitFor();
+    assert.equal(await offline.getAttribute("data-test-start"), "origin/main");
+    await audit(page, "offline", engine, scans);
 
     // A stale review is refused, reviewed again, and the next Create applies the fresh one.
     await open(page, "new-worktree");
@@ -294,7 +335,7 @@ async function inspect(engine, launcher) {
 
     assert.deepEqual(errors, [], "browser errors");
     console.log(
-      `${engine}: ${scans.length} accessibility scans (${scans.join(", ")}); zero-click worktree, popover, refused and typed names, Local, stale review, fallback, plain folder, setup terminal, no wait for retained worktrees and retained worktrees passed`,
+      `${engine}: ${scans.length} accessibility scans (${scans.join(", ")}); zero-click worktree from the latest, popover, local start, refused and typed names, Local, bringing changes, origin out of reach, stale review, fallback, plain folder, setup terminal, no wait for retained worktrees and retained worktrees passed`,
     );
   } finally {
     await browser.close();

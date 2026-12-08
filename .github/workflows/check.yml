@@ -2,7 +2,8 @@
 # crashed their games (owner, 24 November 2026). An agent starts it with
 # `node .github/scripts/remote-check.mjs`, which waits for the result and reports the month's GitHub
 # bill; nothing starts it by itself. CI stays the full run on every system before a release. This
-# runs only what one change needs, on one system, so it is quicker and its build cache stays warm.
+# runs only what one change needs, on one system, so it is quicker. On macOS and Windows it starts
+# from main's Rust build cache, as CI does (rust-cache.yml).
 name: Check
 
 on:
@@ -114,8 +115,14 @@ jobs:
         if: steps.plan.outputs.rust == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # One cache per system for every Check run: a branch starts from main's.
-          shared-key: check
+          # CI's cache: the same key and folders, kept on main by rust-cache.yml. A branch only reads
+          # it; what a branch saves no other branch can use, and it pushes Publish's caches out.
+          shared-key: ci
+          workspaces: |
+            . -> target
+            docs/spikes/windows-spawn -> target
+            docs/spikes/claude-control -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
 
       - name: Rust formatting

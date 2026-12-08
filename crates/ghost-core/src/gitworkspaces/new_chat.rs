@@ -13,6 +13,7 @@ use super::{
     git::{args, path_argument, registrations, resolve_commit, text},
     inspect::{Inspection, inspect},
     recovery::{ensure_locked, owned_directory},
+    start_point::StartRequest,
     *,
 };
 
@@ -27,11 +28,19 @@ pub(super) struct Prepared {
 pub(crate) struct NewChatRequest<'a> {
     pub(crate) chat_id: &'a str,
     pub(crate) folder: &'a Path,
+    /// `None` starts from the default branch, or the folder's own branch when bringing changes.
     pub(crate) start_branch: Option<&'a str>,
     pub(crate) branch: Option<&'a str>,
     pub(crate) title: Option<&'a str>,
     pub(crate) bring_changes: bool,
+    /// Fetch the starting branch from its remote first and start from the latest commit there.
+    pub(crate) from_remote: bool,
 }
+
+/// How long a reviewed plan stays usable. A plan that fetched the latest commit is reviewed (and
+/// fetched) again sooner, so a chat created minutes later still starts from the latest.
+const PLAN_LIFETIME: Duration = Duration::from_secs(600);
+const FETCHED_PLAN_LIFETIME: Duration = Duration::from_secs(120);
 
 #[derive(Debug)]
 pub(crate) enum NewChatPlan {
@@ -69,31 +78,24 @@ impl GitWorkspaces {
         }
         let source = inspect(&git, request.folder).await?;
         let branches = local_branches(&git, &source.root, "refs/heads/").await?;
-        let starting_branch =
-            match request.start_branch.map(str::trim) {
-                Some(name) => {
-                    if !branches.iter().any(|branch| branch == name) {
-                        return Err(invalid("Choose an existing local branch to start from."));
-                    }
-                    name.to_owned()
-                }
-                None => source.view.branch.clone().ok_or_else(|| {
-                    invalid("HEAD is detached. Choose a local branch to start from.")
-                })?,
-            };
-        let start_ref = format!("refs/heads/{starting_branch}");
-        let starting_commit = resolve_commit(&git, &source.root, &start_ref)
-            .await
-            .map_err(|_| {
-                invalid(
-                    "The starting branch has no commit yet. Create a first commit before starting a worktree chat.",
-                )
-            })?;
+        let start = self
+            .start_point(
+                &git,
+                &source,
+                StartRequest {
+                    branch: request.start_branch,
+                    from_remote: request.from_remote,
+                    bring_changes: request.bring_changes,
+                    local: &branches,
+                },
+            )
+            .await?;
+        let starting_label = start.label().to_owned();
         let transfer = if request.bring_changes {
             if !source.view.blockers.is_empty() {
                 return Err(GitError::Message(source.view.blockers.join(" ")));
             }
-            if source.view.head.as_deref() != Some(starting_commit.as_str()) {
+            if source.view.head.as_deref() != Some(start.commit.as_str()) {
                 return Err(invalid(
                     "Uncommitted changes can be brought only when the worktree starts from the source folder's current commit.",
                 ));
@@ -129,18 +131,18 @@ impl GitWorkspaces {
                 (generated_branch(&slug(&base)?, &existing)?, true)
             }
         };
-        let mut warnings = Vec::new();
+        let mut warnings = start.warnings.clone();
         if let Some(transfer) = &transfer {
             warnings.push("Reviewed working-file contents, deletions and nonignored untracked files are copied as unstaged changes. The source files and index are preserved; source staging is not recreated.".into());
             warnings.extend(transfer.warnings.clone());
         } else if !source.view.files.is_empty() {
             warnings.push(format!(
-                "Uncommitted changes stay in the source folder. The worktree starts from the last commit on {starting_branch}."
+                "Uncommitted changes stay in the source folder. The worktree starts from the last commit on {starting_label}."
             ));
         }
         if transfer.is_none() && !source.view.blockers.is_empty() {
             warnings.push(format!(
-                "The source folder reports: {} The new worktree starts from the last commit on {starting_branch} and does not change the source.",
+                "The source folder reports: {} The new worktree starts from the last commit on {starting_label} and does not change the source.",
                 source.view.blockers.join(" ")
             ));
         }
@@ -157,15 +159,30 @@ impl GitWorkspaces {
             &source,
             &path,
             branch.clone(),
-            starting_commit.clone(),
+            start.commit.clone(),
             now,
         );
         let token = crate::ids::new_id();
+        // A plan that reached the remote is reviewed again sooner, which fetches again.
+        let lifetime = if request.from_remote && start.remote.is_some() {
+            FETCHED_PLAN_LIFETIME
+        } else {
+            PLAN_LIFETIME
+        };
+        // The starting branch is always offered, also when only the remote has it.
+        let mut listed = branches;
+        if !listed.contains(&start.branch) {
+            listed.insert(0, start.branch.clone());
+        }
+        listed.truncate(MAX_LISTED_BRANCHES);
         let plan = WorktreeChatPlan {
             token: token.clone(),
             source: source.view.clone(),
-            starting_branch: starting_branch.clone(),
-            starting_commit,
+            starting_branch: start.branch.clone(),
+            starting_commit: start.commit.clone(),
+            starting_remote: start.remote_branch.clone(),
+            remote: start.remote.clone(),
+            start_note: start.note.clone(),
             branch: branch.clone(),
             branch_generated,
             // Shown to the person: the plain spelling of a Windows verbatim path.
@@ -173,16 +190,16 @@ impl GitWorkspaces {
                 .to_string_lossy()
                 .into_owned(),
             bring_changes: request.bring_changes,
-            local_branches: branches.into_iter().take(MAX_LISTED_BRANCHES).collect(),
+            local_branches: listed,
             setup: None,
             chip: WorktreeChatChip {
                 mode: ChatFolderMode::Worktree,
-                label: format!("Worktree from {starting_branch} on {branch}"),
-                starting_branch: Some(starting_branch),
+                label: format!("Worktree from {starting_label} on {branch}"),
+                starting_branch: Some(starting_label),
                 branch: Some(branch),
             },
             warnings,
-            expires_at: now + 600_000,
+            expires_at: now + lifetime.as_millis() as ghost_protocol::Millis,
         };
         let mut prepared = self
             .new_chats
@@ -199,8 +216,8 @@ impl GitWorkspaces {
             Prepared {
                 source,
                 record,
-                start_ref,
-                expires: Instant::now() + Duration::from_secs(600),
+                start_ref: start.reference,
+                expires: Instant::now() + lifetime,
                 transfer,
             },
         );
@@ -235,7 +252,12 @@ impl GitWorkspaces {
                 "The repository changed after the preview. Review a new preview.",
             ));
         }
-        let commit = resolve_commit(&git, &current.root, &prepared.start_ref).await?;
+        let commit = if prepared.start_ref.starts_with("refs/remotes/") {
+            // Any fetch moves a remote-tracking reference on; the reviewed commit is the start.
+            resolve_commit(&git, &current.root, &prepared.record.base_commit).await?
+        } else {
+            resolve_commit(&git, &current.root, &prepared.start_ref).await?
+        };
         if commit != prepared.record.base_commit {
             return Err(invalid(
                 "The starting branch moved after the preview. Review a new preview.",

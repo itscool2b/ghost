@@ -8,8 +8,16 @@ export type FolderMode = "worktree" | "local";
 /** What the person can change about a new worktree chat. The defaults need no change at all. */
 export interface WorktreeOptions {
   readonly mode: FolderMode;
-  /** A local branch to start from; `null` starts from the folder's current branch. */
+  /**
+   * A branch to start from; `null` starts from the repository's default branch (what
+   * `origin/HEAD` names), or from the folder's own branch while bringing changes.
+   */
   readonly startBranch: string | null;
+  /**
+   * Fetch the starting branch from its remote first and start from the latest commit there, as
+   * T3 Code's "Start from remote" does. Off while bringing changes, which start where they are.
+   */
+  readonly fromRemote: boolean;
   /** The branch name the person typed; `null` keeps the generated `ghost/...` name. */
   readonly branch: string | null;
   readonly bringChanges: boolean;
@@ -19,13 +27,14 @@ export interface WorktreeOptions {
 export const DEFAULT_WORKTREE_OPTIONS: WorktreeOptions = {
   mode: "worktree",
   startBranch: null,
+  fromRemote: true,
   branch: null,
   bringChanges: false,
   runSetup: true,
 };
 
 /** The control a refused change came from, so its reason shows beside it. */
-export type WorktreeField = "mode" | "start" | "branch" | "bring" | "setup";
+export type WorktreeField = "mode" | "start" | "remote" | "branch" | "bring" | "setup";
 
 export interface WorktreeChoiceView {
   /** No folder yet, the first review on its way, a Git project folder, or a plain folder. */
@@ -145,8 +154,16 @@ export class WorktreeChoice {
     if (!this.#folderId || !this.#agentId || view.creating || view.kind === "plain") return;
     if (view.kind === "none" || view.kind === "checking") return;
     let options: WorktreeOptions = { ...view.options, ...change };
-    // Changes can only come along from the folder's current branch.
-    if (field === "start" && options.bringChanges && !startsAtCurrent(view, options.startBranch))
+    // Changes come along only from the folder's own branch as it is: bringing them starts there,
+    // and choosing another start (or the latest from the remote) leaves them behind.
+    const current = view.plan?.source.branch ?? null;
+    if (field === "bring" && options.bringChanges && current !== null)
+      options = { ...options, startBranch: current, fromRemote: false };
+    else if (
+      (field === "start" || field === "remote") &&
+      options.bringChanges &&
+      !startsAtCurrent(view, options)
+    )
       options = { ...options, bringChanges: false };
     if (options.mode === "local") {
       this.#cancel();
@@ -268,6 +285,7 @@ export class WorktreeChoice {
       folderId,
       agentId,
       options.startBranch,
+      options.fromRemote,
       branch,
       options.bringChanges,
       options.runSetup,
@@ -293,6 +311,7 @@ export class WorktreeChoice {
           title: null,
           bring_changes: options.bringChanges,
           run_setup: options.runSetup,
+          from_remote: options.fromRemote,
         });
       } catch (error) {
         if (generation !== this.#generation) return;
@@ -361,13 +380,26 @@ export class WorktreeChoice {
   }
 }
 
-/** True when `start` is the folder's current branch, the only start that can bring changes. */
-export function startsAtCurrent(view: WorktreeChoiceView, start: string | null): boolean {
+/**
+ * True when `options` start from the folder's own branch as it is (not the latest from the remote),
+ * the only start that can bring changes.
+ */
+export function startsAtCurrent(view: WorktreeChoiceView, options: WorktreeOptions): boolean {
   const current = view.plan?.source.branch ?? null;
-  return start === null || start === current;
+  const start = options.startBranch ?? view.plan?.starting_branch ?? null;
+  return current !== null && start === current && !options.fromRemote;
 }
 
-/** The branch a worktree chat starts from, as shown: the chosen one or the folder's current one. */
+/** The branch a worktree chat starts from: the chosen one, or the one Rust chose by default. */
 export function startingBranch(view: WorktreeChoiceView): string | null {
   return view.options.startBranch ?? view.plan?.starting_branch ?? view.plan?.source.branch ?? null;
+}
+
+/**
+ * The start as the chip shows it: the remote branch (`origin/main`) when the reviewed commit is its,
+ * else the branch. A change still being reviewed shows the branch it asks for.
+ */
+export function startingLabel(view: WorktreeChoiceView): string | null {
+  if (view.plan && !view.pending) return view.plan.starting_remote ?? view.plan.starting_branch;
+  return startingBranch(view);
 }

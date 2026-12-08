@@ -359,7 +359,7 @@ fn local_address(url: &str) -> bool {
 }
 
 /// A `helper::address` push address, which runs the Git remote helper it names.
-fn remote_helper(url: &str) -> Option<&str> {
+pub(super) fn remote_helper(url: &str) -> Option<&str> {
     let (helper, _) = url.split_once("::")?;
     (!helper.is_empty()
         && !helper.contains("://")

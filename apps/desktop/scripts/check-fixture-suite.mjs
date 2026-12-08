@@ -2,7 +2,7 @@
  * Run the fixture checks that read their server from CHECK_URL (dictation, images, the
  * Dashboard, typing while a turn streams, agent update notices, terminal chats, Canvas, the
  * browser beside the chat, the sidebar while the app opens, the tour, the plan card, reading aloud and the larger dictation model) against one owned Vite
- * server, as CI's lint job does. Each check covers both browser engines itself. `--part 1` runs
+ * server, as CI's browser jobs do. Each check covers both browser engines itself. `--part 1` runs
  * the first seven, `--part 2` the browser, the Device pane and the Game pane, and `--part 3` the
  * rest, so each of CI's three steps fits its 15 minutes.
  * Usage: node scripts/check-fixture-suite.mjs [--server URL] [--part 1|2|3]

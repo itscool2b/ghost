@@ -56,7 +56,9 @@ pub struct WorktreeChatInput {
     /// The project folder the worktree is created from. It must be a repository root.
     pub folder_id: String,
     pub agent_id: String,
-    /// A local branch to start from. `None` starts from the source folder's current branch.
+    /// A branch to start from: a local branch, or one only the remote has when starting from the
+    /// latest. `None` starts from the repository's default branch (what `origin/HEAD` names, else
+    /// `main` or `master`), or from the source folder's current branch when bringing changes.
     pub start_branch: Option<String>,
     /// The new branch. `None` picks a unique `ghost/<slug>` name. An existing branch is never reused.
     pub branch: Option<String>,
@@ -66,6 +68,9 @@ pub struct WorktreeChatInput {
     pub bring_changes: bool,
     /// Run the source folder's saved worktree setup after creation.
     pub run_setup: bool,
+    /// Fetch the starting branch from the remote branch it tracks first, and start from the latest
+    /// commit there unless the local branch has commits it lacks. Not used when bringing changes.
+    pub from_remote: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -90,12 +95,20 @@ pub struct WorktreeChatPlan {
     pub source: GitWorkspace,
     pub starting_branch: String,
     pub starting_commit: String,
+    /// The remote branch the starting commit is from (`origin/main`), fetched now or earlier.
+    pub starting_remote: Option<String>,
+    /// The remote the starting branch is fetched from when starting from the latest. `None` when
+    /// it has none. Brought changes start from the folder's own branch and fetch nothing.
+    pub remote: Option<String>,
+    /// Why the start may not be the latest (the remote could not be reached, or both moved on).
+    pub start_note: Option<String>,
     pub branch: String,
     /// True when the branch name was generated rather than typed.
     pub branch_generated: bool,
     pub path: String,
     pub bring_changes: bool,
-    /// Local branches the starting branch can be chosen from, most recent first (bounded).
+    /// Branches the starting branch can be chosen from: local branches, most recent first, after
+    /// the starting branch when only the remote has it (bounded).
     pub local_branches: Vec<String>,
     /// The saved setup recipe that will run after creation, if any.
     pub setup: Option<crate::worktree_setup::WorktreeSetupInput>,

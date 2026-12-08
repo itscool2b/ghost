@@ -1,0 +1,117 @@
+# Builds main's Rust dependencies into the cache that CI's Rust job and Check start from.
+#
+# GitHub lets a branch restore its own caches and main's, never another branch's, and CI never runs
+# on main, so until 7 December 2026 every branch's first run compiled every dependency again: 4 to 7
+# minutes each on macOS and Windows. The caches branches saved helped only that branch, and they
+# filled the repository's 10 GB until GitHub dropped Publish's, whose Windows build then took 48
+# minutes instead of 22. So branch runs save nothing now, and this saves main's.
+#
+# Linux is left out on purpose: its dependencies build in about 2 minutes, and its cache would take
+# the last free gigabyte beside Publish's four.
+#
+# The cache key is the CI Rust job's: the same shared key, the same workspaces and the same
+# CARGO_ and RUST variables below. Change them together.
+name: Rust caches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - .cargo/config.toml
+      - .github/workflows/rust-cache.yml
+  schedule:
+    # A new stable Rust (every six weeks) misses every cache until this runs again.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-cache
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  RUST_BACKTRACE: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  warm:
+    name: warm (${{ matrix.os }})
+    # A save from any other branch would be that branch's alone.
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Keep LF line endings (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - name: Cache Rust build
+        id: cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          workspaces: |
+            . -> target
+            docs/spikes/windows-spawn -> target
+            docs/spikes/claude-control -> target
+          cache-on-failure: true
+
+      # An exact hit is already the build below: restoring it is enough to keep it from expiring.
+      - name: Build what CI's Rust job builds
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo clippy --workspace --all-targets --locked --keep-going
+          cargo test --workspace --locked --no-run
+          cargo build --manifest-path docs/spikes/claude-control/Cargo.toml --locked
+          cargo test --manifest-path docs/spikes/claude-control/Cargo.toml --locked --no-run
+
+      - name: Build the Windows spawning spike
+        if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo test --manifest-path docs/spikes/windows-spawn/Cargo.toml --locked --no-run
+
+  # CI's website job builds worker-build from source; this keeps the build where branches find it.
+  worker-build:
+    name: worker-build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Keep worker-build
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ghost-tools/worker-build-0.8.7
+          key: worker-build-0.8.7-${{ runner.os }}-${{ runner.arch }}
+      - name: Set up Rust
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - name: Build worker-build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install worker-build --version 0.8.7 --locked --root "$HOME/.ghost-tools/worker-build-0.8.7"
