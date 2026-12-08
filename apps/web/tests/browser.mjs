@@ -125,6 +125,43 @@ const travel = async (page) => {
   );
 };
 
+/**
+ * Brings a part to the middle of the window, or the page back to its top, at once. The page's own
+ * scrolling glides, and no check here rides that glide: a check wants its part in the window now,
+ * not after a journey whose length depends on the machine. What a glide itself owes, that it
+ * reaches its part, has a check of its own (glideTo).
+ */
+const bring = (page, selector) =>
+  page.evaluate(
+    (part) => document.querySelector(part).scrollIntoView({ block: "center", behavior: "instant" }),
+    selector,
+  );
+const toTop = (page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+/**
+ * Glides to a part the way the page's own scrolling does, and says where the page came to rest:
+ * where it stands once no scroll has ended for a second and a half (an arrival lasts 900ms).
+ */
+const glideTo = (page, selector) =>
+  page.evaluate(
+    (part) =>
+      new Promise((done) => {
+        let rest;
+        const stop = () => {
+          document.removeEventListener("scrollend", ended);
+          done(Math.round(window.scrollY));
+        };
+        const ended = () => {
+          clearTimeout(rest);
+          rest = setTimeout(stop, 1500);
+        };
+        document.addEventListener("scrollend", ended);
+        rest = setTimeout(stop, 10000);
+        document.querySelector(part).scrollIntoView({ block: "center" });
+      }),
+    selector,
+  );
+
 /** Every block has arrived. One that has not is named, with where it stands on the page. */
 const arrived = (page) =>
   page
@@ -732,11 +769,7 @@ try {
         { timeout: 10000 },
       );
       // The wing resting on the window hops when the chat changes hands.
-      await motion.evaluate(() =>
-        document
-          .querySelector(".hero-perch")
-          .scrollIntoView({ block: "center", behavior: "instant" }),
-      );
+      await bring(motion, ".hero-perch");
       await motion.waitForFunction(
         () => document.querySelector(".hero-perch")?.hasAttribute("data-hop"),
         null,
@@ -759,10 +792,7 @@ try {
       else assert.equal(await look(), "", "the wing looks ahead where nothing hovers");
       await motion.mouse.move(0, 0);
       // In view, the strip opens the next agent's band by itself, one at a time.
-      await motion.locator("ul.spectrum").scrollIntoViewIfNeeded();
-      await motion.evaluate(() =>
-        document.querySelector("ul.spectrum").scrollIntoView({ block: "center" }),
-      );
+      await bring(motion, "ul.spectrum");
       // (The strip and the viewer keep their own time, 3.4 to 7 seconds a turn: the waits on them
       // take the usual cap, which a slow machine needs.)
       await motion.waitForFunction(() => {
@@ -773,9 +803,7 @@ try {
       });
       assertSpectrum(await spectrum(motion), "the strip moving on");
       // And the viewer moves on to its next part by itself.
-      await motion.evaluate(() =>
-        document.querySelector(".viewer").scrollIntoView({ block: "center" }),
-      );
+      await bring(motion, ".viewer");
       await motion.waitForFunction(
         () =>
           document.querySelector("details.feat[open]")?.getAttribute("data-id") !== "browser" &&
@@ -814,7 +842,7 @@ try {
       );
       assert.equal(await running(), "running", "the viewer moves on again once focus leaves");
       // Out of the window it waits, as every zone's loops do, and is found as it was left.
-      await motion.evaluate(() => window.scrollTo(0, 0));
+      await toTop(motion);
       await motion.waitForFunction(() =>
         document.querySelector(".viewer").hasAttribute("data-off"),
       );
@@ -843,7 +871,7 @@ try {
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
         await motion.setViewportSize({ width, height: 900 });
-        await motion.evaluate(() => window.scrollTo(0, 0));
+        await toTop(motion);
         // A band may be opening as the window changes: the strip is audited once it rests.
         await motion.waitForTimeout(700);
         assertSpectrum(await spectrum(motion), `${width}px with motion`);
@@ -855,7 +883,7 @@ try {
       // Every block has arrived by now, so the page can be audited whole; the wing has drawn
       // itself.
       await arrived(motion);
-      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
+      await bring(motion, ".get .boil-wing");
       await motion.waitForFunction(
         () =>
           [...document.querySelectorAll(".get .boil-wing .wing-outline")].every(
@@ -929,14 +957,35 @@ try {
       await motion.mouse.move(0, 0);
       await motion.waitForTimeout(1600);
       await audit(motion, "the home page with motion, under a light system");
-      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
+      await bring(motion, ".get .boil-wing");
       await motion.screenshot({ path: join(artifacts, `${name}-motion-end.png`) });
       await motion.setViewportSize({ width: 390, height: 844 });
-      await motion.evaluate(() => window.scrollTo(0, 0));
+      await toTop(motion);
       await motion.waitForTimeout(600);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-mobile.png`) });
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at 390px");
       assert.deepEqual(motionFailures, []);
+      // A glide reaches the part it set out for, and the page then stands. On a page just opened
+      // the blocks on the way arrive as the glide passes them, rising into place by transform.
+      // WebKit's scroll anchoring followed such a block as if the layout had moved: it crept the
+      // page after it stopped and ended a glide part of the way, until the page opted out of
+      // anchoring (base.css). On macOS that needed a pointer in the page, so there is one.
+      const gliding = await moving.newPage();
+      await gliding.route("**/*", (route) =>
+        route.request().url().startsWith(base) ? route.continue() : route.abort(),
+      );
+      await gliding.goto(base);
+      await gliding.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+      await gliding.mouse.move(40, 450);
+      await gliding.mouse.move(0, 0);
+      const rested = await glideTo(gliding, ".viewer");
+      await toTop(gliding);
+      await bring(gliding, ".viewer");
+      const viewerAt = await gliding.evaluate(() => Math.round(window.scrollY));
+      assert.ok(
+        Math.abs(viewerAt - rested) <= 2,
+        `a glide to the viewer rests on it: the page stopped at ${rested}, the viewer is at ${viewerAt}`,
+      );
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();

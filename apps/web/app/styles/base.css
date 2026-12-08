@@ -433,11 +433,20 @@
 
 /* ------------------------------------------------------------------------------- document */
 
-/* The root carries the page's colour too, so an overscroll shows the page and not Graphite's. */
+/*
+ * The root carries the page's colour too, so an overscroll shows the page and not Graphite's.
+ *
+ * It also keeps the browser from anchoring the page's scroll. Scroll anchoring holds a reader's
+ * place when the layout above them shifts, and nothing here shifts once a page stands. What does
+ * move is a block arriving (it rises into place by transform), and WebKit's anchoring, on in
+ * Safari since 27, follows that as if the layout had moved: the page crept after it stopped, and
+ * a glide ended part of the way to where it was going.
+ */
 html {
   background-color: var(--s-bg);
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--s-nav-h) + var(--sp-6));
+  overflow-anchor: none;
   -webkit-tap-highlight-color: transparent;
 }
 
