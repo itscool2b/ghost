@@ -1,10 +1,11 @@
 /*
  * The home page (docs/design/visual-language.md, "Website"). Grok's frame: a warm black page,
- * headings in one ink that stand alone, the app shown as itself. Wabi's serif, and its way of
- * standing the product on a wash of colour: here the colour is the agents' own, laid as plates
- * (base.css). Venice's motion: words and cards that sharpen out of a blur as they arrive, drawings
- * made by hand whose line boils, a band of facts that slides with the scroll. Every size here is on
- * the site's scales (base.css).
+ * headings in one ink that stand alone, the app shown as itself, standing on the page or on a card
+ * a step lighter, never on a field of colour. Wabi's serif and its pills. Venice's drawings and its
+ * motion: drawings made by hand that stand on the page in its white line and boil, words and cards
+ * that sharpen out of a blur as they arrive, a band of facts that slides with the scroll. Colour is
+ * the agents' own and small (base.css, "surfaces"). Every size here is on the site's scales
+ * (base.css).
  */
 
 .section {
@@ -78,24 +79,39 @@
 }
 
 .hero-tilt {
+  position: relative;
   transform-origin: 50% 0;
 }
 
-/*
- * The plate under the window: the colour of the agent the chat is with. A handoff floods it with
- * the next agent's from where the message box sends (base.css, .plate-flood).
- */
-.hero-plate {
-  --flood-x: 80%;
-  --flood-y: 90%;
-
-  padding: var(--sp-14);
-  border-radius: var(--r-stage);
-}
-
+/* The window stands on the page itself, as Grok's does: its own dark, edged with its own hairline. */
 .hero-stage .hw {
   border-radius: var(--r-md);
-  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+}
+
+/*
+ * The wing, drawn by hand, rests on the window's top edge and leans back with it. Its eyes follow
+ * the pointer as the app's own wing's do (Hero.tsx sets --look-x and --look-y, each from -1 to 1;
+ * the eyes move as far as the desktop's, in the wing's own units), and it hops when the chat
+ * changes hands. Its feet, the lowest points of its outline, are 0.062 of its width above the foot
+ * of its box: it is set down by a little less than that, so they rest on the edge.
+ */
+.hero-perch {
+  --perch: 156px;
+
+  position: absolute;
+  right: 7%;
+  bottom: calc(100% - var(--perch) * 0.052);
+  width: var(--perch);
+  pointer-events: none;
+}
+
+.hero-perch .boil-wing {
+  width: 100%;
+  stroke-width: 10;
+}
+
+.hero-perch .wing-eye {
+  translate: calc(var(--look-x, 0) * 22px) calc(var(--look-y, 0) * 14px);
 }
 
 /*
@@ -126,6 +142,27 @@
   html.js .hero-stage {
     animation: arrive var(--d-arrive) var(--s-out) 380ms both;
   }
+
+  /* The same hop under two names: a change of name starts it again (Hero.tsx, data-hop). */
+  html.js .hero-perch[data-hop="a"] {
+    animation: hop-a var(--d-slow) var(--s-press) both;
+  }
+
+  html.js .hero-perch[data-hop="b"] {
+    animation: hop-b var(--d-slow) var(--s-press) both;
+  }
+}
+
+@keyframes hop-a {
+  40% {
+    transform: translateY(-14px) rotate(-3deg);
+  }
+}
+
+@keyframes hop-b {
+  40% {
+    transform: translateY(-14px) rotate(3deg);
+  }
 }
 
 /* Where the browser ties motion to the scroll, the window leans back and comes upright with it. */
@@ -152,12 +189,13 @@
 /* -------------------------------------------------------------------------------- agents */
 
 /*
- * The spectrum: ten plates side by side, each its agent's own colour. A closed band is a spine,
- * the agent's mark over its name set down the band; the open one is wide, its name across the top
- * and the app's chat in that agent's theme under it. A band opening takes its room from the one
- * closing, so the strip's width never changes. The open band's chat keeps the width the band will
- * have once open (the strip is the container that measure is taken from), so it is uncovered as
- * the band grows instead of being laid out again every frame.
+ * The spectrum: ten bands side by side, each a card in its agent's own theme as the app wears it
+ * (base.css, [data-stage]): the theme's dark, its hairline, its ink, and its one colour as a spot.
+ * A closed band is a spine, the agent's mark over its name set down the band and the spot at its
+ * foot; the open one is wide, its name across the top and the app's chat in that theme under it. A
+ * band opening takes its room from the one closing, so the strip's width never changes. The open
+ * band's chat keeps the width the band will have once open (the strip is the container that measure
+ * is taken from), so it is uncovered as the band grows instead of being laid out again every frame.
  */
 .spectrum {
   container-type: inline-size;
@@ -170,8 +208,14 @@
 }
 
 .hue {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background-color: var(--st-bg);
+  box-shadow: inset 0 0 0 1px var(--st-line);
+  color: var(--st-ink);
   transition: flex-grow var(--d-slow) var(--s-glide);
 }
 
@@ -204,7 +248,7 @@
 }
 
 .hue-head:focus-visible {
-  outline-color: var(--s-plate-ink);
+  outline-color: var(--st-ink);
   outline-offset: -6px;
   border-radius: var(--r-card);
 }
@@ -220,12 +264,21 @@
   width: 24px;
   height: 24px;
   border-radius: var(--r-xs);
-  background-color: var(--s-plate-ink);
-  color: var(--st-accent);
+  background-color: var(--st-ink);
+  color: var(--st-window);
 }
 
 .hue-name {
   writing-mode: vertical-rl;
+}
+
+/* A closed band's spot stands at its foot; open, the spot is beside the words for its colours. */
+.hue-head > .spot {
+  margin-top: auto;
+}
+
+.hue details[open] > .hue-head > .spot {
+  display: none;
 }
 
 .hue details[open] > .hue-head {
@@ -244,8 +297,11 @@
 }
 
 .hue-colours {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   padding: var(--sp-1) var(--sp-6) 0;
-  color: var(--s-plate-soft);
+  color: var(--st-soft);
   font-size: var(--t-2);
   line-height: var(--l-2);
   white-space: nowrap;
@@ -292,10 +348,9 @@
 
 /*
  * The viewer: the parts of the app named down the left, the open one's sentence under its name and
- * a dot of its colour before it; at right a plate in that colour with the app on it, a real picture
- * cropped to the part or a drawing that plays. The plate's colour passes from part to part. The
- * frame and each part's picture share one place (the picture is positioned on the viewer, not in
- * its row), so opening a part changes the picture without moving the list.
+ * a dot before it; at right a card with the app in it, a real picture cropped to the part or a
+ * drawing that plays. The card and each part's picture share one place (the picture is positioned
+ * on the viewer, not in its row), so opening a part changes the picture without moving the list.
  */
 .viewer {
   position: relative;
@@ -317,52 +372,14 @@
 }
 
 .viewer-frame {
-  transition: --st-accent var(--d-slow) var(--s-swift);
+  border-radius: var(--r-card);
+  background-color: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-line);
 }
 
 .feat-art {
   overflow: hidden;
   border-radius: var(--r-card);
-}
-
-.feat[data-id="browser"],
-.viewer:has(.feat[data-id="browser"][open]) .viewer-frame {
-  --st-accent: var(--c-periwinkle);
-}
-
-.feat[data-id="terminal"],
-.viewer:has(.feat[data-id="terminal"][open]) .viewer-frame {
-  --st-accent: var(--c-phosphor);
-}
-
-.feat[data-id="changes"],
-.viewer:has(.feat[data-id="changes"][open]) .viewer-frame {
-  --st-accent: var(--c-clay);
-}
-
-.feat[data-id="worktrees"],
-.viewer:has(.feat[data-id="worktrees"][open]) .viewer-frame {
-  --st-accent: var(--c-lavender);
-}
-
-.feat[data-id="project"],
-.viewer:has(.feat[data-id="project"][open]) .viewer-frame {
-  --st-accent: var(--c-amber);
-}
-
-.feat[data-id="environment"],
-.viewer:has(.feat[data-id="environment"][open]) .viewer-frame {
-  --st-accent: var(--c-gold);
-}
-
-.feat[data-id="memory"],
-.viewer:has(.feat[data-id="memory"][open]) .viewer-frame {
-  --st-accent: var(--c-pink);
-}
-
-.feat[data-id="dashboard"],
-.viewer:has(.feat[data-id="dashboard"][open]) .viewer-frame {
-  --st-accent: var(--c-ice);
 }
 
 .feat {
@@ -391,7 +408,7 @@
   display: none;
 }
 
-/* The open part's dot, in its plate's colour: it grows out of nothing as the part opens. */
+/* The open part's dot, in the page's ink: it grows out of nothing as the part opens. */
 .feat-title::before {
   content: "";
   flex: none;
@@ -399,7 +416,7 @@
   height: 8px;
   margin-right: calc(-1 * var(--sp-5));
   border-radius: var(--r-pill);
-  background-color: var(--st-accent);
+  background-color: var(--s-ink);
   scale: 0;
   transition:
     scale var(--d-swap) var(--s-press),
@@ -480,8 +497,8 @@
 }
 
 /*
- * The app on the plate: a window with the plate's colour over it and at both its sides, running off
- * the plate's foot, as a card's picture does on Grok's page.
+ * The app in the card: a window with the card over it and at both its sides, running off the
+ * card's foot, as a card's picture does on Grok's page.
  */
 .feat-shot {
   position: absolute;
@@ -490,7 +507,7 @@
   container-type: size;
   border-radius: var(--r-md) var(--r-md) 0 0;
   background-color: var(--m-window);
-  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+  box-shadow: 0 0 0 1px var(--m-frame);
 }
 
 /*
@@ -546,7 +563,7 @@
 }
 
 /*
- * A drawn part is a card of its own in the middle of the plate, half as large again as the app
+ * A drawn part is a piece of the window in the middle of the card, half as large again as the app
  * draws it (mock.css reads --drawn-zoom).
  */
 .feat-shot[data-drawn] {
@@ -600,8 +617,8 @@
 }
 
 /*
- * The rest of the workspace: eight cards, four to a row, each with its glyph drawn by hand on a
- * chip of colour. Under the pointer the chip tips and its line boils.
+ * The rest of the workspace: eight cards, four to a row, each with its glyph drawn by hand in the
+ * page's white line. Under the pointer the glyph tips and its line boils.
  */
 .more {
   display: grid;
@@ -620,55 +637,20 @@
 }
 
 .more-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: var(--sp-12);
-  border-radius: var(--r);
+  display: block;
+  width: 52px;
+  margin-bottom: var(--sp-10);
+  transform-origin: 50% 60%;
   transition: transform var(--d-soft) var(--s-press);
-}
-
-.more-item:nth-child(8n + 1) .more-mark {
-  --st-accent: var(--c-clay);
-}
-
-.more-item:nth-child(8n + 2) .more-mark {
-  --st-accent: var(--c-lavender);
-}
-
-.more-item:nth-child(8n + 3) .more-mark {
-  --st-accent: var(--c-gold);
-}
-
-.more-item:nth-child(8n + 4) .more-mark {
-  --st-accent: var(--c-phosphor);
-}
-
-.more-item:nth-child(8n + 5) .more-mark {
-  --st-accent: var(--c-pink);
-}
-
-.more-item:nth-child(8n + 6) .more-mark {
-  --st-accent: var(--c-periwinkle);
-}
-
-.more-item:nth-child(8n + 7) .more-mark {
-  --st-accent: var(--c-amber);
-}
-
-.more-item:nth-child(8n + 8) .more-mark {
-  --st-accent: var(--c-ice);
 }
 
 .more-item:hover .more-mark {
   transform: rotate(-8deg) scale(1.08);
 }
 
+/* 20 units across 52px: a line of 0.6 of a unit is a little over a pixel and a half. */
 .more-glyph {
-  width: 28px;
-  color: var(--s-plate-ink);
-  stroke-width: 1.4;
+  stroke-width: 0.6;
 }
 
 .more-item h3 {
@@ -689,10 +671,10 @@
 /* ------------------------------------------------------------------------------- handoff */
 
 /*
- * The thread: each part of the conversation is the app's chat on a plate that runs from the colour
- * of the agent it begins with to the one it ends with, and beside it, in the serif, what the part
- * shows; the words stay in view while their part scrolls by. In the chat each step sits on a line
- * down its left, in the colour of the agent the chat is with at that step.
+ * The thread: each part of the conversation is the app's chat, a piece of the window standing on
+ * the page, and beside it, in the serif, what the part shows, with a drawing made by hand of the
+ * same thing under the words; they stay in view while their part scrolls by. In the chat each step
+ * sits on a line down its left, in the colour of the agent the chat is with at that step.
  */
 .thread {
   display: grid;
@@ -729,18 +711,18 @@
   text-wrap: pretty;
 }
 
-.thread-stage {
-  --drift: 28px;
-
-  padding: var(--sp-12);
+/* The drawing under a part's words: what the part shows, in a few lines (Sketch.tsx). */
+.thread-sketch {
+  width: min(100%, 420px);
+  margin-top: var(--sp-10);
 }
 
 .beats {
   margin: 0;
-  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-6);
-  border-radius: var(--r-md);
+  padding: var(--sp-10) var(--sp-10) var(--sp-10) var(--sp-8);
+  border-radius: var(--r-card);
   background-color: var(--m-window);
-  box-shadow: 0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+  box-shadow: 0 0 0 1px var(--m-frame);
   color: var(--m-ink);
   list-style: none;
 }
@@ -835,8 +817,8 @@
 
 /*
  * Games and remote access, a part each: the heading, its line and three plain statements beside a
- * drawing made by hand, in black on a plate of colour, like a poster. The second part stands the
- * other way round.
+ * drawing made by hand that stands on the page itself, in the page's white line, as Venice's does.
+ * The second part stands the other way round.
  */
 .scene-grid {
   display: grid;
@@ -864,11 +846,11 @@
 }
 
 /*
- * The plate stays in view while the statements beside it scroll by. It is a container, so the
- * drawing on it knows how wide it stands (below).
+ * The drawing stays in view while the statements beside it scroll by. Its box is a container, so
+ * the drawing knows how wide it stands (below).
  */
 .scene-art {
-  --drift: 44px;
+  --drift: 32px;
 
   position: sticky;
   container-type: inline-size;
@@ -876,7 +858,6 @@
   grid-column: 6 / span 7;
   grid-row: 3;
   margin-top: var(--sp-12);
-  padding: var(--sp-12);
 }
 
 .scene-grid[data-flip] .scene-art {
@@ -885,23 +866,19 @@
 
 /* --line is the drawing's line in its own units, which the wings drawn into it keep (Games.tsx). */
 .scene-drawing {
-  --line: 1.5;
+  --line: 1.3;
 
-  color: var(--s-plate-ink);
   stroke-width: calc(var(--line) * 1px);
 }
 
 /*
- * On a phone the plate is about half as wide, and the drawing with it: its line would thin to
- * under a pixel and its words to specks. So the line is drawn heavier there, and the words and the
- * boxes that hold them are left out.
+ * On a phone the drawing is about half as wide: its line would thin to under a pixel and its words
+ * to specks. So the line is drawn heavier there, and the words and the boxes that hold them are
+ * left out.
  */
 @container (max-width: 460px) {
-  /* Without the words under it, the drawing stands a little low to sit in the plate's middle. */
   .scene-drawing {
-    --line: 2.4;
-
-    transform: translateY(1.9cqw);
+    --line: 2.2;
   }
 
   .scene-drawing :is(text, .label) {
@@ -940,7 +917,7 @@
   text-wrap: pretty;
 }
 
-/* In a scene the statements stand beside the plate: at its left, or at its right when it is flipped. */
+/* In a scene the statements stand beside the drawing: at its left, or at its right when it is flipped. */
 .scene-text > .spec {
   grid-column: 1 / span 5;
   grid-row: 3;
@@ -986,38 +963,24 @@
 }
 
 /*
- * Each drawing stands at its card's foot, so the three line up whatever their sentences' length,
- * on a plate of its own colour. The drawings read the plate's width (mock.css): in a narrow one
- * the sign-ins lose their words and the relay stands in a column.
+ * Each drawing stands at its card's foot, in a box of one height, so the three line up whatever
+ * their sentences' length. The drawings read the box's width (mock.css): in a narrow one the
+ * sign-ins lose their words and the relay stands in a column.
  */
 .trust-art {
   display: grid;
   align-content: center;
-  min-height: 212px;
+  min-height: 196px;
   margin-top: auto;
-  padding: var(--sp-5);
-  border-radius: var(--r-md);
   container-type: inline-size;
 }
 
-/* On a wide plate a drawing keeps its own size, in the plate's middle. */
+/* In a wide box a drawing keeps its own size, in the middle. */
 .trust-art > * {
   justify-self: center;
   box-sizing: border-box;
   width: 100%;
   max-width: 340px;
-}
-
-.trust-card:nth-child(3n + 1) .trust-art {
-  --st-accent: var(--c-periwinkle);
-}
-
-.trust-card:nth-child(3n + 2) .trust-art {
-  --st-accent: var(--c-clay);
-}
-
-.trust-card:nth-child(3n + 3) .trust-art {
-  --st-accent: var(--c-gold);
 }
 
 /* As a card arrives, its sign-ins settle in one after another. */
@@ -1077,6 +1040,13 @@
 }
 
 /* ----------------------------------------------------------------------------------- faq */
+
+/* A question asked and answered, drawn by hand over the heading as Venice stands its drawing. */
+.faq-sketch {
+  --line: 1.25;
+
+  width: 280px;
+}
 
 /* Questions: plain rows between hairlines, in one column, the open one's plus turned to a minus. */
 .faq-list {
@@ -1141,22 +1111,17 @@
 /* ---------------------------------------------------------------------------------- close */
 
 /*
- * The last plate: the closing words large in the serif with the way to get Ghost under them, the
- * wing drawn large beside them. Each agent's colour floods in from the wing in its turn.
+ * The close, a plain statement on the page as Grok's is: the closing words large in the serif with
+ * the way to get Ghost under them, and beside them the wing drawn by hand with the nine agents
+ * flying after it, each a spot of its own colour.
  */
 .close {
-  --flood-x: 77%;
-  --flood-y: 48%;
-  --drift: 56px;
+  --drift: 40px;
 
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--sp-12);
   align-items: center;
-  box-sizing: border-box;
-  min-height: 560px;
-  padding: var(--sp-16);
-  border-radius: var(--r-stage);
 }
 
 .close-title {
@@ -1171,7 +1136,6 @@
 .close-text .lead {
   max-width: 460px;
   margin-top: var(--sp-6);
-  color: var(--s-plate-soft);
 }
 
 .close-actions {
@@ -1186,11 +1150,11 @@
   place-items: center;
 }
 
+/* The flight: 1100 units across about 480px, so 4 of them are a line of nearly two pixels. */
 .close .boil-wing {
   width: 100%;
-  max-width: 440px;
-  color: var(--s-plate-ink);
-  stroke-width: 7;
+  max-width: 480px;
+  stroke-width: 4;
 }
 
 .get-cards {
@@ -1213,8 +1177,10 @@
   box-shadow: inset 0 0 0 1px var(--s-line);
 }
 
+/* A system's glyph, drawn by hand: 24 units across 36px, a line of a pixel and a half. */
 .get-glyph {
-  color: var(--s-ink);
+  width: 36px;
+  stroke-width: 1;
 }
 
 .get-name h3 {
@@ -1253,14 +1219,12 @@
 /* ---------------------------------------------------------------------------------- drift */
 
 /*
- * What stands on a plate drifts over it as the page scrolls (enhance.tsx sets --p), a little
- * faster than the plate itself, so it reads as standing above the colour. How far is the plate's
- * own --drift, a share of its margin, so nothing reaches the plate's edge: less on a narrower
- * plate, and none on a phone, where the margin is a few pixels.
+ * A large drawing drifts a little against the scroll (enhance.tsx sets --p), so it reads as nearer
+ * than the words beside it. How far is its box's own --drift: less on a narrower screen, and none
+ * on a phone.
  */
 @media (prefers-reduced-motion: no-preference) {
   html.js .scene-art[data-scroll] .scene-drawing,
-  html.js .thread-stage[data-scroll] .beats,
   html.js .close[data-scroll] .close-art {
     translate: 0 calc((0.5 - var(--p, 0.5)) * var(--drift));
   }
@@ -1279,8 +1243,7 @@
   .feat-title::before,
   .feat-title > span:first-of-type,
   .more-mark,
-  .hue,
-  .viewer-frame {
+  .hue {
     transition: none;
   }
 }
@@ -1307,21 +1270,14 @@
     grid-row: 4;
   }
 
-  .hero-plate {
-    padding: var(--sp-10);
+  .beats {
+    padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-6);
   }
 
-  .thread-stage {
-    --drift: 16px;
-
-    padding: var(--sp-8);
-  }
-
-  /* The closing words keep their two lines: more of the plate for them, less for the wing. */
+  /* The closing words keep their two lines: more of the row for them, less for the wing. */
   .close {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: var(--sp-8);
-    padding: var(--sp-12);
   }
 }
 
@@ -1345,9 +1301,8 @@
     height: 560px;
   }
 
-  .hero-plate {
-    padding: var(--sp-6);
-    border-radius: var(--r-card);
+  .hero-perch {
+    --perch: 120px;
   }
 
   /* The bands lie one over another: a row each, the open one tall enough for its chat. */
@@ -1385,6 +1340,12 @@
     writing-mode: horizontal-tb;
   }
 
+  /* Lying down, a band's spot stands at its row's end. */
+  .hue-head > .spot {
+    margin-top: 0;
+    margin-left: auto;
+  }
+
   .hue-colours {
     padding: var(--sp-1) var(--sp-5) 0;
   }
@@ -1399,7 +1360,7 @@
     margin: var(--sp-4) var(--sp-3) var(--sp-3);
   }
 
-  /* An accordion: the frame opens under its part, a plate of its own. */
+  /* An accordion: the card opens under its part. */
   .viewer {
     display: block;
     min-height: 0;
@@ -1422,14 +1383,8 @@
     left: auto;
     aspect-ratio: 4 / 3;
     margin-bottom: var(--sp-6);
-    background-color: var(--st-accent);
-    background-image: linear-gradient(
-      160deg,
-      rgb(var(--s-k) / 0.24) 0%,
-      rgb(var(--s-k) / 0) 40%,
-      rgb(var(--s-dark-k) / 0) 62%,
-      rgb(var(--s-dark-k) / 0.2) 100%
-    );
+    background-color: var(--s-card);
+    box-shadow: inset 0 0 0 1px var(--s-line);
   }
 
   .feat-shot {
@@ -1451,16 +1406,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* One column: the wing over the words, and the colour floods in from it. */
+  /* One column: the flight over the words. */
   .close {
-    --flood-x: 24%;
-    --flood-y: 16%;
     --drift: 16px;
 
     gap: var(--sp-10);
-    min-height: 0;
-    padding: var(--sp-10);
-    border-radius: var(--r-card);
   }
 
   .close-art {
@@ -1469,7 +1419,11 @@
   }
 
   .close .boil-wing {
-    max-width: 240px;
+    max-width: 280px;
+  }
+
+  .thread-sketch {
+    margin-top: var(--sp-8);
   }
 
   .thread-part {
@@ -1481,18 +1435,17 @@
     padding-top: 0;
   }
 
-  /* One column: the heading, its line, the plate, then the statements. */
+  /* One column: the heading, its line, the drawing, then the statements. */
   .scene-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .scene-art {
-    --drift: 24px;
+    --drift: 16px;
 
     position: relative;
     top: auto;
     grid-row: 3;
-    padding: var(--sp-8);
   }
 
   .scene-text > .spec {
@@ -1512,7 +1465,7 @@
   }
 }
 
-/* Three across in a narrow column, the relay stands in a column: the plates keep one height. */
+/* Three across in a narrow column, the relay stands in a column: the boxes keep one height. */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .trust-art {
     min-height: 232px;
@@ -1565,14 +1518,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .thread-stage {
-    --drift: 0px;
-
-    padding: var(--sp-5);
+  .beats {
+    padding: var(--sp-6) var(--sp-5);
+    border-radius: var(--r-md);
   }
 
-  .beats {
-    padding: var(--sp-5) var(--sp-4);
+  /* One card to a row, its drawing under its words: each drawing takes its own height. */
+  .trust-art {
+    min-height: 0;
   }
 }
 
@@ -1589,9 +1542,8 @@
     margin-top: var(--sp-12);
   }
 
-  .hero-plate {
-    padding: var(--sp-3);
-    border-radius: var(--r-md);
+  .hero-perch {
+    --perch: 96px;
   }
 
   .hue-art {
@@ -1620,14 +1572,12 @@
     gap: var(--sp-16);
   }
 
-  .thread-stage {
-    padding: var(--sp-3);
+  .beats {
+    padding: var(--sp-5) var(--sp-4);
   }
 
   .scene-art {
     --drift: 0px;
-
-    padding: var(--sp-5);
   }
 
   .band-track {
@@ -1637,12 +1587,16 @@
 
   .close {
     --drift: 0px;
-
-    padding: var(--sp-6);
   }
 
   .close .boil-wing {
-    max-width: 180px;
+    max-width: 220px;
+  }
+
+  .faq-sketch {
+    --line: 1.5;
+
+    width: 200px;
   }
 
   .close-actions .btn {

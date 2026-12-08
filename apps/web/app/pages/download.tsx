@@ -1,8 +1,10 @@
 import catalog from "#release-catalog";
 import { counted } from "../counted";
+import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
-import { AppTile, Arrow, Page } from "../ui";
+import { Arrow, Page } from "../ui";
+import { DownloadSketch } from "./sketches";
 
 export const meta = () =>
   pageMeta({
@@ -82,7 +84,12 @@ export default function Download() {
   return (
     <Page
       wide
-      art={<AppTile />}
+      art={
+        <>
+          <WingSprite />
+          <DownloadSketch />
+        </>
+      }
       title="Download Ghost ADE."
       tone="Free, local, MIT licensed."
       lead={

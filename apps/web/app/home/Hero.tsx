@@ -1,7 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import catalog from "#release-catalog";
+import { useLook } from "../motion";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
+import { BoilWing } from "../ui";
 import { HeroWindow, turnAt, useHandoffLoop } from "./HeroWindow";
 import { Words } from "./Words";
 
@@ -42,24 +44,33 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
  * The opening, as Grok opens its product page with Wabi's serif: the statement large in Source
  * Serif at left, in one ink, its words sharpening into place one after another (Venice); the line
  * on what Ghost is at right; the two tactile pills, Download naming the visitor's system, and the
- * version under them. Under it the app itself, live, on a plate of colour (Wabi's window on its
- * wash): the window drawn in HTML (HeroWindow.tsx) replaying one session handed from agent to
- * agent, in the desktop's own Main look. The plate is the colour of the agent the chat is with,
- * and each handoff floods it with the next agent's from the message box. It runs while it is on
- * screen, the tab is visible and motion is welcome; otherwise it is the printed frame. The window
- * leans back and comes upright as the page scrolls where the browser ties motion to the scroll.
- * Decorative: the words around it say what it shows.
+ * version under them. Under it the app itself, live, standing on the page as Grok's product does:
+ * the window drawn in HTML (HeroWindow.tsx) replaying one session handed from agent to agent, in
+ * the desktop's own Main look. It runs while it is on screen, the tab is visible and motion is
+ * welcome; otherwise it is the printed frame. The window leans back and comes upright as the page
+ * scrolls where the browser ties motion to the scroll. On its top edge rests the wing, drawn by
+ * hand and boiling: its eyes follow the pointer, as the app's own wing's do, and it hops each time
+ * the chat changes hands. Decorative: the words around it say what it shows.
  */
 export function Hero() {
   const platform = usePlatform();
   const release = catalog.release;
   const frame = useRef<HTMLDivElement>(null);
+  const perch = useRef<HTMLDivElement>(null);
   const state = useHandoffLoop(frame);
+  useLook(perch);
   // Until its message is sent a turn is only being prepared: the chat is still with the agent
   // before it.
   const sent = state.phase !== "pick" && state.phase !== "type";
   const holder = turnAt(sent ? state.k : state.k - 1).agent;
-  const before = turnAt(sent ? state.k - 1 : state.k - 2).agent;
+  // How many times the chat has changed hands since the page opened: the wing hops at each.
+  const [hops, setHops] = useState(0);
+  const held = useRef(holder);
+  useEffect(() => {
+    if (held.current === holder) return;
+    held.current = holder;
+    setHops((count) => count + 1);
+  }, [holder]);
   return (
     <section className="hero" id="top" aria-labelledby="hero-title">
       <div className="wrap hero-grid">
@@ -88,18 +99,16 @@ export function Hero() {
         {release ? <p className="hero-version">Version {release.version}</p> : null}
       </div>
       <div className="wrap hero-stage" data-zone="">
-        <div className="hero-plate plate" data-stage={state.settled ? holder : before}>
-          <i
-            key={holder}
-            className="plate-flood"
-            data-stage={holder}
-            data-flood={state.settled ? undefined : ""}
-            aria-hidden="true"
-          />
-          <div className="hero-tilt">
-            <div className="handoff-window" ref={frame} aria-hidden="true">
-              <HeroWindow state={state} />
-            </div>
+        <div className="hero-tilt">
+          <div
+            className="hero-perch"
+            ref={perch}
+            data-hop={hops === 0 ? undefined : hops % 2 ? "a" : "b"}
+          >
+            <BoilWing id="boil-perch" />
+          </div>
+          <div className="handoff-window" ref={frame} aria-hidden="true">
+            <HeroWindow state={state} />
           </div>
         </div>
       </div>

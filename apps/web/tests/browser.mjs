@@ -125,6 +125,43 @@ const travel = async (page) => {
   );
 };
 
+/**
+ * Brings a part to the middle of the window, or the page back to its top, at once. The page's own
+ * scrolling glides, and no check here rides that glide: a check wants its part in the window now,
+ * not after a journey whose length depends on the machine. What a glide itself owes, that it
+ * reaches its part, has a check of its own (glideTo).
+ */
+const bring = (page, selector) =>
+  page.evaluate(
+    (part) => document.querySelector(part).scrollIntoView({ block: "center", behavior: "instant" }),
+    selector,
+  );
+const toTop = (page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+/**
+ * Glides to a part the way the page's own scrolling does, and says where the page came to rest:
+ * where it stands once no scroll has ended for a second and a half (an arrival lasts 900ms).
+ */
+const glideTo = (page, selector) =>
+  page.evaluate(
+    (part) =>
+      new Promise((done) => {
+        let rest;
+        const stop = () => {
+          document.removeEventListener("scrollend", ended);
+          done(Math.round(window.scrollY));
+        };
+        const ended = () => {
+          clearTimeout(rest);
+          rest = setTimeout(stop, 1500);
+        };
+        document.addEventListener("scrollend", ended);
+        rest = setTimeout(stop, 10000);
+        document.querySelector(part).scrollIntoView({ block: "center" });
+      }),
+    selector,
+  );
+
 /** Every block has arrived. One that has not is named, with where it stands on the page. */
 const arrived = (page) =>
   page
@@ -374,20 +411,20 @@ try {
         }, id);
         assert.equal(await part.locator(".feat-text").isVisible(), true, `${id}: its words`);
         assert.equal(await part.locator(".feat-shot").isVisible(), true, `${id}: its frame`);
-        // The frame stands beside the list, inside the viewer's plate.
+        // The frame stands beside the list, inside the viewer's card.
         const placed = await part.evaluate((node) => {
           const shot = node.querySelector(".feat-shot").getBoundingClientRect();
-          const plate = node.parentElement.querySelector(".viewer-frame").getBoundingClientRect();
+          const card = node.parentElement.querySelector(".viewer-frame").getBoundingClientRect();
           const name = node.querySelector("summary").getBoundingClientRect();
           return (
-            shot.left >= plate.left - 0.5 &&
-            shot.right <= plate.right + 0.5 &&
-            shot.top >= plate.top - 0.5 &&
-            shot.bottom <= plate.bottom + 0.5 &&
-            name.right <= plate.left + 0.5
+            shot.left >= card.left - 0.5 &&
+            shot.right <= card.right + 0.5 &&
+            shot.top >= card.top - 0.5 &&
+            shot.bottom <= card.bottom + 0.5 &&
+            name.right <= card.left + 0.5
           );
         });
-        assert.ok(placed, `${id}: the frame stands on the plate, beside the list`);
+        assert.ok(placed, `${id}: the frame stands in the viewer's card, beside the list`);
       }
       await parts.last().locator("summary").click();
       await page.waitForTimeout(200);
@@ -413,7 +450,11 @@ try {
       const still = await page.evaluate(() => ({
         added: document.querySelector(".memo-new")?.textContent,
         by: document.querySelector(".memo-by")?.hasAttribute("data-shown"),
-        hidden: [...document.querySelectorAll("[data-reveal], .word-in, .beat, .tree, .boil-take")]
+        hidden: [
+          ...document.querySelectorAll(
+            "[data-reveal], .word-in, .beat, .tree, .boil-take, .boil .dot",
+          ),
+        ]
           .filter(
             (element) =>
               getComputedStyle(element).opacity !== "1" &&
@@ -434,14 +475,54 @@ try {
         "Picked up where the last turn stopped. Both sidebar tests pass.",
       ])
         assert.equal(await page.locator(".beats").getByText(line).isVisible(), true, line);
-      // The two parts of the handoff each stand on a plate, the two drawings on theirs, the
-      // three small drawings on theirs; and the last plate rests in the first agent's colour.
-      assert.equal(await page.locator(".thread-stage.plate:visible").count(), 2);
-      assert.equal(await page.locator(".scene-art.plate .scene-drawing:visible").count(), 2);
-      assert.equal(await page.locator(".trust-art.plate:visible").count(), 3);
-      assert.equal(await page.locator(".close.plate").getAttribute("data-stage"), "claude-code");
-      assert.equal(await page.locator(".close .plate-flood[data-flood]").count(), 0);
+      // Nothing stands on a field of colour. The wing drawn by hand rests on the opening's
+      // window, and where motion is not welcome it neither hops nor looks about; each part of the
+      // handoff is the app's chat with a drawing under its words; the two drawings and the three
+      // small ones stand on the page; the questions have a drawing of their own.
+      assert.equal(await page.locator(".plate, .plate-flood").count(), 0);
+      assert.equal(await page.locator(".hero-perch .boil-wing").isVisible(), true);
+      assert.deepEqual(
+        await page
+          .locator(".hero-perch")
+          .evaluate((perch) => [
+            perch.hasAttribute("data-hop"),
+            perch.style.getPropertyValue("--look-x"),
+          ]),
+        [false, ""],
+        "the wing on the window rests",
+      );
+      assert.equal(await page.locator(".thread-stage:visible").count(), 2);
+      assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
+      assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 2);
+      assert.equal(await page.locator(".trust-art:visible").count(), 3);
+      assert.equal(await page.locator(".faq-sketch").isVisible(), true);
+      // Colour is small, and each agent's own: the spot at the foot of every closed band and the
+      // one beside the open band's words, and at the close the nine agents flying after the wing.
+      const spots = await page
+        .locator("ul.spectrum .spot:visible")
+        .evaluateAll((all) =>
+          all.map((spot) => [
+            spot.closest(".hue").getAttribute("data-stage"),
+            getComputedStyle(spot).backgroundColor,
+          ]),
+        );
+      assert.equal(spots.length, 10, "a spot on every band");
+      assert.equal(new Set(spots.map(([agent]) => agent)).size, 10, "one on each");
+      assert.equal(new Set(spots.map(([, colour]) => colour)).size, 10, "each its own colour");
       assert.equal(await page.locator(".close .boil-wing").isVisible(), true);
+      const flock = await page
+        .locator(".close .boil-take:first-of-type .dot")
+        .evaluateAll((all) => all.map((spot) => getComputedStyle(spot).fill));
+      assert.equal(flock.length, 9, "the nine agents fly after the wing");
+      assert.equal(new Set(flock).size, 9, "each in its own colour");
+      assert.deepEqual(
+        [...flock].sort(),
+        spots
+          .filter(([agent]) => agent !== "generic")
+          .map(([, colour]) => colour)
+          .sort(),
+        "the same colours as on their bands",
+      );
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
         .locator(".handoff-window")
@@ -652,13 +733,32 @@ try {
       await motion.route("**/*", (route) =>
         route.request().url().startsWith(base) ? route.continue() : route.abort(),
       );
+      // The opening's words flip in as the page loads and have landed a second later, which a slow
+      // machine can be too late to see. So the page itself notes each one as it starts.
+      await motion.addInitScript(() => {
+        window.wordsFlipped = [];
+        document.addEventListener(
+          "animationstart",
+          (event) => {
+            if (event.target instanceof Element && event.target.matches(".hero-title .word-in"))
+              window.wordsFlipped.push(event.animationName);
+          },
+          true,
+        );
+      });
       await motion.goto(base);
-      assert.ok(
-        await motion.evaluate(() =>
-          [...document.querySelectorAll(".word-in")].some((word) => word.getAnimations().length),
-        ),
-        "the opening's words flip in",
-      );
+      // A page whose scripts have not come alive four seconds after its first one ran gives up its
+      // motion (the root loses "js") and shows everything whole. A starved machine can do that to
+      // one load, and this pass is about the motion: it loads again until the page has kept it. A
+      // page that is late three times running is late for its readers too, and fails here.
+      let kept = false;
+      for (let load = 0; load < 3 && !kept; load += 1) {
+        if (load > 0) await motion.reload();
+        await motion.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+        kept = await motion.evaluate(() => document.documentElement.classList.contains("js"));
+      }
+      assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
+      await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       // In view, the handoff moves on from its first frame by itself.
@@ -668,26 +768,33 @@ try {
         null,
         { timeout: 10000 },
       );
-      // The plate under the window is flooded with the colour of the agent the chat goes to.
+      // The wing resting on the window hops when the chat changes hands.
+      await bring(motion, ".hero-perch");
       await motion.waitForFunction(
-        () => {
-          const flood = document.querySelector(".hero-plate .plate-flood");
-          return (
-            !!flood &&
-            flood.getAttribute("data-stage") !==
-              document.querySelector(".hero-plate")?.getAttribute("data-stage")
-          );
-        },
+        () => document.querySelector(".hero-perch")?.hasAttribute("data-hop"),
         null,
         { timeout: 20000 },
       );
+      // Its eyes follow the pointer, as the app's own wing's do: far to the left, they look left.
+      // (Where nothing hovers, they stay as drawn.)
+      const look = () =>
+        motion.evaluate(() =>
+          document.querySelector(".hero-perch").style.getPropertyValue("--look-x"),
+        );
+      await motion.mouse.move(40, 450);
+      if (await motion.evaluate(() => matchMedia("(hover: hover)").matches))
+        await motion.waitForFunction(
+          () =>
+            Number.parseFloat(
+              document.querySelector(".hero-perch").style.getPropertyValue("--look-x"),
+            ) < -0.5,
+        );
+      else assert.equal(await look(), "", "the wing looks ahead where nothing hovers");
+      await motion.mouse.move(0, 0);
       // In view, the strip opens the next agent's band by itself, one at a time.
-      await motion.locator("ul.spectrum").scrollIntoViewIfNeeded();
-      await motion.evaluate(() =>
-        document.querySelector("ul.spectrum").scrollIntoView({ block: "center" }),
-      );
-      // (The strip, the viewer and the last plate keep their own time, 3.4 to 7 seconds a turn: the
-      // waits on them take the usual cap, which a slow machine needs.)
+      await bring(motion, "ul.spectrum");
+      // (The strip and the viewer keep their own time, 3.4 to 7 seconds a turn: the waits on them
+      // take the usual cap, which a slow machine needs.)
       await motion.waitForFunction(() => {
         const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
           band.querySelector(":scope > details[open]"),
@@ -696,9 +803,7 @@ try {
       });
       assertSpectrum(await spectrum(motion), "the strip moving on");
       // And the viewer moves on to its next part by itself.
-      await motion.evaluate(() =>
-        document.querySelector(".viewer").scrollIntoView({ block: "center" }),
-      );
+      await bring(motion, ".viewer");
       await motion.waitForFunction(
         () =>
           document.querySelector("details.feat[open]")?.getAttribute("data-id") !== "browser" &&
@@ -737,14 +842,14 @@ try {
       );
       assert.equal(await running(), "running", "the viewer moves on again once focus leaves");
       // Out of the window it waits, as every zone's loops do, and is found as it was left.
-      await motion.evaluate(() => window.scrollTo(0, 0));
+      await toTop(motion);
       await motion.waitForFunction(() =>
         document.querySelector(".viewer").hasAttribute("data-off"),
       );
       assert.equal(await running(), "paused", "the viewer holds while it is out of the window");
-      // A block that takes focus arrives at once, with the plate it stands on, however far from
-      // the window it is: the keyboard gets to a control before the scroll has brought its block
-      // in, and the browser shows what takes focus only just inside the window.
+      // A block that takes focus arrives at once, however far from the window it is: the keyboard
+      // gets to a control before the scroll has brought its block in, and the browser shows what
+      // takes focus only just inside the window.
       const blocksOf = () =>
         motion.evaluate(() => {
           const arrivals = [];
@@ -756,17 +861,17 @@ try {
             arrivals.push(block.hasAttribute("data-revealed"));
           return arrivals;
         });
-      assert.deepEqual(await blocksOf(), [false, false], "the last plate waits below the window");
+      assert.deepEqual(await blocksOf(), [false], "the close waits below the window");
       await motion.evaluate(() =>
         document.querySelector(".close-actions a").focus({ preventScroll: true }),
       );
-      assert.deepEqual(await blocksOf(), [true, true], "a block that takes focus arrives");
+      assert.deepEqual(await blocksOf(), [true], "a block that takes focus arrives");
       await motion.evaluate(() => document.activeElement.blur());
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
         await motion.setViewportSize({ width, height: 900 });
-        await motion.evaluate(() => window.scrollTo(0, 0));
+        await toTop(motion);
         // A band may be opening as the window changes: the strip is audited once it rests.
         await motion.waitForTimeout(700);
         assertSpectrum(await spectrum(motion), `${width}px with motion`);
@@ -778,7 +883,7 @@ try {
       // Every block has arrived by now, so the page can be audited whole; the wing has drawn
       // itself.
       await arrived(motion);
-      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
+      await bring(motion, ".get .boil-wing");
       await motion.waitForFunction(
         () =>
           [...document.querySelectorAll(".get .boil-wing .wing-outline")].every(
@@ -787,11 +892,12 @@ try {
         null,
         { timeout: 8000 },
       );
-      // In view, the last plate is flooded with the next agent's colour.
-      await motion.waitForFunction(() => {
-        const flood = document.querySelector(".close .plate-flood[data-flood]");
-        return !!flood && flood.getAttribute("data-stage") !== "claude-code";
-      });
+      // The nine agents have come in after it, each spot in place.
+      await motion.waitForFunction(() =>
+        [...document.querySelectorAll(".get .boil-wing .dot")].every(
+          (spot) => getComputedStyle(spot).opacity === "1",
+        ),
+      );
       // Drawn, it boils: the three takes show one after another.
       assert.ok(
         await motion.evaluate(() =>
@@ -851,20 +957,41 @@ try {
       await motion.mouse.move(0, 0);
       await motion.waitForTimeout(1600);
       await audit(motion, "the home page with motion, under a light system");
-      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
+      await bring(motion, ".get .boil-wing");
       await motion.screenshot({ path: join(artifacts, `${name}-motion-end.png`) });
       await motion.setViewportSize({ width: 390, height: 844 });
-      await motion.evaluate(() => window.scrollTo(0, 0));
+      await toTop(motion);
       await motion.waitForTimeout(600);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-mobile.png`) });
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at 390px");
       assert.deepEqual(motionFailures, []);
+      // A glide reaches the part it set out for, and the page then stands. On a page just opened
+      // the blocks on the way arrive as the glide passes them, rising into place by transform.
+      // WebKit's scroll anchoring followed such a block as if the layout had moved: it crept the
+      // page after it stopped and ended a glide part of the way, until the page opted out of
+      // anchoring (base.css). On macOS that needed a pointer in the page, so there is one.
+      const gliding = await moving.newPage();
+      await gliding.route("**/*", (route) =>
+        route.request().url().startsWith(base) ? route.continue() : route.abort(),
+      );
+      await gliding.goto(base);
+      await gliding.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+      await gliding.mouse.move(40, 450);
+      await gliding.mouse.move(0, 0);
+      const rested = await glideTo(gliding, ".viewer");
+      await toTop(gliding);
+      await bring(gliding, ".viewer");
+      const viewerAt = await gliding.evaluate(() => Math.round(window.scrollY));
+      assert.ok(
+        Math.abs(viewerAt - rested) <= 2,
+        `a glide to the viewer rests on it: the page stopped at ${rested}, the viewer is at ${viewerAt}`,
+      );
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();
       // Without scripts the page is whole: the agents as a list of bands with the first one open,
       // the viewer with its first part open and the rest a press away, the eight tiles, the
-      // thread played out, the wing drawn in one tracing, the first answer open.
+      // thread played out, every drawing whole in one tracing, the first answer open.
       await staticPage.goto(base);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
@@ -909,7 +1036,7 @@ try {
           () =>
             [
               ...document.querySelectorAll(
-                "[data-reveal], .word-in, .beat, .tree, .boil-take:first-of-type",
+                "[data-reveal], .word-in, .beat, .tree, .boil-take:first-of-type, .boil .dot",
               ),
             ].filter((element) => getComputedStyle(element).opacity !== "1").length,
         ),

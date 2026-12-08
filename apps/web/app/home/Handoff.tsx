@@ -1,6 +1,7 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
 import type { CSSProperties, ReactNode } from "react";
 import { Stat, Tool } from "./Mock";
+import { LimitSketch, PlanSketch } from "./Sketch";
 import { SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
@@ -73,15 +74,13 @@ const PARTS: readonly {
   id: string;
   title: string;
   text: string;
-  /** The agent the part begins with, and the colour of the one it ends with. */
-  from: AgentBrandId;
-  to: string;
+  /** The same thing in a few lines drawn by hand, under the words. */
+  sketch: ReactNode;
   beats: ReactNode;
 }[] = [
   {
     id: "plan",
-    from: "codex",
-    to: "var(--c-clay)",
+    sketch: <PlanSketch />,
     title: "Plan with one, build with another.",
     text: "Let one agent write the plan and hand the chat to another to build it. The next one starts with everything the last one did.",
     beats: (
@@ -116,8 +115,7 @@ const PARTS: readonly {
   },
   {
     id: "limit",
-    from: "claude-code",
-    to: "var(--c-clay)",
+    sketch: <LimitSketch />,
     title: "Past a usage limit, keep going.",
     text: "When an account runs out, continue on another and the conversation carries on. Your message waits in the queue until it does.",
     beats: (
@@ -157,8 +155,9 @@ const PARTS: readonly {
 /**
  * The handoff as one conversation, read down a thread: each step on a line that takes the colour
  * of the agent the chat is with, the agent's mark where it speaks. Each part of it is the app's
- * chat on a plate that runs from the colour of the agent it begins with to the one it ends with.
- * Beside each part, what it shows, in the serif, staying in view while its part scrolls by. The steps arrive as
+ * chat, a piece of the window standing on the page. Beside each part, what it shows, in the serif,
+ * and under the words the same thing drawn by hand (Sketch.tsx), staying in view while its part
+ * scrolls by. The steps arrive as
  * they come into view (Venice's arrivals) and the line draws down to each; without scripts, or
  * where motion is not welcome, the whole thread is simply there. The chat is drawn in the app's
  * measures and hidden from assistive technology: the words beside it say what it shows. Three
@@ -188,15 +187,9 @@ export function Handoff() {
                   {part.title}
                 </h3>
                 <p>{part.text}</p>
+                {part.sketch}
               </div>
-              <div
-                className="thread-stage plate"
-                data-stage={part.from}
-                data-blend=""
-                data-reveal="card"
-                data-scroll=""
-                style={{ "--plate-to": part.to } as CSSProperties}
-              >
+              <div className="thread-stage" data-reveal="card">
                 <ol className="beats mini" aria-hidden="true">
                   {part.beats}
                 </ol>

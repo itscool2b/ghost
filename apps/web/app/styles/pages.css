@@ -34,20 +34,13 @@
   gap: var(--sp-10);
 }
 
-/* The app as an object: the logo on a disc of the page's ink. */
-.app-tile {
-  display: grid;
-  place-items: center;
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  background-color: var(--s-primary);
-  color: var(--s-on-primary);
+/* A page's drawing made by hand (pages/sketches.tsx), in the page's white line beside its title. */
+.download-sketch {
+  width: 208px;
 }
 
-.app-tile-small {
-  width: 68px;
-  height: 68px;
+.plus-sketch {
+  width: 300px;
 }
 
 .page-title {

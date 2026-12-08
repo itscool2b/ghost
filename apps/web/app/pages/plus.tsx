@@ -1,4 +1,6 @@
+import { WingSprite } from "../home/Sprite";
 import { Arrow, Page } from "../ui";
+import { ConnectionsSketch } from "./sketches";
 
 export const meta = () => [{ title: "Ghost Plus · More remote connections" }];
 
@@ -37,6 +39,12 @@ export default function Plus() {
   return (
     <Page
       wide
+      art={
+        <>
+          <WingSprite />
+          <ConnectionsSketch />
+        </>
+      }
       title="Ghost Plus."
       tone="More remote connections."
       lead="Ghost is free and stays free. Remote access through Ghost's relay comes with 2 connections, and Ghost Plus raises that to 25."

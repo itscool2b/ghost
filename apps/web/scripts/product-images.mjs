@@ -14,7 +14,7 @@
  *
  * Each picture's size goes into app/product-images.json, which the site reads for width and height.
  * Then the link-preview card (public/og.jpg, 1200x630): the home page's opening in miniature, the
- * statement over the window picture on its plate of colour.
+ * statement over the window picture, with the wing drawn by hand resting on it.
  *
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
  *   [--png folder]   (--only og makes the card alone, from the window picture already there)
@@ -28,7 +28,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { LOGO_PATH, LOGO_VIEWBOX } from "../../../packages/ui/src/graphite/logoPaths.ts";
+import {
+  LOGO_EYE_PATHS,
+  LOGO_OUTLINE_PATH,
+  LOGO_PATH,
+  LOGO_VIEWBOX,
+} from "../../../packages/ui/src/graphite/logoPaths.ts";
 
 const { values } = parseArgs({
   options: {
@@ -281,9 +286,10 @@ async function record(sizes) {
 
 /**
  * The link-preview card, 1200x630: the home page's opening in miniature. The wordmark, the
- * statement in the serif in one ink, and under them the window picture standing on a plate of
- * Claude Code's clay (base.css, .plate), both cut off by the card's foot, on the site's black. The
- * faces come from the fonts packages; nothing is fetched.
+ * statement in the serif in one ink, and under them the window picture standing on the site's
+ * black inside its hairline, cut off by the card's foot, with the wing drawn by hand resting on
+ * its top edge as it does on the page (one take of the page's own boiling line: ui.tsx, BoilWing,
+ * and home.css, .hero-perch). The faces come from the fonts packages; nothing is fetched.
  */
 async function socialCard() {
   const face = async (from, name, file) => {
@@ -308,20 +314,35 @@ async function socialCard() {
   // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
   // alone with no height.
   const wing = { width: 46, height: Math.round((46 * vh) / vw) };
+  // The drawn wing's frame is the logo's with room for its line to stray (BoilWing); its feet
+  // stand 0.062 of its width above the frame's foot, so it is set a little less than that over
+  // the window's edge and rests on it.
+  const frame = { x: -24, y: -24, width: vw + 48, height: vh + 48 };
+  const perch = { width: 176, height: Math.round((176 * frame.height) / frame.width) };
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist}) format("woff2"); }
     @font-face { font-family: "Source Serif 4"; font-weight: 200 900; src: url(data:font/woff2;base64,${serif}) format("woff2"); }
     html, body { margin: 0; }
     body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #131211; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
     header { display: flex; align-items: center; gap: 12px; font-size: 26px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
-    svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
+    header svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
     h1 { margin: 24px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 78px; line-height: 78px; font-weight: 400; letter-spacing: -0.02em; }
-    figure { box-sizing: border-box; height: 400px; margin: 40px 0 0; padding: 40px 40px 0; overflow: hidden; border-radius: 40px 40px 0 0; background-color: #d97757; background-image: linear-gradient(160deg, rgb(255 255 255 / 0.24) 0%, rgb(255 255 255 / 0) 40%, rgb(19 18 17 / 0) 62%, rgb(19 18 17 / 0.14) 100%); }
-    figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(19 18 17 / 0.4); }
+    figure { position: relative; margin: 40px 0 0; }
+    figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
+    figure svg { position: absolute; right: 7%; bottom: calc(100% - ${(perch.width * 0.052).toFixed(1)}px); width: ${perch.width}px; height: ${perch.height}px; fill: none; stroke: rgb(255 255 255 / 0.78); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
     <h1>Every coding agent,<br>one ecosystem.</h1>
-    <figure><img src="data:image/webp;base64,${picture.toString("base64")}" alt=""></figure>
+    <figure>
+      <svg viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}" aria-hidden="true">
+        <filter id="hand" filterUnits="userSpaceOnUse" x="${frame.x - frame.width * 0.05}" y="${frame.y - frame.height * 0.05}" width="${frame.width * 1.1}" height="${frame.height * 1.1}">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="wobble"/>
+          <feDisplacementMap in="SourceGraphic" in2="wobble" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <g filter="url(#hand)">${[LOGO_OUTLINE_PATH, ...LOGO_EYE_PATHS].map((d) => `<path d="${d}"/>`).join("")}</g>
+      </svg>
+      <img src="data:image/webp;base64,${picture.toString("base64")}" alt="">
+    </figure>
   </body></html>`;
   const context = await browser.newContext({
     viewport: { width: 1200, height: 630 },

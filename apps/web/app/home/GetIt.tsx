@@ -1,13 +1,13 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import catalog from "#release-catalog";
 import { counted } from "../counted";
-import { useInView, usePageVisible, useReducedMotion } from "../motion";
 import { usePlatform } from "../platform";
 import type { ArtifactKind } from "../release-types";
 import { GitHubMark, REPOSITORY } from "../repo";
-import { Arrow, BoilWing } from "../ui";
+import { Arrow, Boil } from "../ui";
 import { SystemGlyph } from "./Hero";
-import { AGENTS } from "./Sprite";
+import { boxPath } from "./lines";
+import { Flight } from "./Sketch";
 import { Words } from "./Words";
 
 /** In the order the heading names them. */
@@ -16,90 +16,46 @@ const SYSTEMS: readonly {
   kinds: readonly ArtifactKind[];
   /** What it needs, before a release says so itself. */
   needs: string;
-  glyph: ReactNode;
+  /** Its glyph drawn by hand: the lines of a 24-unit glyph, each its own path. */
+  glyph: readonly string[];
 }[] = [
   {
     name: "Windows",
     kinds: ["windows_x64_nsis", "windows_arm64_nsis"],
     needs: "Windows 10 or newer, on x64 and ARM64",
-    glyph: <path d="M3.5 4.5h7v7h-7zM13.5 4.5h7v7h-7zM3.5 13.5h7v6h-7zM13.5 13.5h7v6h-7z" />,
+    glyph: ["M3.5 4.5h7v7h-7Z", "M13.5 4.5h7v7h-7Z", "M3.5 13.5h7v6h-7Z", "M13.5 13.5h7v6h-7Z"],
   },
   {
     name: "macOS",
     kinds: ["macos_universal_dmg"],
     needs: "macOS 13.3 or newer, on Apple silicon and Intel",
-    glyph: (
-      <>
-        <rect x="4.5" y="5" width="15" height="10.5" rx="1.5" />
-        <path d="M2.5 19h19" />
-      </>
-    ),
+    glyph: [boxPath(4.5, 5, 15, 10.5, 1.5), "M2.5 19h19"],
   },
   {
     name: "Linux",
     kinds: ["linux_x64_appimage", "linux_x64_deb", "linux_x64_rpm"],
     needs: "x64: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-    glyph: (
-      <>
-        <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-        <path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4" />
-      </>
-    ),
+    glyph: [boxPath(3.5, 4.5, 17, 15, 2), "m7.5 9.5 3 2.5-3 2.5", "M12.5 14.5h4"],
   },
 ];
 
-/** How long each agent's colour holds the closing plate before the next one floods in, in ms. */
-const TURN = 4200;
-
-/** The agent at a place in brand order, going round. */
-const agentAt = (index: number) => AGENTS[index % AGENTS.length] ?? "claude-code";
-
 /**
- * The close: one last plate, the largest on the page, with the closing words in the serif, the
- * way to get Ghost under them and the wing drawn large beside them in one boiling line (it draws
- * itself as it arrives). The plate wears each agent's colour in turn: while it is on screen, the
- * tab is visible and motion is welcome, the next agent's colour floods in from the wing every few
- * seconds, as the opening's plate does at a handoff. Without scripts, or where motion is not
- * welcome, it rests in the first agent's colour. Then a card for each system with its installers
- * straight from the release catalog, each through the site's download counter. Before a release
- * is published, each card leads to the download page instead.
+ * The close, a plain statement on the page as Grok closes its own: the closing words large in the
+ * serif with the way to get Ghost under them, and beside them the wing drawn large in one boiling
+ * line with the nine agents flying after it, each a spot of its own colour (Sketch.tsx, Flight; it
+ * draws itself as it arrives). Then a card for each system, its glyph drawn by hand and boiling
+ * under the pointer, with its installers straight from the release catalog, each through the
+ * site's download counter. Before a release is published, each card leads to the download page
+ * instead.
  */
 export function GetIt() {
   const release = catalog.release;
   const platform = usePlatform();
-  const plate = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-  const visible = usePageVisible();
-  const inView = useInView(plate, { threshold: 0.35 });
-  /** The agent whose colour the plate wears, and the one it wore before. */
-  const [hue, setHue] = useState({ at: 0, before: 0 });
-
-  useEffect(() => {
-    if (reduced || !visible || !inView) return;
-    const timer = window.setInterval(
-      () => setHue(({ at }) => ({ before: at, at: (at + 1) % AGENTS.length })),
-      TURN,
-    );
-    return () => window.clearInterval(timer);
-  }, [reduced, visible, inView]);
 
   return (
     <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
       <div className="wrap">
-        <div
-          className="close plate"
-          ref={plate}
-          data-stage={agentAt(hue.before)}
-          data-reveal="card"
-          data-scroll=""
-        >
-          <i
-            key={hue.at}
-            className="plate-flood"
-            data-stage={agentAt(hue.at)}
-            data-flood={hue.at === hue.before ? undefined : ""}
-            aria-hidden="true"
-          />
+        <div className="close" data-scroll="">
           <div className="close-text">
             <h2 id="get-title" className="close-title serif" data-reveal="words">
               <span className="close-line">
@@ -128,7 +84,7 @@ export function GetIt() {
             </div>
           </div>
           <div className="close-art">
-            <BoilWing />
+            <Flight />
           </div>
         </div>
         <ul className="get-cards">
@@ -140,24 +96,22 @@ export function GetIt() {
               <li
                 key={system.name}
                 className="get-card"
+                data-boil-host=""
                 data-reveal="card"
                 style={{ "--delay": `${index * 90}ms` } as CSSProperties}
               >
-                <svg
+                <Boil
+                  id={`get-${system.name.toLowerCase()}`}
                   className="get-glyph"
-                  width="24"
-                  height="24"
                   viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
+                  wobble={2.2}
+                  grain={0.08}
+                  boil="hover"
                 >
-                  {system.glyph}
-                </svg>
+                  {system.glyph.map((d, line) => (
+                    <path key={d} d={d} pathLength={1} style={{ "--i": line } as CSSProperties} />
+                  ))}
+                </Boil>
                 <div className="get-name">
                   <h3>{system.name}</h3>
                   <p>{downloads[0]?.requirements ?? system.needs}</p>

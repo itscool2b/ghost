@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
 import { Arrow } from "../ui";
+import { QuestionSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
@@ -59,8 +60,9 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
 const CLOSE = 300;
 
 /**
- * Questions, in one column under the heading: plain rows between hairlines, the first answer open
- * and one open at a time, its plus turning into a minus as the answer slides open. Built on
+ * Questions, in one column under the heading, which stands under a small drawing made by hand of a
+ * question asked and answered (Venice stands its drawing over a heading): plain rows between
+ * hairlines, the first answer open and one open at a time, its plus turning into a minus as the answer slides open. Built on
  * <details>, so every answer opens without JavaScript; the script adds the eased open and close
  * and keeps one row open.
  */
@@ -129,6 +131,7 @@ export function Faq() {
   return (
     <section className="section faq" id="faq" aria-labelledby="faq-title">
       <div className="wrap center-head">
+        <QuestionSketch />
         <h2 id="faq-title" className="title" data-reveal="words">
           <Words text="Your questions, answered." />{" "}
           <span className="title-line">

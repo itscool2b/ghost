@@ -169,8 +169,8 @@ const CARDS = [
 
 /**
  * What stays yours, as Grok closes a product page: three cards, each a heading, a sentence and a
- * small drawing of the part of the app it describes, standing on a plate of colour (decorative; the
- * words carry the meaning).
+ * small drawing of the part of the app it describes, a piece of the window at the card's foot
+ * (decorative; the words carry the meaning).
  */
 export function Trust() {
   return (
@@ -196,7 +196,7 @@ export function Trust() {
             >
               <h3 id={`trust-${card.id}`}>{card.title}</h3>
               <p>{card.text}</p>
-              <div className="trust-art plate" data-zone="" aria-hidden="true">
+              <div className="trust-art" data-zone="" aria-hidden="true">
                 {card.art}
               </div>
             </article>
