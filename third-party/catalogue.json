@@ -5,7 +5,7 @@
     "Cargo.lock": "7632c0648793ef6c5467f570ffb41d9da666d1d90337bdb41aaa39b686882816",
     "Cargo.toml": "8fdbd65e1911619cc436e29e5a8ece8d5bf6acf6decbf9a5491c337002faf24f",
     "apps/design-lab/package.json": "ea8a3eb1316e5e98b806d9c834b4971bb40253fb96ff0955b4235b92eeb40150",
-    "apps/desktop/package.json": "638d59dc335100333692c241773c5c0fb69bcfa64f1f40cc7fc35e7c44ef56c9",
+    "apps/desktop/package.json": "4f7a6bb903254352c548c3ee0daef7fa5abc5697dba7f2dfc9febb458d3fd294",
     "apps/desktop/scripts/dictation-models.mjs": "8aff636d42cecc93aea323bb5fe8c1bf25e70e5fe6ddad52dd6f28f4e808218c",
     "apps/desktop/src-tauri/Cargo.toml": "a1f772b5b6f63f37f8daf05dd0e39cabc22483f98fe98745161d5d94c3665f90",
     "apps/ios/package.json": "39e6b92528ee30d092e968cc4b87061fa65900095311d3cc56a535325366b718",

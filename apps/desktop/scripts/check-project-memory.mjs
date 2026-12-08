@@ -1,10 +1,12 @@
 /** Browser fixture evidence only, separate from native lifecycle/encryption verification. */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { choose, labels } from "./choose.mjs";
+import { checkEngines } from "./engines.mjs";
 
 /**
  * Project memory is a short brief, a list of notes and one switch, with no history, proposals or
@@ -311,7 +313,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { chromium, webkit } = await import("playwright");
   const out = resolve("target/project-memory-browser");
   await mkdir(out, { recursive: true });
-  for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+  for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
     const browser = await launcher.launch({ headless: true });
     try {
       await checkProjectMemory(browser, process.argv[2] ?? "http://127.0.0.1:1464", out, engine);

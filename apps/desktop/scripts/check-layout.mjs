@@ -21,6 +21,7 @@
  *     [--focus-steps 120] [--strict-grid]
  * The report is written to target/layout-browser/<engine>.json.
  */
+
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -29,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, webkit } from "playwright";
 import { choose } from "./choose.mjs";
+import { engineList } from "./engines.mjs";
 
 /** Every ?preview= mode main.tsx routes, the chat harness's own and the other screens'. */
 export const MODES = [
@@ -426,7 +428,7 @@ const OPENERS = {
 const { values } = parseArgs({
   options: {
     server: { type: "string" },
-    engines: { type: "string", default: "chromium,webkit" },
+    engines: { type: "string", default: engineList() },
     themes: { type: "string", default: "light,dark" },
     "strict-grid": { type: "boolean", default: false },
     modes: { type: "string" },

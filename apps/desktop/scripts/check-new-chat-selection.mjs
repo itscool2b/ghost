@@ -4,12 +4,14 @@
  * for the retained list), a differently spelled pick finds its folder, and a pick from another
  * project names that project.
  */
+
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 import { choose, chosen } from "./choose.mjs";
+import { checkEngines } from "./engines.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:1474";
-for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
   const browser = await launcher.launch({ headless: true });
   try {
     for (const theme of ["light", "dark"]) {

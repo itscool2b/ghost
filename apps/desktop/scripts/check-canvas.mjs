@@ -3,11 +3,13 @@
  * that follow their shapes, undo, Talk's numbered narration, and Add to message, in both
  * appearances, with axe. Runs no agent; the microphone is scripted.
  */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { checkEngines } from "./engines.mjs";
 
 async function axe(page, label) {
   const result = await new AxeBuilder({ page }).include("section[aria-label=Canvas]").analyze();
@@ -234,7 +236,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { chromium, webkit } = await import("playwright");
   const out = fileURLToPath(new URL("../../../target/canvas-browser/", import.meta.url));
   await mkdir(out, { recursive: true });
-  for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  for (const [engine, browserType] of checkEngines({ chromium, webkit })) {
     const browser = await browserType.launch();
     try {
       await checkCanvas(browser, process.env.CHECK_URL ?? "http://localhost:1476", out, engine);

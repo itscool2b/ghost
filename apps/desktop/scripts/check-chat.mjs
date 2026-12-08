@@ -1,4 +1,5 @@
 /** Real browser checks against development-only protocol fixtures. No agent processes or prompts. */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,6 +10,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose } from "./choose.mjs";
+import { engineList } from "./engines.mjs";
 
 /**
  * Finished turns fold their work under "Worked for" (owner, 4 November 2026). Checks that reach
@@ -28,7 +30,7 @@ const settled = (page) =>
   );
 
 const { values } = parseArgs({
-  options: { server: { type: "string" }, engines: { type: "string", default: "chromium,webkit" } },
+  options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
 });
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(app, "../../target/chat-browser");

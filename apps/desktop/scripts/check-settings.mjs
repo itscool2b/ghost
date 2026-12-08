@@ -1,4 +1,5 @@
 /** Synthetic command responses exercise production settings without touching native state. */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -22,6 +23,7 @@ import { checkSteering } from "./check-steering.mjs";
 import { checkThemes } from "./check-themes.mjs";
 import { checkWorktreeSetup } from "./check-worktree-setup.mjs";
 import { choose, chosen, labels } from "./choose.mjs";
+import { checkEngines, engineList } from "./engines.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -35,9 +37,9 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // `[server URL] [--engines chromium,webkit]`: CI runs each engine as its own step.
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { engines: { type: "string", default: "chromium,webkit" } },
+  options: { engines: { type: "string", default: engineList() } },
 });
-const launchers = Object.entries({ chromium, webkit }).filter(([engine]) =>
+const launchers = checkEngines({ chromium, webkit }).filter(([engine]) =>
   values.engines.split(",").includes(engine),
 );
 assert.ok(launchers.length > 0, `No supported engine in --engines ${values.engines}`);

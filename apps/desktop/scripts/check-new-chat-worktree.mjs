@@ -15,6 +15,7 @@
  *
  * Usage: node scripts/check-new-chat-worktree.mjs [--server URL] [--engines chromium,webkit]
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -25,6 +26,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose } from "./choose.mjs";
+import { engineList } from "./engines.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -35,7 +37,7 @@ const settled = (page) =>
   );
 
 const { values } = parseArgs({
-  options: { server: { type: "string" }, engines: { type: "string", default: "chromium,webkit" } },
+  options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
 });
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(app, "../../target/new-chat-browser");

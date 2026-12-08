@@ -1,15 +1,17 @@
 /** Production composer and new-chat components with synthetic session data. No agents run. */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose, chosen } from "./choose.mjs";
+import { checkEngines } from "./engines.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:1474";
 const out = resolve("target/customization-browser");
 await mkdir(out, { recursive: true });
-for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
   const browser = await launcher.launch({ headless: true });
   try {
     for (const theme of ["light", "dark"]) {

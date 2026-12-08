@@ -6,11 +6,13 @@
  * busiest surfaces, New chat's stage and Settings > Agents, in both appearances.
  * Usage: node scripts/check-themes.mjs (CHECK_URL defaults to http://localhost:1448).
  */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { checkEngines } from "./engines.mjs";
 
 /** What Settings lists, in order: the saved name, then the name a person reads. */
 const THEMES = [
@@ -197,7 +199,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { chromium, webkit } = await import("playwright");
   const out = fileURLToPath(new URL("../../../target/themes-browser/", import.meta.url));
   await mkdir(out, { recursive: true });
-  for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  for (const [engine, browserType] of checkEngines({ chromium, webkit })) {
     const browser = await browserType.launch();
     try {
       await checkThemes(browser, process.env.CHECK_URL ?? "http://localhost:1448", out, engine);

@@ -110,20 +110,26 @@ test("CI uses supported Intel macOS runners without changing universal packaging
   assert.match(build, /os: macos-26\s+target: universal-apple-darwin/u);
 });
 
-// Five macOS jobs run at once per account: the browser and layout matrices take two machines each,
-// so the macOS Rust job, the longest, never waits behind them.
-test("the browser and layout matrices leave a macOS machine for the Rust job", () => {
-  for (const job of ["browser", "layout"]) {
-    const body = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n)`, "u").exec(ci)?.[1];
-    assert.ok(body, `Missing job ${job}`);
-    assert.match(body, /runs-on: macos-26-intel\n/u);
-    assert.match(body, /max-parallel: 2\n/u);
-  }
-  // Only the browser checks and the macOS Rust build need a Mac.
-  for (const job of ["static", "web", "bindings-parity"]) {
-    const body = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`, "u").exec(ci)?.[1];
-    assert.match(body ?? "", /runs-on: ubuntu-/u, `${job} runs on Linux`);
-  }
+// Five macOS jobs run at once per account: the WebKit half of the browser checks takes four, so the
+// macOS Rust job, the longest, never waits behind it. The Chromium half runs on Linux (8 December
+// 2026), with the same groups and steps.
+test("the browser checks split by engine and leave a macOS machine for the Rust job", () => {
+  const job = (name) =>
+    new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`, "u").exec(ci)?.[1] ?? "";
+  const webkit = job("browser-webkit");
+  const chromium = job("browser-chromium");
+  assert.match(webkit, /runs-on: macos-26-intel\n/u);
+  assert.match(webkit, /CHECK_ENGINES: webkit\n/u);
+  assert.match(webkit, /max-parallel: 4\n/u);
+  assert.match(webkit, /matrix: \*browser-groups\n/u);
+  assert.match(webkit, /steps: \*browser-steps$/mu);
+  assert.match(chromium, /runs-on: ubuntu-/u);
+  assert.match(chromium, /CHECK_ENGINES: chromium\n/u);
+  assert.match(chromium, /matrix: &browser-groups\n/u);
+  assert.match(chromium, /steps: &browser-steps\n/u);
+  // Only the WebKit groups and the macOS Rust build need a Mac.
+  for (const name of ["static", "web", "bindings-parity"])
+    assert.match(job(name), /runs-on: ubuntu-/u, `${name} runs on Linux`);
 });
 
 // Branch runs only read main's Rust cache (rust-cache.yml), whose key and folders must match.

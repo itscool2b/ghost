@@ -3,11 +3,13 @@
  * Dashboard opens over the window as a modal panel and goes again (Dashboard.tsx): the checks open
  * it from its button, close it with Escape, its close button and by opening a chat.
  */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { checkEngines } from "./engines.mjs";
 
 export async function checkDashboard(browser, url, out, engine) {
   for (const theme of ["light", "dark"]) {
@@ -345,7 +347,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { chromium, webkit } = await import("playwright");
   const out = fileURLToPath(new URL("../../../target/dashboard-browser/", import.meta.url));
   await mkdir(out, { recursive: true });
-  for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  for (const [engine, browserType] of checkEngines({ chromium, webkit })) {
     const browser = await browserType.launch();
     try {
       await checkDashboard(browser, process.env.CHECK_URL ?? "http://localhost:1448", out, engine);

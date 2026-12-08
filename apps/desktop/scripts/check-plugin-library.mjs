@@ -5,6 +5,7 @@
  * Every view's axe audit must be clean.
  * Usage: node scripts/check-plugin-library.mjs [--server URL]
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -13,6 +14,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { checkEngines } from "./engines.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(app, "../../target/plugin-library-browser");
@@ -174,7 +176,7 @@ try {
     }
     assert.ok(ready, output);
   }
-  for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+  for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
     const browser = await launcher.launch({ headless: true });
     try {
       const context = await browser.newContext({

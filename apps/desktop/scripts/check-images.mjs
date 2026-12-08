@@ -1,14 +1,16 @@
 /** Image flows on the production components through the owned browser fixture. */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { checkEngines } from "./engines.mjs";
 
 const out = fileURLToPath(new URL("../../../target/images-browser/", import.meta.url));
 await mkdir(out, { recursive: true });
-for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
   const browser = await launcher.launch();
   try {
     for (const theme of ["light", "dark"]) {

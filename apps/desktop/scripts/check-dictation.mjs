@@ -4,11 +4,13 @@
  * finishing and cancelling, failures inside the bar, chat switching, the ghost's alignment with
  * the message box, and the finishing and cancelling animations with full motion.
  */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { checkEngines } from "./engines.mjs";
 
 /** Pixels that differ between two PNG screenshots, counted by the page's own canvas. */
 async function differingPixels(page, a, b) {
@@ -284,7 +286,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { chromium, webkit } = await import("playwright");
   const out = fileURLToPath(new URL("../../../target/dictation-browser/", import.meta.url));
   await mkdir(out, { recursive: true });
-  for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  for (const [engine, browserType] of checkEngines({ chromium, webkit })) {
     const browser = await browserType.launch();
     try {
       await checkDictation(browser, process.env.CHECK_URL ?? "http://localhost:1448", out, engine);

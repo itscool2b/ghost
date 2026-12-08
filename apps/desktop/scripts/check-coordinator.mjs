@@ -11,6 +11,7 @@
  *
  * Usage: node scripts/check-coordinator.mjs [--engines chromium,webkit]
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -21,9 +22,10 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose, chosen } from "./choose.mjs";
+import { engineList } from "./engines.mjs";
 
 const { values } = parseArgs({
-  options: { engines: { type: "string", default: "chromium,webkit" } },
+  options: { engines: { type: "string", default: engineList() } },
 });
 
 const settled = (page) =>

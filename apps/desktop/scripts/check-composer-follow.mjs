@@ -5,9 +5,11 @@
  * frame, a flicker. So: with the view at its bottom, no frame may move the transcript up while its
  * viewport keeps its size.
  */
+
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkEngines } from "./engines.mjs";
 
 export async function checkComposerFollow(browser, url, engine) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -49,7 +51,7 @@ export async function checkComposerFollow(browser, url, engine) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { chromium, webkit } = await import("playwright");
-  for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  for (const [engine, browserType] of checkEngines({ chromium, webkit })) {
     const browser = await browserType.launch();
     try {
       await checkComposerFollow(browser, process.env.CHECK_URL ?? "http://localhost:1448", engine);

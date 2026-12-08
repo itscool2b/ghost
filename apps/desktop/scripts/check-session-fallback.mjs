@@ -1,9 +1,11 @@
 /** Visible fresh-session review using local UI fixtures only. */
+
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { checkEngines } from "./engines.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -84,7 +86,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const url = process.env.CHECK_URL ?? "http://localhost:1426";
   const out = fileURLToPath(new URL("../../../target/session-fallback-browser/", import.meta.url));
   await mkdir(out, { recursive: true });
-  for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+  for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
     const browser = await launcher.launch();
     try {
       await checkSessionFallback(browser, url, out, engine);

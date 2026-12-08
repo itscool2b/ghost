@@ -13,6 +13,7 @@
  * in use until its switch is turned on; turning it off goes back.
  * Usage: node scripts/check-dictation-larger.mjs [--server URL] [--engines chromium,webkit]
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -21,9 +22,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { engineList } from "./engines.mjs";
 
 const { values } = parseArgs({
-  options: { server: { type: "string" }, engines: { type: "string", default: "chromium,webkit" } },
+  options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
 });
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // The fixture suite hands its own server over in CHECK_URL; alone, this check starts one.

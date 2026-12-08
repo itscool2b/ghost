@@ -155,6 +155,8 @@ try {
     ["webkit", webkit],
   ]) {
     if (process.argv[2] && process.argv[2] !== name) continue;
+    // CI runs Chromium on Linux and WebKit on macOS, as the desktop checks (CHECK_ENGINES).
+    if (process.env.CHECK_ENGINES && !process.env.CHECK_ENGINES.split(",").includes(name)) continue;
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({

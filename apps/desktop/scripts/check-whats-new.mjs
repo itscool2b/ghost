@@ -10,6 +10,7 @@
  *
  * Usage: node scripts/check-whats-new.mjs [--engines chromium,webkit]
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
@@ -19,10 +20,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { engineList } from "./engines.mjs";
 import { whatsNewData } from "./whats-new.mjs";
 
 const { values } = parseArgs({
-  options: { engines: { type: "string", default: "chromium,webkit" } },
+  options: { engines: { type: "string", default: engineList() } },
 });
 
 // The card rises in and its words flip up; audit only once every finite animation ends.

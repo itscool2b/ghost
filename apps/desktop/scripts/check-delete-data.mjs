@@ -8,6 +8,7 @@
  * Without --server it starts its own Vite on 127.0.0.1:1426 (strictPort) and stops it after.
  * Screenshots go to target/delete-data-browser/<engine>-<state>.png.
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -17,11 +18,12 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { engineList } from "./engines.mjs";
 
 const { values } = parseArgs({
   options: {
     server: { type: "string" },
-    engines: { type: "string", default: "chromium,webkit" },
+    engines: { type: "string", default: engineList() },
   },
 });
 

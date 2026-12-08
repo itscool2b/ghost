@@ -2,6 +2,7 @@
  * The production sidebar footer on a synthetic page: the logo and one Settings button, with no
  * agent dock, no profile row and no status text.
  */
+
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { checkEngines } from "./engines.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -52,7 +54,7 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   assert.ok(ready, output);
-  for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+  for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
     const browser = await launcher.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
