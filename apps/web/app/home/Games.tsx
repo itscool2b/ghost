@@ -22,7 +22,7 @@ const WAYS: readonly { title: string; text: string }[] = [
  */
 export function Games() {
   return (
-    <article className="pair-card games" aria-labelledby="games-title">
+    <article className="pair-card games" data-reveal="card" aria-labelledby="games-title">
       <div className="pair-text">
         <h2 id="games-title" className="title">
           Make games. <span className="tone">Your agent plays them too.</span>

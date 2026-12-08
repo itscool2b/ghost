@@ -8,7 +8,6 @@
  * - window: a chat at work, its worked turn open, with the agent's terminal docked under it.
  * - changes: a turn's changes beside the chat, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
- * - terminal: the agent's own commands in the terminal panel, its dev server still running.
  * - project: a project's page, its overview.
  * - environment: the same page's variables, a secret among them.
  * - dashboard: the board over every chat.
@@ -109,25 +108,6 @@ const SHOTS = [
         .getByPlaceholder("What should change about this?")
         .fill("Make this the plan that stands out: most teams pick it.");
       await page.waitForTimeout(800);
-    },
-  },
-  {
-    name: "terminal",
-    // Wide enough that the strip, shown across the page, is drawn near the size the window above
-    // it is, not as a close-up.
-    viewport: { width: 1600, height: 900 },
-    width: 2560,
-    async stage(page) {
-      await open(page, "preview=terminal-panel&agent=1&tabs=1&height=320");
-      await page.locator(".terminal-panel-tab", { hasText: "pnpm test" }).first().click();
-      await page.waitForTimeout(600);
-    },
-    // The message box and the panel under it: what the agent ran, beside the chat.
-    async clip(page) {
-      const box = await page.locator(".chat-composer").first().boundingBox();
-      const panel = await page.locator(".terminal-panel").first().boundingBox();
-      const top = box.y - 24;
-      return { x: panel.x, y: top, width: panel.width, height: panel.y + panel.height - top };
     },
   },
   {

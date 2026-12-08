@@ -23,7 +23,7 @@ import { SpriteMark } from "./Sprite";
  * One session handed from agent to agent: each turn is a real kind of work (an edit, a test run, a
  * search) and each handoff is the app's own "Next message includes a handoff" flow.
  */
-interface Turn {
+export interface Turn {
   readonly agent: AgentBrandId;
   readonly prompt: string;
   readonly thought: string;

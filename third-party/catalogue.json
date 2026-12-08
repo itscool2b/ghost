@@ -12,7 +12,7 @@
     "apps/relay/package.json": "3abbf96a3c7ed27d46c90030530dd055fc3c4fc09c5ffbadc162e5a1f3187dea",
     "apps/web-worker/Cargo.toml": "82f1d525bf98ef6b4bc867d38785fc61edfde32ff2f09e8d198ca7c4cbf204b9",
     "apps/web-worker/package.json": "b4804537d6294d56f9f07d062fd67a52df614e23a1904fda6ff9be13b27940a5",
-    "apps/web/package.json": "9eaa1f89a6d5e00e13f81a6506da0525355ab5c4546c983731fe9c8c722c71fc",
+    "apps/web/package.json": "cb6cfad05469b6eb17be1a84075d8b9f0056d5eb7063b01b11dad64fa41a5c6e",
     "crates/ghost-agents/Cargo.toml": "ea2e1144cbc4da2a7c987b898c857230db8a0b610cc37aea42702af74dd55d8d",
     "crates/ghost-cli/Cargo.toml": "bf5834a8f258cf3f9c6595d8ad2e8093b088593eee24d734bae58d3b8681d1e1",
     "crates/ghost-config/Cargo.toml": "a551c96df5d40f941a4ffa7b3249cc236fd0708b3b60d82f271714302a89bb7d",
@@ -26,7 +26,7 @@
     "crates/ghost-release/Cargo.toml": "69b34e328e5928bc8da2457025b05c846bba4fd70019f8b55fce5ef891251769",
     "crates/ghost-remote/Cargo.toml": "a585579fc41901f7a8dfda8d2f7108099133cf314f25dc1ea17f9b73897427e3",
     "packages/ui/package.json": "01dc29689b64582c647c9696a20f94bdcc810ddeac6671442dba7b101da7f31b",
-    "pnpm-lock.yaml": "af73cecb2f1fa036d0ee764edb21e11c9cb63cc647e48faa4e91034faaebbf7c",
+    "pnpm-lock.yaml": "3bac4c7b46c6c80a25a64168a11b332798173241e725453b44fdeefbe778fde2",
     "third-party/models.json": "86823e00ae9b863c74eee067e833792869e50d0359709ee381bd24d0a8108eda",
     "third-party/overrides.json": "2d4bae7744b98a2d1fb5c2d465867d0d4a5c78321fc7c5a048ab116ff168c948"
   },
@@ -12681,6 +12681,21 @@
         {
           "sha256": "71609cbb5c78b5870d712eab73a31d76622635c6ed034ab5cee3b9ecbda8685f",
           "source": "https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.0.tgz#LICENSE"
+        }
+      ]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@fontsource-variable/source-serif-4",
+      "version": "5.3.2",
+      "license": "OFL-1.1",
+      "source": "https://registry.npmjs.org/@fontsource-variable/source-serif-4/-/source-serif-4-5.3.2.tgz",
+      "distributions": ["web"],
+      "targets": [],
+      "files": [
+        {
+          "sha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+          "source": "https://registry.npmjs.org/@fontsource-variable/source-serif-4/-/source-serif-4-5.3.2.tgz#LICENSE"
         }
       ]
     },

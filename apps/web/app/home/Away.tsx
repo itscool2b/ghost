@@ -1,4 +1,5 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
+import type { CSSProperties } from "react";
 import { SpriteMark } from "./Sprite";
 
 const WAYS: readonly { title: string; text: string }[] = [
@@ -37,7 +38,12 @@ const STATE_WORDS = { needs: "Needs you", working: "Working", done: "Finished" }
  */
 export function Away() {
   return (
-    <article className="pair-card away" aria-labelledby="away-title">
+    <article
+      className="pair-card away"
+      data-reveal="card"
+      aria-labelledby="away-title"
+      style={{ "--delay": "90ms" } as CSSProperties}
+    >
       <div className="pair-text">
         <h2 id="away-title" className="title">
           From anywhere. <span className="tone">Your phone, or your own assistant.</span>

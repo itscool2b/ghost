@@ -20,8 +20,8 @@ const settled = (page) =>
     document.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
   );
 
-/** The page is always dark: black, whatever the system asks for. */
-const PAGE = "rgb(0, 0, 0)";
+/** The page is always dark: Ghost's warm near-black (base.css, --s-bg), whatever the system asks for. */
+const PAGE = "rgb(19, 18, 17)";
 const pageColour = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
 const audit = async (page, where, include) => {
@@ -36,17 +36,17 @@ const audit = async (page, where, include) => {
 };
 
 /**
- * The agents Ghost runs (Agents.tsx): nine agents and any that speaks ACP, each pill wholly inside
- * the viewport and none overlapping the next.
+ * The agents Ghost runs, without scripts (Agents.tsx): a list of nine agents and any that speaks
+ * ACP, the pills wrapping so each is wholly inside the viewport and none overlaps the next.
  */
-const agentWall = (page) =>
+const agentList = (page) =>
   page.evaluate(() => {
-    const shown = [...document.querySelectorAll(".agent-chips > .agent-chip")].filter(
+    const shown = [...document.querySelectorAll("ul.rail > .rail-pill")].filter(
       (item) => item.getClientRects().length > 0,
     );
     const boxes = shown.map((item) => item.getBoundingClientRect());
     return {
-      names: shown.map((item) => item.querySelector(".agent-name")?.textContent),
+      names: shown.map((item) => item.querySelector(".rail-name")?.textContent),
       inView: boxes.every(
         (box) => box.left >= 0 && box.right <= document.documentElement.clientWidth,
       ),
@@ -63,12 +63,62 @@ const agentWall = (page) =>
     };
   });
 
-const assertWall = (wall, where) => {
-  assert.equal(wall.names.length, 10, `${where}: every agent and any ACP agent`);
-  assert.equal(new Set(wall.names).size, 10, `${where}: each once`);
-  assert.ok(wall.inView, `${where}: the pills fit the page`);
-  assert.ok(wall.apart, `${where}: no two pills overlap`);
+const assertList = (list, where) => {
+  assert.equal(list.names.length, 10, `${where}: every agent and any ACP agent`);
+  assert.equal(new Set(list.names).size, 10, `${where}: each once`);
+  assert.ok(list.inView, `${where}: the pills fit the page`);
+  assert.ok(list.apart, `${where}: no two pills overlap`);
 };
+
+/**
+ * The same agents once scripts are in: one row of tabs that scrolls by itself, never the page. Each
+ * agent is a tab, once; exactly one is chosen, and it stands wholly inside the row and the window.
+ */
+const agentRail = (page) =>
+  page.evaluate(() => {
+    const rail = document.querySelector('.rail[role="tablist"]');
+    const tabs = rail ? [...rail.querySelectorAll(':scope > [role="tab"]')] : [];
+    const chosen = tabs.filter((tab) => tab.getAttribute("aria-selected") === "true");
+    const box = chosen[0]?.getBoundingClientRect();
+    const row = rail?.getBoundingClientRect();
+    return {
+      label: rail?.getAttribute("aria-label"),
+      names: tabs.map((tab) => tab.querySelector(".rail-name")?.textContent),
+      chosen: chosen.length,
+      inView:
+        !!box &&
+        box.left >= row.left - 0.5 &&
+        box.right <= row.right + 0.5 &&
+        box.left >= -0.5 &&
+        box.right <= document.documentElement.clientWidth + 0.5,
+    };
+  });
+
+const assertRail = (rail, where) => {
+  assert.equal(rail.label, "Agents Ghost runs", `${where}: the tabs are named`);
+  assert.equal(rail.names.length, 10, `${where}: every agent and any ACP agent`);
+  assert.equal(new Set(rail.names).size, 10, `${where}: each once`);
+  assert.equal(rail.chosen, 1, `${where}: one agent is on the stage`);
+  assert.ok(rail.inView, `${where}: the chosen pill is in view`);
+};
+
+/**
+ * Waits until the chosen pill stands in the middle of the row, to the pixel. Any pill past the first
+ * can; the first may stop a pixel or two short, as the row's padding gives it only so much room.
+ */
+const railCentred = (page) =>
+  page.waitForFunction(
+    () => {
+      const rail = document.querySelector('.rail[role="tablist"]');
+      const tab = rail?.querySelector('[aria-selected="true"]');
+      if (!tab) return false;
+      const box = tab.getBoundingClientRect();
+      const row = rail.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - (row.left + rail.clientWidth / 2)) <= 1;
+    },
+    null,
+    { timeout: 5000 },
+  );
 
 const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -186,9 +236,16 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       assert.equal(await page.getByLabel("Appearance").count(), 0);
       assert.equal(await pageColour(page), PAGE);
-      // The agents: every one once, in view.
-      assertWall(await agentWall(page), "1440px");
-      assert.equal(await page.getByRole("list", { name: "Agents Ghost runs" }).count(), 1);
+      // The agents, once the page has come to life: a row of tabs, every agent once, the first on
+      // the stage in its own theme.
+      await page.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+      assertRail(await agentRail(page), "1440px");
+      assert.equal(await page.getByRole("tablist", { name: "Agents Ghost runs" }).count(), 1);
+      assert.equal(await page.locator(".stage").getAttribute("data-stage"), "claude-code");
+      assert.equal(
+        await page.getByRole("tabpanel").getAttribute("aria-labelledby"),
+        "agent-tab-claude-code",
+      );
       // The top bar: the wing and the name, three of the site's places and the repository, and
       // Download. It stays at the top as the page scrolls, opaque.
       const main = page.getByRole("navigation", { name: "Main" });
@@ -241,12 +298,54 @@ try {
       await page.keyboard.press("Enter");
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
-      // The app is shown as itself: seven real pictures, each with its words; the drawings are
+      // The app is shown as itself: six real pictures, each with its words; the drawings are
       // decoration. Nothing plays that would need a Pause button, and nothing is a canvas.
-      assert.equal(await page.locator("main img").count(), 7);
+      assert.equal(await page.locator("main img").count(), 6);
       assert.equal(await page.locator("canvas").count(), 0);
       assert.equal(await page.getByRole("button", { name: /pause|play/i }).count(), 0);
       assert.equal(await page.locator('.handoff-window[aria-hidden="true"]').count(), 1);
+      // The rail is a row of tabs: the arrows move along it, wrapping at the ends, Home and End go
+      // to them, and the stage follows in the chosen agent's theme, the chosen pill in the middle.
+      const tab = (id) => page.locator(`#agent-tab-${id}`);
+      const onStage = async (id, where) => {
+        await page.waitForFunction(
+          (id) => document.querySelector(".stage")?.getAttribute("data-stage") === id,
+          id,
+        );
+        assert.equal(await tab(id).getAttribute("aria-selected"), "true", where);
+        assert.equal(await tab(id).getAttribute("tabindex"), "0", `${where}: one tab stop`);
+        assert.equal(
+          await page.evaluate(() => document.activeElement?.id),
+          `agent-tab-${id}`,
+          `${where}: focus follows`,
+        );
+        assert.equal(await page.locator(".stage").getAttribute("data-stage"), id, where);
+        assert.equal(
+          await page.getByRole("tabpanel").getAttribute("aria-labelledby"),
+          `agent-tab-${id}`,
+          where,
+        );
+      };
+      await tab("claude-code").focus();
+      await page.keyboard.press("ArrowRight");
+      await onStage("codex", "ArrowRight");
+      await railCentred(page);
+      await page.keyboard.press("End");
+      await onStage("generic", "End");
+      await railCentred(page);
+      await page.keyboard.press("ArrowRight");
+      await onStage("claude-code", "ArrowRight past the end");
+      await page.keyboard.press("ArrowLeft");
+      await onStage("generic", "ArrowLeft past the start");
+      await page.keyboard.press("Home");
+      await onStage("claude-code", "Home");
+      assertRail(await agentRail(page), "after the keys");
+      assert.equal(
+        await page.locator('.rail [role="tab"][tabindex="0"]').count(),
+        1,
+        "one tab stop in the row",
+      );
+      await page.evaluate(() => document.activeElement?.blur());
       // The FAQ opens on its first answer and keeps one open at a time.
       assert.equal(await page.locator("details.faq-item[open]").count(), 1);
       assert.equal(await page.locator("details.faq-item").first().getAttribute("open"), "");
@@ -255,16 +354,38 @@ try {
         () => document.querySelectorAll("details.faq-item[open]").length === 1,
       );
       assert.equal(await page.locator("details.faq-item").nth(1).getAttribute("open"), "");
-      // What the app does: six parts, each its name, its words and its picture, all shown; then
-      // the rest of the workspace in twelve entries.
-      const parts = page.locator("article.feature");
-      assert.equal(await parts.count(), 6);
-      for (const part of await parts.all()) {
-        assert.equal(await part.locator(".feature-text h3").isVisible(), true);
-        assert.equal(await part.locator(".feature-body p").isVisible(), true);
-        assert.equal(await part.locator("img").isVisible(), true);
+      // What the app does: eight cards, each its name, its words and its frame, all shown, five of
+      // the frames real pictures; then the rest of the workspace in eight entries.
+      const cards = page.locator("article.card");
+      assert.equal(await cards.count(), 8);
+      for (const card of await cards.all()) {
+        assert.equal(await card.locator(":scope > h3").isVisible(), true);
+        assert.equal(await card.locator(":scope > p").isVisible(), true);
+        assert.equal(await card.locator(".vignette").isVisible(), true);
       }
-      assert.equal(await page.locator(".more-item").count(), 12);
+      assert.equal(await page.locator("article.card .vignette img").count(), 5);
+      assert.equal(await page.locator(".more-item").count(), 8);
+      // Where motion is not welcome every drawing rests whole: the terminal has printed its run,
+      // the note has its new line and who added it, each story's chat has played out, and nothing
+      // waits unseen for an arrival.
+      const still = await page.evaluate(() => ({
+        terminal: document.querySelector(".term")?.textContent ?? "",
+        added: document.querySelector(".memo-new")?.textContent,
+        by: document.querySelector(".memo-by")?.hasAttribute("data-shown"),
+        hidden: [...document.querySelectorAll("[data-reveal], .word-in, .story-beat, .tree")]
+          .filter((element) => getComputedStyle(element).opacity !== "1")
+          .map((element) => element.className.baseVal ?? element.className),
+      }));
+      assert.match(still.terminal, /Tests {2}29 passed \(29\)/, "the test run has printed");
+      assert.match(still.terminal, /Local: http:\/\/localhost:5173\//, "the dev server is up");
+      assert.equal(still.added, "Frames over 16.7 ms turn the overlay red.");
+      assert.ok(still.by, "the note names who added its line");
+      assert.deepEqual(still.hidden, [], "nothing waits unseen");
+      for (const line of [
+        "Built as planned. Focus stays on the open chat.",
+        "Picked up where the last turn stopped. Both sidebar tests pass.",
+      ])
+        assert.equal(await page.locator(".story-chat").getByText(line).isVisible(), true, line);
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
         .locator(".handoff-window")
@@ -278,16 +399,22 @@ try {
       await page.screenshot({ path: join(artifacts, `${name}-mobile.png`), fullPage: true });
       assert.ok(await sideways(page));
       await settled(page);
-      assertWall(await agentWall(page), "390px");
-      // In one column a part's picture stands under its words.
-      const stacked = await page.evaluate(() =>
-        [...document.querySelectorAll("article.feature")].every((part) => {
-          const text = part.querySelector(".feature-text").getBoundingClientRect();
-          const picture = part.querySelector(".feature-picture").getBoundingClientRect();
-          return text.bottom <= picture.top + 0.5;
-        }),
-      );
-      assert.ok(stacked, "each part's picture stands under its words on a phone");
+      assertRail(await agentRail(page), "390px");
+      // On a phone the cards stand one under another, each frame under its words.
+      const stacked = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll("article.card")];
+        const boxes = cards.map((card) => card.getBoundingClientRect());
+        return {
+          column: boxes.every((box, i) => i === 0 || box.top >= boxes[i - 1].bottom - 0.5),
+          under: cards.every((card) => {
+            const text = card.querySelector(":scope > p").getBoundingClientRect();
+            const frame = card.querySelector(".vignette").getBoundingClientRect();
+            return text.bottom <= frame.top + 0.5;
+          }),
+        };
+      });
+      assert.ok(stacked.column, "the cards stand one under another on a phone");
+      assert.ok(stacked.under, "each card's frame stands under its words on a phone");
       // On a phone the bar's Download waits while the opening's own is in view, and comes back
       // once that has scrolled away.
       const barAction = () =>
@@ -351,7 +478,7 @@ try {
       // The narrowest phones still in use: nothing may scroll sideways at 320px either.
       await page.setViewportSize({ width: 320, height: 640 });
       assert.ok(await sideways(page), "the home page scrolls sideways at 320px");
-      assertWall(await agentWall(page), "320px");
+      assertRail(await agentRail(page), "320px");
       await settled(page);
       await audit(page, "the home page at 320px");
       // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
@@ -430,8 +557,8 @@ try {
       assert.equal(await page.evaluate(() => localStorage.getItem("auracode-appearance")), "light");
       assert.deepEqual(failures, []);
       // Full motion, under a system that asks for light: the page is dark all the same, the words
-      // flip in, the handoff loop runs, the wing draws itself, and nothing errors or scrolls
-      // sideways.
+      // sharpen in, the handoff loop runs, the agents' row moves on by itself, the wing draws
+      // itself, and nothing errors or scrolls sideways.
       const moving = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: "no-preference",
@@ -462,13 +589,35 @@ try {
         null,
         { timeout: 10000 },
       );
+      // In view, the agents' row moves on from the first by itself, and the stage follows.
+      await motion.locator(".stage").scrollIntoViewIfNeeded();
+      await motion.waitForFunction(
+        () => document.querySelector(".stage")?.getAttribute("data-stage") !== "claude-code",
+        null,
+        { timeout: 10000 },
+      );
+      assertRail(await agentRail(motion), "the row moving on");
       await motion.evaluate(() => window.scrollTo(0, 0));
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
         await motion.setViewportSize({ width, height: 900 });
         await motion.evaluate(() => window.scrollTo(0, 0));
-        assertWall(await agentWall(motion), `${width}px with motion`);
+        // The row may be gliding to its next pill as the window changes; the chosen one settles
+        // in view.
+        await motion
+          .waitForFunction(
+            () => {
+              const rail = document.querySelector('.rail[role="tablist"]');
+              const box = rail?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+              const row = rail?.getBoundingClientRect();
+              return !!box && box.left >= row.left - 0.5 && box.right <= row.right + 0.5;
+            },
+            null,
+            { timeout: 5000 },
+          )
+          .catch(() => {});
+        assertRail(await agentRail(motion), `${width}px with motion`);
         assert.ok(await sideways(motion), `the moving home page scrolls sideways at ${width}px`);
       }
       await motion.setViewportSize({ width: 1440, height: 900 });
@@ -500,22 +649,54 @@ try {
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();
-      // Without scripts the page is whole: the agents, the six parts of the app with their words
-      // and pictures, the twelve entries, the wing drawn, the first answer open.
+      // Without scripts the page is whole: the agents as a list over the first one's stage, the
+      // eight cards with their words, pictures and drawings, the eight entries, the stories played
+      // out, the wing drawn in one tracing, the first answer open.
       await staticPage.goto(base);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
-        assertWall(await agentWall(staticPage), `${width}px without scripts`);
+        assertList(await agentList(staticPage), `${width}px without scripts`);
       }
-      assert.equal(await staticPage.locator(".feature-text:visible").count(), 6);
-      assert.equal(await staticPage.locator(".feature-picture img:visible").count(), 6);
-      assert.equal(await staticPage.locator(".more-item:visible").count(), 12);
       assert.equal(
+        await staticPage.getByRole("list", { name: "Agents Ghost runs" }).count(),
+        1,
+        "the agents are a list without scripts",
+      );
+      assert.equal(await staticPage.getByRole("tab").count(), 0);
+      assert.equal(await staticPage.locator(".stage").getAttribute("data-stage"), "claude-code");
+      assert.equal(await staticPage.locator("article.card h3:visible").count(), 8);
+      assert.equal(await staticPage.locator("article.card .vignette img:visible").count(), 5);
+      assert.equal(await staticPage.locator(".more-item:visible").count(), 8);
+      assert.equal(
+        await staticPage.evaluate(
+          () =>
+            [...document.querySelectorAll("[data-reveal], .word-in, .story-beat, .tree")].filter(
+              (element) => getComputedStyle(element).opacity !== "1",
+            ).length,
+        ),
+        0,
+        "nothing waits for a script to arrive",
+      );
+      assert.match(
+        await staticPage.locator(".term").textContent(),
+        /Tests {2}29 passed \(29\)/,
+        "the terminal has printed its run",
+      );
+      assert.deepEqual(
         await staticPage
           .locator(".line-wing-outline")
-          .evaluate((path) => getComputedStyle(path).strokeDasharray),
-        "none",
-        "the wing is drawn whole",
+          .evaluateAll((paths) =>
+            paths.map((path) => [
+              getComputedStyle(path).strokeDasharray,
+              getComputedStyle(path.parentElement).opacity,
+            ]),
+          ),
+        [
+          ["none", "1"],
+          ["none", "0"],
+          ["none", "0"],
+        ],
+        "the wing is drawn whole, in one tracing",
       );
       assert.equal(await staticPage.locator("details.faq-item[open]").count(), 1);
       await staticPage.goto(`${base}/download`);
@@ -542,7 +723,7 @@ try {
       await nojs.close();
       await context.close();
       console.log(
-        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, 404, keyboard and accessibility passed`,
+        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, the agents' tabs, 404, keyboard and accessibility passed`,
       );
     } finally {
       await browser.close();

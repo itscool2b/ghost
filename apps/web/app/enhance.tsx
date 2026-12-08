@@ -11,14 +11,13 @@ export const BOOT_SCRIPT =
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * The page-wide motion layer. dot.com's sections do not move as they scroll in, and neither do
- * these; only the product pictures play:
+ * The page-wide motion layer (Venice's arrivals, docs/design/visual-language.md, "Motion"):
  * - arrivals: a block marked [data-reveal] is marked [data-revealed] once it enters (at once under
- *   reduced motion), so its picture can start then (the terminal card prints its lines);
+ *   reduced motion), and the sheets bring it in then: it sharpens out of a blur as it rises;
+ * - scroll: [data-scroll] parts are told how far through the window they are (--p);
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
  *   all while its tab is hidden ([data-hidden] on the root).
- * Nothing here follows the pointer or paints light: the site has no glow
- * (docs/design/visual-language.md).
+ * Nothing here follows the pointer or paints light: the site has no glow.
  */
 export function Enhancements() {
   useEffect(() => {
@@ -66,6 +65,31 @@ export function Enhancements() {
       onScroll();
     }
 
+    // Scroll-linked parts ([data-scroll]: the cinematic picture, the band, the footer's name) get
+    // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
+    // at its top. Only where motion is welcome; the sheets read it only then too.
+    const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));
+    let tick = 0;
+    const follow = () => {
+      tick = 0;
+      const height = window.innerHeight;
+      for (const part of linked) {
+        const box = part.getBoundingClientRect();
+        if (box.bottom < -height || box.top > height * 2) continue;
+        const progress = Math.min(1, Math.max(0, (height - box.top) / (height + box.height)));
+        part.style.setProperty("--p", progress.toFixed(4));
+      }
+    };
+    const onFollow = () => {
+      if (!tick) tick = requestAnimationFrame(follow);
+    };
+    const following = linked.length > 0 && !matchMedia(REDUCED).matches;
+    if (following) {
+      window.addEventListener("scroll", onFollow, { passive: true });
+      window.addEventListener("resize", onFollow, { passive: true });
+      follow();
+    }
+
     // Zones with ambient motion (the hero's live window, the capability views) hold it while
     // offscreen, and the whole page holds it while its tab is hidden.
     let zones: IntersectionObserver | null = null;
@@ -83,6 +107,9 @@ export function Enhancements() {
     return () => {
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onFollow);
+      window.removeEventListener("resize", onFollow);
+      cancelAnimationFrame(tick);
       observer?.disconnect();
       zones?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);

@@ -1,8 +1,12 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import catalog from "#release-catalog";
 import { counted } from "../counted";
+import { usePlatform } from "../platform";
 import type { ArtifactKind } from "../release-types";
-import { Arrow, LineWing } from "../ui";
+import { GitHubMark, REPOSITORY } from "../repo";
+import { Arrow, BoilWing, Opener } from "../ui";
+import { SystemGlyph } from "./Hero";
+import { Words } from "./Words";
 
 /** In the order the heading names them. */
 const SYSTEMS: readonly {
@@ -43,34 +47,61 @@ const SYSTEMS: readonly {
 ];
 
 /**
- * Where to get it: the wing drawing itself, the heading and a line on the version, then a card
- * for each system with its installers straight from the release catalog, each through the site's
- * download counter, and the way to the download page with every checksum. Before a release is
- * published, each card leads to the download page instead.
+ * The close, as Venice ends a page: the wing drawn in one boiling line (it draws itself as it
+ * arrives and wavers like a hand-drawn line for a few seconds), the closing words large in the
+ * serif with the way to get Ghost beside them, then a card for each system with its installers
+ * straight from the release catalog, each through the site's download counter. Before a release
+ * is published, each card leads to the download page instead.
  */
 export function GetIt() {
   const release = catalog.release;
+  const platform = usePlatform();
   return (
     <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
-      <div className="wrap center-head">
-        <LineWing />
-        <h2 id="get-title" className="title">
-          Download Ghost. <span className="tone">Free for Windows, macOS and Linux.</span>
-        </h2>
-        <p className="lead">
-          {release
-            ? `Version ${release.version}. Every installer is listed with its checksum on the download page.`
-            : "Installers are on the way. The download page will list each one with its checksum."}
-        </p>
-      </div>
       <div className="wrap">
+        <Opener />
+        <BoilWing />
+        <div className="close">
+          <div className="close-text">
+            <h2 id="get-title" className="close-title serif" data-reveal="words">
+              <span className="close-line">
+                <Words text="Bring every agent." />
+              </span>{" "}
+              <span className="close-line tone">
+                <Words text="Keep one window." from={3} />
+              </span>
+            </h2>
+            <p className="lead" data-reveal="soft" style={{ "--delay": "300ms" } as CSSProperties}>
+              Ghost is free. Download it, open the agents you already use, and start a chat.
+            </p>
+          </div>
+          <div
+            className="close-actions"
+            data-reveal="soft"
+            style={{ "--delay": "420ms" } as CSSProperties}
+          >
+            <a className="btn btn-primary btn-lg" href="/download">
+              {platform ? <SystemGlyph platform={platform} /> : null}
+              {platform ? `Download for ${platform}` : "Download Ghost"}
+            </a>
+            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+              <GitHubMark />
+              Star on GitHub
+            </a>
+          </div>
+        </div>
         <ul className="get-cards">
-          {SYSTEMS.map((system) => {
+          {SYSTEMS.map((system, index) => {
             const downloads = (release?.downloads ?? []).filter((download) =>
               system.kinds.includes(download.kind),
             );
             return (
-              <li key={system.name} className="get-card">
+              <li
+                key={system.name}
+                className="get-card"
+                data-reveal="card"
+                style={{ "--delay": `${index * 90}ms` } as CSSProperties}
+              >
                 <svg
                   className="get-glyph"
                   width="24"
@@ -92,10 +123,10 @@ export function GetIt() {
                 </div>
                 <div className="get-actions">
                   {downloads.length > 0 ? (
-                    downloads.map((download, index) => (
+                    downloads.map((download, place) => (
                       <a
                         key={download.kind}
-                        className={index === 0 ? "btn btn-primary" : "btn btn-quiet"}
+                        className={place === 0 ? "btn btn-primary" : "btn btn-quiet"}
                         href={counted(download.url)}
                         rel="nofollow"
                         aria-label={`Download ${download.label}`}
@@ -114,6 +145,7 @@ export function GetIt() {
           })}
         </ul>
         <p className="get-more">
+          {release ? <span>Version {release.version}</span> : null}
           <a className="text-link" href="/download">
             Checksums and release notes <Arrow />
           </a>

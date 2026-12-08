@@ -12,6 +12,7 @@
     "test:release": "node tests/release.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/source-serif-4": "5.3.2",
     "@ghost/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",

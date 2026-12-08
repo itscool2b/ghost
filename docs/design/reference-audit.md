@@ -1,8 +1,36 @@
 # Reference audit
 
-Status: the desktop's current references are those of Main, the styling pass of 25 November 2026. The website has none since 5 December 2026 (the first section). Everything else supported earlier passes (Halo on 1 November, the website rebuilds of 10, 17, 25 and 26 November) and is kept as the record of where today's details came from. The observations do not establish visual approval or complete product parity.
+Status: the desktop's current references are those of Main, the styling pass of 25 November 2026. The website's, since 8 December 2026, are three sites the owner loves, copied together (the first section). Everything else supported earlier passes (Halo on 1 November, the website rebuilds of 10, 17, 25 and 26 November, and the site's own look of 5 December) and is kept as the record of where today's details came from. The observations do not establish visual approval or complete product parity.
 
-## The website, 5 December 2026: no reference
+## Grok Bot's page, Venice and Wabi, 8 December 2026 (current for the website)
+
+The owner: "Like the website needs to look fucking crazy clean. Like I just hate the current website. It needs a whole rehaul ... It just needs to be the best." Then three sites: "i really like this site https://grok.com/product/bot", "https://venice.inc/ and this motion site", "and this site https://wabi.ai/", "all of them r AWESOME", and "COPY THEM ALL. make the designs using juice. be hyper specific. then u make insane animations". Each was walked from top to bottom in Ghost's own browser beside the chat, with computed styles and the page's own scripts read from it at 1132px. Seven designs were then made in Juice from one brief that named each thing to take from each site and each of Ghost's rules; Claude picked the fifth as the base and built the site from it. The same day the owner asked to be in the loop for design work from now on ([visual-language.md](visual-language.md), Governance). The review record is [checkpoint-2026-12-08-site.md](checkpoint-2026-12-08-site.md).
+
+Measured:
+
+- **Grok Bot's page** (grok.com/product/bot, the page for the Grok Bot app). Page `#131211`, a warm black; cards `#181716` at 28px corners with 28px inside; hairlines `#2b2927`; text white and its grey `#9e9e9e`. Its opening in a grotesque at 68px on 1.02, weight 525 and -0.01em; large titles 52px on 1.05; a part's heading 34px on 1.15; a card's name 24px on 1.15 at weight 500; a lead 18/30 in two tones. A bar 56px tall, fixed, the page's colour at 92% over a 12px blur. Gutters of 32px; pills 36px. Each part opens on a hairline across the column with a short white tick at its left. Its cards show a piece of the app framed at their foot.
+- **Venice** (venice.inc, the motion site). Its words arrive one after another from transparent, a 6px blur and 6px down, to rest, over 750ms on `cubic-bezier(.2,.8,.2,1)`, 60ms apart. Film dust and grain over its pictures (`film-dust.js`), a mark drawn by hand whose line boils (`boil-mark.js`), a video as tall as the screen across its whole width, a marquee of logos, its rail's transitions, a storefront that crossfades between day and night, and a serif (Office Times Sharp, with Source Serif 4).
+- **Wabi** (wabi.ai). Its opening in a serif (LaunchKalice) at 57px, weight 400. Tactile pills: a pale glass sheet (white at 55%) with a sheen and inset highlights, 69px tall, giving under the finger over 0.24s on `cubic-bezier(.25,1,.5,1)`. Arrivals from a 14px blur, 12px down. A rail of categories whose centred item is the chosen one and drives the phone shown under it; a rounded stage holding a desktop window and a phone overlapping it; a stack of phones with depth of field.
+
+| Taken from | Observed | Ghost's copy |
+| --- | --- | --- |
+| Grok | The warm black, its cards and hairlines, white and its grey | The same palette (`base.css`), with fine print a step darker |
+| Grok | Its type sizes and two-tone leads | Titles 52/56, a part's heading 34/40, a card's name 24/28, leads 18/30 with the first clause in ink |
+| Grok | A hairline and tick opening each part | The same, drawing across as the part arrives |
+| Grok | Cards with a piece of the app framed at their foot | Eight cards: five framed real pictures at a set crop, three drawings of the app that play |
+| Grok | The 56px bar, a column between 32px gutters | The same bar, opaque, with Grok's gliding pill under the pointer; a 1216px column |
+| Wabi | A serif opening | Source Serif 4 at its display optical size for the opening and the close |
+| Wabi | Tactile glass pills that give under the finger | The same shape on the dark page: a sheet of light, or a dark sheet, each with its edge of highlight |
+| Wabi | A rail whose chosen item drives the device under it, on a rounded stage | The agents as a rail of pills over a stage in the chosen agent's own theme, with the window inside it |
+| Wabi | Arrivals out of a 14px blur | Cards arrive out of a 14px blur, rising 24px |
+| Venice | Words that sharpen in one after another | The same keyframes and timing for every heading's words |
+| Venice | A full-bleed video as tall as the screen, with film grain and dust | The real window edge to edge, opening out as it is reached, with grain and dust over it |
+| Venice | A marquee | A band of Ghost's own facts in the serif, sliding with the scroll |
+| Venice | A mark whose hand-drawn line boils | The wing traced three ways and shown in turn, so its line boils |
+
+Kept apart on purpose: the small labels and kickers both Grok and Venice set over their headings, which are eyebrows; Grok's blur under its bar and Wabi's depth of field, because the site never rests blurred (a blur only resolves as something arrives); Venice's video, because the Worker serves no video and the window is shown as itself; its marquee of other companies' logos, since Ghost names no customers; its day and night storefront and its rail's own transitions; Wabi's pale glass, which would read as light on the dark page; Wabi's gradients and its stack of phones. The agents' stage crossfades between themes in their place. Nothing of theirs ships: no code, artwork, illustration, copy, or font file of theirs (Source Serif 4 is Adobe's open font, installed from `@fontsource-variable/source-serif-4` and listed in `third-party/`).
+
+## The website, 5 December 2026: no reference (superseded on 8 December 2026)
 
 The owner, of the site on X Money's frame: "The website looks kind of dog shit. It just needs to be looked like the best looking website of all time. I don't even know like what to tell you. Just take your vision and lock in." Offered X Money's frame improved or a redesign of Claude's own, they chose the redesign. The site now copies no other site: its frame, type, spacing and motion are its own, set out in [visual-language.md](visual-language.md) ("Website composition"), and the app is shown in real pictures of itself. What stays from the records below is what the owner settled along the way: the page always dark, a heading in two tones (ink, then grey), the word flip of the opening (taken from X Money on 26 November), the footer with the name drawn large in one hairline, and the live handoff window (taken from dot.com on 17 November). X Money's sidebar, its staggered six, its floating rate and the slab wing went with the frame. The review record is [checkpoint-2026-12-06-site.md](checkpoint-2026-12-06-site.md).
 

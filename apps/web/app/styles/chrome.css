@@ -1,10 +1,11 @@
 /* ------------------------------------------------------------------------------ top bar */
 
 /*
- * The bar (header.tsx): at the top of every page as it scrolls, in the page's own black, with a
- * hairline that draws in under it over the first 64px of scroll. The wordmark at left, the links
- * in the middle, Download at right. Under 768px the links fold into a menu, a solid sheet over the
- * page. No blur and no glow: the bar is opaque.
+ * The bar (header.tsx), as Grok's: 56px at the top of every page as it scrolls, in the page's own
+ * warm black, with a hairline that draws in under it over the first 64px of scroll. The wing and
+ * "Ghost" at left, grey links in the middle that a pill glides between under the pointer, Download
+ * at right. Under 768px the links fold into a menu, a solid sheet over the page. No blur and no
+ * glow: the bar is opaque.
  */
 .site-nav {
   position: sticky;
@@ -63,12 +64,39 @@
 }
 
 .nav-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-1);
 }
 
+/*
+ * Venice's rail: one pill behind the links that glides to the one under the pointer and fades when
+ * the pointer leaves (header.tsx sets its place). Without scripts each link takes its own fill.
+ */
+.nav-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--glide-w, 0);
+  height: 32px;
+  border-radius: var(--r-pill);
+  background-color: var(--s-quiet-hover);
+  opacity: 0;
+  transform: translateX(var(--glide-x, 0));
+  transition:
+    transform var(--d-base) var(--s-glide),
+    width var(--d-base) var(--s-glide),
+    opacity var(--d-fast) var(--s-swift);
+  pointer-events: none;
+}
+
+.nav-links[data-glide] .nav-glide {
+  opacity: 1;
+}
+
 .nav-links a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
@@ -78,20 +106,21 @@
   color: var(--s-soft);
   font-size: var(--t-2);
   line-height: var(--l-2);
-  font-weight: 500;
+  font-weight: 400;
   text-decoration: none;
   transition:
     color var(--d-fast) var(--s-swift),
     background-color var(--d-fast) var(--s-swift);
 }
 
-.nav-links a:hover {
-  background-color: var(--s-quiet-hover);
+.nav-links a:hover,
+.nav-links a[aria-current] {
   color: var(--s-ink);
 }
 
-.nav-links a[aria-current] {
-  color: var(--s-ink);
+/* Without scripts there is no glide, so the link under the pointer takes the quiet fill itself. */
+:where(html:not(.js)) .nav-links a:hover {
+  background-color: var(--s-quiet-hover);
 }
 
 .nav-links .github-mark {
@@ -143,10 +172,12 @@
   .nav-menu-button {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     border-radius: var(--r-pill);
-    box-shadow: inset 0 0 0 1px var(--s-line-strong);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--s-k) / 0.12),
+      inset 0 1px 0 rgb(var(--s-k) / 0.1);
     color: var(--s-ink);
     list-style: none;
     cursor: pointer;
@@ -179,8 +210,8 @@
   }
 
   /*
-   * The menu: a solid sheet in the page's black from under the bar to the screen's foot, its
-   * links as rows between hairlines and Download at the foot. The page behind it holds still.
+   * The menu: a solid sheet in the page's colour from under the bar to the screen's foot, its links
+   * as large rows between hairlines that arrive one after another, and Download at the foot.
    */
   .nav-sheet {
     position: fixed;
@@ -201,13 +232,34 @@
   .nav-sheet nav a {
     display: flex;
     align-items: center;
-    height: 56px;
+    height: 64px;
     border-bottom: 1px solid var(--s-line);
     color: var(--s-soft);
-    font-size: var(--t-4);
-    line-height: var(--l-4);
+    font-size: var(--t-5);
+    line-height: var(--l-5);
     font-weight: 500;
     text-decoration: none;
+    animation: arrive-soft var(--d-soft) var(--s-out) both;
+  }
+
+  .nav-sheet nav a:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .nav-sheet nav a:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .nav-sheet nav a:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .nav-sheet nav a:nth-child(5) {
+    animation-delay: 160ms;
+  }
+
+  .nav-sheet nav a:nth-child(6) {
+    animation-delay: 200ms;
   }
 
   .nav-sheet nav a:hover,
@@ -236,15 +288,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-sheet {
-    animation: none;
-  }
-
   .nav-links a,
+  .nav-glide,
   .nav-menu-bar,
   .nav-cta,
   .site-nav[data-hero-action] .nav-cta {
     transition: none;
+  }
+
+  .nav-sheet,
+  .nav-sheet nav a {
+    animation: none;
   }
 }
 
@@ -264,11 +318,13 @@
 
 /*
  * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
- * its parts stay): a hairline across the column, the wordmark with one line and the operator's
- * copyright at left, columns of grey links at right. Under it the name drawn very large in one
- * hairline and cut off by the page's foot, drawing itself as it arrives.
+ * its parts stay), laid out as Grok's: a hairline across the column with the tick at its left, the
+ * wordmark and its line at left, a hairline standing between it and the columns of grey links, and
+ * the operator's copyright under them. Under it the name drawn very large in one hairline and cut
+ * off by the page's foot, drawing itself as it comes up the screen.
  */
 .site-footer {
+  margin-top: var(--s-section);
   overflow: hidden;
 }
 
@@ -276,18 +332,22 @@
   box-sizing: border-box;
   width: min(100% - 2 * var(--s-gutter), var(--s-max));
   margin: 0 auto;
-  padding: var(--sp-12) 0 var(--sp-16);
-  border-top: 1px solid var(--s-line);
+  padding-bottom: var(--sp-12);
+}
+
+.footer-frame > .opener {
+  margin-bottom: var(--sp-14);
 }
 
 .footer-grid {
-  display: flex;
-  gap: var(--sp-16);
+  display: grid;
+  grid-template-columns: 280px 1px minmax(0, 1fr);
+  gap: var(--sp-12);
+  align-items: stretch;
 }
 
-.footer-home {
-  flex: none;
-  width: 320px;
+.footer-rule {
+  background-color: var(--s-line);
 }
 
 .footer-home a {
@@ -303,29 +363,14 @@
   line-height: var(--l-2);
 }
 
-/* The operator's copyright, quieter than the line above it. */
-.footer-legal {
-  margin-top: var(--sp-3);
-  color: var(--s-faint);
-  font-size: var(--t-1);
-  line-height: var(--l-1);
-}
-
-.footer-links {
-  display: flex;
-  flex: 1;
-  justify-content: flex-end;
-}
-
 .footer-cols {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-8) var(--sp-12);
-  width: min(100%, 560px);
+  gap: var(--sp-8);
 }
 
 .footer-heading {
-  margin-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
   color: var(--s-ink);
   font-size: var(--t-2);
   line-height: var(--l-2);
@@ -334,7 +379,7 @@
 
 .footer-col ul {
   display: grid;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -352,15 +397,24 @@
   color: var(--s-ink);
 }
 
+/* The operator's copyright, quieter than the line above it. */
+.footer-legal {
+  margin-top: var(--sp-16);
+  color: var(--s-faint);
+  font-size: var(--t-1);
+  line-height: var(--l-1);
+}
+
 /*
  * The name, drawn very large in one hairline across the column, its foot cut off by the page's.
- * Once scripts are in, it draws itself when it arrives; without them, or where motion is not
- * welcome, it is simply there.
+ * Once scripts are in, it draws itself as it comes up the screen (enhance.tsx sets --p, from 0 as
+ * it enters to 1 once it stands whole); without them, or where motion is not welcome, it is simply
+ * there.
  */
 .footer-mark {
   box-sizing: border-box;
   width: min(100% - 2 * var(--s-gutter), var(--s-max));
-  margin: 0 auto;
+  margin: var(--sp-8) auto 0;
   overflow: hidden;
 }
 
@@ -380,39 +434,21 @@
   letter-spacing: -0.03em;
 }
 
-html.js .footer-mark[data-reveal] text {
-  stroke-dasharray: 5000;
-  stroke-dashoffset: 5000;
-  transition: stroke-dashoffset calc(var(--d-draw) + 400ms) var(--s-glide);
-}
-
-html.js .footer-mark[data-revealed] text {
-  stroke-dashoffset: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.js .footer-mark[data-reveal] text {
-    stroke-dashoffset: 0;
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  html.js .footer-mark[data-scroll] text {
+    stroke-dasharray: 5000;
+    stroke-dashoffset: calc(5000 * (1 - min(1, var(--p, 0) * 1.6)));
   }
 }
 
 @media (max-width: 1023px) {
   .footer-grid {
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-10);
   }
 
-  .footer-home {
-    width: auto;
-  }
-
-  .footer-links {
-    justify-content: flex-start;
-  }
-
-  .footer-cols {
-    width: 100%;
+  .footer-rule {
+    display: none;
   }
 }
 
@@ -420,5 +456,9 @@ html.js .footer-mark[data-revealed] text {
   .footer-cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-8) var(--sp-6);
+  }
+
+  .footer-legal {
+    margin-top: var(--sp-12);
   }
 }

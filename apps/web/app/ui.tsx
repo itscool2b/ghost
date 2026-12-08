@@ -86,6 +86,68 @@ export function LineWing() {
   );
 }
 
+/**
+ * Grok's opening for a part: a hairline across the column with a short white tick at its left. It
+ * draws across as the part arrives (base.css). Decorative.
+ */
+export function Opener() {
+  return (
+    <div className="opener" data-reveal="line" aria-hidden="true">
+      <span className="opener-line" />
+      <span className="opener-tick" />
+    </div>
+  );
+}
+
+/**
+ * The wing drawn by hand, as Venice draws its mark: the one line traced three times through three
+ * different wobbles, shown one after another every 120ms so the line boils while it is on screen
+ * (home.css). It draws itself as it arrives, as LineWing does. Without scripts, or where motion is
+ * not welcome, one tracing simply stands. Decorative.
+ */
+export function BoilWing({ id = "boil" }: { id?: string }) {
+  const [width, height] = LOGO_VIEWBOX;
+  const frames = [1, 2, 3];
+  return (
+    <svg
+      className="line-wing boil-wing"
+      viewBox={`-24 -24 ${width + 48} ${height + 48}`}
+      data-reveal=""
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        {frames.map((frame) => (
+          <filter key={frame} id={`${id}-${frame}`} x="-5%" y="-10%" width="110%" height="120%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.012"
+              numOctaves={2}
+              seed={frame * 7}
+              result="wobble"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="wobble"
+              scale={18}
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        ))}
+      </defs>
+      {frames.map((frame) => (
+        <g key={frame} className="boil-frame" filter={`url(#${id}-${frame})`}>
+          <path className="line-wing-outline" d={LOGO_OUTLINE_PATH} pathLength={1} />
+          {LOGO_EYE_PATHS.map((d) => (
+            <path key={d} className="line-wing-eye" d={d} pathLength={1} />
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 /** A small arrow drawn on whole pixels, for links that move you somewhere. */
 export function Arrow({ direction = "right" }: { direction?: "right" | "up-right" }) {
   const path = direction === "up-right" ? "M4 3h5v5M9 3 3 9" : "M2 6h8M6.5 2.5 10 6l-3.5 3.5";

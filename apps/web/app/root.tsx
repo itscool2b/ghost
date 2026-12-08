@@ -9,8 +9,10 @@ import {
   useLocation,
   useRouteError,
 } from "react-router";
-// Geist and Geist Mono, the site's only faces, come with Graphite.
+// Geist and Geist Mono come with Graphite; Source Serif 4 sets the statements (OFL-1.1, with its
+// optical sizes, from @fontsource-variable/source-serif-4).
 import "@ghost/ui/graphite.css";
+import "@fontsource-variable/source-serif-4/opsz.css";
 import "./styles/index.css";
 import { BOOT_SCRIPT, Enhancements } from "./enhance";
 import { ErrorPage, FAILED_META, MISSING_META } from "./error-page";
@@ -43,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
         ) : null}
         <meta
           name="theme-color"
-          content={tool ? "#0a0a0a" : "#000000"}
+          content={tool ? "#0a0a0a" : "#131211"}
           media={tool ? "(prefers-color-scheme: dark)" : undefined}
         />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

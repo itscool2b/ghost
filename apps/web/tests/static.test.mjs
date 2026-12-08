@@ -106,53 +106,125 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     assert.doesNotMatch(downloads, /Ghost updates itself/);
   }
   const home = await readFile(new URL("index.html", root), "utf8");
-  // The app is shown as itself: real pictures (Shot.tsx), each with its size and words, the
-  // opening's at once and the rest as they near the window. The handoff and the two small
-  // drawings are HTML, hidden from assistive technology. No canvas, and nothing waits on a script.
+  // The app is shown as itself: real pictures (Features.tsx, Cinematic.tsx), each with its size
+  // and words, loading as they near the window. The opening's window and every drawing are HTML,
+  // hidden from assistive technology. No canvas, and nothing waits on a script.
   assert.doesNotMatch(home, /<canvas|<picture/);
   const pictures = [...home.matchAll(/<img ([^>]*)>/g)].map((match) => match[1]);
-  assert.equal(pictures.length, 7, "the window and six parts of the app");
-  for (const [index, picture] of pictures.entries()) {
+  assert.equal(pictures.length, 6, "five parts of the app, then the window as it ships");
+  for (const picture of pictures) {
     assert.match(
       picture,
-      /^src="\/product\/[a-z]+\.webp" width="\d+" height="\d+" alt="[^"]{40,}"/,
+      /^(?:class="[a-z-]+" )?src="\/product\/[a-z]+\.webp" width="\d+" height="\d+" alt="[^"]{40,}"/,
     );
-    if (index === 0) {
-      assert.doesNotMatch(picture, /loading=/, "the opening's picture loads at once");
-      // React writes the attribute as it is spelt in JSX; HTML reads attribute names in any case.
-      assert.match(picture, /fetchpriority="high"/i);
-    } else assert.match(picture, /loading="lazy"/);
+    assert.match(picture, /loading="lazy"/);
   }
   assert.match(home, /<div class="handoff-window" aria-hidden="true">/);
   // The opening is one statement whose words flip in, each in the markup.
-  assert.match(home, /<h1 id="hero-title" class="hero-title">/);
+  const statement = home.match(/<h1 id="hero-title" class="hero-title serif">([\s\S]*?)<\/h1>/);
+  assert.ok(statement, "the opening's statement");
   assert.equal(
-    (home.match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
+    (statement[1].match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
     "Every coding agent, in one window.".split(" ").length,
   );
-  // Every part of the page is in the markup: the nine agents and any ACP agent, the six parts of
-  // the app with their words and pictures, and the twelve entries of the rest.
-  assert.equal((home.match(/<li class="agent-chip"/g) ?? []).length, 9);
-  assert.equal((home.match(/<li class="agent-chip agent-chip-more"/g) ?? []).length, 1);
-  assert.match(home, /<ul class="agent-chips" aria-label="Agents Ghost runs"/);
-  assert.equal((home.match(/<article class="feature"/g) ?? []).length, 6);
-  assert.equal((home.match(/<li class="more-item">/g) ?? []).length, 12);
-  // No label stands over a heading (no eyebrows): every heading of a part opens its column, the
-  // download's after its drawing of the wing.
-  const titles = home.match(/<h2 [^>]*class="title"/g) ?? [];
-  const opening =
-    home.match(
-      /<div class="(?:wrap center-head|wrap split-head|pair-text)">(?:<svg class="line-wing"[\s\S]*?<\/svg>)?<h2 /g,
-    ) ?? [];
-  assert.equal(titles.length, 7, "agents, handoff, features, games, remote, download, questions");
-  assert.equal(opening.length, titles.length);
-  for (const [, head] of home.matchAll(/<h2 [^>]*class="title"[^>]*>([\s\S]*?)<\/h2>/g))
-    assert.match(head, /<span class="tone">/, "every heading is two tones");
+  // Without scripts the agents are a list, the nine and any ACP agent, over the first one's stage;
+  // scripts make the list a rail of tabs (Agents.tsx).
+  assert.match(home, /<ul class="rail" aria-label="Agents Ghost runs">/);
+  assert.equal((home.match(/<li class="rail-pill"/g) ?? []).length, 10);
+  assert.doesNotMatch(home, /role="tab"/);
+  assert.match(home, /<div class="stage" data-stage="claude-code"/);
+  // Every part of the page is in the markup: eight parts of the app with their words and a picture
+  // or a drawing, the eight entries of the rest, two stories of a handoff with their chats drawn,
+  // the window as it ships with its caption, three things that stay yours with their drawings, the
+  // band of facts (said elsewhere, so hidden from assistive technology) and ten questions.
+  assert.equal((home.match(/<article class="card"/g) ?? []).length, 8);
+  assert.equal((home.match(/<li class="more-item"/g) ?? []).length, 8);
+  assert.equal((home.match(/<article class="story"/g) ?? []).length, 2);
+  assert.equal((home.match(/<div class="mini story-chat" aria-hidden="true">/g) ?? []).length, 2);
+  assert.match(
+    home,
+    /<figure class="cinematic"[^>]*>[\s\S]*<figcaption class="cinematic-caption">/,
+  );
+  assert.equal((home.match(/<article class="trust-card"/g) ?? []).length, 3);
+  assert.equal(
+    (home.match(/<div class="trust-art" data-zone="" aria-hidden="true">/g) ?? []).length,
+    3,
+  );
+  assert.match(home, /<div class="band" data-scroll="" aria-hidden="true">/);
+  assert.equal((home.match(/<details/g) ?? []).length, 10);
+  // No label stands over a heading (no eyebrows): from the start of each part to its heading there
+  // is only markup, the hairline that opens a section included.
+  const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);
+  assert.equal(
+    headings.length,
+    8,
+    "agents, features, handoff, games, remote, trust, questions and the download",
+  );
+  for (const at of headings) {
+    const start = Math.max(home.lastIndexOf("<section", at), home.lastIndexOf("<article", at));
+    assert.equal(
+      home
+        .slice(start, at)
+        .replace(/<[^>]*>/g, "")
+        .trim(),
+      "",
+      home.slice(at, at + 60),
+    );
+  }
   // Games and remote access: the pair of cards, their drawings hidden from assistive technology.
   assert.match(home, /<h2 id="games-title" class="title">Make games\. <span class="tone">/);
   assert.match(home, /<div class="gamepane" aria-hidden="true">/);
   assert.match(home, /<div class="phone" aria-hidden="true">/);
   assert.equal((home.match(/<ul class="pair-list">/g) ?? []).length, 2);
+});
+/**
+ * The agent stage wears each agent's own dark theme, and any ACP agent wears Main (base.css,
+ * [data-stage]). The colours are copied from the desktop (packages/ui/src/graphite/themes.css and
+ * tokens.css), so a theme that changes there fails here until the copy follows.
+ */
+test("the agent stage wears each agent's dark theme as the desktop does", async () => {
+  const graphite = new URL("../../../packages/ui/src/graphite/", import.meta.url);
+  const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
+  const themes = await readFile(new URL("themes.css", graphite), "utf8");
+  const tokens = await readFile(new URL("tokens.css", graphite), "utf8");
+  /** The custom properties set in the first block whose selector is `selector`. */
+  const block = (css, selector) => {
+    const start = css.indexOf(`\n${selector} {`);
+    assert.ok(start >= 0, selector);
+    const body = css.slice(start, css.indexOf("\n}", start));
+    return Object.fromEntries(
+      [...body.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map(([, name, value]) => [name, value]),
+    );
+  };
+  const roles = {
+    "--st-window": "--g-window",
+    "--st-bg": "--g-bg",
+    "--st-1": "--g-surface-1",
+    "--st-2": "--g-surface-2",
+    "--st-line": "--g-line",
+    "--st-ink": "--g-fg-1",
+    "--st-mid": "--g-fg-2",
+    "--st-soft": "--g-fg-3",
+    "--st-accent": "--g-primary",
+    "--st-selected": "--g-selected",
+  };
+  const stages = {
+    "claude-code": block(themes, ':root[data-palette="claude"][data-theme="dark"]'),
+    codex: block(themes, ':root[data-palette="codex"][data-theme="dark"]'),
+    pi: block(themes, ':root[data-palette="pi"][data-theme="dark"]'),
+    antigravity: block(themes, ':root[data-palette="antigravity"][data-theme="dark"]'),
+    cursor: block(themes, ':root[data-palette="cursor"][data-theme="dark"]'),
+    grok: block(themes, ':root[data-palette="grok"][data-theme="dark"]'),
+    opencode: block(themes, ':root[data-palette="opencode"][data-theme="dark"]'),
+    "oh-my-pi": block(themes, ':root[data-palette="oh_my_pi"][data-theme="dark"]'),
+    hermes: block(themes, ':root[data-palette="hermes"][data-theme="dark"]'),
+    generic: block(tokens, ":root"),
+  };
+  for (const [stage, desktop] of Object.entries(stages)) {
+    const ours = block(site, `[data-stage="${stage}"]`);
+    for (const [role, token] of Object.entries(roles))
+      assert.equal(ours[role], desktop[token], `${stage}: ${role} is the desktop's ${token}`);
+  }
 });
 test("every picture of the app is in the build at the size the page gives it", async () => {
   const sizes = JSON.parse(
@@ -164,7 +236,6 @@ test("every picture of the app is in the build at the size the page gives it", a
     "dashboard",
     "environment",
     "project",
-    "terminal",
     "window",
   ]);
   for (const [name, size] of Object.entries(sizes))
