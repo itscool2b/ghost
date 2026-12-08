@@ -58,6 +58,60 @@ export const NOT_SHIPPED = [
 ];
 
 /**
+ * Workspaces that are no part of the app: the website, its Worker, the relay and the design lab.
+ * What they depend on is in the one lockfile, but is never published with the app.
+ */
+export const NOT_APP_WORKSPACES = ["apps/web", "apps/web-worker", "apps/relay", "apps/design-lab"];
+
+/**
+ * A pnpm lockfile as its blocks: each workspace under `importers` and each entry under `packages`
+ * and `snapshots` by its name, and every other part (the settings, the overrides) whole. The file
+ * holds two documents, the package manager's own and the project's; a block's key says which.
+ */
+export function lockBlocks(text) {
+  const blocks = new Map();
+  let document = 0;
+  let section = "";
+  let key = "0";
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (line === "---") {
+      document += 1;
+      section = "";
+      key = `${document}`;
+    } else if (/^\S/u.test(line)) {
+      section = line.replace(/:.*$/u, "");
+      key = `${document}\n${section}`;
+    } else if (
+      (section === "importers" || section === "packages" || section === "snapshots") &&
+      /^ {2}\S/u.test(line)
+    ) {
+      key = `${document}\n${section}\n${line.slice(2).replace(/:(?: .*)?$/u, "")}`;
+    }
+    blocks.set(key, `${blocks.get(key) ?? ""}${line}\n`);
+  }
+  return blocks;
+}
+
+/**
+ * Whether a change to the lockfile leaves the app's own dependencies as they were: every workspace
+ * but those that are no part of the app reads the same, and so does every package entry that is
+ * still there. Entries may only come or go, which is what a dependency of the website alone does:
+ * whatever the app resolves to is reached from blocks that did not change.
+ */
+export function lockfileSparesApp(before, after) {
+  const was = lockBlocks(before);
+  const is = lockBlocks(after);
+  for (const key of new Set([...was.keys(), ...is.keys()])) {
+    const [, section, name] = key.split("\n");
+    if (section === "importers" && NOT_APP_WORKSPACES.includes(name)) continue;
+    const entry = section === "packages" || section === "snapshots";
+    if (entry && name !== undefined && !(was.has(key) && is.has(key))) continue;
+    if (was.get(key) !== is.get(key)) return false;
+  }
+  return true;
+}
+
+/**
  * What is wrong with `version`, given main's version, the paths this branch changed (null when
  * main could not be read: only the shape is checked then), and the newest published version
  * (null when none is known). Builds are made only when the owner approves one, so several pull
@@ -108,10 +162,18 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const base = git(folder, "merge-base", "origin/main", "HEAD")?.trim() || null;
   const onMain = base !== null && git(folder, "rev-parse", "HEAD")?.trim() === base;
   const mainVersion = base && !onMain ? git(folder, "show", "origin/main:VERSION") : null;
-  const changed =
+  let changed =
     base && !onMain
       ? (git(folder, "diff", "--name-only", base, "HEAD") ?? "").split("\n").filter(Boolean)
       : null;
+  // One lockfile serves every workspace: a change to it that only moves what the website (or
+  // another workspace that is no part of the app) depends on is not a change to the app.
+  if (changed?.includes("pnpm-lock.yaml")) {
+    const before = git(folder, "show", `${base}:pnpm-lock.yaml`);
+    const after = git(folder, "show", "HEAD:pnpm-lock.yaml");
+    if (before !== null && after !== null && lockfileSparesApp(before, after))
+      changed = changed.filter((path) => path !== "pnpm-lock.yaml");
+  }
   const published = newestTag(
     (git(folder, "tag", "--list", "v*") ?? "").split("\n").filter(Boolean),
   );

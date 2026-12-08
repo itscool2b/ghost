@@ -246,8 +246,11 @@ the change is (owner, 23 November 2026):
 
 A pull request that only touches the website, the docs, the tests or the release tooling leaves
 it alone; the tests include `*.test.*` files, the crates' `tests/` folders and the browser checks
-(`apps/desktop/scripts/check-*.mjs`), none of which ship. Builds are made only when the owner approves one, so pull requests gather into one
-release: once main's `VERSION` is above the last published version, a pull request may leave it
+(`apps/desktop/scripts/check-*.mjs`), none of which ship. One `pnpm-lock.yaml` serves every
+workspace, so a change to it that only moves what the website, its Worker, the relay or the design
+lab depend on (a font for the site) is not a change to the app either: the check reads which
+workspaces a lockfile change is for. Builds are made only when the owner approves one, so pull
+requests gather into one release: once main's `VERSION` is above the last published version, a pull request may leave it
 as it is, and raises it further only when it is a bigger change than what was already raised (a
 big feature after only small ones). The published version is what main holds when the build is
 made. `pnpm lint` runs `.github/scripts/check-version.mjs`, which refuses a branch that changes
