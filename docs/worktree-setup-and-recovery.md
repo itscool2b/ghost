@@ -66,13 +66,13 @@ starts from the remote's default branch, and T3 Code, which fetches first.
   no tags, no pruning, no submodules, 60 seconds at most, with the same pinned settings as every
   network Git call (no prompts, no repository hooks, `protocol.ext` off, the person's own SSH and
   credential helpers only). A repository whose own settings name a program Git would run to fetch,
-  or a remote reached through a remote helper, is not fetched, and the chip says why. A fetch is
-  reused for 30 seconds, so changing a choice does not fetch again.
+  or a remote reached through a remote helper, is not fetched, and a note under New chat's row
+  says why. A fetch is reused for 30 seconds, so changing a choice does not fetch again.
 - **Never drop local work.** When the local branch has commits the remote one lacks, the chat
   starts from the local branch and the review says how many. When both have moved on, it starts
   from the local branch and says how many remote commits it lacks.
 - **Offline is fine.** When the fetch fails, the chat starts from the copy fetched earlier (or the
-  local branch when there is none), and a note under the chip says so.
+  local branch when there is none), and the same note says so.
 - **Latest from origin** is a switch in the worktree menu, on by default. Off, the chat starts from
   the local branch as it is, with no fetch. Bringing the folder's changes along always starts from
   the folder's own branch, so the switch is off while that is on.
