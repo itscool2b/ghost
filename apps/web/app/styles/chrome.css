@@ -318,10 +318,10 @@
 
 /*
  * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
- * its parts stay), laid out as Grok's: a hairline across the column with the tick at its left, the
- * wordmark and its line at left, a hairline standing between it and the columns of grey links, and
- * the operator's copyright under them. Under it the name drawn very large in one hairline and cut
- * off by the page's foot, drawing itself as it comes up the screen.
+ * its parts stay), laid out as Grok's: the wordmark and its line at left, a hairline standing
+ * between it and the columns of grey links, and the operator's copyright under them. Under it the
+ * name drawn very large in one hairline and cut off by the page's foot, drawing itself as it comes
+ * up the screen.
  */
 .site-footer {
   margin-top: var(--s-section);
@@ -333,10 +333,6 @@
   width: min(100% - 2 * var(--s-gutter), var(--s-max));
   margin: 0 auto;
   padding-bottom: var(--sp-12);
-}
-
-.footer-frame > .opener {
-  margin-bottom: var(--sp-14);
 }
 
 .footer-grid {
@@ -410,6 +406,10 @@
  * Once scripts are in, it draws itself as it comes up the screen (enhance.tsx sets --p, from 0 as
  * it enters to 1 once it stands whole); without them, or where motion is not welcome, it is simply
  * there.
+ *
+ * The letters are filled with the page's own colour over a line twice as wide, so each shows only
+ * the line around its outside: the face builds a letter from parts that overlap (the bar of the t
+ * over its stem), and a bare line would draw every one of those parts.
  */
 .footer-mark {
   box-sizing: border-box;
@@ -425,9 +425,10 @@
 }
 
 .footer-mark text {
-  fill: none;
+  fill: var(--s-bg);
   stroke: var(--s-art);
-  stroke-width: 1px;
+  stroke-width: 2px;
+  paint-order: stroke;
   vector-effect: non-scaling-stroke;
   font-family: var(--g-sans);
   font-weight: 500;

@@ -1,11 +1,13 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import catalog from "#release-catalog";
 import { counted } from "../counted";
+import { useInView, usePageVisible, useReducedMotion } from "../motion";
 import { usePlatform } from "../platform";
 import type { ArtifactKind } from "../release-types";
 import { GitHubMark, REPOSITORY } from "../repo";
-import { Arrow, BoilWing, Opener } from "../ui";
+import { Arrow, BoilWing } from "../ui";
 import { SystemGlyph } from "./Hero";
+import { AGENTS } from "./Sprite";
 import { Words } from "./Words";
 
 /** In the order the heading names them. */
@@ -46,48 +48,87 @@ const SYSTEMS: readonly {
   },
 ];
 
+/** How long each agent's colour holds the closing plate before the next one floods in, in ms. */
+const TURN = 4200;
+
+/** The agent at a place in brand order, going round. */
+const agentAt = (index: number) => AGENTS[index % AGENTS.length] ?? "claude-code";
+
 /**
- * The close, as Venice ends a page: the wing drawn in one boiling line (it draws itself as it
- * arrives and wavers like a hand-drawn line for a few seconds), the closing words large in the
- * serif with the way to get Ghost beside them, then a card for each system with its installers
+ * The close: one last plate, the largest on the page, with the closing words in the serif, the
+ * way to get Ghost under them and the wing drawn large beside them in one boiling line (it draws
+ * itself as it arrives). The plate wears each agent's colour in turn: while it is on screen, the
+ * tab is visible and motion is welcome, the next agent's colour floods in from the wing every few
+ * seconds, as the opening's plate does at a handoff. Without scripts, or where motion is not
+ * welcome, it rests in the first agent's colour. Then a card for each system with its installers
  * straight from the release catalog, each through the site's download counter. Before a release
  * is published, each card leads to the download page instead.
  */
 export function GetIt() {
   const release = catalog.release;
   const platform = usePlatform();
+  const plate = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const visible = usePageVisible();
+  const inView = useInView(plate, { threshold: 0.35 });
+  /** The agent whose colour the plate wears, and the one it wore before. */
+  const [hue, setHue] = useState({ at: 0, before: 0 });
+
+  useEffect(() => {
+    if (reduced || !visible || !inView) return;
+    const timer = window.setInterval(
+      () => setHue(({ at }) => ({ before: at, at: (at + 1) % AGENTS.length })),
+      TURN,
+    );
+    return () => window.clearInterval(timer);
+  }, [reduced, visible, inView]);
+
   return (
     <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
       <div className="wrap">
-        <Opener />
-        <BoilWing />
-        <div className="close">
+        <div
+          className="close plate"
+          ref={plate}
+          data-stage={agentAt(hue.before)}
+          data-reveal="card"
+          data-scroll=""
+        >
+          <i
+            key={hue.at}
+            className="plate-flood"
+            data-stage={agentAt(hue.at)}
+            data-flood={hue.at === hue.before ? undefined : ""}
+            aria-hidden="true"
+          />
           <div className="close-text">
             <h2 id="get-title" className="close-title serif" data-reveal="words">
               <span className="close-line">
                 <Words text="Bring every agent." />
               </span>{" "}
-              <span className="close-line tone">
+              <span className="close-line">
                 <Words text="Keep one window." from={3} />
               </span>
             </h2>
             <p className="lead" data-reveal="soft" style={{ "--delay": "300ms" } as CSSProperties}>
               Ghost is free. Download it, open the agents you already use, and start a chat.
             </p>
+            <div
+              className="close-actions"
+              data-reveal="soft"
+              style={{ "--delay": "420ms" } as CSSProperties}
+            >
+              <a className="btn btn-primary btn-lg" href="/download">
+                {platform ? <SystemGlyph platform={platform} /> : null}
+                {platform ? `Download for ${platform}` : "Download Ghost"}
+              </a>
+              <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+                <GitHubMark />
+                Star on GitHub
+              </a>
+            </div>
           </div>
-          <div
-            className="close-actions"
-            data-reveal="soft"
-            style={{ "--delay": "420ms" } as CSSProperties}
-          >
-            <a className="btn btn-primary btn-lg" href="/download">
-              {platform ? <SystemGlyph platform={platform} /> : null}
-              {platform ? `Download for ${platform}` : "Download Ghost"}
-            </a>
-            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
-              <GitHubMark />
-              Star on GitHub
-            </a>
+          <div className="close-art">
+            <BoilWing />
           </div>
         </div>
         <ul className="get-cards">

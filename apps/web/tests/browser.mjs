@@ -36,19 +36,24 @@ const audit = async (page, where, include) => {
 };
 
 /**
- * The agents Ghost runs, without scripts (Agents.tsx): a list of nine agents and any that speaks
- * ACP, the pills wrapping so each is wholly inside the viewport and none overlaps the next.
+ * The agents Ghost runs (Agents.tsx): ten bands of colour, nine agents and any that speaks ACP,
+ * each a disclosure with its agent's name on it. Every band is wholly inside the viewport and none
+ * overlaps the next, side by side on a wide screen and one over another on a narrow one.
  */
-const agentList = (page) =>
+const spectrum = (page) =>
   page.evaluate(() => {
-    const shown = [...document.querySelectorAll("ul.rail > .rail-pill")].filter(
-      (item) => item.getClientRects().length > 0,
-    );
-    const boxes = shown.map((item) => item.getBoundingClientRect());
+    const strip = document.querySelector("ul.spectrum");
+    const bands = strip ? [...strip.querySelectorAll(":scope > li.hue")] : [];
+    const boxes = bands.map((band) => band.getBoundingClientRect());
     return {
-      names: shown.map((item) => item.querySelector(".rail-name")?.textContent),
+      label: strip?.getAttribute("aria-label"),
+      names: bands.map((band) => band.querySelector(".hue-name")?.textContent),
+      open: bands
+        .filter((band) => band.querySelector(":scope > details[open]"))
+        .map((band) => band.getAttribute("data-stage")),
+      shown: bands.every((band) => band.querySelector(".hue-name")?.getClientRects().length > 0),
       inView: boxes.every(
-        (box) => box.left >= 0 && box.right <= document.documentElement.clientWidth,
+        (box) => box.left >= -0.5 && box.right <= document.documentElement.clientWidth + 0.5,
       ),
       apart: boxes.every((box, i) =>
         boxes.every(
@@ -60,63 +65,30 @@ const agentList = (page) =>
             other.bottom <= box.top + 0.5,
         ),
       ),
+      column: boxes.every((box, i) => i === 0 || box.top >= boxes[i - 1].bottom - 0.5),
+      row: boxes.every((box, i) => i === 0 || box.left >= boxes[i - 1].right - 0.5),
     };
   });
 
-const assertList = (list, where) => {
-  assert.equal(list.names.length, 10, `${where}: every agent and any ACP agent`);
-  assert.equal(new Set(list.names).size, 10, `${where}: each once`);
-  assert.ok(list.inView, `${where}: the pills fit the page`);
-  assert.ok(list.apart, `${where}: no two pills overlap`);
+const assertSpectrum = (strip, where) => {
+  assert.equal(strip.label, "Agents Ghost runs", `${where}: the list is named`);
+  assert.equal(strip.names.length, 10, `${where}: every agent and any ACP agent`);
+  assert.equal(new Set(strip.names).size, 10, `${where}: each once`);
+  assert.ok(strip.shown, `${where}: every band shows its name`);
+  assert.ok(strip.inView, `${where}: the bands fit the page`);
+  assert.ok(strip.apart, `${where}: no two bands overlap`);
 };
 
-/**
- * The same agents once scripts are in: one row of tabs that scrolls by itself, never the page. Each
- * agent is a tab, once; exactly one is chosen, and it stands wholly inside the row and the window.
- */
-const agentRail = (page) =>
-  page.evaluate(() => {
-    const rail = document.querySelector('.rail[role="tablist"]');
-    const tabs = rail ? [...rail.querySelectorAll(':scope > [role="tab"]')] : [];
-    const chosen = tabs.filter((tab) => tab.getAttribute("aria-selected") === "true");
-    const box = chosen[0]?.getBoundingClientRect();
-    const row = rail?.getBoundingClientRect();
-    return {
-      label: rail?.getAttribute("aria-label"),
-      names: tabs.map((tab) => tab.querySelector(".rail-name")?.textContent),
-      chosen: chosen.length,
-      inView:
-        !!box &&
-        box.left >= row.left - 0.5 &&
-        box.right <= row.right + 0.5 &&
-        box.left >= -0.5 &&
-        box.right <= document.documentElement.clientWidth + 0.5,
-    };
-  });
-
-const assertRail = (rail, where) => {
-  assert.equal(rail.label, "Agents Ghost runs", `${where}: the tabs are named`);
-  assert.equal(rail.names.length, 10, `${where}: every agent and any ACP agent`);
-  assert.equal(new Set(rail.names).size, 10, `${where}: each once`);
-  assert.equal(rail.chosen, 1, `${where}: one agent is on the stage`);
-  assert.ok(rail.inView, `${where}: the chosen pill is in view`);
-};
-
-/**
- * Waits until the chosen pill stands in the middle of the row, to the pixel. Any pill past the first
- * can; the first may stop a pixel or two short, as the row's padding gives it only so much room.
- */
-const railCentred = (page) =>
+/** Waits until exactly this agent's band is the open one. */
+const bandOpen = (page, id) =>
   page.waitForFunction(
-    () => {
-      const rail = document.querySelector('.rail[role="tablist"]');
-      const tab = rail?.querySelector('[aria-selected="true"]');
-      if (!tab) return false;
-      const box = tab.getBoundingClientRect();
-      const row = rail.getBoundingClientRect();
-      return Math.abs(box.left + box.width / 2 - (row.left + rail.clientWidth / 2)) <= 1;
+    (id) => {
+      const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
+        band.querySelector(":scope > details[open]"),
+      );
+      return open.length === 1 && open[0].getAttribute("data-stage") === id;
     },
-    null,
+    id,
     { timeout: 5000 },
   );
 
@@ -236,16 +208,21 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       assert.equal(await page.getByLabel("Appearance").count(), 0);
       assert.equal(await pageColour(page), PAGE);
-      // The agents, once the page has come to life: a row of tabs, every agent once, the first on
-      // the stage in its own theme.
+      // The agents, once the page has come to life: a list of ten bands side by side, every agent
+      // once, the first one open on the app's chat in its own theme.
       await page.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
-      assertRail(await agentRail(page), "1440px");
-      assert.equal(await page.getByRole("tablist", { name: "Agents Ghost runs" }).count(), 1);
-      assert.equal(await page.locator(".stage").getAttribute("data-stage"), "claude-code");
+      const wideStrip = await spectrum(page);
+      assertSpectrum(wideStrip, "1440px");
+      assert.ok(wideStrip.row, "the bands stand side by side on a wide screen");
+      assert.deepEqual(wideStrip.open, ["claude-code"]);
+      assert.equal(await page.getByRole("list", { name: "Agents Ghost runs" }).count(), 1);
+      assert.equal(await page.getByRole("tab").count(), 0);
       assert.equal(
-        await page.getByRole("tabpanel").getAttribute("aria-labelledby"),
-        "agent-tab-claude-code",
+        await page.locator('.hue[data-stage="claude-code"] .hue-art .hw').isVisible(),
+        true,
+        "the open band shows the chat",
       );
+      assert.equal(await page.locator(".hue-art .hw:visible").count(), 1, "and only that one");
       // The top bar: the wing and the name, three of the site's places and the repository, and
       // Download. It stays at the top as the page scrolls, opaque.
       const main = page.getByRole("navigation", { name: "Main" });
@@ -282,7 +259,7 @@ try {
       await page.reload();
       // One statement opens the page, its words in the markup.
       await page
-        .getByRole("heading", { level: 1, name: "Every coding agent, in one window." })
+        .getByRole("heading", { level: 1, name: "Every coding agent, one ecosystem." })
         .waitFor();
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
@@ -298,53 +275,38 @@ try {
       await page.keyboard.press("Enter");
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
-      // The app is shown as itself: six real pictures, each with its words; the drawings are
-      // decoration. Nothing plays that would need a Pause button, and nothing is a canvas.
+      // The app is shown as itself: six real pictures in the viewer, each with its words; the
+      // drawings are decoration. Nothing plays that would need a Pause button, and nothing is a canvas.
       assert.equal(await page.locator("main img").count(), 6);
       assert.equal(await page.locator("canvas").count(), 0);
       assert.equal(await page.getByRole("button", { name: /pause|play/i }).count(), 0);
       assert.equal(await page.locator('.handoff-window[aria-hidden="true"]').count(), 1);
-      // The rail is a row of tabs: the arrows move along it, wrapping at the ends, Home and End go
-      // to them, and the stage follows in the chosen agent's theme, the chosen pill in the middle.
-      const tab = (id) => page.locator(`#agent-tab-${id}`);
-      const onStage = async (id, where) => {
-        await page.waitForFunction(
-          (id) => document.querySelector(".stage")?.getAttribute("data-stage") === id,
-          id,
-        );
-        assert.equal(await tab(id).getAttribute("aria-selected"), "true", where);
-        assert.equal(await tab(id).getAttribute("tabindex"), "0", `${where}: one tab stop`);
-        assert.equal(
-          await page.evaluate(() => document.activeElement?.id),
-          `agent-tab-${id}`,
-          `${where}: focus follows`,
-        );
-        assert.equal(await page.locator(".stage").getAttribute("data-stage"), id, where);
-        assert.equal(
-          await page.getByRole("tabpanel").getAttribute("aria-labelledby"),
-          `agent-tab-${id}`,
-          where,
-        );
-      };
-      await tab("claude-code").focus();
-      await page.keyboard.press("ArrowRight");
-      await onStage("codex", "ArrowRight");
-      await railCentred(page);
-      await page.keyboard.press("End");
-      await onStage("generic", "End");
-      await railCentred(page);
-      await page.keyboard.press("ArrowRight");
-      await onStage("claude-code", "ArrowRight past the end");
-      await page.keyboard.press("ArrowLeft");
-      await onStage("generic", "ArrowLeft past the start");
-      await page.keyboard.press("Home");
-      await onStage("claude-code", "Home");
-      assertRail(await agentRail(page), "after the keys");
+      // The bands are disclosures that keep one open: Enter on a closed band's name opens it and
+      // closes the one that was open, the open one stays open when pressed again, a click does
+      // the same, and the band under the pointer opens.
+      const band = (id) => page.locator(`.hue[data-stage="${id}"] summary`);
+      await band("codex").focus();
+      await page.keyboard.press("Enter");
+      await bandOpen(page, "codex");
       assert.equal(
-        await page.locator('.rail [role="tab"][tabindex="0"]').count(),
-        1,
-        "one tab stop in the row",
+        await page.locator('.hue[data-stage="codex"] .hue-art .hw').isVisible(),
+        true,
+        "the opened band shows the chat in its own theme",
       );
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(200);
+      await bandOpen(page, "codex");
+      await band("generic").click();
+      await bandOpen(page, "generic");
+      await band("generic").click();
+      await page.waitForTimeout(200);
+      await bandOpen(page, "generic");
+      await band("hermes").hover();
+      await bandOpen(page, "hermes");
+      await band("claude-code").click();
+      await bandOpen(page, "claude-code");
+      assertSpectrum(await spectrum(page), "after choosing bands");
+      await page.mouse.move(0, 0);
       await page.evaluate(() => document.activeElement?.blur());
       // The FAQ opens on its first answer and keeps one open at a time.
       assert.equal(await page.locator("details.faq-item[open]").count(), 1);
@@ -354,38 +316,92 @@ try {
         () => document.querySelectorAll("details.faq-item[open]").length === 1,
       );
       assert.equal(await page.locator("details.faq-item").nth(1).getAttribute("open"), "");
-      // What the app does: eight cards, each its name, its words and its frame, all shown, five of
-      // the frames real pictures; then the rest of the workspace in eight entries.
-      const cards = page.locator("article.card");
-      assert.equal(await cards.count(), 8);
-      for (const card of await cards.all()) {
-        assert.equal(await card.locator(":scope > h3").isVisible(), true);
-        assert.equal(await card.locator(":scope > p").isVisible(), true);
-        assert.equal(await card.locator(".vignette").isVisible(), true);
+      // What the app does: a viewer of eight parts, every name shown, one part open with its words
+      // and its frame; six of the frames are real pictures. Choosing a part opens it and closes
+      // the one that was open, and the open one stays open when pressed again.
+      const parts = page.locator("details.feat");
+      assert.equal(await parts.count(), 8);
+      assert.equal(await page.locator("details.feat img").count(), 6);
+      assert.equal(await page.locator("details.feat[open]").count(), 1);
+      assert.equal(await parts.first().getAttribute("open"), "");
+      for (const part of await parts.all()) {
+        assert.equal(await part.locator("summary").isVisible(), true);
+        await part.locator("summary").click();
+        const id = await part.getAttribute("data-id");
+        await page.waitForFunction((id) => {
+          const open = [...document.querySelectorAll("details.feat[open]")];
+          return open.length === 1 && open[0].getAttribute("data-id") === id;
+        }, id);
+        assert.equal(await part.locator(".feat-text").isVisible(), true, `${id}: its words`);
+        assert.equal(await part.locator(".feat-shot").isVisible(), true, `${id}: its frame`);
+        // The frame stands beside the list, inside the viewer's plate.
+        const placed = await part.evaluate((node) => {
+          const shot = node.querySelector(".feat-shot").getBoundingClientRect();
+          const plate = node.parentElement.querySelector(".viewer-frame").getBoundingClientRect();
+          const name = node.querySelector("summary").getBoundingClientRect();
+          return (
+            shot.left >= plate.left - 0.5 &&
+            shot.right <= plate.right + 0.5 &&
+            shot.top >= plate.top - 0.5 &&
+            shot.bottom <= plate.bottom + 0.5 &&
+            name.right <= plate.left + 0.5
+          );
+        });
+        assert.ok(placed, `${id}: the frame stands on the plate, beside the list`);
       }
-      assert.equal(await page.locator("article.card .vignette img").count(), 5);
+      await parts.last().locator("summary").click();
+      await page.waitForTimeout(200);
+      assert.equal(await parts.last().getAttribute("open"), "", "the open part stays open");
+      // The note in the memory part has its new line and who added it; the two drawn parts hold
+      // up to an audit as the pictures' part does further down.
+      await page.locator('details.feat[data-id="memory"] summary').click();
+      assert.equal(await page.locator(".memo-new").isVisible(), true);
+      await settled(page);
+      await audit(page, "the viewer on its memory part", ".viewer");
+      await page.locator('details.feat[data-id="worktrees"] summary').click();
+      await settled(page);
+      await audit(page, "the viewer on its worktrees part", ".viewer");
+      await parts.first().locator("summary").click();
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => document.activeElement?.blur());
+      // Then the rest of the workspace in eight tiles, each with its glyph drawn by hand.
       assert.equal(await page.locator(".more-item").count(), 8);
-      // Where motion is not welcome every drawing rests whole: the terminal has printed its run,
-      // the note has its new line and who added it, each story's chat has played out, and nothing
-      // waits unseen for an arrival.
+      assert.equal(await page.locator(".more-item .more-glyph:visible").count(), 8);
+      // Where motion is not welcome every drawing rests whole: the note has its new line and who
+      // added it, each part of the thread has played out, and nothing waits unseen for an
+      // arrival.
       const still = await page.evaluate(() => ({
-        terminal: document.querySelector(".term")?.textContent ?? "",
         added: document.querySelector(".memo-new")?.textContent,
         by: document.querySelector(".memo-by")?.hasAttribute("data-shown"),
-        hidden: [...document.querySelectorAll("[data-reveal], .word-in, .story-beat, .tree")]
-          .filter((element) => getComputedStyle(element).opacity !== "1")
+        hidden: [...document.querySelectorAll("[data-reveal], .word-in, .beat, .tree, .boil-take")]
+          .filter(
+            (element) =>
+              getComputedStyle(element).opacity !== "1" &&
+              !element.matches(".boil-take + .boil-take"),
+          )
           .map((element) => element.className.baseVal ?? element.className),
+        // A drawing rests on its first take, whole: no line is still waiting to be drawn.
+        undrawn: [...document.querySelectorAll(".boil-take:first-of-type :is(path, use)")].filter(
+          (line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) !== 0,
+        ).length,
       }));
-      assert.match(still.terminal, /Tests {2}29 passed \(29\)/, "the test run has printed");
-      assert.match(still.terminal, /Local: http:\/\/localhost:5173\//, "the dev server is up");
       assert.equal(still.added, "Frames over 16.7 ms turn the overlay red.");
       assert.ok(still.by, "the note names who added its line");
       assert.deepEqual(still.hidden, [], "nothing waits unseen");
+      assert.equal(still.undrawn, 0, "every drawing is drawn whole");
       for (const line of [
         "Built as planned. Focus stays on the open chat.",
         "Picked up where the last turn stopped. Both sidebar tests pass.",
       ])
-        assert.equal(await page.locator(".story-chat").getByText(line).isVisible(), true, line);
+        assert.equal(await page.locator(".beats").getByText(line).isVisible(), true, line);
+      // The two parts of the handoff each stand on a plate, the two drawings on theirs, the
+      // three small drawings on theirs; and the last plate rests in the first agent's colour.
+      assert.equal(await page.locator(".thread-stage.plate:visible").count(), 2);
+      assert.equal(await page.locator(".scene-art.plate .scene-drawing:visible").count(), 2);
+      assert.equal(await page.locator(".trust-art.plate:visible").count(), 3);
+      assert.equal(await page.locator(".close.plate").getAttribute("data-stage"), "claude-code");
+      assert.equal(await page.locator(".close .plate-flood[data-flood]").count(), 0);
+      assert.equal(await page.locator(".close .boil-wing").isVisible(), true);
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await page
         .locator(".handoff-window")
@@ -399,22 +415,45 @@ try {
       await page.screenshot({ path: join(artifacts, `${name}-mobile.png`), fullPage: true });
       assert.ok(await sideways(page));
       await settled(page);
-      assertRail(await agentRail(page), "390px");
-      // On a phone the cards stand one under another, each frame under its words.
+      // On a phone the bands lie one over another, an accordion: one open, and a press on another
+      // opens that one instead; the open one closes when pressed, and opens again.
+      const phoneStrip = await spectrum(page);
+      assertSpectrum(phoneStrip, "390px");
+      assert.ok(phoneStrip.column, "the bands lie one over another on a phone");
+      assert.deepEqual(phoneStrip.open, ["claude-code"]);
+      await band("cursor").click();
+      await bandOpen(page, "cursor");
+      assert.equal(
+        await page.locator('.hue[data-stage="cursor"] .hue-art .hw').isVisible(),
+        true,
+        "the opened band shows the chat on a phone",
+      );
+      assert.ok(await sideways(page), "an open band scrolls the page sideways at 390px");
+      await band("cursor").click();
+      await page.waitForFunction(
+        () => document.querySelectorAll("ul.spectrum details[open]").length === 0,
+      );
+      assertSpectrum(await spectrum(page), "390px, every band closed");
+      await band("claude-code").click();
+      await bandOpen(page, "claude-code");
+      // On a phone the viewer is an accordion too: the parts one under another, the open one's
+      // frame under its words, inside the page.
       const stacked = await page.evaluate(() => {
-        const cards = [...document.querySelectorAll("article.card")];
-        const boxes = cards.map((card) => card.getBoundingClientRect());
+        const parts = [...document.querySelectorAll("details.feat")];
+        const boxes = parts.map((part) => part.getBoundingClientRect());
+        const open = document.querySelector("details.feat[open]");
+        const text = open.querySelector(".feat-text").getBoundingClientRect();
+        const frame = open.querySelector(".feat-shot").getBoundingClientRect();
         return {
           column: boxes.every((box, i) => i === 0 || box.top >= boxes[i - 1].bottom - 0.5),
-          under: cards.every((card) => {
-            const text = card.querySelector(":scope > p").getBoundingClientRect();
-            const frame = card.querySelector(".vignette").getBoundingClientRect();
-            return text.bottom <= frame.top + 0.5;
-          }),
+          under: text.bottom <= frame.top + 0.5 && frame.height > 120,
+          inside: frame.left >= 0 && frame.right <= document.documentElement.clientWidth + 0.5,
         };
       });
-      assert.ok(stacked.column, "the cards stand one under another on a phone");
-      assert.ok(stacked.under, "each card's frame stands under its words on a phone");
+      assert.ok(stacked.column, "the parts stand one under another on a phone");
+      assert.ok(stacked.under, "the open part's frame stands under its words on a phone");
+      assert.ok(stacked.inside, "the open part's frame fits the phone");
+      await page.evaluate(() => document.activeElement?.blur());
       // On a phone the bar's Download waits while the opening's own is in view, and comes back
       // once that has scrolled away.
       const barAction = () =>
@@ -478,7 +517,7 @@ try {
       // The narrowest phones still in use: nothing may scroll sideways at 320px either.
       await page.setViewportSize({ width: 320, height: 640 });
       assert.ok(await sideways(page), "the home page scrolls sideways at 320px");
-      assertRail(await agentRail(page), "320px");
+      assertSpectrum(await spectrum(page), "320px");
       await settled(page);
       await audit(page, "the home page at 320px");
       // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
@@ -557,7 +596,7 @@ try {
       assert.equal(await page.evaluate(() => localStorage.getItem("auracode-appearance")), "light");
       assert.deepEqual(failures, []);
       // Full motion, under a system that asks for light: the page is dark all the same, the words
-      // sharpen in, the handoff loop runs, the agents' row moves on by itself, the wing draws
+      // sharpen in, the handoff loop runs, the agents' strip and the viewer move on by themselves, the wing draws
       // itself, and nothing errors or scrolls sideways.
       const moving = await browser.newContext({
         viewport: { width: 1440, height: 900 },
@@ -589,35 +628,92 @@ try {
         null,
         { timeout: 10000 },
       );
-      // In view, the agents' row moves on from the first by itself, and the stage follows.
-      await motion.locator(".stage").scrollIntoViewIfNeeded();
+      // The plate under the window is flooded with the colour of the agent the chat goes to.
       await motion.waitForFunction(
-        () => document.querySelector(".stage")?.getAttribute("data-stage") !== "claude-code",
+        () => {
+          const flood = document.querySelector(".hero-plate .plate-flood");
+          return (
+            !!flood &&
+            flood.getAttribute("data-stage") !==
+              document.querySelector(".hero-plate")?.getAttribute("data-stage")
+          );
+        },
+        null,
+        { timeout: 20000 },
+      );
+      // In view, the strip opens the next agent's band by itself, one at a time.
+      await motion.locator("ul.spectrum").scrollIntoViewIfNeeded();
+      await motion.evaluate(() =>
+        document.querySelector("ul.spectrum").scrollIntoView({ block: "center" }),
+      );
+      await motion.waitForFunction(
+        () => {
+          const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
+            band.querySelector(":scope > details[open]"),
+          );
+          return open.length === 1 && open[0].getAttribute("data-stage") !== "claude-code";
+        },
         null,
         { timeout: 10000 },
       );
-      assertRail(await agentRail(motion), "the row moving on");
+      assertSpectrum(await spectrum(motion), "the strip moving on");
+      // And the viewer moves on to its next part by itself.
+      await motion.evaluate(() =>
+        document.querySelector(".viewer").scrollIntoView({ block: "center" }),
+      );
+      await motion.waitForFunction(
+        () =>
+          document.querySelector("details.feat[open]")?.getAttribute("data-id") !== "browser" &&
+          document.querySelectorAll("details.feat[open]").length === 1,
+        null,
+        { timeout: 15000 },
+      );
+      // It holds its turn while the pointer is on it, and takes it up again when the pointer leaves.
+      const running = () =>
+        motion.evaluate(
+          () =>
+            getComputedStyle(document.querySelector("details.feat[open] .feat-progress"))
+              .animationPlayState,
+        );
+      assert.equal(await running(), "running", "the viewer's time runs while nothing holds it");
+      await motion.locator(".viewer").hover();
+      await motion.waitForFunction(() =>
+        document.querySelector(".viewer").hasAttribute("data-held"),
+      );
+      assert.equal(await running(), "paused", "the viewer holds while the pointer is on it");
+      await motion.mouse.move(0, 0);
+      await motion.waitForFunction(
+        () => !document.querySelector(".viewer").hasAttribute("data-held"),
+      );
+      assert.equal(await running(), "running", "the viewer moves on again once the pointer leaves");
+      // Focus holds it too, whatever the pointer does meanwhile.
+      await motion.locator("details.feat[open] summary").focus();
+      await motion.waitForFunction(() =>
+        document.querySelector(".viewer").hasAttribute("data-held"),
+      );
+      await motion.locator(".viewer").hover();
+      await motion.mouse.move(0, 0);
+      await motion.waitForTimeout(200);
+      assert.equal(await running(), "paused", "the viewer holds while focus is in it");
+      await motion.evaluate(() => document.activeElement.blur());
+      await motion.waitForFunction(
+        () => !document.querySelector(".viewer").hasAttribute("data-held"),
+      );
+      assert.equal(await running(), "running", "the viewer moves on again once focus leaves");
+      // Out of the window it waits, as every zone's loops do, and is found as it was left.
       await motion.evaluate(() => window.scrollTo(0, 0));
+      await motion.waitForFunction(() =>
+        document.querySelector(".viewer").hasAttribute("data-off"),
+      );
+      assert.equal(await running(), "paused", "the viewer holds while it is out of the window");
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
         await motion.setViewportSize({ width, height: 900 });
         await motion.evaluate(() => window.scrollTo(0, 0));
-        // The row may be gliding to its next pill as the window changes; the chosen one settles
-        // in view.
-        await motion
-          .waitForFunction(
-            () => {
-              const rail = document.querySelector('.rail[role="tablist"]');
-              const box = rail?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
-              const row = rail?.getBoundingClientRect();
-              return !!box && box.left >= row.left - 0.5 && box.right <= row.right + 0.5;
-            },
-            null,
-            { timeout: 5000 },
-          )
-          .catch(() => {});
-        assertRail(await agentRail(motion), `${width}px with motion`);
+        // A band may be opening as the window changes: the strip is audited once it rests.
+        await motion.waitForTimeout(700);
+        assertSpectrum(await spectrum(motion), `${width}px with motion`);
         assert.ok(await sideways(motion), `the moving home page scrolls sideways at ${width}px`);
       }
       await motion.setViewportSize({ width: 1440, height: 900 });
@@ -628,17 +724,84 @@ try {
       await motion.waitForFunction(
         () => document.querySelectorAll("[data-reveal]:not([data-revealed])").length === 0,
       );
-      await motion.locator(".line-wing").scrollIntoViewIfNeeded();
+      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
       await motion.waitForFunction(
         () =>
-          Number.parseFloat(
-            getComputedStyle(document.querySelector(".line-wing-outline")).strokeDashoffset,
-          ) === 0,
+          [...document.querySelectorAll(".get .boil-wing .wing-outline")].every(
+            (line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) === 0,
+          ),
         null,
         { timeout: 8000 },
       );
-      await motion.waitForTimeout(1200);
+      // In view, the last plate is flooded with the next agent's colour.
+      await motion.waitForFunction(
+        () => {
+          const flood = document.querySelector(".close .plate-flood[data-flood]");
+          return !!flood && flood.getAttribute("data-stage") !== "claude-code";
+        },
+        null,
+        { timeout: 15000 },
+      );
+      // Drawn, it boils: the three takes show one after another.
+      assert.ok(
+        await motion.evaluate(() =>
+          [...document.querySelectorAll(".get .boil-wing .boil-take")].every((take) =>
+            take.getAnimations().some((animation) => animation.animationName === "boil"),
+          ),
+        ),
+        "the wing boils once drawn",
+      );
+      // A loop runs only where it can be seen: a zone out of the window holds its loops, and the
+      // page holds them all while its tab is hidden.
+      const loops = () =>
+        motion.evaluate(() =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation instanceof CSSAnimation &&
+                animation.playState === "running" &&
+                animation.effect.getComputedTiming().iterations === Number.POSITIVE_INFINITY,
+            )
+            .map((animation) => ({
+              name: animation.animationName,
+              off: !!animation.effect.target.closest("[data-off]"),
+            })),
+        );
+      await motion.waitForFunction(
+        () => !document.querySelector(".get .boil-wing").hasAttribute("data-off"),
+      );
+      const seen = await loops();
+      assert.ok(
+        seen.some((loop) => loop.name === "boil"),
+        "the wing's line boils while it is in the window",
+      );
+      assert.deepEqual(
+        seen.filter((loop) => loop.off),
+        [],
+        "a loop runs in a zone that is out of the window",
+      );
+      await motion.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      assert.deepEqual(await loops(), [], "a loop runs while the tab is hidden");
+      await motion.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      assert.ok(
+        (await loops()).some((loop) => loop.name === "boil"),
+        "the loops take up again when the tab is shown",
+      );
+      // The strip and the viewer stop moving on once the visitor has chosen, so the page is
+      // audited at rest and not halfway through an arrival.
+      await motion.locator("ul.spectrum > li.hue details[open] > summary").click();
+      await motion.locator("details.feat[open] > summary").click();
+      await motion.mouse.move(0, 0);
+      await motion.waitForTimeout(1600);
       await audit(motion, "the home page with motion, under a light system");
+      await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
       await motion.screenshot({ path: join(artifacts, `${name}-motion-end.png`) });
       await motion.setViewportSize({ width: 390, height: 844 });
       await motion.evaluate(() => window.scrollTo(0, 0));
@@ -649,13 +812,15 @@ try {
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();
-      // Without scripts the page is whole: the agents as a list over the first one's stage, the
-      // eight cards with their words, pictures and drawings, the eight entries, the stories played
-      // out, the wing drawn in one tracing, the first answer open.
+      // Without scripts the page is whole: the agents as a list of bands with the first one open,
+      // the viewer with its first part open and the rest a press away, the eight tiles, the
+      // thread played out, the wing drawn in one tracing, the first answer open.
       await staticPage.goto(base);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
-        assertList(await agentList(staticPage), `${width}px without scripts`);
+        const strip = await spectrum(staticPage);
+        assertSpectrum(strip, `${width}px without scripts`);
+        assert.deepEqual(strip.open, ["claude-code"], `${width}px without scripts`);
       }
       assert.equal(
         await staticPage.getByRole("list", { name: "Agents Ghost runs" }).count(),
@@ -663,32 +828,60 @@ try {
         "the agents are a list without scripts",
       );
       assert.equal(await staticPage.getByRole("tab").count(), 0);
-      assert.equal(await staticPage.locator(".stage").getAttribute("data-stage"), "claude-code");
-      assert.equal(await staticPage.locator("article.card h3:visible").count(), 8);
-      assert.equal(await staticPage.locator("article.card .vignette img:visible").count(), 5);
+      // The browser itself keeps one band and one part open: no script is needed to choose.
+      await staticPage.setViewportSize({ width: 1440, height: 900 });
+      await staticPage.locator('.hue[data-stage="grok"] summary').click();
+      await bandOpen(staticPage, "grok");
+      assert.equal(
+        await staticPage.locator('.hue[data-stage="grok"] .hue-art .hw').isVisible(),
+        true,
+        "a band opens on its chat without scripts",
+      );
+      assert.equal(await staticPage.locator("details.feat summary:visible").count(), 8);
+      assert.equal(await staticPage.locator("details.feat[open]").count(), 1);
+      assert.equal(
+        await staticPage.locator("details.feat[open] .feat-shot img:visible").count(),
+        1,
+      );
+      await staticPage.locator('details.feat[data-id="dashboard"] summary').click();
+      await staticPage.waitForFunction(
+        () =>
+          document.querySelectorAll("details.feat[open]").length === 1 &&
+          document.querySelector("details.feat[open]").getAttribute("data-id") === "dashboard",
+      );
+      await staticPage.waitForFunction(() => {
+        const image = document.querySelector("details.feat[open] .feat-shot img");
+        return !!image && image.complete && image.naturalWidth > 0;
+      });
       assert.equal(await staticPage.locator(".more-item:visible").count(), 8);
       assert.equal(
         await staticPage.evaluate(
           () =>
-            [...document.querySelectorAll("[data-reveal], .word-in, .story-beat, .tree")].filter(
-              (element) => getComputedStyle(element).opacity !== "1",
-            ).length,
+            [
+              ...document.querySelectorAll(
+                "[data-reveal], .word-in, .beat, .tree, .boil-take:first-of-type",
+              ),
+            ].filter((element) => getComputedStyle(element).opacity !== "1").length,
         ),
         0,
         "nothing waits for a script to arrive",
       );
-      assert.match(
-        await staticPage.locator(".term").textContent(),
-        /Tests {2}29 passed \(29\)/,
-        "the terminal has printed its run",
-      );
+      for (const line of [
+        "Built as planned. Focus stays on the open chat.",
+        "Picked up where the last turn stopped. Both sidebar tests pass.",
+      ])
+        assert.equal(
+          await staticPage.locator(".beats").getByText(line).isVisible(),
+          true,
+          `without scripts: ${line}`,
+        );
       assert.deepEqual(
         await staticPage
-          .locator(".line-wing-outline")
+          .locator(".get .boil-wing .wing-outline")
           .evaluateAll((paths) =>
             paths.map((path) => [
               getComputedStyle(path).strokeDasharray,
-              getComputedStyle(path.parentElement).opacity,
+              getComputedStyle(path.closest(".boil-take")).opacity,
             ]),
           ),
         [
@@ -723,7 +916,7 @@ try {
       await nojs.close();
       await context.close();
       console.log(
-        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, the agents' tabs, 404, keyboard and accessibility passed`,
+        `${name}: always dark, desktop/mobile, motion and stillness, no-JS, the agents' bands, 404, keyboard and accessibility passed`,
       );
     } finally {
       await browser.close();

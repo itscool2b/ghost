@@ -8,16 +8,18 @@ import {
 } from "react";
 import { useInView, usePageVisible, useReducedMotion } from "../motion";
 import pictures from "../product-images.json";
-import { Opener } from "../ui";
+import { Boil } from "../ui";
+import { boxPath, ringPath } from "./lines";
 import { Icon, Loader, Typed } from "./Mock";
 import type { PictureName } from "./Shot";
 import { SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
 /**
- * Where a card looks into its picture: the picture shown at `zoom` times the card's width, its
- * corner at (`x`, `y`), each a fraction of the picture. The card's frame is always twice as wide
- * as it is tall, so the same part of the picture shows at every width.
+ * Where the frame looks into a picture: the picture shown at `zoom` times the frame's width, the
+ * frame's corner at (`x`, `y`) of it, each a fraction of the picture. The frame changes shape with
+ * the window; where it is taller than the picture would reach, the picture grows to fill it from
+ * the same corner (home.css, .feat-shot img).
  */
 interface Crop {
   readonly zoom: number;
@@ -26,19 +28,20 @@ interface Crop {
 }
 
 /**
- * `fade`: the crop has to cut through the chat beside what it shows, so its left edge comes in out
- * of the card's dark instead of stopping mid-sentence.
+ * `fade`: the side of the crop that cuts through the app. On the left the crop cuts through the
+ * chat beside what it shows, on the right the app runs on past the frame; that edge comes in out of
+ * the frame's dark instead of stopping mid-sentence.
  */
 type Art =
   | {
       readonly picture: PictureName;
       readonly alt: string;
       readonly crop: Crop;
-      readonly fade?: boolean;
+      readonly fade?: "left" | "right";
     }
-  | { readonly drawing: "terminal" | "worktrees" | "memory" };
+  | { readonly drawing: "worktrees" | "memory" };
 
-const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = [
+const FEATURES: readonly { id: string; title: string; text: string; art: Art }[] = [
   {
     id: "browser",
     title: "A browser beside the chat",
@@ -46,14 +49,20 @@ const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = 
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 2, x: 0.5, y: 0.5 },
+      crop: { zoom: 1.6, x: 0.375, y: 0.012 },
+      fade: "left",
     },
   },
   {
     id: "terminal",
     title: "A terminal your agent can use",
     text: "Tests, builds and dev servers run in a terminal docked under the chat. Watch it, type into it or stop it.",
-    art: { drawing: "terminal" },
+    art: {
+      picture: "window",
+      alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
+      crop: { zoom: 2.5, x: 0.18, y: 0.46 },
+      fade: "right",
+    },
   },
   {
     id: "changes",
@@ -62,8 +71,8 @@ const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = 
     art: {
       picture: "changes",
       alt: "Changes beside a chat: the two files a turn changed, one open at its diff with a comment left on a line.",
-      crop: { zoom: 1.5, x: 0.3333, y: 0 },
-      fade: true,
+      crop: { zoom: 2.6, x: 0.615, y: 0 },
+      fade: "left",
     },
   },
   {
@@ -79,7 +88,8 @@ const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = 
     art: {
       picture: "project",
       alt: "A project's page: its chats, turns, time agents worked, lines changed and tokens, the agents used most, and its turns over the last 30 days.",
-      crop: { zoom: 1.4, x: 0.02, y: 0.19 },
+      crop: { zoom: 1.76, x: 0.02, y: 0.14 },
+      fade: "right",
     },
   },
   {
@@ -89,7 +99,8 @@ const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = 
     art: {
       picture: "environment",
       alt: "A project's Environment tab: three variables, one of them a secret shown as dots, and the form to add another.",
-      crop: { zoom: 1.22, x: 0.019, y: 0.181 },
+      crop: { zoom: 2.11, x: 0.02, y: 0.03 },
+      fade: "right",
     },
   },
   {
@@ -105,13 +116,17 @@ const CARDS: readonly { id: string; title: string; text: string; art: Art }[] = 
     art: {
       picture: "dashboard",
       alt: "The Dashboard: chats that need you, that are working and that have finished, over a year of AI line edits.",
-      crop: { zoom: 1.5, x: 0, y: 0.08 },
+      crop: { zoom: 1.3, x: 0, y: 0.088 },
+      fade: "right",
     },
   },
 ];
 
-/** A real picture of the app (public/product), seen through the card's frame. */
-function CardPicture({ name, alt, crop }: { name: PictureName; alt: string; crop: Crop }) {
+/** Where the list and its frame stand side by side, and the list moves on by itself. */
+const WIDE = "(min-width: 1024px)";
+
+/** A real picture of the app (public/product), seen through the frame. */
+function FramePicture({ name, alt, crop }: { name: PictureName; alt: string; crop: Crop }) {
   const { width, height } = pictures[name];
   return (
     <img
@@ -121,7 +136,14 @@ function CardPicture({ name, alt, crop }: { name: PictureName; alt: string; crop
       alt={alt}
       loading="lazy"
       decoding="async"
-      style={{ "--z": crop.zoom, "--sx": crop.x, "--sy": crop.y } as CSSProperties}
+      style={
+        {
+          "--z": crop.zoom,
+          "--sx": crop.x,
+          "--sy": crop.y,
+          "--ar": (width / height).toFixed(4),
+        } as CSSProperties
+      }
     />
   );
 }
@@ -169,69 +191,6 @@ function useBeats(
     return () => window.clearTimeout(timer);
   }, [live, beat, beats, hold, rest]);
   return { beat, lap, still: !hydrated || reduced };
-}
-
-/** What the terminal prints, a line at a time; a command is typed, its output follows. */
-const TERMINAL: readonly { text: string; kind: "command" | "pass" | "sum" | "out" }[] = [
-  { text: "pnpm test", kind: "command" },
-  { text: "src/pacing.test.ts (14 tests) 38 ms", kind: "pass" },
-  { text: "src/render/loop.test.ts (9 tests) 21 ms", kind: "pass" },
-  { text: "src/overlay.test.tsx (6 tests) 64 ms", kind: "pass" },
-  { text: "Tests  29 passed (29)", kind: "sum" },
-  { text: "pnpm dev --port 5173", kind: "command" },
-  { text: "ready in 214 ms   ➜  Local: http://localhost:5173/", kind: "out" },
-];
-
-const terminalHold = (beat: number) =>
-  TERMINAL[beat - 1]?.kind === "command" ? 380 + (TERMINAL[beat - 1]?.text.length ?? 0) * 26 : 360;
-
-/**
- * The agent terminal docked under a chat: its tabs, then a test run and a dev server, printing. The
- * cursor follows a command as it is typed, sits under output while a command runs, and waits at a
- * prompt once the tests are done.
- */
-function TerminalArt() {
-  const box = useRef<HTMLDivElement>(null);
-  const { beat, lap, still } = useBeats(box, TERMINAL.length, terminalHold, 3400);
-  const last = TERMINAL[beat - 1];
-  const prompt = !last || last.kind === "sum";
-  return (
-    <div className="term" ref={box}>
-      <p className="term-tabs">
-        <span className="term-tab is-open">
-          <SpriteMark agent="claude-code" size={14} />
-          pnpm test
-        </span>
-        <span className="term-tab">
-          <SpriteMark agent="claude-code" size={14} />
-          pnpm dev
-        </span>
-        <span className="term-path">~/ghost/worktrees/frame-pacing</span>
-      </p>
-      <div className="term-body">
-        {TERMINAL.slice(0, beat).map((line, index) => (
-          <p key={`${lap}-${line.text}`} className="term-line" data-kind={line.kind}>
-            {line.kind === "command" ? <span className="term-prompt">&gt;</span> : null}
-            {line.kind === "pass" ? <span className="term-ok">✓</span> : null}
-            {line.kind === "command" && !still && index === beat - 1 ? (
-              <Typed text={line.text} />
-            ) : (
-              line.text
-            )}
-            {line.kind === "command" && index === beat - 1 ? (
-              <span className="term-cursor" />
-            ) : null}
-          </p>
-        ))}
-        {last?.kind === "command" ? null : (
-          <p className="term-line" data-kind={prompt ? "command" : "out"}>
-            {prompt ? <span className="term-prompt">&gt;</span> : null}
-            <span className="term-cursor" />
-          </p>
-        )}
-      </div>
-    </div>
-  );
 }
 
 const WORKTREES: readonly {
@@ -307,136 +266,130 @@ function MemoryArt() {
   );
 }
 
-const DRAWINGS: Record<"terminal" | "worktrees" | "memory", () => ReactNode> = {
-  terminal: () => <TerminalArt />,
+const DRAWINGS: Record<"worktrees" | "memory", () => ReactNode> = {
   worktrees: () => <WorktreesArt />,
   memory: () => <MemoryArt />,
 };
 
-function Glyph({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      className="more-glyph"
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {children}
-    </svg>
-  );
-}
-
-/** The rest of the workspace, each a real part of the app (docs/design/visual-language.md). */
-const MORE: readonly { id: string; glyph: ReactNode; title: string; text: string }[] = [
+/**
+ * The rest of the workspace, each a real part of the app (docs/design/visual-language.md), with
+ * its glyph drawn by hand: the lines of a 20-unit glyph, each its own path.
+ */
+const MORE: readonly { id: string; glyph: readonly string[]; title: string; text: string }[] = [
   {
     id: "queue",
-    glyph: (
-      <>
-        <path d="M3.5 6h13M3.5 10h13M3.5 14h7" />
-        <path d="m14 12.5 2.5 2-2.5 2" />
-      </>
-    ),
+    glyph: ["M3.5 6h13", "M3.5 10h13", "M3.5 14h7", "m14 12.5 2.5 2-2.5 2"],
     title: "Queue and steer",
     text: "Type while a turn runs. Your next message waits in a queue, or steers the turn already under way.",
   },
   {
     id: "tasks",
-    glyph: (
-      <>
-        <rect x="3" y="4" width="14" height="5" rx="2.5" />
-        <path d="M5.5 13.5h9M7.5 16.5h5" />
-      </>
-    ),
+    glyph: [boxPath(3, 4, 14, 5, 2.5), "M5.5 13.5h9", "M7.5 16.5h5"],
     title: "Background tasks in view",
     text: "Subagents and long commands wait in a tray over the message box, each with its time.",
   },
   {
     id: "phone",
-    glyph: (
-      <>
-        <rect x="6" y="2.5" width="8" height="15" rx="2" />
-        <path d="M9 15h2" />
-      </>
-    ),
+    glyph: [boxPath(6, 2.5, 8, 15, 2), "M9 15h2"],
     title: "A phone beside the chat",
     text: "An Android emulator, or an iPhone simulator on a Mac, that you and the agent both use.",
   },
   {
     id: "tui",
-    glyph: (
-      <>
-        <rect x="2.5" y="4" width="15" height="12" rx="2" />
-        <path d="m6 8.5 2 1.5-2 1.5M10 12h4" />
-      </>
-    ),
+    glyph: [boxPath(2.5, 4, 15, 12, 2), "m6 8.5 2 1.5-2 1.5", "M10 12h4"],
     title: "Chat or terminal",
     text: "Open any chat in its agent's own interface, right inside Ghost. Back in Chat, the turns are already there.",
   },
   {
     id: "dictation",
-    glyph: (
-      <>
-        <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />
-        <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" />
-      </>
-    ),
+    glyph: [boxPath(7.5, 2.5, 5, 9, 2.5), "M4.5 9.5a5.5 5.5 0 0 0 11 0", "M10 15v2.5"],
     title: "Dictation on your device",
     text: "Talk instead of typing. Your words appear as you speak, and recognition runs on your computer.",
   },
   {
     id: "aloud",
-    glyph: (
-      <>
-        <path d="M3.5 8v4h3l4 3.5v-11L6.5 8h-3Z" />
-        <path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9" />
-      </>
-    ),
+    glyph: [
+      "M3.5 8v4h3l4 3.5v-11L6.5 8h-3Z",
+      "M13.5 7.5a3.5 3.5 0 0 1 0 5",
+      "M15.5 5.5a6.5 6.5 0 0 1 0 9",
+    ],
     title: "Replies read aloud",
     text: "Have any reply read to you, by a voice that runs on your computer.",
   },
   {
     id: "canvas",
-    glyph: (
-      <>
-        <path d="M3.5 13.5 12 5l3 3-8.5 8.5H3.5v-3Z" />
-        <path d="M10.5 6.5l3 3" />
-      </>
-    ),
+    glyph: ["M3.5 13.5 12 5l3 3-8.5 8.5H3.5v-3Z", "M10.5 6.5l3 3"],
     title: "A canvas to draw on",
     text: "Sketch the flow and say what you mean while you draw. The drawing goes with your message.",
   },
   {
     id: "themes",
-    glyph: (
-      <>
-        <circle cx="10" cy="10" r="7" />
-        <path d="M10 3v14M10 6.5a3.5 3.5 0 0 1 0 7" />
-      </>
-    ),
+    glyph: [ringPath(10, 10, 7), "M10 3v14", "M10 6.5a3.5 3.5 0 0 1 0 7"],
     title: "A theme for every agent",
     text: "Ten palettes, each in light and dark, with the system's appearance followed by default.",
   },
 ];
 
 /**
- * What the app does, as Grok lays out a product: the heading and its line, then cards two to a
- * row, each its name and a sentence over a frame that rises into the card as it arrives and lifts
- * under the pointer. Five frames look into real pictures of the app; three are drawn and play
- * while they are on screen (a terminal printing a test run, worktrees, a note an agent adds to).
- * Then the rest of the workspace in a grid. Everything is in the markup, whole without scripts.
+ * What the app does, as a viewer: the parts of the app listed at left, the open one's sentence
+ * under its name, and at right a frame that opens on it, a real picture of the app or, for two
+ * parts, a drawing that plays, standing on a plate of colour that changes with the part. The list
+ * is a set of disclosures that keep one open, so it works
+ * without scripts; once they are in, on a wide screen where motion is welcome, it moves on by
+ * itself every few seconds (a line under the open part runs out the time) until the visitor picks
+ * one. It holds while the pointer or focus is on it, and (as a zone, enhance.tsx) while it is
+ * scrolled out of the window, so it is found as it was left. On narrow screens the frame opens under the
+ * part, an accordion. Then the rest of the workspace, eight tiles, each with a glyph drawn by
+ * hand on a chip of colour, boiling under the pointer.
  */
 export function Features() {
+  const [at, setAt] = useState(0);
+  const [wide, setWide] = useState(false);
+  /** The visitor chose: the list stops moving on by itself. */
+  const [chosen, setChosen] = useState(false);
+  /** The pointer is on the viewer: the list holds while they look. */
+  const [over, setOver] = useState(false);
+  /** Focus is in the viewer: it holds for the keyboard too, wherever the pointer was left. */
+  const [within, setWithin] = useState(false);
+  const viewer = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    const media = window.matchMedia(WIDE);
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  // Side by side, the frame is never left empty: a part closed on a narrow screen opens again.
+  useEffect(() => {
+    if (wide) setAt((index) => Math.max(index, 0));
+  }, [wide]);
+
+  // A closed part's picture is not drawn, so it would wait to load until it is opened: as the
+  // viewer nears the window, every picture in it loads.
+  useEffect(() => {
+    const node = viewer.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        for (const image of node.querySelectorAll("img")) image.loading = "eager";
+        observer.disconnect();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const auto = wide && !chosen && !reduced;
+  const held = over || within;
+
   return (
     <section className="section features" id="features" aria-labelledby="features-title">
       <div className="wrap">
-        <Opener />
         <div className="section-head">
           <h2 id="features-title" className="heading" data-reveal="words">
             <Words text="Everything around the chat." />
@@ -445,33 +398,76 @@ export function Features() {
             A browser, a terminal, your changes and your project, in the same window as the agent.
           </p>
         </div>
-        <div className="cards">
-          {CARDS.map((card, index) => (
-            <article
-              key={card.id}
-              className="card"
-              data-reveal="card"
-              data-art={"picture" in card.art ? "picture" : card.art.drawing}
-              aria-labelledby={`card-${card.id}`}
-              style={{ "--delay": `${(index % 2) * 90}ms` } as CSSProperties}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: nothing to press: the viewer holds its turn while the pointer or focus is on it. */}
+        <div
+          className="viewer"
+          ref={viewer}
+          data-zone=""
+          data-reveal="card"
+          data-auto={auto ? "" : undefined}
+          data-held={held ? "" : undefined}
+          onPointerEnter={() => setOver(true)}
+          onPointerLeave={() => setOver(false)}
+          onFocus={() => setWithin(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setWithin(false);
+          }}
+        >
+          <div className="viewer-frame plate" aria-hidden="true" />
+          {FEATURES.map((feature, index) => (
+            <details
+              key={feature.id}
+              className="feat"
+              data-id={feature.id}
+              name="feature"
+              open={index === at}
+              onToggle={(event) => {
+                if (event.currentTarget.open) setAt(index);
+                else setAt((open) => (open === index ? -1 : open));
+              }}
             >
-              <h3 id={`card-${card.id}`}>{card.title}</h3>
-              <p>{card.text}</p>
-              <div className="card-art">
-                <div
-                  className="vignette"
-                  data-zone=""
-                  data-fade={"picture" in card.art && card.art.fade ? "" : undefined}
-                  aria-hidden={"picture" in card.art ? undefined : true}
-                >
-                  {"picture" in card.art ? (
-                    <CardPicture name={card.art.picture} alt={card.art.alt} crop={card.art.crop} />
-                  ) : (
-                    DRAWINGS[card.art.drawing]()
-                  )}
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: a summary is its disclosure's own button. */}
+              <summary
+                className="feat-title"
+                onClick={(event) => {
+                  setChosen(true);
+                  // Side by side, the frame is never left empty: the open part stays open.
+                  if (event.currentTarget.parentElement?.hasAttribute("open") && wide)
+                    event.preventDefault();
+                }}
+              >
+                <span>{feature.title}</span>
+                <span className="feat-icon" aria-hidden="true">
+                  <span />
+                  <span />
+                </span>
+              </summary>
+              <div className="feat-body">
+                <p className="feat-text">{feature.text}</p>
+                <i
+                  className="feat-progress"
+                  aria-hidden="true"
+                  onAnimationEnd={() => setAt((value) => (value + 1) % FEATURES.length)}
+                />
+                <div className="feat-art" aria-hidden={"picture" in feature.art ? undefined : true}>
+                  <div
+                    className="feat-shot"
+                    data-fade={"picture" in feature.art ? feature.art.fade : undefined}
+                    data-drawn={"picture" in feature.art ? undefined : ""}
+                  >
+                    {"picture" in feature.art ? (
+                      <FramePicture
+                        name={feature.art.picture}
+                        alt={feature.art.alt}
+                        crop={feature.art.crop}
+                      />
+                    ) : (
+                      <div className="feat-drawn">{DRAWINGS[feature.art.drawing]()}</div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </article>
+            </details>
           ))}
         </div>
         <ul className="more" aria-label="The rest of the workspace">
@@ -479,12 +475,26 @@ export function Features() {
             <li
               key={item.id}
               className="more-item"
-              data-reveal="soft"
+              data-boil-host=""
+              data-reveal="card"
               style={{ "--delay": `${(index % 4) * 70}ms` } as CSSProperties}
             >
-              <Glyph>{item.glyph}</Glyph>
-              <strong>{item.title}</strong>
-              <span>{item.text}</span>
+              <span className="more-mark plate">
+                <Boil
+                  id={`more-${item.id}`}
+                  className="more-glyph"
+                  viewBox="0 0 20 20"
+                  wobble={2}
+                  grain={0.09}
+                  boil="hover"
+                >
+                  {item.glyph.map((d, line) => (
+                    <path key={d} d={d} pathLength={1} style={{ "--i": line } as CSSProperties} />
+                  ))}
+                </Boil>
+              </span>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
             </li>
           ))}
         </ul>

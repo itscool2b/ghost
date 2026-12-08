@@ -692,314 +692,90 @@
   }
 }
 
-/* ------------------------------------------------------------------- two small drawings */
+/* ------------------------------------------------------------------- drawings by hand */
 
 /*
- * The Game pane and a phone, drawn in CSS for the pair of cards near the home page's foot (Games.tsx,
- * Away.tsx), in the desktop's own measures like the live window above.
+ * What the drawings made by hand (ui.tsx, Boil; Games.tsx, Away.tsx) set over their boiling line or
+ * draw in a way of their own: words in the drawing's units, a dashed line, a quieter line, and the
+ * small filled marks. They are drawn in black on a plate of colour.
  */
-/* A Game pane drawn in CSS: a frozen game, and the strip of pictures one action gives back. */
-.gamepane {
-  box-sizing: border-box;
-  width: min(100%, 440px);
-  margin-bottom: -28px;
-  padding: 14px 14px 44px;
-  border-radius: 18px 18px 0 0;
-  background-color: var(--m-surface);
-  box-shadow: inset 0 0 0 1px var(--m-rim-strong);
-  color: var(--m-ink);
+.scene-drawing text {
   font-family: var(--g-sans);
-  text-align: left;
-}
-
-.gamepane-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px 12px;
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.gamepane-title {
-  flex: none;
+  font-size: 10.5px;
   font-weight: 500;
-  white-space: nowrap;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
 }
 
-.gamepane-state {
-  overflow: hidden;
-  color: var(--m-fg-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.scene-drawing text.ink {
+  opacity: 1;
 }
 
-/* The game: a night sky, a ledge to reach, the ground, and the player picked out. */
-.gamepane-screen {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 10px;
-  background-color: var(--m-window);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
+.scene-drawing .dash {
+  stroke-dasharray: 3 5;
 }
 
-.gamepane-moon {
-  position: absolute;
-  top: 16%;
-  right: 14%;
-  width: 11%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background-color: rgb(var(--m-k) / 0.16);
+.scene-drawing .soft {
+  opacity: 0.45;
 }
 
-.gamepane-ledge {
-  position: absolute;
-  bottom: 46%;
-  left: 56%;
-  width: 26%;
-  height: 5%;
-  border-radius: 3px;
-  background-color: rgb(var(--m-k) / 0.22);
+.scene-drawing .boil-over :is(.accent, .live, .needs) {
+  stroke: currentColor;
+  stroke-width: 1.2;
 }
 
-.gamepane-ground {
-  position: absolute;
-  inset: auto 0 0;
-  height: 18%;
-  background-color: rgb(var(--m-k) / 0.1);
+.scene-drawing .accent {
+  fill: var(--st-accent);
 }
 
-/* The player, as the pane outlines what is pointed at, with its name over it. */
-.gamepane-pick {
-  position: absolute;
-  bottom: 18%;
-  left: 24%;
-  width: 7%;
-  height: 22%;
-  border-radius: 3px;
-  background-color: var(--m-ink);
-  box-shadow:
-    0 0 0 3px var(--m-window),
-    0 0 0 4px rgb(var(--m-k) / 0.7);
+.scene-drawing .live {
+  fill: var(--m-green);
 }
 
-.gamepane-label {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: -4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--m-ink);
-  font-family: var(--g-mono);
-  font-size: 11px;
-  line-height: 18px;
-  white-space: nowrap;
+.scene-drawing .needs {
+  fill: var(--m-amber);
 }
 
-/* Four pictures of one jump, left to right: what the agent sees of an action. */
-.gamepane-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
+/* A message on its way: a dot that runs each leg of the way out, while motion is welcome. */
+.packet-run {
+  stroke-width: 6;
+  stroke-dasharray: 0.001 2;
+  opacity: 0;
 }
 
-.gamepane-strip li {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 6px;
-  background-color: var(--m-window);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
+@media (prefers-reduced-motion: no-preference) {
+  html.js .boil[data-revealed] .packet-run {
+    animation: packet-run 2600ms linear 2400ms infinite;
+  }
+
+  html.js .boil[data-revealed] .packet-run + .packet-run {
+    animation-delay: 3700ms;
+  }
 }
 
-.gamepane-strip li::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 18%;
-  background-color: rgb(var(--m-k) / 0.1);
+@keyframes packet-run {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+
+  8%,
+  40% {
+    opacity: 1;
+  }
+
+  48%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
 }
 
-.gamepane-strip i {
-  position: absolute;
-  bottom: 18%;
-  left: 18%;
-  width: 9%;
-  height: 26%;
-  border-radius: 2px;
-  background-color: var(--m-ink);
-}
-
-.gamepane-strip li:nth-child(2) i {
-  bottom: 40%;
-  left: 36%;
-}
-
-.gamepane-strip li:nth-child(3) i {
-  bottom: 52%;
-  left: 54%;
-}
-
-.gamepane-strip li:nth-child(4) i {
-  bottom: 44%;
-  left: 70%;
-}
-
-.gamepane-note {
-  margin-top: 10px;
-  padding: 0 2px;
-  color: var(--m-fg-3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-/* A phone drawn in CSS, showing this computer's chats as the remote page lists them. */
-.phone {
-  box-sizing: border-box;
-  width: min(100%, 300px);
-  height: 440px;
-  margin-bottom: -40px;
-  padding: 9px 9px 0;
-  border-radius: 40px 40px 0 0;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim-strong);
-  color: var(--m-ink);
-  font-family: var(--g-sans);
-  text-align: left;
-}
-
-.phone-screen {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 18px 12px 0;
-  overflow: hidden;
-  border-radius: 31px 31px 0 0;
-  background-color: var(--m-surface);
-}
-
-.phone-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 6px 14px;
-}
-
-.phone-title {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-.phone-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--m-fg-3);
-  font-size: 11.5px;
-  line-height: 16px;
-}
-
-.phone-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--m-green);
-}
-
-.phone-chats {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.phone-chats li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 8px;
-  border-radius: 12px;
-}
-
-.phone-chats li[data-state="needs"] {
-  background-color: var(--m-fill);
-}
-
-.phone-chat {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.phone-chat strong {
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.phone-chat span {
-  color: var(--m-fg-3);
-  font-size: 11.5px;
-  line-height: 16px;
-}
-
-.phone-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.phone-chats li[data-state="needs"] .phone-dot {
-  background-color: var(--m-ink);
-}
-
-.phone-chats li[data-state="working"] .phone-dot {
-  box-shadow: inset 0 0 0 1px var(--m-fg-3);
-}
-
-.phone-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  margin-top: 14px;
-  padding: 0 8px 0 14px;
-  border-radius: 20px;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-  color: var(--m-fg-3);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.phone-send {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background-color: rgb(var(--m-k) / 0.13);
-}
-
-/* --------------------------------------------------------------- the agent stage's window */
+/* ------------------------------------------------------------------ an agent's own chat */
 
 /*
- * The window on the agent stage (Agents.tsx): the live window's frame at the stage's height, in the
- * chosen agent's theme (the stage sets --m-* and --g-fg-*). When the stage changes agent its turn
+ * The chat in an agent's open band (Agents.tsx): the live window's pane at the band's height, in
+ * that agent's theme (base.css, .themed, sets --m-* and --g-fg-*). When a band opens its turn
  * arrives afresh: the message, then the turn a part at a time.
  */
 .hw.sw {
@@ -1032,11 +808,12 @@
   padding: 0 16px 16px;
 }
 
-.sw-earlier {
-  flex: none;
+/* The pane alone, without the window's sidebar: its margin on every side. */
+.hw.sw > .hw-main {
+  margin: 8px;
 }
 
-.hw.sw :is(.sw-earlier, .m-user) {
+.hw.sw .m-user {
   animation: m-arrive 560ms var(--s-expo) both;
 }
 
@@ -1080,10 +857,9 @@
   text-align: left;
 }
 
-/* A story's chat, a step at a time; the sent messages keep to the right. */
-.story-beat {
-  display: flex;
-  flex-direction: column;
+/* The thread (Handoff.tsx): its steps space themselves, each drawing its stretch of the line. */
+.beats.mini {
+  gap: 0;
 }
 
 /* The usage-limit card (UsageLimitCard.tsx in the desktop app): what happened, and the ways on. */
@@ -1261,8 +1037,8 @@
   white-space: nowrap;
 }
 
-/* The narrowest phones: the lock alone says it, so each agent's name keeps its line. */
-@media (max-width: 359px) {
+/* On a narrow plate (home.css, .trust-art) the lock alone says it, so each agent's name keeps its line. */
+@container (max-width: 247px) {
   .signin-words {
     display: none;
   }
@@ -1353,10 +1129,10 @@
 }
 
 /*
- * On a phone the three stand in a column, each with its name beside it, and what passes between
- * them goes down the dashed line: side by side they would have no room left for the line.
+ * On a narrow plate the three stand in a column, each with its name beside it, and what passes
+ * between them goes down the dashed line: side by side they would have no room left for the line.
  */
-@media (max-width: 639px) {
+@container (max-width: 279px) {
   .relay {
     grid-template-columns: auto;
     justify-content: center;
@@ -1417,132 +1193,19 @@
 /* ------------------------------------------------------------ the feature cards' drawings */
 
 /*
- * Three parts of the app for the feature cards (Features.tsx), each set into the card's frame from
- * its top left and running off its right and foot, as the pictures do.
+ * Two parts of the app drawn for the viewer (Features.tsx), each a card of its own in the middle
+ * of the viewer's plate, at the size the viewer asks for (home.css, --drawn-zoom).
  */
-.term,
 .trees,
 .memo {
-  position: absolute;
-  inset: 24px -1px -1px 24px;
+  position: relative;
   box-sizing: border-box;
-  overflow: hidden;
-  border-radius: 14px 0 0;
-  box-shadow: inset 0 0 0 1px var(--m-rim);
+  zoom: var(--drawn-zoom, 1);
   color: var(--m-ink);
   font-family: var(--g-sans);
   font-size: 12.5px;
   line-height: 18px;
   text-align: left;
-}
-
-/* The agent terminal: its tabs, then what it prints, the newest line at the foot. */
-.term {
-  display: flex;
-  flex-direction: column;
-  background-color: var(--m-window);
-}
-
-.term-tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: 38px;
-  padding: 0 12px 0 8px;
-  border-bottom: 1px solid var(--m-rim);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.term-tab {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px 0 7px;
-  border-radius: 8px;
-  color: var(--m-fg-3);
-}
-
-.term-tab.is-open {
-  background-color: var(--m-fill);
-  color: var(--m-ink);
-}
-
-.term-path {
-  min-width: 0;
-  margin-left: auto;
-  padding-left: 12px;
-  overflow: hidden;
-  color: var(--m-fg-3);
-  font-family: var(--g-mono);
-  font-size: 11px;
-  text-overflow: ellipsis;
-}
-
-.term-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 0;
-  padding: 10px 16px 24px;
-  overflow: hidden;
-  font-family: var(--g-mono);
-  font-size: 11.5px;
-  line-height: 19px;
-  font-variant-ligatures: none;
-}
-
-.term-line {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-height: 19px;
-  overflow: hidden;
-  color: var(--m-fg-3);
-  white-space: pre;
-}
-
-.term-line[data-kind="command"] {
-  color: var(--m-ink);
-}
-
-.term-line[data-kind="sum"],
-.term-ok {
-  color: var(--m-green);
-}
-
-.term-prompt,
-.term-ok {
-  margin-right: 8px;
-}
-
-.term-prompt {
-  color: var(--m-fg-3);
-}
-
-.term-cursor {
-  flex: none;
-  width: 7px;
-  height: 14px;
-  margin-left: 1px;
-  background-color: var(--m-ink);
-  animation: m-blink 1s steps(2, start) infinite;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .term-line {
-    animation: term-line 200ms var(--s-swift) both;
-  }
-}
-
-@keyframes term-line {
-  from {
-    opacity: 0;
-  }
 }
 
 /* Worktrees: three chats branching off the project, each on a branch of its own. */
@@ -1748,7 +1411,6 @@
 
 /* In a narrow frame the drawings keep what tells their story: the newest lines, the open tab. */
 @container (max-width: 400px) {
-  .term-path,
   .memo-meta {
     display: none;
   }
@@ -1787,7 +1449,6 @@
   .m-loader rect,
   .m-caret,
   .m-shimmer,
-  .term-cursor,
   .approval-done {
     animation: none;
   }
@@ -1797,7 +1458,7 @@
     opacity: 0.95;
   }
 
-  .hw.sw :is(.sw-earlier, .m-user),
+  .hw.sw .m-user,
   .hw.sw .m-turn > *,
   .hw.sw .m-agent-chip {
     animation: none;
@@ -1907,9 +1568,47 @@
   .m-handoff .m-strong {
     display: none;
   }
+}
 
-  .phone {
-    width: 260px;
-    height: 400px;
-  }
+/*
+ * On a plate (Trust.tsx) the small drawings are pieces of the window, dark with its dark edge, and
+ * what is written beside them is in the plate's ink.
+ */
+.plate .signins li,
+.plate .approval,
+.plate .relay-node .m-icon {
+  background-color: var(--m-window);
+  box-shadow:
+    inset 0 0 0 1px var(--m-rim),
+    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
+}
+
+.plate .relay,
+.plate .relay-note {
+  color: var(--s-plate-soft);
+}
+
+.plate .relay-middle {
+  color: var(--s-plate-ink);
+  font-weight: 500;
+}
+
+.plate .relay-note {
+  font-weight: 400;
+}
+
+.plate .relay-line {
+  border-color: rgb(var(--s-dark-k) / 0.5);
+}
+
+.plate .packet {
+  background-color: var(--s-plate-ink);
+}
+
+/* On the viewer's plate a drawn part is a card of its own, with the window's dark edge. */
+.feat-drawn > :is(.trees, .memo) {
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 1px var(--m-rim),
+    0 0 0 1px rgb(var(--s-dark-k) / 0.4);
 }

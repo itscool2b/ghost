@@ -14,7 +14,7 @@
  *
  * Each picture's size goes into app/product-images.json, which the site reads for width and height.
  * Then the link-preview card (public/og.jpg, 1200x630): the home page's opening in miniature, the
- * statement over the window picture.
+ * statement over the window picture on its plate of colour.
  *
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
  *   [--png folder]   (--only og makes the card alone, from the window picture already there)
@@ -280,36 +280,47 @@ async function record(sizes) {
 }
 
 /**
- * The link-preview card, 1200x630: the wing, the home page's statement in its two tones, and the
- * window picture under them, cut off by the card's foot, on the site's black. Geist comes from the
- * fonts package; nothing is fetched.
+ * The link-preview card, 1200x630: the home page's opening in miniature. The wordmark, the
+ * statement in the serif in one ink, and under them the window picture standing on a plate of
+ * Claude Code's clay (base.css, .plate), both cut off by the card's foot, on the site's black. The
+ * faces come from the fonts packages; nothing is fetched.
  */
 async function socialCard() {
-  const fonts = createRequire(resolve(root, "packages/ui/package.json"));
-  const geist = await readFile(
-    resolve(
-      dirname(fonts.resolve("@fontsource-variable/geist/package.json")),
-      "files/geist-latin-wght-normal.woff2",
-    ),
+  const face = async (from, name, file) => {
+    const fonts = createRequire(resolve(from, "package.json"));
+    const bytes = await readFile(
+      resolve(dirname(fonts.resolve(`${name}/package.json`)), "files", file),
+    );
+    return bytes.toString("base64");
+  };
+  const geist = await face(
+    resolve(root, "packages/ui"),
+    "@fontsource-variable/geist",
+    "geist-latin-wght-normal.woff2",
+  );
+  const serif = await face(
+    web,
+    "@fontsource-variable/source-serif-4",
+    "source-serif-4-latin-opsz-normal.woff2",
   );
   const picture = await readFile(resolve(out, "window.webp"));
   const [vw, vh] = LOGO_VIEWBOX;
-  // The wing's height from its width, set outright: a flex column leaves an SVG sized by its
-  // viewBox alone with no height.
-  const wing = { width: 64, height: Math.round((64 * vh) / vw) };
+  // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
+  // alone with no height.
+  const wing = { width: 46, height: Math.round((46 * vh) / vw) };
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-    @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist.toString("base64")}) format("woff2"); }
+    @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist}) format("woff2"); }
+    @font-face { font-family: "Source Serif 4"; font-weight: 200 900; src: url(data:font/woff2;base64,${serif}) format("woff2"); }
     html, body { margin: 0; }
-    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding-top: 56px; background: #000; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #131211; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+    header { display: flex; align-items: center; gap: 12px; font-size: 26px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
     svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
-    h1 { margin: 28px 0 0; font-size: 52px; line-height: 56px; font-weight: 500; letter-spacing: -0.045em; text-align: center; }
-    h1 span { display: block; color: rgb(255 255 255 / 0.62); }
-    figure { position: relative; margin: 44px 0 0; width: 1040px; border-radius: 12px; }
-    figure img { display: block; width: 100%; height: auto; border-radius: inherit; }
-    figure::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+    h1 { margin: 24px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 78px; line-height: 78px; font-weight: 400; letter-spacing: -0.02em; }
+    figure { box-sizing: border-box; height: 400px; margin: 40px 0 0; padding: 40px 40px 0; overflow: hidden; border-radius: 40px 40px 0 0; background-color: #d97757; background-image: linear-gradient(160deg, rgb(255 255 255 / 0.24) 0%, rgb(255 255 255 / 0) 40%, rgb(19 18 17 / 0) 62%, rgb(19 18 17 / 0.14) 100%); }
+    figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(19 18 17 / 0.4); }
   </style></head><body>
-    <svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>
-    <h1>Every coding agent,<span>in one window.</span></h1>
+    <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
+    <h1>Every coding agent,<br>one ecosystem.</h1>
     <figure><img src="data:image/webp;base64,${picture.toString("base64")}" alt=""></figure>
   </body></html>`;
   const context = await browser.newContext({

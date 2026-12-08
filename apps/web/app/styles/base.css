@@ -2,7 +2,8 @@
  * onghost.dev's system (owner, 8 December 2026: "COPY THEM ALL": grok.com/product/bot for the frame,
  * the palette and the cards, wabi.ai for the serif, the tactile pills and the agent rail, venice.inc
  * for the motion; docs/design/visual-language.md, "Website"). Always dark: a warm black page, cards
- * a step off it, white ink, one grey for what explains, and hairlines. A serif for the opening and
+ * a step off it, headings in one white ink, one grey for what explains, and hairlines. Colour is
+ * the agents' own, laid as plates (below) that the app and the drawings stand on. A serif for the opening and
  * the closing statement, Geist for everything else. The app is shown as itself: real pictures of
  * the desktop app (public/product) and the app drawn in HTML in its own Main palette.
  *
@@ -44,6 +45,23 @@
   --s-selection: rgb(255 255 255 / 0.22);
   --s-green: #3dd68c;
   --s-red: #ff5c5c;
+  /* On a plate of colour the ink is the page's black; what explains is the same black, thinner. */
+  --s-plate-ink: #131211;
+  --s-plate-soft: rgb(19 18 17 / 0.84);
+  --s-plate-line: rgb(19 18 17 / 0.16);
+  /*
+   * The agents' own colours, one each, as their themes have them ([data-stage] below, --st-accent;
+   * static.test.mjs holds the two equal): the page's only colour.
+   */
+  --c-clay: #d97757;
+  --c-ice: #e9eef4;
+  --c-amber: #f0a63a;
+  --c-lavender: #b3a8ff;
+  --c-periwinkle: #c6cdf0;
+  --c-bone: #ecece8;
+  --c-phosphor: #3bdb75;
+  --c-pink: #ff6cc4;
+  --c-gold: #f2c14e;
   --s-green-bg: #1f2a22;
   --s-red-bg: #2a2222;
 
@@ -191,7 +209,7 @@
   }
 }
 
-/* The narrowest phones: the opening's statement a step smaller, so "in one window." holds a line. */
+/* The narrowest phones: the opening's statement a step smaller, so "one ecosystem." holds a line. */
 @media (max-width: 359px) {
   :root {
     --t-9: 40px;
@@ -523,13 +541,10 @@ svg {
 /* --------------------------------------------------------------------------- typography */
 
 /*
- * Grok's headings: what a part names in ink and what it says in grey (.tone), each on its own line
- * where there is room. Medium, tight, standing on their own; no label above them.
+ * Headings are one ink (owner, 8 December 2026: no heading half in white and half in grey; Grok,
+ * Wabi and Venice all set theirs in one). A second sentence takes its own line (.title-line).
+ * Medium, tight, standing on their own; no label above them.
  */
-.tone {
-  color: var(--s-soft);
-}
-
 .title {
   color: var(--s-ink);
   font-size: var(--t-7);
@@ -539,7 +554,7 @@ svg {
   text-wrap: balance;
 }
 
-.title .tone {
+.title-line {
   display: block;
 }
 
@@ -561,18 +576,13 @@ svg {
   letter-spacing: -0.02em;
 }
 
-/* Grok's lead: a grey paragraph whose first clause is in ink. */
+/* The line under a heading: one grey paragraph. */
 .lead {
   max-width: 680px;
   color: var(--s-soft);
   font-size: var(--t-4);
   line-height: var(--l-4);
   text-wrap: pretty;
-}
-
-.lead strong {
-  color: var(--s-ink);
-  font-weight: 400;
 }
 
 .note {
@@ -660,11 +670,6 @@ svg {
   line-height: var(--l-3);
 }
 
-.btn-md {
-  height: 44px;
-  padding: 0 var(--sp-5);
-}
-
 .btn-sm {
   height: 32px;
   padding: 0 var(--sp-3);
@@ -695,17 +700,6 @@ svg {
 
 .btn-quiet:hover:not(:disabled) {
   background-color: var(--s-quiet-hover);
-}
-
-/* A plain outline, for a way on beside a line of text. */
-.btn-line {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--s-line-strong);
-  color: var(--s-ink);
-}
-
-.btn-line:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--s-soft);
 }
 
 .btn:hover .arrow {
@@ -741,76 +735,111 @@ svg {
 }
 
 /*
- * Grok opens a part with a hairline across the column and a short white tick at its left. Once
- * scripts are in, the line draws across as the part arrives and the tick lands with it.
+ * A drawing made by hand (ui.tsx, Boil): the same lines three times over, each take pushed about by
+ * its own noise and shown in turn, so the line boils (Venice's drawings). As it arrives its lines
+ * draw themselves, group after group (--i); then it boils while it is on screen, or only under the
+ * pointer (data-boil="hover"). What must stay sharp, words and small marks, is set over it and
+ * holds still. Without scripts, or where motion is not welcome, it is one still drawing.
  */
-.opener {
-  position: relative;
-  height: 2px;
-  margin-bottom: var(--sp-16);
+.boil {
+  display: grid;
+  color: var(--s-art-strong);
 }
 
-.opener-line,
-.opener-tick {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-.opener-line {
-  right: 0;
-  height: 1px;
-  background-color: var(--s-line);
-  transform-origin: 0 50%;
-}
-
-.opener-tick {
-  width: 12px;
-  height: 2px;
-  background-color: var(--s-ink);
-}
-
-/*
- * The wing in one line, as the footer draws the name (ui.tsx): its outline draws itself as it
- * arrives, then its eyes, which blink now and then once drawn. Without scripts, or where motion is
- * not welcome, it is simply there. The stroke is in the drawing's own units: the wing is about
- * 160px wide, so 8 of them are a little over a pixel.
- */
-.line-wing {
+.boil > svg {
   display: block;
-  width: 160px;
+  grid-area: 1 / 1;
+  width: 100%;
   height: auto;
-  margin-bottom: var(--sp-4);
   overflow: visible;
-}
-
-.line-wing path {
   fill: none;
-  stroke: var(--s-art-strong);
-  stroke-width: 8;
-  stroke-linejoin: round;
+  stroke: currentColor;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.line-wing-eye {
+.boil-take + .boil-take {
+  opacity: 0;
+}
+
+.boil .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.boil .faded {
+  opacity: 0.36;
+}
+
+.boil-over text {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* The wing: about 200px wide, so 8 of its own units are a little over a pixel. */
+.boil-wing {
+  width: 200px;
+  stroke-width: 8;
+}
+
+.wing-eye {
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 
-html.js .line-wing[data-reveal] path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+@media (prefers-reduced-motion: no-preference) {
+  html.js .boil[data-reveal] .boil-take :is(path, use):not(.dash, .fill) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  html.js .boil[data-reveal] :is(.dash, .fill, .boil-over) {
+    opacity: 0;
+  }
+
+  html.js .boil[data-revealed] .boil-take :is(path, use):not(.dash, .fill) {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--d-draw) var(--s-glide) calc(var(--i, 0) * 110ms);
+  }
+
+  html.js .boil[data-revealed] :is(.dash, .fill, .boil-over) {
+    opacity: 1;
+    transition: opacity var(--d-arrive) var(--s-swift) calc(700ms + var(--i, 0) * 110ms);
+  }
+
+  html.js .boil[data-revealed] .faded {
+    opacity: 0.36;
+  }
+
+  html.js .boil[data-boil="always"][data-revealed] .boil-take,
+  html.js [data-boil-host]:is(:hover, :focus-within) .boil[data-boil="hover"] .boil-take {
+    animation: boil 450ms steps(1) var(--take, 0ms) infinite;
+  }
+
+  /* Each take starts a third of the way round from the one before, so one is always showing. */
+  .boil-take:nth-of-type(2) {
+    --take: -300ms;
+  }
+
+  .boil-take:nth-of-type(3) {
+    --take: -150ms;
+  }
+
+  html.js .boil-wing[data-revealed] .wing-eye {
+    animation: wing-eye 6s var(--s-swift) calc(var(--d-draw) + 2s) infinite;
+  }
 }
 
-html.js .line-wing[data-revealed] .line-wing-outline {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--d-draw) var(--s-glide);
-}
+@keyframes boil {
+  0%,
+  33.32% {
+    opacity: 1;
+  }
 
-html.js .line-wing[data-revealed] .line-wing-eye {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--d-slow) var(--s-glide) calc(var(--d-draw) - 400ms);
-  animation: wing-eye 6s var(--s-swift) calc(var(--d-draw) + 2s) infinite;
+  33.33%,
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes wing-eye {
@@ -825,15 +854,140 @@ html.js .line-wing[data-revealed] .line-wing-eye {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html.js .line-wing[data-reveal] path {
-    stroke-dashoffset: 0;
-    transition: none;
+/* ------------------------------------------------------------------------------- plates */
+
+/*
+ * Colour (owner, 8 December 2026: the page was all grey and white). It is the agents' own, each
+ * one's as its theme in the app has it ([data-stage] sets --st-accent), laid as a plate: a rounded
+ * field of one colour that the app or a drawing stands on, as Wabi stands its window on a wash and
+ * Grok's bots carry theirs. On a plate the ink is the page's black. A plate is flat: light falls
+ * across it from one corner (a gradient of white to black at an alpha over the one colour), and
+ * film grain sits over the colour and under what stands on it. Nothing glows. A plate between two
+ * agents (data-blend) runs from one colour down to the other (--plate-to).
+ */
+.plate {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  color: var(--s-plate-ink);
+}
+
+.plate,
+.plate-flood {
+  background-color: var(--st-accent);
+  background-image: linear-gradient(
+    160deg,
+    rgb(var(--s-k) / 0.24) 0%,
+    rgb(var(--s-k) / 0) 40%,
+    rgb(var(--s-dark-k) / 0) 62%,
+    rgb(var(--s-dark-k) / 0.14) 100%
+  );
+}
+
+.plate[data-blend] {
+  background-image:
+    linear-gradient(
+      160deg,
+      rgb(var(--s-k) / 0.24) 0%,
+      rgb(var(--s-k) / 0) 40%,
+      rgb(var(--s-dark-k) / 0) 62%,
+      rgb(var(--s-dark-k) / 0.14) 100%
+    ),
+    linear-gradient(180deg, var(--st-accent) 22%, var(--plate-to) 78%);
+}
+
+/* On a plate the ring that shows where the keyboard is takes the plate's ink. */
+.plate :focus-visible {
+  outline-color: var(--s-plate-ink);
+}
+
+/*
+ * On a plate the pills turn over: the one that acts is a sheet of the page's dark, the quiet one a
+ * line in the plate's ink.
+ */
+.plate .btn-primary {
+  background-color: var(--s-plate-ink);
+  background-image: linear-gradient(180deg, rgb(var(--s-k) / 0.12) 0%, rgb(var(--s-k) / 0) 100%);
+  box-shadow: inset 0 1px 0 rgb(var(--s-k) / 0.16);
+  color: var(--s-ink);
+}
+
+.plate .btn-primary:hover:not(:disabled) {
+  background-color: var(--s-panel);
+  background-image: none;
+}
+
+.plate .btn-quiet {
+  background-color: rgb(var(--s-dark-k) / 0.06);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--s-dark-k) / 0.42);
+  color: var(--s-plate-ink);
+}
+
+.plate .btn-quiet:hover:not(:disabled) {
+  background-color: rgb(var(--s-dark-k) / 0.14);
+}
+
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("/grain.svg");
+  background-size: 240px 240px;
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/*
+ * When a plate changes hands its new colour floods in from where the hand was (--flood-x and
+ * --flood-y), over the old one: the flood is a second field over the plate's own, keyed to the new
+ * agent so it starts afresh each time.
+ */
+.plate-flood {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plate-flood[data-flood] {
+    animation: flood 1300ms var(--s-swift) both;
+  }
+}
+
+@keyframes flood {
+  from {
+    clip-path: circle(0% at var(--flood-x, 86%) var(--flood-y, 92%));
   }
 
-  html.js .line-wing[data-revealed] .line-wing-eye {
-    animation: none;
+  to {
+    clip-path: circle(125% at var(--flood-x, 86%) var(--flood-y, 92%));
   }
+}
+
+/*
+ * A surface that wears an agent's theme ([data-stage]): the drawn app inside takes the theme's
+ * colours as its own palette.
+ */
+.themed {
+  --m-window: var(--st-window);
+  --m-surface: var(--st-bg);
+  --m-raised: var(--st-2);
+  --m-paper: var(--st-selected);
+  --m-paper-ink: var(--st-ink);
+  --m-selected: var(--st-selected);
+  --m-ink: var(--st-ink);
+  --m-on-ink: var(--st-window);
+  --m-fg-3: var(--st-soft);
+  --m-rim: color-mix(in srgb, var(--st-ink) 8%, transparent);
+  --m-ring: color-mix(in srgb, var(--st-ink) 7%, transparent);
+  --m-frame: color-mix(in srgb, var(--st-ink) 12%, transparent);
+  --m-fill: color-mix(in srgb, var(--st-ink) 7%, transparent);
+  --g-fg-1: var(--st-ink);
+  --g-fg-2: var(--st-mid);
 }
 
 /* ---------------------------------------------------------------------------- pictures */
@@ -862,53 +1016,6 @@ html.js .line-wing[data-revealed] .line-wing-eye {
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px var(--s-line);
   pointer-events: none;
-}
-
-/*
- * Film grain (Venice's dust and grain, monochrome: a texture, not a glow): a layer of noise over a
- * stage that shifts a few times a second while it is on screen.
- */
-.grain {
-  position: absolute;
-  inset: -50%;
-  z-index: 2;
-  background-image: url("/grain.svg");
-  background-size: 240px 240px;
-  opacity: 0.09;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .grain {
-    animation: grain 900ms steps(1) infinite;
-  }
-}
-
-@keyframes grain {
-  0% {
-    transform: translate(0, 0);
-  }
-
-  17% {
-    transform: translate(-7%, 4%);
-  }
-
-  33% {
-    transform: translate(5%, -6%);
-  }
-
-  50% {
-    transform: translate(-3%, -9%);
-  }
-
-  67% {
-    transform: translate(8%, 3%);
-  }
-
-  83% {
-    transform: translate(-6%, 7%);
-  }
 }
 
 /* -------------------------------------------------------------------------------- arrivals */
@@ -942,22 +1049,6 @@ html.js .line-wing[data-revealed] .line-wing-eye {
   html.js [data-reveal="words"][data-revealed] .word-in {
     animation: word-in var(--d-word) var(--s-out) calc(var(--delay, 0ms) + var(--w, 0) * 60ms) both;
   }
-
-  html.js .opener[data-revealed] .opener-line {
-    animation: draw-x var(--d-arrive) var(--s-out) 80ms both;
-  }
-
-  html.js .opener[data-revealed] .opener-tick {
-    animation: fade-in 250ms var(--s-swift) both;
-  }
-
-  html.js .opener[data-reveal]:not([data-revealed]) .opener-line {
-    transform: scaleX(0);
-  }
-
-  html.js .opener[data-reveal]:not([data-revealed]) .opener-tick {
-    opacity: 0;
-  }
 }
 
 @keyframes arrive {
@@ -990,12 +1081,6 @@ html.js .line-wing[data-revealed] .line-wing-eye {
   }
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
 /* A heading's words, each its own box so it can arrive on its own (Words.tsx). */
 .word-in {
   display: inline-block;
@@ -1003,17 +1088,7 @@ html.js .line-wing[data-revealed] .line-wing-eye {
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */
 :is([data-off], [data-hidden])
-  :is(
-    .m-loader rect,
-    .m-caret,
-    .m-shimmer,
-    .line-wing-eye,
-    .grain,
-    .dust i,
-    .boil-frame,
-    .band-track,
-    .term-cursor,
-    .packet
-  ) {
-  animation-play-state: paused;
+  :is(.m-loader rect, .m-caret, .m-shimmer, .wing-eye, .boil-take, .packet-run, .feat-progress) {
+  /* biome-ignore lint/complexity/noImportantStyles: A loop is started by a rule that outweighs this one, and that rule's shorthand sets it running again: the hold must win whatever started the loop. */
+  animation-play-state: paused !important;
 }

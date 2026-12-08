@@ -1,7 +1,6 @@
 import { Agents } from "../home/Agents";
 import { Away } from "../home/Away";
 import { Band } from "../home/Band";
-import { Cinematic } from "../home/Cinematic";
 import { Faq } from "../home/Faq";
 import { Features } from "../home/Features";
 import { Games } from "../home/Games";
@@ -21,11 +20,12 @@ export const meta = () =>
   });
 
 /**
- * The home page (docs/design/visual-language.md, "Website"): Grok's frame, Wabi's serif and rail,
- * Venice's motion, in Ghost's own dark. The statement over the app itself, live; the agents it
- * runs, each in its own theme; everything around the chat, in cards; the real window, edge to
- * edge; the handoff as two stories; games and remote access as a pair; what stays yours; a band
- * of plain facts; answers; and where to get it. Every part is whole without scripts.
+ * The home page (docs/design/visual-language.md, "Website"): Grok's frame, Wabi's serif, Venice's
+ * motion and its boiling hand-drawn line, in Ghost's own dark. The statement over the app itself,
+ * live; the agents it runs, each a swatch of its own theme; everything around the chat, in a viewer
+ * of real pictures, and the rest in tiles; the handoff as one conversation down a thread; games and
+ * remote access, each beside a drawing in boiling line; what stays yours; a band of plain facts;
+ * answers; and where to get it. Every part is whole without scripts.
  */
 export default function Home() {
   return (
@@ -34,14 +34,9 @@ export default function Home() {
       <Hero />
       <Agents />
       <Features />
-      <Cinematic />
       <Handoff />
-      <section className="section pair" aria-label="Games and remote access">
-        <div className="wrap pair-grid">
-          <Games />
-          <Away />
-        </div>
-      </section>
+      <Games />
+      <Away />
       <Trust />
       <Band />
       <Faq />

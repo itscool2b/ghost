@@ -2,7 +2,6 @@ import type { AgentBrandId } from "@ghost/ui";
 import { AGENT_BRANDS } from "@ghost/ui";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useInView, usePageVisible, useReducedMotion } from "../motion";
-import { Opener } from "../ui";
 import { Check, Icon } from "./Mock";
 import { SpriteMark } from "./Sprite";
 import { Words } from "./Words";
@@ -170,13 +169,13 @@ const CARDS = [
 
 /**
  * What stays yours, as Grok closes a product page: three cards, each a heading, a sentence and a
- * small drawing of the part of the app it describes (decorative; the words carry the meaning).
+ * small drawing of the part of the app it describes, standing on a plate of colour (decorative; the
+ * words carry the meaning).
  */
 export function Trust() {
   return (
     <section className="section trust" id="trust" aria-labelledby="trust-title">
       <div className="wrap">
-        <Opener />
         <div className="section-head">
           <h2 id="trust-title" className="heading" data-reveal="words">
             <Words text="Yours, end to end." />
@@ -197,7 +196,7 @@ export function Trust() {
             >
               <h3 id={`trust-${card.id}`}>{card.title}</h3>
               <p>{card.text}</p>
-              <div className="trust-art" data-zone="" aria-hidden="true">
+              <div className="trust-art plate" data-zone="" aria-hidden="true">
                 {card.art}
               </div>
             </article>

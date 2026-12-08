@@ -1,6 +1,5 @@
 import { Wordmark } from "@ghost/ui/graphite";
 import { REPOSITORY } from "./repo";
-import { Opener } from "./ui";
 
 const COLUMNS: readonly { heading: string; links: readonly { href: string; text: string }[] }[] = [
   {
@@ -34,17 +33,15 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
 
 /**
  * The footer on every page (its parts kept: the owner liked it), laid out as Grok closes its pages:
- * the opening hairline with its tick, the wordmark and its line at left, a hairline standing
- * between them and the columns of small links, and the operator's copyright under them. Under it,
- * as X Money closes its pages on its own name, the name drawn very large in one hairline and cut
- * off by the page's foot, drawing itself as it comes up the screen (enhance.tsx). Decorative: the
- * wordmark above names Ghost.
+ * the wordmark and its line at left, a hairline standing between them and the columns of small
+ * links, and the operator's copyright under them. Under it, as X Money closes its pages on its own
+ * name, the name drawn very large in one hairline and cut off by the page's foot, drawing itself
+ * as it comes up the screen (enhance.tsx). Decorative: the wordmark above names Ghost.
  */
 export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-frame">
-        <Opener />
         <div className="footer-grid">
           <div className="footer-home">
             <a href="/" aria-label="Ghost home">

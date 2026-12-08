@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
-import { Arrow, Opener } from "../ui";
+import { Arrow } from "../ui";
 import { AGENTS, SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
@@ -128,13 +128,10 @@ export function Faq() {
 
   return (
     <section className="section faq" id="faq" aria-labelledby="faq-title">
-      <div className="wrap">
-        <Opener />
-      </div>
       <div className="wrap center-head">
         <h2 id="faq-title" className="title" data-reveal="words">
           <Words text="Your questions, answered." />{" "}
-          <span className="tone">
+          <span className="title-line">
             <Words text="Plainly." from={3} />
           </span>
         </h2>

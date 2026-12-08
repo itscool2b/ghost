@@ -115,7 +115,7 @@ try {
     // The website is always dark, so it is captured once, with the desktop's dark views.
     if (theme === "dark") {
       await page.goto(`${siteUrl}/`);
-      await page.getByRole("heading", { name: "Every coding agent, in one window." }).waitFor();
+      await page.getByRole("heading", { name: "Every coding agent, one ecosystem." }).waitFor();
       // Bring every picture in: those under the opening load as they near the window.
       for (const image of await page.locator("main img").all())
         await image.scrollIntoViewIfNeeded();

@@ -65,7 +65,7 @@ export function Enhancements() {
       onScroll();
     }
 
-    // Scroll-linked parts ([data-scroll]: the cinematic picture, the band, the footer's name) get
+    // Scroll-linked parts ([data-scroll]: the plates' drawings, the band, the footer's name) get
     // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
     // at its top. Only where motion is welcome; the sheets read it only then too.
     const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));

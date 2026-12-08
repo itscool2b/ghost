@@ -2,50 +2,76 @@
 
 The record of how the website's redesign of 8 December 2026 was checked. What the site is: [visual-language.md](visual-language.md), "Website composition". What it copies from Grok Bot's page, Venice and Wabi, and what it keeps apart: [reference-audit.md](reference-audit.md). The redesign before it has its own record, [checkpoint-2026-12-06-site.md](checkpoint-2026-12-06-site.md).
 
-The owner: "It just needs to be the best", then, of grok.com/product/bot, venice.inc and wabi.ai, "COPY THEM ALL. make the designs using juice. be hyper specific. then u make insane animations". Seven designs were made in Juice; Claude picked the fifth as the base and built from it. The owner asked the same day to be in the loop for design work, and to deploy nothing until they have reviewed this one and asked for their changes.
+The owner: "It just needs to be the best", then, of grok.com/product/bot, venice.inc and wabi.ai, "COPY THEM ALL. make the designs using juice. be hyper specific. then u make insane animations". Two builds were made that day. The first came from seven designs made in Juice, with the fifth as its base. The owner sent it back with ten notes, then "i dont like this gray and white shit. just look at the reference sites i gave", and "ony use juice when i tell u to ... make those edits yourself". The second build, made by hand, is the one this record is of. The owner also asked that nothing be deployed until they have seen it and asked for their changes.
 
 Evidence here is of three kinds, and they are not the same thing:
 
-- **The development site**: the branch served by `react-router dev` and opened in Ghost's own browser beside the chat while the owner watched, 1132 pixels wide at 1.5x, with motion on. Other widths are the page in a same-origin frame of that width inside it (1440 scaled to fit, 1024, 768, 390 and 320); without scripts, the same frame sandboxed so that no script runs. It shows layout, type, pictures and motion, not the Worker's headers.
-- **The built site**: the production build (`react-router build`, then `scripts/headers.mjs`) served as plain files with the site's own security policy, by the browser tests.
+- **The built site, in pictures**: the production build (`react-router build`) served as plain files by a small static server, so without the Worker and its headers, and photographed part by part with Playwright. Chromium with motion on at 1440, 1024, 768, 390 and 320; at 1440 again with reduced motion, and again without scripts; WebKit for the parts named below.
+- **The development site**: the branch served by `react-router dev` and opened in Ghost's own browser beside the chat, 1132 pixels wide at 1.5x with motion on, where the owner could watch. It shows layout, type, pictures and motion, not the Worker's headers.
 - **Tests**: the site's static tests and its browser tests. The browser tests ran on Windows in Chromium and WebKit; CI has not run them yet.
 
 The preview at `preview.onghost.dev` has not been built: nothing has been pushed, as the owner asked.
 
 ## What changed
 
-The home page is rebuilt in Grok's frame, Wabi's serif and pills and Venice's motion: the statement in Source Serif over the live handoff window; the agents as a rail of tactile pills over a stage in each agent's own theme; eight cards of what surrounds the chat, five framed real pictures and three drawings that play; the real window edge to edge with grain and dust; the handoff as two stories; games and remote access; three cards on what stays yours; a band of facts; the questions; and Download under the wing drawn by hand. The palette is Grok's warm black, each part opens on Grok's hairline and tick, and the type, space, corners and time have new scales. The bar and the footer keep their parts in the new frame. Source Serif 4 is the one new package. The legal pages' text was not touched.
+The first build's frame stays: Grok's warm black and its scales, the bar, Wabi's serif and pills, Venice's words that sharpen in. The second build changed what stands in it.
 
-## Seen in the development site
+- **Colour.** The page was grey and white. Its colour is now the agents' own, one each as their themes in the app have them, laid as plates the app and the drawings stand on. A plate floods to the next colour when a chat changes hands.
+- **Type.** A heading is one ink and a lead one grey; the two tones are gone, and so are the hairline and tick that opened each part.
+- **The opening.** "Every coding agent, one ecosystem." in the serif over the live handoff window, on a plate that takes the colour of the agent the chat is handed to.
+- **Agents.** The rail of pills over a stage became a spectrum: ten bands side by side, the open one holding the app's chat in that agent's theme.
+- **Features.** Eight cards became one viewer: a list of eight parts beside a plate, the open part's window standing on it, six real pictures and two drawings. Under it, eight tiles whose glyphs are drawn by hand and boil under the pointer.
+- **The window edge to edge** is gone.
+- **The handoff, games and remote access.** The two stories stand on plates; the Game pane and remote access are drawn by hand, in a line that boils, on plates of their own.
+- **Yours, end to end.** The three drawings stand on plates.
+- **The close.** One plate that floods through every agent's colour under the wing drawn by hand; the same wing stands on a page that is not there.
+- **The footer.** Its large name is one outline.
+- **The link-preview card** (`og.jpg`) is rebuilt to match the opening.
+- **Tooling.** `check-version.mjs` no longer counts a `pnpm-lock.yaml` change that only concerns the website as a change to the app (the serif is the website's package).
 
-| Page | What was looked at |
+The legal pages' text was not touched.
+
+## Seen
+
+| Where | What was looked at |
 | --- | --- |
-| Home, top to bottom at 1132 with motion | The bar and its gliding fill; the statement sharpening in over the handoff replaying; the agents' row moving on and the stage crossfading between themes; the cards arriving, their frames rising and the three drawings playing twice; the window opening out to the screen's edges with grain and dust; the stories playing out; the pair; the three cards on what stays yours; the band sliding with the scroll; the questions; the wing drawing itself and boiling; the footer's name drawing |
-| Home at 1440 (scaled to fit) and 1024 | Every part: the column, the cards' crops at both widths, the caption over the window's shade, the three drawings standing at their cards' feet |
-| Home at 768, 390 and 320 | The bar folding into its menu, the opening in one column, the stage at 460px, the cards one to a row, the window at 4:5, the stories and the pair stacked, nothing scrolling sideways |
-| Home without scripts, at 1440 | The agents as a wrapping list over the first stage, every card with its picture or its drawing whole, both stories played out, the wing in one tracing, the first answer open |
-| Download, changelog, Privacy, Terms, Ghost Plus, the page after Checkout, `/404`, notices, admin | Each page in the shared layout under the new palette and scales; admin signed out (the development site has no API, so it says the site answered 404, as it should) |
+| Built site, 1440, motion | Every part, top to bottom; the opening's plate mid-flood; each of the viewer's eight parts; a tile under the pointer; the closing plate in four colours; the footer |
+| Built site, 1024 and 768 | Every part. At 1024 each of the viewer's eight parts; at 768 the viewer as an accordion, the cards of "Yours, end to end" and the download cards lying down as rows |
+| Built site, 1180 and 700 | "Yours, end to end" and the download cards, where their layouts change |
+| Built site, 390 and 320 | Every part: the bar folded into its menu, the opening in one column, the bands one under another, the viewer as an accordion, the drawings without their words, the stories and cards stacked, nothing scrolling sideways |
+| Built site, 1440, reduced motion | Every part at rest: every drawing whole, every plate in its own colour, nothing waiting unseen |
+| Built site, 1440, no scripts | Every part: the first band and the first part open, the others opening as plain disclosures, both stories played out, the wing in one tracing |
+| Built site, WebKit | The footer; the viewer at 1440 and 1024; "Yours, end to end" at 1024 and 768; the download cards at 768 |
+| Inner pages, 1440 and 390 | Download and the 404 in full; the top of the changelog, Privacy, Terms, Ghost Plus, the page after Checkout, notices, admin signed out (a static build has no API, so it says the site answered 404, as it should) and the remote page |
+| Link-preview card | `og.jpg` at 1200 by 630 |
+| Development site, Ghost's browser | The opening with the handoff replaying on its plate, the viewer moving on by itself, its hairline stopping while it is held and running on once let go, the cards of "Yours, end to end" arriving out of their blur and at rest |
+| Built site, before and after the stylesheet's rules were put in order | Every part at 1440 compared pixel by pixel with its picture from before, and at 1024 and 768 the parts that had not changed since their earlier pictures: the same outside what moves (the viewer's open part, the drawings' boiling line, the approval card, the relay's packets) |
 
 ## Tests
 
-- **Static** (`node --test`): 23 pass. They hold the home page's markup (six real pictures with their words, the statement's words, the agents as a list without scripts, eight cards, eight entries, two stories, the window and its caption, three cards on what stays yours, the band hidden from assistive technology, no heading with anything over it) and each agent's stage to the desktop's own dark palette for that agent.
-- **Browser** (`tests/browser.mjs`), Chromium and WebKit, both passing: always dark under a light system; the bar sticky and opaque; Skip to content; the agents' tabs (the arrow keys wrapping at both ends, Home and End, one Tab stop, focus following, the stage and the panel following, the chosen pill in the row's middle); the FAQ; under reduced motion every drawing whole and nothing waiting unseen; with motion the words sharpening in, the handoff and the agents' row moving on by themselves, the wing drawn, and nothing scrolling sideways at 2560, 1440, 1024, 768, 390 or 320; without scripts the whole page; the phone menu; the inner pages; the 404 page; and axe on each of them.
-- **Lint and types**: `check-styles.mjs` and its tests, Biome (no new warnings; those left are in `remote.css` and its test, which this change does not touch), and the site's typecheck.
+- **Static** (`node --test`): 23 pass. They hold the home page's markup without scripts, each agent's stage to the desktop's own dark palette for that agent, the pictures' sizes, the security policy's hashes, the link previews and the pages search engines get.
+- **Browser** (`tests/browser.mjs`), Chromium and WebKit, both passing: always dark under a light system; the bar; Skip to content; the agents' bands (one open, the keyboard, the chat following); the viewer (each part opens, its frame stands on the plate beside the list, and under its words on a phone); the FAQ; under reduced motion every drawing whole and nothing waiting unseen; with motion the words sharpening in, the handoff, the bands and the viewer moving on by themselves, the viewer holding its turn under the pointer, with focus in it and out of the window, the wing drawn, no loop running in a zone out of the window or in a hidden tab; nothing scrolling sideways at 2560, 1440, 1024, 768, 390 or 320; without scripts the whole page; the phone menu; the inner pages; the 404 page; and axe on the home page (at rest, with motion, at 320, and on the viewer's two drawn parts), the phone menu and the inner pages.
+- **Lint and types**: `check-styles.mjs`, `check-version.mjs` and the other repository checks with their tests (57 pass), Biome (no warning in any file this change touches; the 122 left in the repository are in files it does not), the site's typecheck, and the third-party notices (706 records).
+
+The Worker's own tests need `worker-build` and were left to CI.
 
 ## What the looking found, and what changed for it
 
-- **Changes' crop.** It cut through the chat beside the diff mid-word. It looks in from the top now, so the file tabs show and the comment fits, and its left edge comes in out of the card's dark.
-- **The variables' crop.** It cut off "+ Add" and the count of variables. It is set wider.
-- **The window's caption.** At 1440 it sat over the terminal's text. The shade at the window's foot is deeper, so the caption has the foot to itself.
-- **What stays yours.** The three drawings stood at different heights. Each stands at its card's foot now.
-- **Any ACP agent's stage.** Its grey and selected step were not Main's. They are, and the static tests now hold every stage to the desktop.
-- **The terminal's picture.** No longer shown since the terminal card is drawn; it is gone with its entry in `product-images.mjs`.
-- **The agents' row before the page comes to life.** WebKit's audit found it scrolled sideways with nothing in it to focus. Until the tabs replace it, it clips instead.
-- **The linter.** The new sheets' rules that overrode more specific ones were reordered, or wrapped in `:where()`.
-- **Phones.** The opening stands in one column under 1024px, the stage's window keeps inside its stage, the note's new line wraps, a worktree's chat ends in an ellipsis, and the relay drawing stands vertical.
+- **The viewer's picture.** It ran off the plate's right and foot, so its right edge met the page with nothing between them: words stopped mid-word at an edge no one could see, and the plate's corner showed through as a hairline. The window now stands on the plate with the colour over it and at both sides, running off the foot alone. A crop the app runs on past goes back into the window's dark at the right; a crop that comes in from the left keeps the window's own right edge as the frame narrows.
+- **Its fade.** The mask's stops were shares of the whole enlarged picture, not of what the frame shows. They are set from the crop.
+- **"Yours, end to end" at 1024.** Three across, the sign-ins ran past their plate and the relay had no room for its lines. The drawings read their plate's width now: the sign-ins keep the lock and lose its words, and the relay stands in a column.
+- **The cards from 768 to 1023.** They stood one over another at 560px, leaving the column's right third empty. They lie down as rows across the column, and so do the download cards.
+- **The drift with the scroll.** On a narrow plate it carried the chat off the plate's middle. Each plate sets how far (`--drift`), less on a narrower plate and none on a phone.
+- **The drawings on a phone.** Their labels were 5px tall and their lines under a pixel. On a narrow plate the line is drawn heavier and the words are left out.
+- **The footer's name.** The variable font's overlapping contours drew a box across the "t". It is filled with the page's colour over its stroke, so one outline shows.
+- **The motion audit.** axe ran while the viewer was mid-arrival and failed now and then. The test stops the viewer's own advance and audits the page at rest; the two drawn parts are audited by themselves.
+- **The viewer's hold.** It never held. The rule that stopped the hairline under the pointer was outweighed by the rule that starts it, whose shorthand sets it running again; a lint warning about the two rules' order pointed at it. The stop now outweighs the start. The pointer and focus are kept apart, here and on the agents' strip, so the pointer leaving does not let go of a hold the keyboard has. The browser test holds each.
+- **Loops out of sight.** The same fault, wider: the rule that holds a zone's loops while it is out of the window, or the tab hidden, was outweighed by the rules that start them, so the boiling line, the message on its way, the wing's blink and the viewer's time all ran on unseen (only the drawn app's caret was held). Counted on the built page at 1440: every one of them running in a zone marked off. The hold is `!important` now, with its reason beside it, and the count is none. The test was run once with the boil left out of the hold, and failed as it should.
+- **The stylesheet's order.** Seven rules stood before less specific ones they were meant to follow. They are in order (the plus of the viewer's parts and of the questions is one rule now), and the pictures before and after are the same.
+- **Dead rules.** The first build's grain layer and two button sizes nothing used are removed, and an empty wrapper the hairline left behind in the questions.
 
 ## Not yet
 
-The owner's review and the changes they ask for; then CI, the preview with the Worker's headers, and the deploy. The link-preview card (`og.jpg`) is unchanged.
+The owner's review and the changes they ask for; then CI, the preview with the Worker's headers, and the deploy.
 
-Seen and left alone: when the window changes size during the page cross-fade (`@view-transition`, older than this change), Chromium drops the transition and logs an unhandled rejection ("Transition was aborted because of invalid state. Viewport size changed"). It showed only while frames were resized during a load; nothing changes on screen.
+Seen and left alone: when the window changes size during the page cross-fade (`@view-transition`, older than this change), Chromium drops the transition and logs an unhandled rejection ("Transition was aborted because of invalid state. Viewport size changed"). It showed only while frames were resized during a load; nothing changes on screen. WebKit on Windows, the test engine, draws the variable fonts lighter than Chromium does; Safari itself was not opened.

@@ -60,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="Every coding agent, in one window: Ghost's window, a coding agent's chat beside the sidebar."
+          content="Every coding agent, one ecosystem: Ghost's window, a coding agent's chat beside the sidebar."
         />
         <meta name="twitter:card" content="summary_large_image" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, hashed boot script. */}
