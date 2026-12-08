@@ -400,15 +400,12 @@ jobs:
         run: pnpm --filter @ghost/desktop check:setup
 
       # Its WebKit half on macOS, as the desktop checks: Safari is a browser the website must serve.
-      - name: Check the website
+      - name: Check the website and verified release downloads
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 10
-        run: pnpm --filter @ghost/web test:browser
-
-      - name: Check verified release downloads
-        if: ${{ !cancelled() && matrix.group == 'panels' && env.CHECK_ENGINES == 'chromium' }}
-        timeout-minutes: 10
-        run: pnpm --filter @ghost/web test:release
+        run: |
+          pnpm --filter @ghost/web test:release
+          pnpm --filter @ghost/web test:browser
 
       # One theme and size per job: both sizes in one WebKit walk took 15 minutes, and 20 on a
       # slow runner (6 December 2026), against the step's 20.

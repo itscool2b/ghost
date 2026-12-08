@@ -131,6 +131,9 @@ try {
   // Inspect the already rendered document with scripting disabled. No request leaves this test.
   try {
     for (const [engine, launcher] of Object.entries({ chromium, webkit })) {
+      // CI runs Chromium on Linux and WebKit on macOS, as the desktop checks (CHECK_ENGINES).
+      if (process.env.CHECK_ENGINES && !process.env.CHECK_ENGINES.split(",").includes(engine))
+        continue;
       const browser = await launcher.launch();
       try {
         const context = await browser.newContext({
