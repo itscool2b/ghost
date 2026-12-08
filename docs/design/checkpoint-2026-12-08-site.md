@@ -47,3 +47,5 @@ The home page is rebuilt in Grok's frame, Wabi's serif and pills and Venice's mo
 ## Not yet
 
 The owner's review and the changes they ask for; then CI, the preview with the Worker's headers, and the deploy. The link-preview card (`og.jpg`) is unchanged.
+
+Seen and left alone: when the window changes size during the page cross-fade (`@view-transition`, older than this change), Chromium drops the transition and logs an unhandled rejection ("Transition was aborted because of invalid state. Viewport size changed"). It showed only while frames were resized during a load; nothing changes on screen.
