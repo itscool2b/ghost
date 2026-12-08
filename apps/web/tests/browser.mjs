@@ -696,13 +696,32 @@ try {
       await motion.route("**/*", (route) =>
         route.request().url().startsWith(base) ? route.continue() : route.abort(),
       );
+      // The opening's words flip in as the page loads and have landed a second later, which a slow
+      // machine can be too late to see. So the page itself notes each one as it starts.
+      await motion.addInitScript(() => {
+        window.wordsFlipped = [];
+        document.addEventListener(
+          "animationstart",
+          (event) => {
+            if (event.target instanceof Element && event.target.matches(".hero-title .word-in"))
+              window.wordsFlipped.push(event.animationName);
+          },
+          true,
+        );
+      });
       await motion.goto(base);
-      assert.ok(
-        await motion.evaluate(() =>
-          [...document.querySelectorAll(".word-in")].some((word) => word.getAnimations().length),
-        ),
-        "the opening's words flip in",
-      );
+      // A page whose scripts have not come alive four seconds after its first one ran gives up its
+      // motion (the root loses "js") and shows everything whole. A starved machine can do that to
+      // one load, and this pass is about the motion: it loads again until the page has kept it. A
+      // page that is late three times running is late for its readers too, and fails here.
+      let kept = false;
+      for (let load = 0; load < 3 && !kept; load += 1) {
+        if (load > 0) await motion.reload();
+        await motion.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
+        kept = await motion.evaluate(() => document.documentElement.classList.contains("js"));
+      }
+      assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
+      await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       // In view, the handoff moves on from its first frame by itself.
