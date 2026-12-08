@@ -1,14 +1,14 @@
 import { Legal, LegalDate } from "../legal/Legal";
 import source from "../legal/terms.md?raw";
+import { pageMeta } from "../meta";
 import { Arrow, Page } from "../ui";
 
-export const meta = () => [
-  { title: "Terms of Service · Ghost" },
-  {
-    name: "description",
-    content: "The terms for using Ghost, its website and its hosted services.",
-  },
-];
+export const meta = () =>
+  pageMeta({
+    title: "Terms of Service · Ghost",
+    description: "The terms for using Ghost, its website and its hosted services.",
+    path: "/terms",
+  });
 
 export default function Terms() {
   return (
