@@ -95,16 +95,56 @@ const bandOpen = (page, id) =>
 const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-/** Scrolls the whole page through the window, so every lazy picture loads and every block arrives. */
+/**
+ * Scrolls the whole page through the window, so every lazy picture loads and every block arrives.
+ * A block arrives once enough of it is inside the window less its last 8% (enhance.tsx), so the
+ * steps are half a window: at a whole one, a small block in that last strip is above the window
+ * by the next step and never arrives. Each step jumps, where the page's own scrolling glides (a
+ * glide cut short by the next step skips whatever a slow machine had no frame for), and is drawn
+ * before the next: the observer sees only what a frame has shown it.
+ */
 const travel = async (page) => {
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  const step = await page.evaluate(() => window.innerHeight);
-  for (let top = 0; top < height; top += step) {
-    await page.evaluate((y) => window.scrollTo(0, y), top);
-    await page.waitForTimeout(150);
+  const step = await page.evaluate(() => Math.round(window.innerHeight / 2));
+  for (
+    let top = 0;
+    top < (await page.evaluate(() => document.documentElement.scrollHeight));
+    top += step
+  ) {
+    await page.evaluate(
+      (y) =>
+        new Promise((done) => {
+          window.scrollTo({ top: y, behavior: "instant" });
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        }),
+      top,
+    );
+    await page.waitForTimeout(60);
   }
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+  );
 };
+
+/** Every block has arrived. One that has not is named, with where it stands on the page. */
+const arrived = (page) =>
+  page
+    .waitForFunction(
+      () => document.querySelectorAll("[data-reveal]:not([data-revealed])").length === 0,
+    )
+    .catch(async () =>
+      assert.deepEqual(
+        await page.evaluate(() =>
+          [...document.querySelectorAll("[data-reveal]:not([data-revealed])")].map(
+            (block) =>
+              `${block.tagName.toLowerCase()}.${[...block.classList].join(".")} at ${Math.round(
+                block.getBoundingClientRect().top + window.scrollY,
+              )}px`,
+          ),
+        ),
+        [],
+        "blocks that never arrived",
+      ),
+    );
 
 /** Every picture on the page has loaded and has words for those who cannot see it. */
 const picturesLoaded = (page) =>
@@ -646,16 +686,14 @@ try {
       await motion.evaluate(() =>
         document.querySelector("ul.spectrum").scrollIntoView({ block: "center" }),
       );
-      await motion.waitForFunction(
-        () => {
-          const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
-            band.querySelector(":scope > details[open]"),
-          );
-          return open.length === 1 && open[0].getAttribute("data-stage") !== "claude-code";
-        },
-        null,
-        { timeout: 10000 },
-      );
+      // (The strip, the viewer and the last plate keep their own time, 3.4 to 7 seconds a turn: the
+      // waits on them take the usual cap, which a slow machine needs.)
+      await motion.waitForFunction(() => {
+        const open = [...document.querySelectorAll("ul.spectrum > li.hue")].filter((band) =>
+          band.querySelector(":scope > details[open]"),
+        );
+        return open.length === 1 && open[0].getAttribute("data-stage") !== "claude-code";
+      });
       assertSpectrum(await spectrum(motion), "the strip moving on");
       // And the viewer moves on to its next part by itself.
       await motion.evaluate(() =>
@@ -665,8 +703,6 @@ try {
         () =>
           document.querySelector("details.feat[open]")?.getAttribute("data-id") !== "browser" &&
           document.querySelectorAll("details.feat[open]").length === 1,
-        null,
-        { timeout: 15000 },
       );
       // It holds its turn while the pointer is on it, and takes it up again when the pointer leaves.
       const running = () =>
@@ -706,6 +742,26 @@ try {
         document.querySelector(".viewer").hasAttribute("data-off"),
       );
       assert.equal(await running(), "paused", "the viewer holds while it is out of the window");
+      // A block that takes focus arrives at once, with the plate it stands on, however far from
+      // the window it is: the keyboard gets to a control before the scroll has brought its block
+      // in, and the browser shows what takes focus only just inside the window.
+      const blocksOf = () =>
+        motion.evaluate(() => {
+          const arrivals = [];
+          for (
+            let block = document.querySelector(".close-actions a").closest("[data-reveal]");
+            block;
+            block = block.parentElement?.closest("[data-reveal]") ?? null
+          )
+            arrivals.push(block.hasAttribute("data-revealed"));
+          return arrivals;
+        });
+      assert.deepEqual(await blocksOf(), [false, false], "the last plate waits below the window");
+      await motion.evaluate(() =>
+        document.querySelector(".close-actions a").focus({ preventScroll: true }),
+      );
+      assert.deepEqual(await blocksOf(), [true, true], "a block that takes focus arrives");
+      await motion.evaluate(() => document.activeElement.blur());
       await motion.waitForTimeout(1200);
       await motion.screenshot({ path: join(artifacts, `${name}-motion-hero.png`) });
       for (const width of [1440, 2560, 1024, 768, 390, 320]) {
@@ -721,9 +777,7 @@ try {
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at its foot");
       // Every block has arrived by now, so the page can be audited whole; the wing has drawn
       // itself.
-      await motion.waitForFunction(
-        () => document.querySelectorAll("[data-reveal]:not([data-revealed])").length === 0,
-      );
+      await arrived(motion);
       await motion.locator(".get .boil-wing").scrollIntoViewIfNeeded();
       await motion.waitForFunction(
         () =>
@@ -734,14 +788,10 @@ try {
         { timeout: 8000 },
       );
       // In view, the last plate is flooded with the next agent's colour.
-      await motion.waitForFunction(
-        () => {
-          const flood = document.querySelector(".close .plate-flood[data-flood]");
-          return !!flood && flood.getAttribute("data-stage") !== "claude-code";
-        },
-        null,
-        { timeout: 15000 },
-      );
+      await motion.waitForFunction(() => {
+        const flood = document.querySelector(".close .plate-flood[data-flood]");
+        return !!flood && flood.getAttribute("data-stage") !== "claude-code";
+      });
       // Drawn, it boils: the three takes show one after another.
       assert.ok(
         await motion.evaluate(() =>
@@ -769,7 +819,7 @@ try {
             })),
         );
       await motion.waitForFunction(
-        () => !document.querySelector(".get .boil-wing").hasAttribute("data-off"),
+        () => !document.querySelector(".get .boil-wing").closest("[data-off]"),
       );
       const seen = await loops();
       assert.ok(
