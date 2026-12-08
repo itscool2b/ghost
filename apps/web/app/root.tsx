@@ -48,11 +48,15 @@ export function Layout({ children }: { children: ReactNode }) {
         />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+        {/* Google shows a site's icon in results from a raster that is a multiple of 48px, or an SVG. */}
+        <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/manifest.json" />
         {/* Link previews: the opening of the home page in miniature (public/og.jpg, made by
             scripts/product-images.mjs); each page adds its own title, line and address (meta.ts). */}
         <meta property="og:site_name" content="Ghost ADE" />
         <meta property="og:type" content="website" />
+        <meta property="og:locale" content="en_US" />
         <meta property="og:image" content="https://onghost.dev/og.jpg" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
@@ -61,6 +65,11 @@ export function Layout({ children }: { children: ReactNode }) {
           content="Every coding agent, in one window: Ghost's window, a coding agent's chat beside the sidebar."
         />
         <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content="https://onghost.dev/og.jpg" />
+        <meta
+          name="twitter:image:alt"
+          content="Every coding agent, in one window: Ghost's window, a coding agent's chat beside the sidebar."
+        />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, hashed boot script. */}
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <Meta />

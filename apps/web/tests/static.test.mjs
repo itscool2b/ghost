@@ -418,6 +418,8 @@ test("link previews show the app, and each page gives its own title, line and ad
     ["", "https://onghost.dev/"],
     ["download/", "https://onghost.dev/download"],
     ["changelog/", "https://onghost.dev/changelog"],
+    ["privacy/", "https://onghost.dev/privacy"],
+    ["terms/", "https://onghost.dev/terms"],
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
     assert.match(html, /<meta property="og:image" content="https:\/\/onghost\.dev\/og\.jpg"\/>/);
@@ -432,6 +434,53 @@ test("link previews show the app, and each page gives its own title, line and ad
     assert.ok(html.includes(`<meta property="og:url" content="${address}"/>`), path);
     assert.ok(html.includes(`<link rel="canonical" href="${address}"/>`), path);
   }
+});
+
+test("the home page tells search engines what the app is, in JSON-LD", async () => {
+  const html = await readFile(new URL("index.html", root), "utf8");
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)];
+  assert.equal(blocks.length, 1);
+  const data = JSON.parse(blocks[0][1]);
+  assert.equal(data["@context"], "https://schema.org");
+  const byType = Object.fromEntries(data["@graph"].map((node) => [node["@type"], node]));
+  assert.deepEqual(Object.keys(byType).sort(), ["Organization", "SoftwareApplication", "WebSite"]);
+  const app = byType.SoftwareApplication;
+  assert.equal(app.name, "Ghost ADE");
+  assert.equal(app.applicationCategory, "DeveloperApplication");
+  assert.equal(app.operatingSystem, "Windows, macOS, Linux");
+  assert.deepEqual(app.offers, { "@type": "Offer", price: "0", priceCurrency: "USD" });
+  assert.equal(app.downloadUrl, "https://onghost.dev/download");
+  // It says what the page says, and never a rating the site does not have.
+  assert.ok(html.includes(`<meta name="description" content="${app.description}"/>`));
+  assert.ok(!("aggregateRating" in app) && !("review" in app));
+  // No other page carries it.
+  for (const path of ["download", "changelog", "privacy", "terms"]) {
+    const page = await readFile(new URL(`${path}/index.html`, root), "utf8");
+    assert.doesNotMatch(page, /application\/ld\+json/, path);
+  }
+});
+
+test("every public page repeats its title and line for X, and the icons are all built", async () => {
+  for (const path of ["", "download/", "changelog/", "privacy/", "terms/"]) {
+    const html = await readFile(new URL(`${path}index.html`, root), "utf8");
+    const title = /<title>([^<]+)<\/title>/.exec(html)?.[1];
+    const line = /<meta name="description" content="([^"]+)"\/>/.exec(html)?.[1];
+    assert.ok(html.includes(`<meta name="twitter:title" content="${title}"/>`), path);
+    assert.ok(html.includes(`<meta name="twitter:description" content="${line}"/>`), path);
+    assert.ok(html.includes('<meta name="twitter:image" content="https://onghost.dev/og.jpg"/>'));
+    assert.ok(html.includes('<link rel="manifest" href="/manifest.json"/>'), path);
+    assert.ok(html.includes('sizes="48x48" href="/favicon-48.png"'), path);
+  }
+  const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+  assert.equal(manifest.name, "Ghost ADE");
+  for (const icon of manifest.icons) {
+    const png = await readFile(new URL(icon.src.slice(1), root));
+    const size = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
+    assert.equal(size, icon.sizes, icon.src);
+  }
+  const small = await readFile(new URL("favicon-48.png", root));
+  assert.equal(small.readUInt32BE(16), 48);
+  assert.equal(small.readUInt32BE(20), 48);
 });
 
 test("search engines get the site's pages and nothing else", async () => {
