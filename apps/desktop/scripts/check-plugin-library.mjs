@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(app, "../../target/plugin-library-browser");
@@ -192,7 +193,7 @@ try {
       // The first page from a new dev server compiles the app, which takes over 10 s on CI's macOS.
       page.setDefaultNavigationTimeout(60000);
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       await checkLibrary(page, engine);
       assert.deepEqual(errors, []);
       console.log(

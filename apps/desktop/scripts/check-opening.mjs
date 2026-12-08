@@ -19,6 +19,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
@@ -56,7 +57,7 @@ async function inspect(engine, launcher) {
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const skeleton = page.getByTestId("chats-skeleton");
       const note = page.getByTestId("chats-opening");
       const fault = page.getByTestId("chats-error");
@@ -124,20 +125,10 @@ async function inspect(engine, launcher) {
       // Lists kept from the last launch: on the first frame, at rest, with no placeholder at all.
       await page.goto(`${url}/?preview=opening&kept&late=1500`);
       await row("Fix the login flow").waitFor();
-      assert.equal(await row("A chat deleted since").count(), 1);
-      assert.equal(await row("Tidy the sidebar").count(), 0);
-      // The chat that was working when the list was kept is not working now, and waits on no one.
-      assert.equal(await page.getByRole("region", { name: "Needs you" }).count(), 0);
-      assert.equal(await page.locator(".chat-project-section[aria-busy]").count(), 0);
-      await audit("kept lists");
-      await page.screenshot({ path: resolve(out, `${engine}-kept-${theme}.png`) });
-      // A kept row can be opened before the database answers.
-      await row("Ship the release notes").click();
-      assert.equal(await page.evaluate(() => document.body.dataset.openedChat), "chat-notes");
-      const kept = await row("Fix the login flow").boundingBox();
       // A row keeps its arrival mark for 700 ms. Reading it after the fact lost it on a slow
       // machine (GitHub's Macs, 1 December 2026), so every row that is ever marked is noted as
-      // it happens, from before the database answers.
+      // it happens, from before the database answers: before the audit and screenshot below too,
+      // which outlasted the 1.5 s wait in WebKit on a cold server (8 December 2026).
       await page.evaluate(() => {
         window.__arrived = new Set();
         const note = () => {
@@ -152,6 +143,17 @@ async function inspect(engine, launcher) {
         });
         note();
       });
+      assert.equal(await row("A chat deleted since").count(), 1);
+      assert.equal(await row("Tidy the sidebar").count(), 0);
+      // The chat that was working when the list was kept is not working now, and waits on no one.
+      assert.equal(await page.getByRole("region", { name: "Needs you" }).count(), 0);
+      assert.equal(await page.locator(".chat-project-section[aria-busy]").count(), 0);
+      await audit("kept lists");
+      await page.screenshot({ path: resolve(out, `${engine}-kept-${theme}.png`) });
+      // A kept row can be opened before the database answers.
+      await row("Ship the release notes").click();
+      assert.equal(await page.evaluate(() => document.body.dataset.openedChat), "chat-notes");
+      const kept = await row("Fix the login flow").boundingBox();
       await page.waitForTimeout(400);
       assert.equal(await skeleton.count(), 0, "kept lists never show placeholders");
       // The database's answer: the deleted chat leaves, the new one rises in, the rest stay put.

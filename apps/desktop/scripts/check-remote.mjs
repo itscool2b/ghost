@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { choose } from "./choose.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const settled = (page) =>
   page.waitForFunction(() =>
@@ -25,7 +26,7 @@ export async function checkRemote(browser, url, out, engine) {
     });
     const page = await context.newPage();
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     const calls = () => page.evaluate(() => window.remoteFixture.calls());
 
     // Off: nothing is paired, and the page says nothing can be reached.

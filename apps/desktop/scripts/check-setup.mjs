@@ -10,6 +10,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose, chosen, labels, offered } from "./choose.mjs";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -60,7 +61,7 @@ try {
       );
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       for (const theme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme: theme });
         await page.goto(`${url}/?preview=setup&theme=system`);
@@ -366,7 +367,7 @@ try {
       // Clone as the first project, by keyboard: the form shows the exact command first; Enter
       // clones, and the new folder becomes the project at once. Escape leaves the form.
       const cloning = await context.newPage();
-      cloning.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(cloning, errors);
       await cloning.goto(`${url}/?preview=clone`);
       await cloning.getByRole("heading", { name: /^Clone a repository\./ }).waitFor();
       await cloning

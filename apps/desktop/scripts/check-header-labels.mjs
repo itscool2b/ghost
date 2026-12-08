@@ -10,6 +10,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
@@ -84,7 +85,7 @@ async function inspect(engine, launcher) {
       route.request().url().startsWith(url) ? route.continue() : route.abort(),
     );
     const page = await context.newPage();
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme });
       for (const size of sizes) {

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, webkit } from "playwright";
 import { checkEngines, engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: { engines: { type: "string", default: engineList() } },
@@ -71,7 +72,7 @@ async function check(engine, launcher) {
     );
     const page = await context.newPage();
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     const clock = (call) => page.evaluate(`window.__ghostGame.${call}`);
     const job = async (start) => {
       const started = await clock(start);

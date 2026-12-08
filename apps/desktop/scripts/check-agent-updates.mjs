@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 export async function checkAgentUpdates(browser, url, out, engine) {
   for (const theme of ["light", "dark"]) {
@@ -20,7 +21,7 @@ export async function checkAgentUpdates(browser, url, out, engine) {
     try {
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const notice = (agent) =>
         page.locator(`[data-testid="agent-update-banner"][data-agent="${agent}"]`);
       const bell = page.locator(".chat-inbox > summary");
@@ -255,7 +256,7 @@ export async function checkAgentRows(browser, url, out, engine) {
     try {
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const row = page.locator(".agent-row", { hasText: "Claude Code" });
       const update = row.getByRole("button", { name: "Update Claude Code" });
       const printed = row.locator("details.agent-row-output");

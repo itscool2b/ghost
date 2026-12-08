@@ -19,6 +19,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -99,7 +100,7 @@ try {
       );
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const calls = () => page.evaluate(() => window.deleteDataFixture.calls());
       const dialog = () => page.getByRole("dialog", { name: "Delete all Ghost data" });
       const audit = async (state) => {

@@ -11,6 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose } from "./choose.mjs";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 /**
  * Finished turns fold their work under "Worked for" (owner, 4 November 2026). Checks that reach
@@ -1032,9 +1033,7 @@ async function inspect(engine, launcher) {
     // WebKit reports a ResizeObserver callback that changes layout again within its frame as an
     // error event, and delivers the remaining notifications next frame. That is the spec's notice,
     // not a fault (it failed main about half its runs on 2026-11-05); every other error counts.
-    page.on("pageerror", (error) => {
-      if (!error.message.startsWith("ResizeObserver loop")) errors.push(error.message);
-    });
+    collectPageErrors(page, errors, (message) => message.startsWith("ResizeObserver loop"));
     for (const theme of ["light", "dark"]) await workingLifecycle(page, engine, theme);
     for (const theme of ["light", "dark"]) await toolDetails(page, theme);
     for (const theme of ["light", "dark"]) await richAnswer(page, theme);

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
+import { collectPageErrors } from "./page-errors.mjs";
 
 export async function checkSetupRecovery(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  collectPageErrors(page, errors);
   page.setDefaultTimeout(15000);
   try {
     await page.goto(`${url}/?preview=setup-recovery`);

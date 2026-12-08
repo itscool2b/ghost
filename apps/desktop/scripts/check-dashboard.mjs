@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 export async function checkDashboard(browser, url, out, engine) {
   for (const theme of ["light", "dark"]) {
@@ -25,7 +26,7 @@ export async function checkDashboard(browser, url, out, engine) {
       try {
         const page = await context.newPage();
         const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
+        collectPageErrors(page, errors);
         const audit = async (name) => {
           assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
           const overflow = await page.evaluate(
@@ -306,7 +307,7 @@ async function checkMoves(browser, url, engine) {
   try {
     const page = await context.newPage();
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     await page.goto(`${url}/?preview=dashboard&case=live`);
     await page.getByRole("heading", { name: "Dashboard", level: 2 }).waitFor();
     const samples = () =>

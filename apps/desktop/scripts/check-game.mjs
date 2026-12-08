@@ -15,6 +15,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const CHAT = "game-fixture-chat";
 
@@ -67,7 +68,7 @@ export async function checkGame(browser, url, out, engine) {
     try {
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const open = async (state, extra = "") => {
         await page.goto(`${url}/?preview=game&theme=${theme}&state=${state}${extra}`);
         await page.getByTestId("game-panel").waitFor();

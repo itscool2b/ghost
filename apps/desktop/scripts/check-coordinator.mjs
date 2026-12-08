@@ -23,6 +23,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose, chosen } from "./choose.mjs";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: { engines: { type: "string", default: engineList() } },
@@ -110,7 +111,7 @@ try {
         });
         const page = await context.newPage();
         const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
+        collectPageErrors(page, errors);
         await page.route("**/*", (route) =>
           new URL(route.request().url()).hostname === "127.0.0.1"
             ? route.continue()

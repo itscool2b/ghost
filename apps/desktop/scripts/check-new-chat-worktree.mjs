@@ -27,6 +27,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { choose } from "./choose.mjs";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -113,7 +114,7 @@ async function inspect(engine, launcher) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
 
     // A Git project folder: Worktree by default, and Create makes it with no other click.
     await open(page, "new-worktree");

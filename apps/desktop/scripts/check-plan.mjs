@@ -18,6 +18,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const { values } = parseArgs({
   options: { server: { type: "string" }, engines: { type: "string", default: engineList() } },
@@ -53,7 +54,7 @@ async function inspect(engine, launcher) {
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const what = (text) => `${engine} ${theme}: ${text}`;
       const waiting = page.locator('[data-kind="plan-approval"][data-resolved="false"]').first();
       const answered = page.locator('[data-kind="plan-approval"][data-resolved="true"]').first();

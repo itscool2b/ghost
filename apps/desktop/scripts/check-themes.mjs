@@ -13,6 +13,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 /** What Settings lists, in order: the saved name, then the name a person reads. */
 const THEMES = [
@@ -56,7 +57,7 @@ export async function checkThemes(browser, url, out, engine) {
     try {
       const page = await context.newPage();
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       const palette = async (on = page) =>
         (await on.locator("html").getAttribute("data-palette")) ?? "aura";
       // Settings is a whole page; a chat preview is one pane, audited as check-chat does.
@@ -172,7 +173,7 @@ export async function checkThemes(browser, url, out, engine) {
       await page.close();
       for (const [id] of THEMES) {
         const themed = await context.newPage();
-        themed.on("pageerror", (error) => errors.push(error.message));
+        collectPageErrors(themed, errors);
         try {
           for (const [view, ready] of Object.entries(VIEWS)) {
             await themed.goto(`${url}/?preview=${view}&theme=${appearance}&palette=${id}`);

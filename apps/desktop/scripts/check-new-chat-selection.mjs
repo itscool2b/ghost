@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 import { choose, chosen } from "./choose.mjs";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:1474";
 for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
@@ -18,7 +19,7 @@ for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
       const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
       page.setDefaultTimeout(10000);
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       await page.goto(`${url}/?preview=new-worktree`);
       const trigger = page.locator(".new-chat-agent-picker > summary");
       await trigger.click();

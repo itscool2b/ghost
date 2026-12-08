@@ -25,6 +25,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { engineList } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const settled = (page) =>
   page.waitForFunction(() =>
@@ -102,7 +103,7 @@ async function inspect(engine, launcher) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
 
     // Nothing is reviewed or reserved until the person asks for a terminal.
     await page.goto(`${url}/?preview=settled`);

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 const out = fileURLToPath(new URL("../../../target/images-browser/", import.meta.url));
 await mkdir(out, { recursive: true });
@@ -23,7 +24,7 @@ for (const [engine, launcher] of checkEngines({ chromium, webkit })) {
       page.setDefaultTimeout(12000);
       const errors = [];
       const remote = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       page.on("request", (request) => {
         if (request.url().includes("example.invalid")) remote.push(request.url());
       });

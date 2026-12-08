@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { checkEngines } from "./engines.mjs";
+import { collectPageErrors } from "./page-errors.mjs";
 
 // Sheets fade in and controls settle their colours; audit only once every finite animation ends.
 const settled = (page) =>
@@ -20,7 +21,7 @@ export async function checkSessionFallback(browser, url, out, engine) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     await page.goto(`${url}/?preview=steering&case=missing-native`);
     await page.getByText("The saved native transcript is unavailable.", { exact: true }).waitFor();
     // The error card's action opens review, without starting or retrying the old session.
