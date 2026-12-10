@@ -234,12 +234,9 @@ try {
         assert.equal(await page.getByLabel(/^Account: /).count(), 0);
         await axe(page);
 
-        // The Agents page shows Claude Code's accounts in its details.
+        // The Agents page shows Claude Code's account on its row and its accounts beside the list.
         await page.goto(`${origin}/?preview=agents`);
-        await page
-          .getByRole("button", { name: /Claude Code/ })
-          .first()
-          .click();
+        await page.getByRole("tab", { name: /^Claude Code,/ }).click();
         await page
           .getByRole("list", { name: "Claude Code accounts" })
           .getByText("Work", { exact: true })

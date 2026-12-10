@@ -317,19 +317,20 @@ try {
       );
       await assertNoVendorCalls();
       // One entry per agent: Claude Code's ACP adapter is a connection in its details, chosen
-      // there (Automatic by default), never a second row.
+      // there (Automatic by default), never a second row. What this computer has comes first, as
+      // in Settings, then the agents it lacks in catalog order.
       assert.deepEqual(
         await page.locator(".agent-row-name strong").allTextContents(),
         [
-          "Hermes",
           "Claude Code",
           "Codex",
+          "Pi",
+          "Hermes",
           "Antigravity",
           "Cursor",
           "Grok Build",
           "oh-my-pi",
           "OpenCode",
-          "Pi",
         ],
         `${engine}: one row per agent`,
       );

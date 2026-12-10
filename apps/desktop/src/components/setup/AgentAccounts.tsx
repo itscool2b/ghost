@@ -23,11 +23,15 @@ export function AgentAccounts({
   agentId,
   agentName,
   api,
+  level = 2,
 }: {
   readonly agentId: string;
   readonly agentName: string;
   readonly api: AgentAccountsApi;
+  /** Its heading's level: 4 in the Agents page's pane, under the agent's own heading. */
+  readonly level?: 2 | 4;
 }) {
+  const Heading = level === 4 ? "h4" : "h2";
   const { accounts, error: loadError, usage, cache } = useAgentAccounts(agentId, api);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -62,7 +66,7 @@ export function AgentAccounts({
   const shown = error ?? loadError ?? message;
   return (
     <div className="agent-accounts" data-testid="agent-accounts">
-      <h2 className="agent-accounts-title">Accounts</h2>
+      <Heading className="agent-accounts-title">Accounts</Heading>
       <p>
         Each account's usage limits as it last reported them. Switch a chat's account from its
         composer; when one reaches its limit, the chat continues on another with the same
@@ -191,17 +195,20 @@ export function AgentUsage({
   agentId,
   agentName,
   api,
+  level = 2,
 }: {
   readonly agentId: string;
   readonly agentName: string;
   readonly api: AgentAccountsApi;
+  readonly level?: 2 | 4;
 }) {
+  const Heading = level === 4 ? "h4" : "h2";
   const { usage } = useAgentAccounts(agentId, api);
   const main = accountUsage(usage, null);
   if (!main) return null;
   return (
     <div className="agent-accounts" data-testid="agent-usage">
-      <h2 className="agent-accounts-title">Usage</h2>
+      <Heading className="agent-accounts-title">Usage</Heading>
       <p>{agentName}'s usage limits as it last reported them.</p>
       <AccountUsageMeters usage={main} />
     </div>
