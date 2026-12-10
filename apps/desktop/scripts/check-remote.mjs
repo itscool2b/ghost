@@ -582,20 +582,30 @@ export async function checkRemote(browser, url, out, engine) {
     // The search finds a row on a tab that is not in view, and opens that tab to show it.
     const search = page.getByRole("searchbox", { name: "Search settings" });
     const found = page.getByRole("navigation", { name: "Matching settings" });
+    // Settings hands the focus to a found row's control a frame after its tab opens. The next
+    // search is typed only once it has, or the words go to a box that is about to lose the focus.
+    const shown = (title) =>
+      page.waitForFunction(
+        (name) => document.activeElement?.closest("[data-setting]")?.dataset.setting === name,
+        title,
+      );
     assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
     await search.fill("grok");
     await found.getByRole("button", { name: /Link a bot/ }).click();
     await page.getByRole("heading", { level: 1, name: "Remote access" }).waitFor();
     await page.getByRole("button", { name: "Link a bot", exact: true }).waitFor();
     assert.equal(await lists.tab("Bots").getAttribute("aria-selected"), "true");
+    await shown("Link a bot");
     await search.fill("new automation");
     await found.getByRole("button", { name: /New automation/ }).click();
     await page.getByRole("button", { name: "New automation", exact: true }).waitFor();
     assert.equal(await lists.tab("Automations").getAttribute("aria-selected"), "true");
+    await shown("New automation");
     await search.fill("pair a device");
     await found.getByRole("button", { name: /Pair a device/ }).click();
     await page.getByRole("button", { name: "Pair a device", exact: true }).waitFor();
     assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
+    await shown("Pair a device");
 
     // Staying reachable: both off until chosen. Opening at sign-in is the system's own record,
     // keeping awake the service's; each switch says what it now is.

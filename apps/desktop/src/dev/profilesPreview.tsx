@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { ProfileMeta } from "../bindings";
 import { ProfilePicker } from "../components/settings/ProfilePicker";
+import { PAGE_LABELS, PAGE_LEADS } from "../components/settings/settingsIndex";
 import { type ProfileApi, performProfileSwitch } from "../lib/profiles";
 import "../components/settings/settings.css";
 
@@ -18,7 +19,11 @@ function Preview() {
   return (
     <main className="settings-shell g-root" style={{ display: "block", overflow: "auto" }}>
       <div className="settings-content">
-        <h1>Data & privacy</h1>
+        {/* The page's head as Settings draws it: its name, then its one line. */}
+        <header className="settings-head">
+          <h1 className="g-statement">{PAGE_LABELS.privacy}</h1>
+          <p className="settings-head-lead">{PAGE_LEADS.privacy}</p>
+        </header>
         <ProfilePicker
           activeId="local"
           api={api}

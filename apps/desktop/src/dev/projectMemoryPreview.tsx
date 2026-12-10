@@ -9,6 +9,7 @@ import type {
 } from "../bindings";
 import { Banners } from "../components/chat/Banners";
 import { ProjectMemoryPanel } from "../components/settings/ProjectMemoryPanel";
+import { PAGE_LABELS, PAGE_LEADS } from "../components/settings/settingsIndex";
 import {
   agentEditText,
   agentEditToast,
@@ -322,7 +323,11 @@ export default function ProjectMemoryPreview() {
       className="g-root settings-content"
       style={{ maxWidth: 960, margin: "0 auto", padding: 32 }}
     >
-      <h1>Customize</h1>
+      {/* The page's head as Settings draws it: its name, then its one line. */}
+      <header className="settings-head">
+        <h1 className="g-statement">{PAGE_LABELS.memory}</h1>
+        <p className="settings-head-lead">{PAGE_LEADS.memory}</p>
+      </header>
       <Banners
         storage={null}
         memoryEdits={edits.notices.map((notice) => ({
@@ -338,7 +343,13 @@ export default function ProjectMemoryPreview() {
           onDismiss: () => edits.dismiss(notice),
         }))}
       />
-      <ProjectMemoryPanel key={opened} projects={projects} api={fixture.api} setup={setup} />
+      <ProjectMemoryPanel
+        key={opened}
+        titled={false}
+        projects={projects}
+        api={fixture.api}
+        setup={setup}
+      />
     </main>
   );
 }
