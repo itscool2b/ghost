@@ -143,7 +143,7 @@
   align-items: center;
   gap: var(--g-space-16);
   min-width: 0;
-  min-height: 60px;
+  min-height: var(--g-row-card);
   padding: 0 0 0 var(--g-space-16);
   border: 0;
   background: none;
@@ -266,8 +266,8 @@
 }
 
 .agent-menu-spacer {
-  width: 28px;
-  height: 28px;
+  width: var(--g-control);
+  height: var(--g-control);
 }
 
 .agent-guide {
@@ -551,7 +551,7 @@
 /* 52px, so a 28px action sits 12px in on the grid. */
 .agent-list[data-compact] .agent-row-toggle {
   gap: var(--g-space-12);
-  min-height: 52px;
+  min-height: calc(var(--g-control) + var(--g-space-24));
   padding-left: var(--g-space-8);
 }
 
@@ -586,7 +586,7 @@
   justify-content: space-between;
   gap: var(--g-space-12);
   width: calc(100% + var(--g-space-16));
-  height: 44px;
+  height: var(--g-row-plain);
   margin: 0 calc(var(--g-space-8) * -1);
   padding: 0 var(--g-space-8) 0 calc(var(--g-space-8) + var(--g-space-24) + var(--g-space-12));
   border: 0;
@@ -811,7 +811,7 @@
 .agent-row-output > summary {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  min-height: var(--g-control-sm);
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);

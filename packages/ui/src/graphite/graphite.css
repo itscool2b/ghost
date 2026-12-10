@@ -202,10 +202,10 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--g-space-6);
   box-sizing: border-box;
   height: var(--g-button-h);
-  padding: 0 12px;
+  padding: 0 var(--g-space-12);
   border: 1px solid transparent;
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-control);
@@ -297,8 +297,8 @@
 /* Compact: inline actions in dense rows (receipts, section labels, row menus). */
 .g-button-24 {
   --g-button-h: var(--g-control-sm);
-  padding: 0 8px;
-  gap: 4px;
+  padding: 0 var(--g-space-8);
+  gap: var(--g-space-4);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
@@ -306,20 +306,20 @@
 .g-button-28 {
   --g-button-h: var(--g-control);
   padding: 0 10px;
-  gap: 4px;
+  gap: var(--g-space-4);
 }
 
 .g-button-36 {
   --g-button-h: 36px;
-  padding: 0 16px;
+  padding: 0 var(--g-space-16);
 }
 
 .g-button-44 {
   --g-button-h: 44px;
-  padding: 0 20px;
-  gap: 8px;
-  font-size: 15px;
-  line-height: 20px;
+  padding: 0 var(--g-space-20);
+  gap: var(--g-space-8);
+  font-size: var(--g-text-prose);
+  line-height: var(--g-leading-ui);
 }
 
 /* A round icon button; set its size with the size classes. */
@@ -399,7 +399,7 @@
 .g-input:where(textarea) {
   height: auto;
   min-height: 72px;
-  padding: 6px 10px;
+  padding: var(--g-space-6) 10px;
   resize: vertical;
 }
 
@@ -455,10 +455,10 @@
   --g-segment-on-ring: transparent;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--g-space-2);
   box-sizing: border-box;
   height: var(--g-control-lg);
-  padding: 2px;
+  padding: var(--g-space-2);
   border-radius: var(--g-radius-pill);
   background-color: transparent;
   box-shadow: inset 0 0 0 1px var(--g-glass-rim);
@@ -475,7 +475,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--g-space-6);
   box-sizing: border-box;
   height: var(--g-control);
   padding: 0 10px;
@@ -576,7 +576,7 @@
 .g-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-6);
   box-sizing: border-box;
   height: 22px;
   padding: 0 9px;
@@ -595,10 +595,10 @@
 .g-new {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-6);
   box-sizing: border-box;
   height: 20px;
-  padding: 0 8px;
+  padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);
   background-color: var(--g-volt-tint);
   color: var(--g-volt);
@@ -855,16 +855,16 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--g-space-6);
 }
 
 .g-copy {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--g-space-6);
   box-sizing: border-box;
-  height: 24px;
-  padding: 0 8px;
+  height: var(--g-control-sm);
+  padding: 0 var(--g-space-8);
   border: 0;
   border-radius: var(--g-radius-pill);
   background-color: transparent;
@@ -897,72 +897,6 @@
   color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
-}
-
-/* -------------------------------------------------------------- wells and code (4.9) */
-
-.g-well {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 12px 16px;
-  overflow: auto;
-  border: 1px solid var(--g-glass-rim);
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-code-bg);
-  color: var(--g-code-fg);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-code);
-  font-variant-ligatures: none;
-  tab-size: 2;
-}
-
-.g-well-term {
-  font-size: var(--g-text-term);
-  line-height: var(--g-leading-term);
-}
-
-.g-tok-keyword {
-  color: var(--g-code-keyword);
-}
-
-.g-tok-string {
-  color: var(--g-code-string);
-}
-
-.g-tok-number {
-  color: var(--g-code-number);
-}
-
-.g-tok-function {
-  color: var(--g-code-function);
-}
-
-.g-tok-comment {
-  color: var(--g-code-dim);
-}
-
-.g-diff-add {
-  background-color: var(--g-diff-add-line);
-}
-
-.g-diff-del {
-  background-color: var(--g-diff-del-line);
-}
-
-.g-diff-add-word {
-  border-radius: 2px;
-  background-color: var(--g-diff-add-word);
-}
-
-.g-diff-del-word {
-  border-radius: 2px;
-  background-color: var(--g-diff-del-word);
-}
-
-.g-diff-hunk {
-  background-color: var(--g-diff-hunk);
-  color: var(--g-fg-3);
 }
 
 /* Live labels (X Money, measured): grey on grey, one sweep per 1.4s, static when reduced. */
@@ -1076,63 +1010,11 @@
 .g-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--g-space-12);
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   border-bottom: 1px solid var(--g-line-faint);
   contain: layout style;
-}
-
-/* Accordion: the open item becomes a tinted well (X Money's FAQ). */
-.g-disclosure {
-  border-radius: var(--g-radius-12);
-  transition: background-color var(--g-dur-panel) var(--g-ease-quint);
-}
-
-.g-disclosure:where([open]) {
-  background-color: var(--g-surface-2);
-}
-
-.g-disclosure > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border-radius: var(--g-radius-12);
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-  list-style: none;
-  cursor: pointer;
-}
-
-.g-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-
-.g-disclosure > summary::after {
-  content: "+";
-  flex: none;
-  width: 20px;
-  color: var(--g-fg-2);
-  font-size: 20px;
-  line-height: 20px;
-  font-weight: var(--g-weight-regular);
-  text-align: center;
-}
-
-.g-disclosure:where([open]) > summary::after {
-  content: "\2212";
-}
-
-.g-disclosure > summary:where(:focus-visible) {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-}
-
-.g-disclosure-body {
-  padding: 0 20px 18px;
-  color: var(--g-fg-2);
 }
 
 /* ----------------------------------------------------- menus, tooltips, dialogs (4.6) */
@@ -1145,7 +1027,7 @@
 .g-menu {
   box-sizing: border-box;
   min-width: 200px;
-  padding: 4px;
+  padding: var(--g-space-4);
   border: 0;
   border-radius: var(--g-radius-14);
   background-color: var(--g-glass-pop);
@@ -1161,11 +1043,11 @@
 .g-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--g-space-8);
   box-sizing: border-box;
   width: 100%;
   height: var(--g-row);
-  padding: 0 8px;
+  padding: 0 var(--g-space-8);
   border: 0;
   border-radius: var(--g-radius-10);
   background-color: transparent;
@@ -1200,7 +1082,7 @@
 
 .g-menu-separator {
   height: 1px;
-  margin: 4px 8px;
+  margin: var(--g-space-4) var(--g-space-8);
   border: 0;
   background-color: var(--g-glass-rim);
 }
@@ -1208,7 +1090,7 @@
 .g-tooltip {
   box-sizing: border-box;
   max-width: 280px;
-  padding: 4px 8px;
+  padding: var(--g-space-4) var(--g-space-8);
   border: 0;
   border-radius: var(--g-radius-8);
   background-color: var(--g-glass-pop);
@@ -1225,7 +1107,7 @@
 .g-dialog {
   box-sizing: border-box;
   width: min(440px, calc(100vw - 32px));
-  padding: 24px;
+  padding: var(--g-space-24);
   border: 0;
   border-radius: var(--g-radius-20);
   background-color: var(--g-glass-pop);
@@ -1249,8 +1131,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--g-space-16);
+  margin-bottom: var(--g-space-16);
 }
 
 /* A dialog's title is a heading, not a banner: it names the one thing being decided. */
@@ -1268,7 +1150,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--g-space-8);
 }
 
 .g-dialog::backdrop {
@@ -1300,69 +1182,6 @@
 }
 
 /* ------------------------------------------------------------ entrances (3.8, 4.12) */
-
-/*
- * The rotating word's underline (x.ai, measured): a 3px rule 4px below the word at 60px type,
- * scaled with the type, in fg-4 (x.ai's white at 25%). A volt band sweeps it once, 3000ms linear,
- * starting 400ms after each swap. Re-key the element to replay.
- */
-.g-glint {
-  position: relative;
-  display: inline-block;
-}
-
-.g-glint::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: calc(-1 * max(3px, 0.066em));
-  left: 0;
-  height: max(2px, 0.05em);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-fg-4);
-  background-image: linear-gradient(
-    90deg,
-    transparent 46%,
-    var(--g-volt) 46%,
-    var(--g-volt) 54%,
-    transparent 54%
-  );
-  background-repeat: no-repeat;
-  background-size: 400% 100%;
-  background-position: 150% 0;
-  animation: g-glint var(--g-dur-glint) linear 400ms both;
-}
-
-@keyframes g-glint {
-  from {
-    background-position: 150% 0;
-  }
-  to {
-    background-position: -150% 0;
-  }
-}
-
-/*
- * Per-word flip-up (X Money and x.ai, identical): from translateY(45%) rotateX(-40deg) in a 1200px
- * perspective, 650ms ease-out-quint, 100ms then 55ms per word. Set --g-rise-index on each word.
- */
-.g-rise {
-  display: inline-block;
-  backface-visibility: hidden;
-  animation: g-rise var(--g-dur-headline) var(--g-ease-quint) both;
-  animation-delay: calc(100ms + var(--g-rise-index, 0) * var(--g-stagger));
-}
-
-@keyframes g-rise {
-  from {
-    opacity: 0;
-    transform: perspective(1200px) translateY(45%) rotateX(-40deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 
 /*
  * Rows and cards entering (Aside, measured): 8px rise, 340ms, 70ms apart. Set --g-row-index.
@@ -1444,7 +1263,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .g-shimmer,
-  .g-glint::after,
   .g-enter,
   .g-draw-x,
   .g-draw-y,
@@ -1453,27 +1271,9 @@
     animation: none;
   }
 
-  /* Words still arrive, by a 150ms fade with no transform (the reference sites' own fallback). */
-  .g-rise {
-    animation: g-fade var(--g-dur-fast) linear both;
-  }
-
   .g-shimmer {
     background-image: none;
     -webkit-text-fill-color: currentColor;
-  }
-
-  .g-glint::after {
-    background-image: none;
-  }
-}
-
-@keyframes g-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -1482,18 +1282,9 @@
   animation: none;
 }
 
-:root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-rise) {
-  animation: g-fade var(--g-dur-fast) linear both;
-}
-
 :root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-shimmer) {
   background-image: none;
   -webkit-text-fill-color: currentColor;
-}
-
-:root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-glint)::after {
-  animation: none;
-  background-image: none;
 }
 
 /* ------------------------------------------------------------ parts (the Ghost standard) */
@@ -2194,7 +1985,7 @@
 .g-numbered > :where(li) {
   position: relative;
   min-height: 20px;
-  padding-left: calc(20px + var(--g-space-12));
+  padding-left: calc(var(--g-space-20) + var(--g-space-12));
   counter-increment: g-numbered;
   overflow-wrap: anywhere;
 }

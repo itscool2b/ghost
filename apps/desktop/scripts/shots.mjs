@@ -249,6 +249,32 @@ const SURFACES = [
     query: "preview=settled",
     steps: (page) => page.getByRole("button", { name: "Collapse sidebar", exact: true }).click(),
   },
+  {
+    name: "browser-history",
+    query: "preview=browser",
+    steps: async (page) => {
+      await page.locator(".browser-menu > summary").click();
+      await page.locator(".browser-menu").getByRole("button", { name: "History" }).click();
+      await page.getByTestId("browser-history").waitFor();
+    },
+  },
+  {
+    name: "browser-start",
+    query: "preview=browser",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "New tab", exact: true }).click();
+      await page.getByTestId("browser-start").waitFor();
+    },
+  },
+  {
+    name: "browser-suggest",
+    query: "preview=browser",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "New tab", exact: true }).click();
+      await page.getByTestId("browser-start").waitFor();
+      await page.getByRole("combobox", { name: "Address and search" }).pressSequentially("lo");
+    },
+  },
   { name: "whats-new", query: "preview=settled&whats-new=update" },
   { name: "quit", query: "preview=settled&quit" },
   { name: "setup-welcome", query: "preview=setup", steps: onboarding(0) },

@@ -75,7 +75,7 @@
 }
 
 .folder-resolver-roots > li {
-  min-height: 40px;
+  min-height: var(--g-row-tall);
   border-bottom: 1px solid var(--g-glass-rim);
 }
 
@@ -135,7 +135,7 @@
 
 .folder-resolver .setup-folder {
   justify-content: flex-start;
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   margin: 0;
   padding: var(--g-space-12) var(--g-space-16);
   border: 1px solid var(--g-line-strong);

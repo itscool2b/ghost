@@ -294,7 +294,7 @@
     align-items: center;
     gap: var(--g-space-8);
     width: 100%;
-    height: 32px;
+    height: var(--g-control-lg);
     padding: 0 var(--g-space-8);
     border-radius: var(--g-radius-10);
     color: var(--g-fg-2);
@@ -451,7 +451,7 @@
     align-items: center;
     gap: var(--g-space-8);
     align-self: flex-start;
-    height: 28px;
+    height: var(--g-control);
     padding: 0 var(--g-space-12) 0 var(--g-space-8);
     border-radius: var(--g-radius-8);
     color: var(--g-fg-3);
@@ -522,7 +522,7 @@
     align-items: center;
     gap: var(--g-space-8);
     width: 100%;
-    min-height: 32px;
+    min-height: var(--g-control-lg);
     padding: 0 var(--g-space-12);
     border-radius: var(--g-radius-8);
     color: var(--g-fg-1);

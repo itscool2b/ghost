@@ -104,7 +104,7 @@
 }
 
 .mermaid-views > button {
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);
   color: var(--g-fg-2);

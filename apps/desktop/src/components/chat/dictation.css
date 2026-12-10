@@ -136,7 +136,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding: 0 var(--g-space-8) var(--g-space-8);
   animation: dictation-bar-in var(--g-dur-panel) var(--g-ease) backwards;
 }
@@ -161,7 +161,7 @@
   --dictation-voiced: var(--g-fg-1);
   flex: 1;
   min-width: 0;
-  height: 24px;
+  height: var(--g-control-sm);
   color: var(--g-fg-4);
   -webkit-mask-image: linear-gradient(90deg, transparent, black 32%);
   mask-image: linear-gradient(90deg, transparent, black 32%);

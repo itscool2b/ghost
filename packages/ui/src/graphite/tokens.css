@@ -273,10 +273,18 @@
   --g-control-lg: 32px;
   --g-row: 30px;
   /*
-   * Heights that are not controls. A card's row holds a name and one line (60), or a 36px tile
-   * (68). A tile is 36, small 32. A tab is 36. A band (a pane's head or foot) is 44, and the
-   * window's own top band is 52.
+   * Heights that are not controls. A row that holds two lines, or a control of its own, in a menu
+   * or a picker is 40. A card's row holds a name alone (44), a name and one line (60), or a 36px
+   * tile (68). A tile is 36, small 32. A tab is 36, and so is the slim band that holds tabs. A band
+   * (a pane's head or foot) is 44; the tall band (the window's own top band, a sheet's foot with
+   * its actions) is 52.
+   *
+   * Whatever stands from 24 to 68px tall is one of these or a control, or a sum of one and the
+   * spacing steps (a 28px action 12px in: calc(var(--g-control) + var(--g-space-24))). The style
+   * check holds every stylesheet to that; under 24 is a mark's own size, over 68 is layout.
    */
+  --g-row-tall: 40px;
+  --g-row-plain: 44px;
   --g-row-card: 60px;
   --g-row-tile: 68px;
   --g-tile: 36px;

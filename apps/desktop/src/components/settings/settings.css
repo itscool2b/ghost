@@ -425,7 +425,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--g-space-8) var(--g-space-12);
-  min-height: 44px;
+  min-height: var(--g-band);
   box-sizing: border-box;
   padding: var(--g-space-8) var(--g-space-16);
   color: var(--g-fg-3);
@@ -446,7 +446,7 @@
 }
 
 .settings-sheet-foot {
-  min-height: 52px;
+  min-height: var(--g-band-window);
   box-shadow: inset 0 1px 0 var(--g-line);
 }
 
@@ -610,7 +610,7 @@
 
 /* Quiet disclosures inside a row; shell.css draws their turning chevron. */
 .settings-disclosure > summary {
-  min-height: 24px;
+  min-height: var(--g-control-sm);
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -646,7 +646,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--g-space-16);
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   box-sizing: border-box;
   padding: var(--g-space-8) var(--g-space-16);
 }
@@ -918,7 +918,7 @@
 .settings-sidebar h2 {
   display: flex;
   align-items: center;
-  height: 32px;
+  height: var(--g-control-lg);
   margin: var(--g-space-16) 0 0;
   padding: 0 var(--g-space-8);
   color: var(--g-fg-1);
@@ -1290,8 +1290,8 @@
 .theme-colorway-disc {
   position: relative;
   display: block;
-  width: 36px;
-  height: 36px;
+  width: var(--g-tile);
+  height: var(--g-tile);
   border-radius: var(--g-radius-pill);
   background: linear-gradient(135deg, var(--swatch-window) 50%, var(--swatch-fg) 50%);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);

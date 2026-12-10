@@ -70,8 +70,8 @@
   right: 4px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--g-control-sm);
+  height: var(--g-control-sm);
   padding: 0;
   border: 1px solid var(--g-line);
   border-radius: 50%;

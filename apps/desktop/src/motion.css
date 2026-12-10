@@ -216,8 +216,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--g-control-sm);
+  height: var(--g-control-sm);
 }
 
 /* ------------------------------------------------------------------------ chat list */

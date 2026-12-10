@@ -114,7 +114,7 @@
   flex: none;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   margin: 0 var(--g-space-8) var(--g-space-6);
   padding: var(--g-space-4) var(--g-space-6) var(--g-space-4) var(--g-space-12);
   border-radius: var(--g-radius-pill);
@@ -334,7 +334,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   padding: var(--g-space-6) var(--g-space-8) var(--g-space-6) var(--g-space-12);
 }
 

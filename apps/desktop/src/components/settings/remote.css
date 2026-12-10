@@ -360,8 +360,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--g-control);
+  height: var(--g-control);
   border-radius: var(--g-radius-8);
   background-color: var(--g-glass-control);
   color: var(--g-fg-2);

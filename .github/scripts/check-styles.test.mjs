@@ -67,7 +67,7 @@ test("a soft shadow must be a shadow token; hairline rings pass", () => {
   );
 });
 
-test("controls take one of Main's three heights", () => {
+test("controls take one of the three heights", () => {
   assert.equal(problems(".x .g-button { height: 36px; }").length, 1);
   assert.equal(problems(".x { --g-button-h: 30px; }").length, 1);
   assert.equal(problems(".palette-input { height: 52px; }", "chat.css").length, 1);
@@ -81,12 +81,80 @@ test("controls take one of Main's three heights", () => {
         '.x input:where([type="radio"]) { height: 16px; }',
         ".g-textarea, .g-input:where(textarea) { min-height: 72px; }",
         ".x .g-button::before { height: 6px; }",
-        ".agent-row { min-height: 60px; }",
+        ".agent-row { min-height: var(--g-row-card); }",
         ".x .g-button-icon { height: 18px; }",
       ].join("\n"),
     ),
     [],
   );
+});
+
+test("a height from 24 to 68px is one of the scale's, on every selector", () => {
+  assert.match(
+    problems(".agent-row { min-height: 60px; }")[0],
+    /^min-height: 60px; a height from 24 to 68px is one of the scale's/,
+  );
+  assert.equal(problems(".tab { height: 36px; }").length, 1);
+  assert.equal(problems(".foot { min-height: calc(100% - 44px); }").length, 1, "in a sum too");
+  assert.equal(
+    problems(".a { block-size: 24px; } .b { min-block-size: 68px; }").length,
+    2,
+    "the band's two ends are in it",
+  );
+  assert.equal(
+    problems(".note .g-textarea, .note .foot { min-height: 56px; }").length,
+    1,
+    "a list that is not text areas only",
+  );
+  assert.deepEqual(
+    problems(
+      [
+        ".agent-row { min-height: var(--g-row-card); }",
+        ".foot { min-height: calc(var(--g-control) + var(--g-space-24)); }",
+        // Under the band: a mark's own size.
+        ".dot { height: 6px; } .icon { height: 20px; } .badge { min-height: 23px; }",
+        // Over it: layout. A maximum is a limit, and a width is not a height.
+        ".well { height: 240px; max-height: 44px; width: 44px; }",
+        ".pane { min-height: min(48vh, 480px); }",
+        // A text area is as tall as its lines.
+        ".note .g-textarea { min-height: 56px; }",
+        ".a textarea, .b .x-textarea { min-height: 36px; }",
+        // Not px, and a value given a name.
+        ".line { height: 1.5em; }",
+        ".x { --row-room: 44px; }",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("the shared primitives' own sheet is held to the scales; the token files define them", async (t) => {
+  const { lintShared } = await import("./check-styles.mjs");
+  const root = mkdtempSync(join(tmpdir(), "ghost-styles-shared-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = join(root, "packages/ui/src/graphite");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, "graphite.css"),
+    [
+      ".g-part { padding: 14px; }",
+      ".g-part { min-height: 40px; }",
+      ".g-part { font-size: 15px; }",
+      ".g-part { gap: var(--g-space-8); min-height: var(--g-row-tall); border-radius: var(--g-radius-10); }",
+    ].join("\n"),
+  );
+  writeFileSync(
+    join(folder, "tokens.css"),
+    ":root { --g-space-8: 8px; --g-row-tall: 40px; }\n.g-root { font-size: 13px; line-height: 20px; }",
+  );
+  const found = lintShared(root);
+  assert.deepEqual(
+    found.map(({ file, line }) => `${file}:${line}`),
+    [1, 2, 3].map((line) => `packages/ui/src/graphite/graphite.css:${line}`),
+  );
+  assert.match(found[0].problem, /14px in padding/);
+  assert.match(found[1].problem, /a height from 24 to 68px/);
+  assert.match(found[2].problem, /font-size 15px/);
 });
 
 test("inline styles in components take no raw colour", async () => {

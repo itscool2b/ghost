@@ -201,7 +201,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   margin: 0 0 var(--g-space-12);
   padding: 0 var(--g-space-4) var(--g-space-12);
   border-bottom: 1px solid var(--g-line-faint);
@@ -448,7 +448,7 @@
 .dashboard-task-more {
   display: flex;
   align-items: center;
-  min-height: 24px;
+  min-height: var(--g-control-sm);
   /* Under the task titles: past the 14px glyph and its 8px gap. */
   padding-left: calc(var(--g-space-16) + var(--g-space-6));
   font-size: var(--g-text-meta);
@@ -468,7 +468,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-6);
-  height: 24px;
+  height: var(--g-control-sm);
   margin-left: calc(var(--g-space-8) * -1);
   padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);

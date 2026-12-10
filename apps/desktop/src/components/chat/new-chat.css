@@ -337,7 +337,7 @@
   align-items: center;
   gap: var(--g-space-8);
   box-sizing: border-box;
-  min-height: 40px;
+  min-height: var(--g-row-tall);
   padding: var(--g-space-8);
   border: 0;
   border-radius: var(--g-radius-10);
@@ -425,7 +425,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding-left: var(--g-space-4);
   color: var(--g-fg-3);
   font-size: var(--g-text-ui);
@@ -626,7 +626,7 @@
   gap: var(--g-space-8);
   width: fit-content;
   max-width: 100%;
-  min-height: 24px;
+  min-height: var(--g-control-sm);
   list-style: none;
   cursor: pointer;
 }

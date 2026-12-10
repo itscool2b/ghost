@@ -311,7 +311,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--g-space-8);
-  min-height: 44px;
+  min-height: var(--g-band);
   padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-12);
   box-shadow: inset 0 1px var(--g-glass-rim);
   color: var(--g-fg-3);
@@ -425,7 +425,7 @@
   align-items: center;
   gap: var(--g-space-8);
   width: 100%;
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-8);
   color: var(--g-fg-2);
@@ -480,7 +480,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding: 0 0 0 var(--g-space-8);
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -636,7 +636,7 @@
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding: var(--g-space-6) 0;
   box-shadow: inset 0 -1px var(--g-glass-rim);
 }
@@ -797,7 +797,7 @@
 }
 
 .context-loaded-group > summary {
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   color: var(--g-fg-1);
 }
 
@@ -818,7 +818,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   color: var(--g-fg-1);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
