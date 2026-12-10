@@ -450,7 +450,7 @@ label.g-segment {
   height: 18px;
   margin: 0;
   border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control-active);
+  background-color: var(--g-switch-off);
   box-shadow: none;
   cursor: pointer;
   transition:
