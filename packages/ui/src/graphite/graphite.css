@@ -674,8 +674,16 @@
   background-color: var(--g-green);
 }
 
+.g-status-dot:where([data-tone="amber"]) {
+  background-color: var(--g-warning);
+}
+
 .g-status-dot:where([data-tone="red"]) {
   background-color: var(--g-red);
+}
+
+.g-status-dot:where([data-tone="off"]) {
+  background-color: var(--g-fg-4);
 }
 
 .g-loader {
@@ -1684,14 +1692,6 @@
   width: 6px;
   height: 6px;
   transform: translateY(-1px);
-}
-
-.g-state > .g-status-dot:where([data-tone="amber"]) {
-  background-color: var(--g-warning);
-}
-
-.g-state > .g-status-dot:where([data-tone="off"]) {
-  background-color: var(--g-fg-4);
 }
 
 /* A chip that says how something stands, in the colour of what it means. */

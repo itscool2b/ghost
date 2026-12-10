@@ -725,6 +725,7 @@ details.setup-install-review[open] > summary::before {
 .chat-attention-row,
 .chat-project-toggle,
 .chat-row,
+.chat-rail-chat,
 .chat-see-all {
   position: relative;
   isolation: isolate;
@@ -740,7 +741,13 @@ details.setup-install-review[open] > summary::before {
   transition: color var(--g-dur-micro) var(--g-ease);
 }
 
-:is(.chat-nav-action, .chat-attention-row, .chat-project-toggle, .chat-row)::before {
+:is(
+  .chat-nav-action,
+  .chat-attention-row,
+  .chat-project-toggle,
+  .chat-row,
+  .chat-rail-chat
+)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -783,11 +790,23 @@ details.setup-install-review[open] > summary::before {
 }
 
 @media (hover: hover) {
-  :is(.chat-nav-action, .chat-attention-row, .chat-project-toggle, .chat-row):hover {
+  :is(
+    .chat-nav-action,
+    .chat-attention-row,
+    .chat-project-toggle,
+    .chat-row,
+    .chat-rail-chat
+  ):hover {
     color: var(--g-fg-1);
   }
 
-  :is(.chat-nav-action, .chat-attention-row, .chat-project-toggle, .chat-row):hover::before {
+  :is(
+    .chat-nav-action,
+    .chat-attention-row,
+    .chat-project-toggle,
+    .chat-row,
+    .chat-rail-chat
+  ):hover::before {
     opacity: 1;
     transform: none;
   }
@@ -801,7 +820,13 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
-:is(.chat-nav-action, .chat-attention-row, .chat-project-toggle, .chat-row):active::before {
+:is(
+  .chat-nav-action,
+  .chat-attention-row,
+  .chat-project-toggle,
+  .chat-row,
+  .chat-rail-chat
+):active::before {
   background-color: var(--g-glass-control-hover);
   opacity: 1;
   transform: none;
@@ -814,6 +839,7 @@ details.setup-install-review[open] > summary::before {
   .chat-attention-row,
   .chat-project-toggle,
   .chat-row,
+  .chat-rail-chat,
   .chat-see-all
 ):focus-visible {
   outline-offset: -2px;
@@ -1248,18 +1274,24 @@ details.setup-install-review[open] > summary::before {
  * The open chat: the pressed step of ink, flat, as the Grok Bot app marks its open conversation.
  * It settles in under the row it moves to and eases out of the one it leaves.
  */
-.chat-row[aria-current="true"] {
+:is(.chat-row, .chat-rail-chat)[aria-current="true"] {
   color: var(--g-fg-1);
 }
 
-.chat-row[aria-current="true"]::before {
+:is(.chat-row, .chat-rail-chat)[aria-current="true"]::before {
   background-color: var(--g-glass-control-hover);
   opacity: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.chat-nav-action, .chat-attention-row, .chat-project-toggle, .chat-row)::before {
+  :is(
+    .chat-nav-action,
+    .chat-attention-row,
+    .chat-project-toggle,
+    .chat-row,
+    .chat-rail-chat
+  )::before {
     transform: none;
     transition-property: opacity, background-color;
   }
@@ -1384,11 +1416,41 @@ details.setup-install-review[open] > summary::before {
   display: grid;
 }
 
-/* The notifications bell and Settings, side by side at the footer's right. */
+/* Remote access's light, the notifications bell and Settings, side by side at the footer's right. */
 .chat-sidebar-footer-actions {
   display: flex;
   align-items: center;
   gap: var(--g-space-2);
+}
+
+/* ---------- Remote access light (RemoteLight.tsx) ---------- */
+
+/*
+ * While remote access is on: its glyph beside the bell, with a dot on the shoulder cut out of the
+ * window, green while this computer can be reached and amber while it tries. The glyph turns to
+ * ink while a device is connected, as the bell does while something is new.
+ */
+.chat-remote-light {
+  position: relative;
+  color: var(--g-fg-3);
+}
+
+.chat-remote-light[data-connected] {
+  color: var(--g-fg-1);
+}
+
+.chat-remote-light > .g-status-dot {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  box-shadow: 0 0 0 2px var(--g-window);
+  animation: chat-inbox-count-in var(--g-dur-panel) var(--g-ease-expo) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-remote-light > .g-status-dot {
+    animation: none;
+  }
 }
 
 /* ---------- Notifications (Notifications.tsx) ---------- */
@@ -1486,7 +1548,9 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-popover > summary[data-tip]::after,
-.chat-sidebar-settings[data-tip]::after {
+.chat-sidebar-settings[data-tip]::after,
+.chat-remote-light[data-tip]::after,
+.chat-app[data-sidebar-collapsed="true"] :is(.chat-nav-action, .chat-rail-chat)[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 6px);
@@ -1516,14 +1580,18 @@ details.setup-install-review[open] > summary::before {
 
 @media (hover: hover) {
   .chat-popover:not([open]) > summary[data-tip]:hover::after,
-  .chat-sidebar-settings[data-tip]:hover::after {
+  .chat-sidebar-settings[data-tip]:hover::after,
+  .chat-remote-light[data-tip]:hover::after,
+  .chat-app[data-sidebar-collapsed="true"]
+    :is(.chat-nav-action, .chat-rail-chat)[data-tip]:hover::after {
     opacity: 1;
     transition-delay: var(--g-dur-dim);
   }
 }
 
-/* The Settings tip opens up from the button's right edge, inside the sidebar. */
-.chat-sidebar-settings[data-tip]::after {
+/* The Settings tip and the light's open up from the button's right edge, inside the sidebar. */
+.chat-sidebar-settings[data-tip]::after,
+.chat-remote-light[data-tip]::after {
   right: 0;
   left: auto;
 }
@@ -1586,6 +1654,145 @@ details.setup-install-review[open] > summary::before {
 
 .chat-app[data-sidebar-collapsed="true"] .chat-sidebar-footer-actions {
   flex-direction: column;
+}
+
+/*
+ * In the rail the words are gone, so each control says them in its tip, to its right, clear of the
+ * window's edge and over the pane; the keyboard brings it out as the hand does.
+ */
+.chat-app[data-sidebar-collapsed="true"] .chat-sidebar {
+  z-index: 2;
+}
+
+.chat-app[data-sidebar-collapsed="true"]
+  :is(
+    .chat-nav-action,
+    .chat-rail-chat,
+    .chat-sidebar-settings,
+    .chat-remote-light,
+    .chat-popover > summary
+  )[data-tip]::after {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(100% + var(--g-space-8));
+  transform: translateY(-50%);
+}
+
+.chat-app[data-sidebar-collapsed="true"]
+  :is(
+    .chat-nav-action,
+    .chat-rail-chat,
+    .chat-sidebar-settings,
+    .chat-remote-light,
+    .chat-popover:not([open]) > summary
+  )[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+/*
+ * The chats that ask for something stay in the rail (ChatList's railChats), under a hairline: each
+ * its agent's mark in the nav's column, wearing on its shoulder what its row shows at its end, cut
+ * out of the window. Expanded, the rows say all of it and the rail's chats are not drawn.
+ */
+.chat-rail {
+  display: none;
+}
+
+/*
+ * The rail takes the height between the nav and the foot and holds as many whole rows as fit there
+ * (30px each, 2px apart): a row that would be cut is not drawn, and the Dashboard has every chat.
+ * It does not scroll, so each row's tip can stand out over the pane.
+ */
+.chat-app[data-sidebar-collapsed="true"] .chat-rail {
+  container: chat-rail / size;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--g-space-2);
+  min-height: 0;
+  margin: 0;
+  padding: var(--g-space-12) 0 0;
+  border-top: 1px solid var(--g-line);
+  list-style: none;
+}
+
+@container chat-rail (height < 30px) {
+  .chat-rail > li:nth-child(n + 1) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 62px) {
+  .chat-rail > li:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 94px) {
+  .chat-rail > li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 126px) {
+  .chat-rail > li:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 158px) {
+  .chat-rail > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 190px) {
+  .chat-rail > li:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 222px) {
+  .chat-rail > li:nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@container chat-rail (height < 254px) {
+  .chat-rail > li:nth-child(n + 8) {
+    display: none;
+  }
+}
+
+.chat-rail-chat {
+  justify-content: center;
+  padding: 0;
+}
+
+.chat-rail-mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.chat-rail-mark > .g-status-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  box-shadow: 0 0 0 2px var(--g-window);
+}
+
+.chat-rail-mark > .g-loader {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  border-radius: var(--g-radius-4);
+  background-color: var(--g-window);
+  box-shadow: 0 0 0 1px var(--g-window);
 }
 
 /* ---------- Chat header (6.3) ---------- */

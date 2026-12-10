@@ -10,7 +10,8 @@ import { inTauri, settle } from "./ipc";
 
 /**
  * Remote access (docs/remote-sessions.md): this computer's chats from a paired browser, Ghost for
- * iPhone or a linked bot, through Ghost's relay. Settings is its only surface in the app.
+ * iPhone or a linked bot, through Ghost's relay. Settings is where it is managed; while it is on, a
+ * light at the sidebar's foot says who is connected (components/chat/RemoteLight.tsx).
  */
 export interface RemoteApi {
   readonly status: () => Promise<RemoteStatus>;
@@ -178,6 +179,22 @@ export function linkLabel(status: RemoteStatus): string {
 export function linkTone(status: RemoteStatus): "green" | "amber" | "off" {
   if (!status.enabled) return "off";
   return status.link.state === "online" ? "green" : "amber";
+}
+
+/**
+ * Remote access in a few words, for the light at the foot of the sidebar while it is on: whether
+ * this computer can be reached, and which device is connected now.
+ */
+export function lightWords(status: RemoteStatus): string {
+  if (!status.enabled) return "Remote access is off";
+  if (status.link.state === "offline") return "Remote access: not reachable, trying again";
+  if (status.link.state !== "online") return "Remote access: connecting";
+  const connected = status.devices.filter((device) => device.connected);
+  const [only] = connected;
+  if (only === undefined) return "Remote access is on";
+  return connected.length === 1
+    ? `Remote access is on, ${only.name} connected`
+    : `Remote access is on, ${connected.length} devices connected`;
 }
 
 /** When something last happened, as a short phrase. */

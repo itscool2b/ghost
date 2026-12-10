@@ -5,13 +5,14 @@ import { commandKey } from "./Keys";
 
 /**
  * The foot of the sidebar, as calm as Grok's: the logo, the notifications bell and one Settings
- * button, and Update before them while a newer Ghost is on offer. Profiles, agents and
- * diagnostics live in Settings and the command palette.
+ * button, with Update before them while a newer Ghost is on offer and Remote access's light while
+ * it is on. Profiles, agents and diagnostics live in Settings and the command palette.
  */
 export function SidebarFooter({
   onSettings,
   notifications,
   update,
+  remote,
   wingAway = false,
 }: {
   readonly onSettings?: () => void;
@@ -19,6 +20,8 @@ export function SidebarFooter({
   readonly update?: ReactNode;
   /** The notifications bell (`Notifications`), beside Settings. */
   readonly notifications?: ReactNode;
+  /** Remote access's light (`RemoteLight`), which draws nothing while it is off. */
+  readonly remote?: ReactNode;
   /**
    * The tour's wing is out: it lifted off from this logo and draws itself until it lands here
    * again, so the logo keeps its place and is not drawn twice.
@@ -30,6 +33,7 @@ export function SidebarFooter({
       <Logo size={30} className="chat-sidebar-footer-logo" />
       <div className="chat-sidebar-footer-actions">
         {update}
+        {remote}
         {notifications}
         {onSettings ? (
           <button

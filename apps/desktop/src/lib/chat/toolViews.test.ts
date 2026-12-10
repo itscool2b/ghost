@@ -18,9 +18,7 @@ import {
 } from "./toolViews";
 import type { ToolItem } from "./transcript";
 
-const tool = (
-  fields: Partial<ToolItem> & { readonly rawInput?: Value | null } = {},
-): ToolItem => ({
+const tool = (fields: Partial<ToolItem> & { readonly rawInput?: Value | null } = {}): ToolItem => ({
   kind: "tool",
   key: "t",
   id: "t",
@@ -129,7 +127,8 @@ describe("a to-do update", () => {
 
 describe("a read", () => {
   it("takes Claude Code's numbers as the lines' own and keeps its note apart", () => {
-    const text = "    41\tconst a = 1;\n    42→\n    43\treturn a;\n\n<system-reminder>x</system-reminder>";
+    const text =
+      "    41\tconst a = 1;\n    42→\n    43\treturn a;\n\n<system-reminder>x</system-reminder>";
     expect(readListing(text, { from: 41, numbered: true })).toEqual({
       lines: [
         { number: 41, text: "const a = 1;" },
@@ -146,16 +145,16 @@ describe("a read", () => {
       note: "",
       language: null,
     });
-    expect(readListing("```rust\nfn a() {}\nfn b() {}\n```", { from: null, numbered: false })).toEqual(
-      {
-        lines: [
-          { number: 1, text: "fn a() {}" },
-          { number: 2, text: "fn b() {}" },
-        ],
-        note: "",
-        language: "rust",
-      },
-    );
+    expect(
+      readListing("```rust\nfn a() {}\nfn b() {}\n```", { from: null, numbered: false }),
+    ).toEqual({
+      lines: [
+        { number: 1, text: "fn a() {}" },
+        { number: 2, text: "fn b() {}" },
+      ],
+      note: "",
+      language: "rust",
+    });
   });
   it("does not take a file's own leading numbers for line numbers", () => {
     // A TSV whose first column is a number: only Claude Code's Read writes "n<tab>line".
@@ -245,7 +244,10 @@ describe("a search's results", () => {
     expect(searchResults("src/a.ts:3\nsrc/b.ts:1", options)).toMatchObject({
       form: "counts",
       matches: 4,
-      files: [{ path: "src/a.ts", count: 3 }, { path: "src/b.ts", count: 1 }],
+      files: [
+        { path: "src/a.ts", count: 3 },
+        { path: "src/b.ts", count: 1 },
+      ],
     });
   });
   it("finds nothing as nothing, and anything else as no results at all", () => {

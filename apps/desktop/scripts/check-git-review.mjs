@@ -345,7 +345,11 @@ export async function checkWorktreeRecreate(page, url, out, engine) {
  * actions"), by keyboard or pointer.
  */
 async function openRowMenu(page) {
-  await page.locator(".git-worktrees").getByRole("button", { name: / actions$/ }).first().click();
+  await page
+    .locator(".git-worktrees")
+    .getByRole("button", { name: / actions$/ })
+    .first()
+    .click();
   await page.getByRole("menu").waitFor();
 }
 

@@ -71,6 +71,46 @@ export function chatShortcutIndex(event: {
   return digit === undefined ? null : Number(digit) - 1;
 }
 
+/** A chat whose agent is at work now, as its row's loader says. */
+function working(chat: ChatSummary): boolean {
+  return chat.status === "running" || chat.status === "starting";
+}
+
+/** The most chats the collapsed rail holds; the Dashboard has every one. */
+export const RAIL_CHATS = 8;
+
+/**
+ * The chats the collapsed rail keeps in view: those that need you, then those at work, then those
+ * that failed or lost their folder, each in the list's own order; and the open chat, always, last
+ * when it asks for nothing.
+ */
+export function railChats(
+  chats: readonly ChatSummary[],
+  selected: string | null,
+  limit = RAIL_CHATS,
+): ChatSummary[] {
+  const rank = (chat: ChatSummary): number | null =>
+    chat.needs_attention
+      ? 0
+      : working(chat)
+        ? 1
+        : chat.status === "failed" || folderStateLabel(chat.folder_state) !== null
+          ? 2
+          : null;
+  const open = chats.find((chat) => chat.id === selected && rank(chat) === null);
+  const asking = chats
+    .map((chat, index) => ({ chat, index, rank: rank(chat) }))
+    .filter(
+      (entry): entry is { chat: ChatSummary; index: number; rank: number } => entry.rank !== null,
+    )
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.chat);
+  if (open === undefined) return asking.slice(0, limit);
+  // The open chat keeps its place even when more ask than the rail holds.
+  const others = asking.filter((chat) => chat.id !== open.id).slice(0, limit - 1);
+  return [...others, open];
+}
+
 export function projectName(folder: string): string {
   const parts = folder.split(/[\\/]/).filter((part) => part !== "");
   return parts[parts.length - 1] ?? folder;
@@ -199,6 +239,7 @@ export function ChatList({
   members,
   opening = false,
   onRetry,
+  rail = false,
 }: {
   readonly active?: boolean;
   readonly chats: readonly ChatSummary[] | null;
@@ -210,6 +251,11 @@ export function ChatList({
   readonly opening?: boolean;
   /** Reads the lists again, for the error's Retry. */
   readonly onRetry?: () => void;
+  /**
+   * The sidebar is folded to its rail: the chats that ask for something stand there as marks
+   * (`railChats`), since the projects' rows are not drawn.
+   */
+  readonly rail?: boolean;
   readonly selected: string | null;
   readonly onSelect: (chatId: string) => void;
   readonly onNewChat: () => void;
@@ -322,8 +368,16 @@ export function ChatList({
     if (searching) search.current?.focus();
   }, [searching]);
   const section = archived ? "Archived" : "Projects";
-  const working = chats?.filter((chat) => chat.status === "running").length ?? 0;
+  const busy = chats?.filter((chat) => chat.status === "running").length ?? 0;
   const needing = chats?.filter((chat) => chat.needs_attention).length ?? 0;
+  const railed = rail ? railChats(all, selected) : [];
+  const dashboardWords = [
+    "Dashboard",
+    needing > 0 ? `${needing} ${needing === 1 ? "needs" : "need"} you` : null,
+    busy > 0 ? `${busy} working` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <nav aria-label="Chats" className="chat-navigation" data-testid="chat-list">
       <div className="chat-nav-actions">
@@ -334,6 +388,7 @@ export function ChatList({
           data-tour="search"
           aria-label="Search"
           aria-keyshortcuts="Control+K Meta+K"
+          data-tip={`Search (${commandKey()} K)`}
           onClick={() => (onSearch ? onSearch() : setSearching((value) => !value))}
           aria-expanded={onSearch ? undefined : searching}
         >
@@ -348,6 +403,7 @@ export function ChatList({
           data-tour="new-chat"
           aria-label="New chat"
           aria-keyshortcuts="Control+N Meta+N"
+          data-tip={`New chat (${commandKey()} N)`}
           onClick={onNewChat}
         >
           <SquarePen size={16} />
@@ -362,6 +418,7 @@ export function ChatList({
             data-testid="customize-button"
             data-tour="customize"
             aria-label="Customize"
+            data-tip="Customize"
           >
             <SlidersHorizontal size={16} />
             <span>Customize</span>
@@ -377,20 +434,15 @@ export function ChatList({
             data-tour="dashboard"
             aria-haspopup="dialog"
             aria-expanded={dashboardOpen}
-            aria-label={[
-              "Dashboard",
-              needing > 0 ? `${needing} ${needing === 1 ? "needs" : "need"} you` : null,
-              working > 0 ? `${working} working` : null,
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            aria-label={dashboardWords}
+            data-tip={dashboardWords}
           >
             <LayoutDashboard size={16} />
             <span>Dashboard</span>
-            {needing > 0 || working > 0 ? (
+            {needing > 0 || busy > 0 ? (
               <span className="chat-nav-count" aria-hidden="true">
                 {needing > 0 ? <StatusDot tone="volt" /> : null}
-                {working > 0 ? working : null}
+                {busy > 0 ? busy : null}
               </span>
             ) : null}
           </button>
@@ -403,6 +455,7 @@ export function ChatList({
             data-testid="automations-button"
             data-tour="automations"
             aria-label="Automations"
+            data-tip="Automations"
           >
             <Webhook size={16} />
             <span>Automations</span>
@@ -426,6 +479,15 @@ export function ChatList({
           />
         ) : null}
       </div>
+      {railed.length > 0 ? (
+        <ul className="chat-rail" aria-label="Chats at work">
+          {railed.map((chat) => (
+            <li key={chat.id}>
+              <RailChat chat={chat} selected={chat.id === selected} onSelect={onSelect} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {error !== null ? (
         <p role="alert" className="ui-error chat-sidebar-error" data-testid="chats-error">
           <span>{error}</span>
@@ -668,6 +730,50 @@ export function ChatList({
         </section>
       </div>
     </nav>
+  );
+}
+
+/**
+ * One chat in the collapsed rail: its agent's mark in the nav's column, wearing on its shoulder what
+ * its row shows at its end (a volt dot while it needs you, red when it failed, the loader while it
+ * works). Its title is its tip; its name says the title and how it stands.
+ */
+function RailChat({
+  chat,
+  selected,
+  onSelect,
+}: {
+  readonly chat: ChatSummary;
+  readonly selected: boolean;
+  readonly onSelect: (chatId: string) => void;
+}) {
+  const folder = folderStateLabel(chat.folder_state);
+  const title = chat.title ?? "New chat";
+  const state = chat.needs_attention
+    ? "waiting for your answer"
+    : (folder ?? statusWord(chat.status).toLowerCase());
+  return (
+    <button
+      type="button"
+      className="chat-rail-chat"
+      aria-current={selected}
+      aria-label={`${title}, ${chat.agent_name}, ${state}`}
+      data-tip={title}
+      data-testid="rail-chat"
+      data-test-chat-id={chat.id}
+      onClick={() => onSelect(chat.id)}
+    >
+      <span className="chat-rail-mark" aria-hidden="true">
+        <AgentMark agent={chat.agent_id} size={16} />
+        {chat.needs_attention ? (
+          <StatusDot tone="volt" />
+        ) : chat.status === "failed" || folder !== null ? (
+          <StatusDot tone="red" />
+        ) : working(chat) ? (
+          <PixelLoader size={12} tempo="tool" />
+        ) : null}
+      </span>
+    </button>
   );
 }
 

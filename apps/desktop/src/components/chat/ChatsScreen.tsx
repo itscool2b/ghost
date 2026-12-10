@@ -42,6 +42,7 @@ import {
   projectMemoryApi,
   useAgentMemoryEdits,
 } from "../../lib/projectMemory";
+import { remoteApi } from "../../lib/remote";
 import { type SetupApi, setupApi } from "../../lib/setup";
 import { speechPlayer } from "../../lib/speech";
 import { TerminalPanels } from "../../lib/terminalPanel";
@@ -70,6 +71,7 @@ import { LaunchArt } from "./LaunchArt";
 import { NewChat } from "./NewChat";
 import { type NoticeItem, Notifications } from "./Notifications";
 import { ProjectDialog } from "./ProjectDialog";
+import { RemoteLight, type RemoteLightApi } from "./RemoteLight";
 import { SidebarFooter } from "./SidebarFooter";
 import { createAgentXtermRuntime, createXtermRuntime } from "./terminalRuntime";
 
@@ -228,6 +230,9 @@ export function ChatsScreen({
   onDashboard,
   onAutomations,
   onSettings,
+  onRemote,
+  onTheme,
+  remote = remoteApi,
   onCustomize,
   onInstructions,
   active = true,
@@ -257,6 +262,12 @@ export function ChatsScreen({
   /** Opens Settings on the automations. */
   readonly onAutomations?: () => void;
   readonly onSettings?: () => void;
+  /** Opens Settings on Remote access: its light at the sidebar's foot, and the palette. */
+  readonly onRemote?: () => void;
+  /** Opens Settings on the theme and its colorways, from the palette. */
+  readonly onTheme?: () => void;
+  /** What Remote access's light reads: this computer's own state, never the relay. */
+  readonly remote?: RemoteLightApi;
   readonly onCustomize?: (projectId: string | null) => void;
   /** Opens Settings' Instructions on a scope: global, a project folder, or a chat's folder. */
   readonly onInstructions?: (target: InstructionsTarget, chatLabel?: string) => void;
@@ -619,6 +630,7 @@ export function ChatsScreen({
       <aside className="chat-sidebar" aria-label="Sidebar">
         <SidebarBand collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
         <ChatList
+          rail={collapsed}
           active={active}
           onSearch={transport.search && active ? () => setPalette(true) : undefined}
           chats={displayed}
@@ -676,6 +688,7 @@ export function ChatsScreen({
           update={
             updates ? <AppUpdate api={updates} working={chatsWorking(snapshot.chats)} /> : undefined
           }
+          remote={onRemote ? <RemoteLight api={remote} onOpen={onRemote} /> : undefined}
           notifications={
             <Notifications
               items={noticeItems({
@@ -797,6 +810,26 @@ export function ChatsScreen({
                     title: "Open settings",
                     detail: "Preferences and application updates",
                     run: onSettings,
+                  },
+                ]
+              : []),
+            ...(onTheme
+              ? [
+                  {
+                    id: "theme",
+                    title: "Change theme",
+                    detail: "Ghost's colorways and the agents' themes",
+                    run: onTheme,
+                  },
+                ]
+              : []),
+            ...(onRemote
+              ? [
+                  {
+                    id: "remote",
+                    title: "Open remote access",
+                    detail: "Your phone, bots and automations on this computer",
+                    run: onRemote,
                   },
                 ]
               : []),

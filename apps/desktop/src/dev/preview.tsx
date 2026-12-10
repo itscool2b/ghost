@@ -18,6 +18,7 @@ import { flyWing, SidebarBand } from "../components/chat/ChatsScreen";
 import { ChatView } from "../components/chat/ChatView";
 import { CommandPalette, type PaletteCommand } from "../components/chat/CommandPalette";
 import { LaunchArt } from "../components/chat/LaunchArt";
+import { RemoteLight } from "../components/chat/RemoteLight";
 import { SidebarFooter } from "../components/chat/SidebarFooter";
 import { createAgentXtermRuntime, createXtermRuntime } from "../components/chat/terminalRuntime";
 import {
@@ -38,10 +39,12 @@ import { NO_ROLES } from "../lib/roles";
 import { speechPlayer } from "../lib/speech";
 import { TerminalPanels } from "../lib/terminalPanel";
 import { createAccountsFixture } from "./accountsFixture";
+import { busySidebar } from "./busySidebarFixture";
 import { MISSING_FOLDER, missingWorktreeGit } from "./missingWorktreeFixture";
 import { NewChatPreview } from "./newChatPreview";
 import type { NewChatScenario } from "./newChatWorktreeFixture";
 import { withPreviewContext } from "./previewContext";
+import { remoteFixture } from "./remoteFixture";
 import { speechFixture } from "./speechFixture";
 import { taskPreviewEvents, taskPreviewRecords } from "./tasksPreview";
 import { agentTerminalFixture, runFixture, terminalPanelFixture } from "./terminalPanelFixture";
@@ -195,6 +198,10 @@ const LINEUP: readonly AgentEntry[] = [
  * the chat in its Terminal view, where the pill sits in the bar under the terminal.
  */
 const PILL_CASE = new URLSearchParams(location.search).get("agent");
+/** `&sidebar=busy`: every state a chat shows, in three projects (busySidebarFixture.ts). */
+const BUSY_SIDEBAR = new URLSearchParams(location.search).get("sidebar") === "busy";
+/** `&remote=on`: remote access is on, so its light stands at the sidebar's foot. */
+const REMOTE = new URLSearchParams(location.search).has("remote") ? remoteFixture() : null;
 const TERMINAL_VIEW = new URLSearchParams(location.search).has("terminal");
 const CHAT_AGENTS: readonly AgentEntry[] = (
   new URLSearchParams(location.search).get("agents") === "lineup" ? LINEUP : [AGENT]
@@ -1200,7 +1207,10 @@ function Preview() {
   const [roles, setRoles] = useState<ChatRoles>(previewRoles);
   const [palette, setPalette] = useState(false);
   const [chatCommands, setChatCommands] = useState<readonly PaletteCommand[]>([]);
-  const [collapsed, setCollapsed] = useState(false);
+  // `&collapsed`: the sidebar starts as the rail.
+  const [collapsed, setCollapsed] = useState(new URLSearchParams(location.search).has("collapsed"));
+  // The chat the busy sidebar marks as open; the pane keeps showing the preview's own.
+  const [listed, setListed] = useState("preview");
   const [projectNew, setProjectNew] = useState(false);
   // `launch`: the start screen until New chat opens the composer.
   const [launching, setLaunching] = useState(mode === "launch");
@@ -1247,6 +1257,7 @@ function Preview() {
       }),
     [shown, status],
   );
+  const busy = useMemo(() => (BUSY_SIDEBAR ? busySidebar(chat) : null), [chat]);
   const publishPreview = useRef<((updates: GhostEvent[]) => void) | null>(null);
   const attached = useRef(false);
   useEffect(() => {
@@ -1700,6 +1711,7 @@ function Preview() {
       <aside className="chat-sidebar" aria-label="Sidebar">
         <SidebarBand collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
         <ChatList
+          rail={collapsed}
           onCustomize={() => {
             location.href = "/?preview=customize";
           }}
@@ -1711,53 +1723,61 @@ function Preview() {
             setLaunching(false);
             setSelected(null);
           }}
-          organization={{
-            projects: [
-              {
-                id: "project-auracode",
-                name: "auracode",
-                color: null,
-                default_agent: "claude",
-                default_model: null,
-                created_at: 1,
-                updated_at: 1,
-                folders: [
-                  {
-                    id: "folder-auracode",
-                    project_id: "project-auracode",
-                    display_name: "auracode",
-                    path: "/workspace/auracode",
-                    folder_state: "ok",
-                    unavailable_reason: null,
-                    kind: "local",
-                    git_remote_url: null,
-                    git_default_branch: "main",
-                  },
-                ],
-              },
-            ],
-            chats: [chat, chatSummary("older")].map((item) => ({
-              chat: item,
-              project_id: "project-auracode",
-              folder_id: "folder-auracode",
-              pinned: false,
-              archived: false,
-            })),
-          }}
+          members={busy?.members}
+          organization={
+            busy?.organization ?? {
+              projects: [
+                {
+                  id: "project-auracode",
+                  name: "auracode",
+                  color: null,
+                  default_agent: "claude",
+                  default_model: null,
+                  created_at: 1,
+                  updated_at: 1,
+                  folders: [
+                    {
+                      id: "folder-auracode",
+                      project_id: "project-auracode",
+                      display_name: "auracode",
+                      path: "/workspace/auracode",
+                      folder_state: "ok",
+                      unavailable_reason: null,
+                      kind: "local",
+                      git_remote_url: null,
+                      git_default_branch: "main",
+                    },
+                  ],
+                },
+              ],
+              chats: [chat, chatSummary("older")].map((item) => ({
+                chat: item,
+                project_id: "project-auracode",
+                folder_id: "folder-auracode",
+                pinned: false,
+                archived: false,
+              })),
+            }
+          }
           onSearch={() => setPalette(true)}
-          chats={[
-            chat,
-            chatSummary("older", {
-              title: "Set up the project",
-              folder: chat.folder,
-              agent_name: "Codex",
-              agent_id: "codex",
-              updated_at: Date.now() - 3 * 3_600_000,
-            }),
-          ]}
+          chats={
+            busy?.chats ?? [
+              chat,
+              chatSummary("older", {
+                title: "Set up the project",
+                folder: chat.folder,
+                agent_name: "Codex",
+                agent_id: "codex",
+                updated_at: Date.now() - 3 * 3_600_000,
+              }),
+            ]
+          }
           error={null}
-          selected={selected}
-          onSelect={() => setSelected("preview")}
+          selected={busy ? (selected === null ? null : listed) : selected}
+          onSelect={(id) => {
+            setSelected("preview");
+            setListed(id);
+          }}
           onNewChat={() =>
             flyWing(() => {
               setProjectNew(false);
@@ -1769,6 +1789,16 @@ function Preview() {
         <SidebarFooter
           onSettings={() =>
             alert("This is a development-only protocol fixture. No agents run here.")
+          }
+          remote={
+            REMOTE ? (
+              <RemoteLight
+                api={REMOTE}
+                onOpen={() => {
+                  location.href = "/?preview=settings&page=remote&remote=on";
+                }}
+              />
+            ) : undefined
           }
         />
       </aside>

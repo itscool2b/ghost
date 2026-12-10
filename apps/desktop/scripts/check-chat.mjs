@@ -1075,6 +1075,115 @@ async function planAndBuild(page) {
   );
 }
 
+/**
+ * The sidebar with every state a chat shows (`&sidebar=busy`): each row says how it stands, and
+ * folded to its rail the sidebar keeps the chats that ask for something as marks, in their order,
+ * each named and tipped, the open chat last; a short window shows whole rows only.
+ */
+async function sidebarRail(page, engine, theme) {
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${url}/?preview=settled&sidebar=busy`);
+  const rows = page.getByTestId("chat-row");
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 9, "the busy sidebar lists every chat");
+  const row = (title) => rows.filter({ hasText: title });
+  assert.equal(await row("Fix the flaky sign-in test").getAttribute("data-test-attention"), "true");
+  assert.equal(await row("Upgrade the build to Vite 7").locator(".g-loader").count(), 1);
+  for (const title of ["Try the new agent", "Profile the relay's memory"])
+    assert.equal(
+      await row(title).locator('.g-status-dot[data-tone="red"]').count(),
+      1,
+      `${title} shows no red dot`,
+    );
+  assert.equal(await page.locator(".chat-rail").count(), 0, "a rail while the sidebar is open");
+
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  const rail = page.getByRole("list", { name: "Chats at work" });
+  await rail.waitFor();
+  const marks = rail.getByTestId("rail-chat");
+  assert.deepEqual(
+    await marks.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label"))),
+    [
+      "Fix the flaky sign-in test, Codex, waiting for your answer",
+      "Upgrade the build to Vite 7, Claude Code, working",
+      "Ship the release notes, Claude Code, working",
+      "Try the new agent, Pi, couldn't start",
+      "Profile the relay's memory, Hermes, folder missing",
+      "Make the sidebar easier to scan, Claude Code, ready",
+    ],
+    "the rail keeps what asks for something, in order, and the open chat last",
+  );
+  assert.equal(await marks.last().getAttribute("aria-current"), "true");
+  assert.equal(await page.getByTestId("chat-row").first().isVisible(), false, "rows in the rail");
+  // Its tip is the title, out over the pane: nothing in the rail clips it.
+  const tip = (mark) =>
+    mark.evaluate((node) => {
+      const after = getComputedStyle(node, "::after");
+      return { content: after.content, opacity: after.opacity };
+    });
+  await marks.first().hover();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("[data-testid=rail-chat]"), "::after").opacity ===
+      "1",
+  );
+  assert.equal((await tip(marks.first())).content, '"Fix the flaky sign-in test"');
+  assert.equal(
+    await rail.evaluate((node) => getComputedStyle(node).overflowX),
+    "visible",
+    "the rail clips its tips",
+  );
+  // The keyboard brings a tip out as the hand does.
+  await page.mouse.move(900, 450);
+  await marks.first().focus();
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => {
+    const node = document.querySelectorAll("[data-testid=rail-chat]")[1];
+    return document.activeElement === node && getComputedStyle(node, "::after").opacity === "1";
+  });
+  await settled(page);
+  const scan = await new AxeBuilder({ page })
+    .include(".chat-sidebar")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  assert.deepEqual(scan.violations, [], "the rail's accessibility");
+  await page
+    .locator(".chat-sidebar")
+    .screenshot({ path: resolve(out, `${engine}-${theme}-rail.png`) });
+  // A press opens the chat; the one before leaves the rail, as it asks for nothing.
+  await marks.nth(3).click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[data-testid=rail-chat][aria-current=true]")
+      ?.getAttribute("aria-label")
+      ?.startsWith("Try the new agent"),
+  );
+  assert.equal(await marks.count(), 5, "the chat left open stays in the rail");
+  // A short window shows the rows that fit whole, and none over the foot.
+  await page.setViewportSize({ width: 960, height: 400 });
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".chat-rail > li")].filter(
+        (item) => getComputedStyle(item).display !== "none",
+      ).length === 4,
+  );
+  const fits = await page.evaluate(() => {
+    const shown = [...document.querySelectorAll(".chat-rail > li")].filter(
+      (item) => getComputedStyle(item).display !== "none",
+    );
+    return (
+      shown.at(-1).getBoundingClientRect().bottom <=
+      document.querySelector(".chat-sidebar-footer").getBoundingClientRect().top
+    );
+  });
+  assert.ok(fits, "a rail row runs over the foot");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+  await rail.waitFor({ state: "detached" });
+  await rows.first().waitFor();
+}
+
 async function inspect(engine, launcher) {
   const browser = await launcher.launch({ headless: true });
   const errors = [];
@@ -1114,6 +1223,7 @@ async function inspect(engine, launcher) {
     for (const theme of ["light", "dark"]) await hunkRevert(page, theme);
     for (const theme of ["light", "dark"]) await findInChat(page, theme);
     for (const theme of ["light", "dark"]) await fileLinks(page, theme);
+    for (const theme of ["light", "dark"]) await sidebarRail(page, engine, theme);
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       for (const mode of [

@@ -113,7 +113,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "voice", title: "Read aloud", words: "speak speech tts text to speech listen audio" },
   { page: "voice", title: "Voice", words: "speaker narrator accent read aloud sound" },
   { page: "appearance", title: "Appearance", words: "dark light system mode" },
-  { page: "appearance", title: "Theme", words: "palette colours colors claude codex grok cursor" },
+  {
+    page: "appearance",
+    title: "Theme",
+    words:
+      "palette colours colors colorway colorways ghost void bone obsidian moss orchid claude codex grok cursor",
+  },
   { page: "appearance", title: "Motion", words: "animation reduced off" },
   { page: "appearance", title: "Text size", words: "font density compact comfortable" },
   {
