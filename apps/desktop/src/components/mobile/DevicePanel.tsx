@@ -326,7 +326,7 @@ function HeldDevice({
   if (held.starting)
     return (
       <div className="device-message" role="status" data-testid="device-starting">
-        <span className="device-progress" aria-hidden="true" />
+        <span className="g-progress" aria-hidden="true" />
         <h2>Starting {held.title}</h2>
         <p>
           {held.kind === "emulator"
@@ -338,7 +338,7 @@ function HeldDevice({
         {held.kind === "simulator" && tool.state === "downloading" ? (
           <>
             <progress
-              className="device-meter"
+              className="g-meter"
               value={
                 (tool.total_mb ?? 0) > 0
                   ? Math.min(1, (tool.received_mb ?? 0) / (tool.total_mb ?? 1))
@@ -467,7 +467,7 @@ function Screen({
         </div>
       ) : null}
       {state.kind === "waiting" ? (
-        <span className="device-progress device-progress-over" aria-hidden="true" />
+        <span className="g-progress g-progress-over" aria-hidden="true" />
       ) : null}
       {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: the screen is video that takes the pointer and the keyboard as the device would (role application) */}
       <canvas
@@ -795,7 +795,7 @@ export function FetchView({
   if (fetch.state === "planning")
     return (
       <div className="device-message" role="status">
-        <span className="device-progress" aria-hidden="true" />
+        <span className="g-progress" aria-hidden="true" />
         <h2>Reading Google's package list</h2>
       </div>
     );
@@ -851,7 +851,7 @@ export function FetchView({
     return (
       <div className="device-message" data-testid="device-fetching">
         <h2>Downloading Android</h2>
-        <progress className="device-meter" value={share} max={1} aria-label="Download progress" />
+        <progress className="g-meter" value={share} max={1} aria-label="Download progress" />
         <p role="status">
           {PHASES[fetch.phase]} {fetch.name}. {megabytes(fetch.received_mb)} of{" "}
           {megabytes(fetch.total_mb)}.

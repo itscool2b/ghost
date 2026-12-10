@@ -533,7 +533,7 @@ export function GamePanel({
         )}
         {exporting ? (
           <output className="game-bar game-exporting" data-testid="game-exporting">
-            <span className="game-progress" aria-hidden="true" />
+            <span className="g-progress" aria-hidden="true" />
             <span className="game-bar-text">
               Packing the game for the web. A project's first export takes longer: Godot's web part
               is fetched once (10 MB) and the project is imported.
@@ -694,7 +694,7 @@ function Stage({
   if (game.state === "starting")
     return (
       <div className="game-message" role="status" data-testid="game-starting">
-        <span className="game-progress" aria-hidden="true" />
+        <span className="g-progress" aria-hidden="true" />
         <h2>Starting {project?.name ?? "the game"}</h2>
         <p>A project's first start takes longer: Godot imports its pictures and sounds once.</p>
       </div>
@@ -803,7 +803,7 @@ function Stage({
   if (!godot.looked)
     return (
       <div className="game-message" role="status" data-testid="game-looking">
-        <span className="game-progress" aria-hidden="true" />
+        <span className="g-progress" aria-hidden="true" />
         <p>Looking for Godot.</p>
       </div>
     );
@@ -885,7 +885,7 @@ function GetGodot({
       <div className="game-message" role="status" data-testid="game-fetching">
         <h2>Getting Godot {godot.pinned}</h2>
         <progress
-          className="game-meter"
+          className="g-meter"
           value={fetch.state === "unpacking" ? 1 : part}
           max={1}
           aria-label="Godot download progress"
@@ -1172,7 +1172,7 @@ function Screen({
         style={{ "--game-w": shape.width, "--game-h": shape.height } as CSSProperties}
       >
         {state.kind === "waiting" ? (
-          <span className="game-progress game-progress-over" aria-hidden="true" />
+          <span className="g-progress g-progress-over" aria-hidden="true" />
         ) : null}
         {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: the picture is a game that takes the pointer and the keyboard as its own window would (role application) */}
         <canvas
