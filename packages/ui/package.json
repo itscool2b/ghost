@@ -14,6 +14,7 @@
     "./desktop-fonts.css": "./src/desktop-fonts.css",
     "./graphite": "./src/graphite/index.ts",
     "./bot-mark": "./src/graphite/BotMark.tsx",
+    "./art": "./src/art/index.ts",
     "./graphite.css": "./src/graphite/graphite.css",
     "./graphite-tokens.css": "./src/graphite/tokens.css",
     "./themes.css": "./src/graphite/themes.css",
@@ -32,6 +33,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/source-serif-4": "5.3.2",
     "@fontsource/instrument-serif": "5.3.0",
     "ogl": "1.0.11"
   },

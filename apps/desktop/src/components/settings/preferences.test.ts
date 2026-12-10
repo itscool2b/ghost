@@ -101,7 +101,13 @@ describe("Settings' search", () => {
     expect(searchSettings("mcp")[0]).toMatchObject({ page: "plugins" });
     expect(searchSettings("worked for")[0]).toMatchObject({ title: "Keep steps open" });
     // A title that names it comes first; where new chats open is found by its other words too.
-    expect(searchSettings("terminal")[0]).toMatchObject({ title: "Terminal font" });
+    expect(searchSettings("terminal")[0]).toMatchObject({ page: "terminal", title: "Terminal" });
+    // The terminal's font is Terminal's, and so are updates About's.
+    expect(searchSettings("terminal font")[0]).toMatchObject({
+      page: "terminal",
+      title: "Terminal font",
+    });
+    expect(searchSettings("updates automatically")[0]).toMatchObject({ page: "about" });
     expect(searchSettings("terminal").map((entry) => entry.title)).toContain("Open new chats in");
     expect(searchSettings("tui")[0]).toMatchObject({ title: "Open new chats in" });
     expect(searchSettings("menu bar")[0]).toMatchObject({

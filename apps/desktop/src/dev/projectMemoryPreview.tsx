@@ -9,6 +9,7 @@ import type {
 } from "../bindings";
 import { Banners } from "../components/chat/Banners";
 import { ProjectMemoryPanel } from "../components/settings/ProjectMemoryPanel";
+import { PAGE_LABELS, PAGE_LEADS } from "../components/settings/settingsIndex";
 import {
   agentEditText,
   agentEditToast,
@@ -61,10 +62,12 @@ const DAY = 86_400_000;
 
 export function createProjectMemoryFixture(
   agentsEdit: () => boolean = () => true,
+  /** Whether the project starts with a note; without one its list of notes is empty. */
+  withNote = true,
 ): ProjectMemoryFixture {
   // Newest first. The fixture follows the app's rules where a check can see them: a save names
   // the revision it read, and Undo goes back only while nothing newer was saved.
-  const history: Saved[] = [
+  const seeded: Saved[] = [
     {
       revision: "revision-2",
       project: FIRST,
@@ -88,6 +91,7 @@ export function createProjectMemoryFixture(
       at: START,
     },
   ];
+  const history = withNote ? seeded : seeded.filter((saved) => saved.note === null);
   const projects = new Set([FIRST, "second-project"]);
   const listeners = new Set<(change: ProjectMemoryChanged) => void>();
   const notify = (change: ProjectMemoryChanged) => {
@@ -302,7 +306,11 @@ const CHATS: MemoryChats = new Map([
   ["chat-untitled", { title: null, agent: "Codex" }],
 ]);
 const setup = createSetupFixture();
-const fixture = createProjectMemoryFixture(() => setup.general().agent_memory_writes);
+// `&notes=0`: a project with its brief and no note yet.
+const fixture = createProjectMemoryFixture(
+  () => setup.general().agent_memory_writes,
+  new URLSearchParams(location.search).get("notes") !== "0",
+);
 
 export default function ProjectMemoryPreview() {
   const edits = useAgentMemoryEdits(fixture.api);
@@ -315,7 +323,11 @@ export default function ProjectMemoryPreview() {
       className="g-root settings-content"
       style={{ maxWidth: 960, margin: "0 auto", padding: 32 }}
     >
-      <h1>Customize</h1>
+      {/* The page's head as Settings draws it: its name, then its one line. */}
+      <header className="settings-head">
+        <h1 className="g-statement">{PAGE_LABELS.memory}</h1>
+        <p className="settings-head-lead">{PAGE_LEADS.memory}</p>
+      </header>
       <Banners
         storage={null}
         memoryEdits={edits.notices.map((notice) => ({
@@ -331,7 +343,13 @@ export default function ProjectMemoryPreview() {
           onDismiss: () => edits.dismiss(notice),
         }))}
       />
-      <ProjectMemoryPanel key={opened} projects={projects} api={fixture.api} setup={setup} />
+      <ProjectMemoryPanel
+        key={opened}
+        titled={false}
+        projects={projects}
+        api={fixture.api}
+        setup={setup}
+      />
     </main>
   );
 }

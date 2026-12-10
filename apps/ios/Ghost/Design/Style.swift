@@ -2,7 +2,7 @@ import SwiftUI
 import GhostTheme
 import GhostWire
 
-/// The colours a screen draws with, for the look in force: one of the desktop's ten themes, light
+/// The colours a screen draws with, for the look in force: one of the desktop's themes, light
 /// or dark. Every view reads them from the environment (`@Environment(\.style)`), so a computer's
 /// theme change repaints the whole app at once.
 struct GhostStyle: Equatable {
@@ -62,7 +62,7 @@ extension EnvironmentValues {
 }
 
 extension GhostStyle {
-    /// Main, dark: Ghost's default until a computer says otherwise.
+    /// Ghost, dark: the default until a computer says otherwise.
     static let fallback = GhostStyle.make(theme: .default, dark: true)
 
     /// The style of a computer's look, resolved against the phone's own appearance.

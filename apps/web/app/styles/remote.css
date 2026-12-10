@@ -14,7 +14,7 @@
 .remote {
   --remote-column: 720px;
   --remote-pad: 16px;
-  /* The sent message is Main's: a soft step of the theme's ink over the pane, 10% in dark. */
+  /* The sent message is the desktop's: a soft step of the theme's ink over the pane, 10% in dark. */
   --remote-paper: color-mix(in srgb, var(--g-fg-1) 10%, var(--g-glass-layer));
   --remote-paper-ink: var(--g-fg-1);
   --remote-text: 15px;

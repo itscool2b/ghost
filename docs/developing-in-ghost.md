@@ -199,33 +199,51 @@ setup and the tour ([design/visual-language.md](design/visual-language.md)).
 
 ## Looks
 
-The rule (owner, 25 November 2026, after ordering the Main styling pass): **every feature, and
-every addition to the website, ships looking as good as the rest of the product, in the same
-pull request.** "Every future feature needs to look as breathtaking as the product." Nothing
-ships that only works. It holds for every surface: the desktop app, the website, the remote
-page, the iPhone app, and the parts that are easy to skip (dialogs, menus, empty states, loading
-states, errors).
+The rule (owner, 9 December 2026, as a hard rule: "Whenever we add new functionality or that
+requires UI changes, it needs to follow this elite pattern of styling an organization"): **every
+change people can see is built to the Ghost standard, styling and organisation alike, in the same
+pull request, unasked.** It took the place of the rule of 25 November 2026, given after the Main
+styling pass ("Every future feature needs to look as breathtaking as the product"), and it holds
+for the same surfaces: the desktop app, the website, the remote page, the iPhone app, and the
+parts that are easy to skip (dialogs, menus, empty states, loading states, errors). Nothing ships
+that only works.
 
-What the look is: [design/visual-language.md](design/visual-language.md), "Main". What it was
-measured against: [design/reference-audit.md](design/reference-audit.md).
+What the look is: [design/visual-language.md](design/visual-language.md), "Ghost". What the
+standard is: the same document, "The Ghost standard". What it was measured against:
+[design/reference-audit.md](design/reference-audit.md).
 
 Before a change that people can see is merged:
 
 1. **Build it from what exists.** Colours, sizes, radii, type and durations come from the tokens
-   (`packages/ui/src/graphite/tokens.css`, `apps/desktop/src/ui-tokens.css`) and controls from the
-   shared primitives (`graphite.css`). A one-off value is a second look. `pnpm lint` refuses raw
-   colours, spacing, radii, type sizes, weights and durations in the desktop's stylesheets.
-2. **Design every state**: empty, loading, error, long text, a narrow window (960 by 640 for the
-   desktop, 320 wide for the website).
-3. **Both appearances and a second theme.** Light is not dark inverted, and a theme changes every
-   colour: look at both, and at one agent's theme.
-4. **Keyboard and focus.** Everything is reachable, and focus shows.
-5. **Motion has a still form.** Anything that moves stays whole and readable under reduced
+   (`packages/ui/src/graphite/tokens.css`, `apps/desktop/src/ui-tokens.css`). A page is built
+   from the shared parts (`graphite.css`, "parts (the Ghost standard)"; in Settings,
+   `SettingsRow.tsx` and `ToolPage.tsx`): a section, a card of rows, a state, a notice, an empty
+   state, a fold, tabs, a meter, a choice card, steps. A part that is missing is added there,
+   once; it is never drawn beside the page that needs it. `pnpm lint` refuses raw colours,
+   spacing, radii, type sizes, weights and durations in the desktop's stylesheets, and a raw
+   height from 24 to 68px, where every height is one of the scale's.
+2. **Organise it.** A page is a title, one line, then sections. A section is a heading, at most
+   one action and one card of rows. A row is one setting with at most one line and one control.
+   One filled button per view. What explains folds under one line. Anything that shows a secret
+   once, or asks for more than about five things, is stepped.
+3. **Design every state**: empty, loading, error, off, busy, done, long text, a narrow window (960
+   by 640 for the desktop, 320 wide for the website).
+4. **Both appearances and three themes.** Light is not dark inverted, and a theme changes every
+   colour: look at it in Ghost, in one other colorway and in one agent's theme.
+5. **Keyboard and focus.** Everything is reachable, and focus shows.
+6. **Motion has a still form.** Anything that moves stays whole and readable under reduced
    motion.
-6. **Look at it.** Open the state in a `?preview=` fixture (or the website's dev server) in Ghost's
-   own browser and compare it with the references. A change that was never seen drawn is not
+7. **Make it findable.** A new row is in Settings' search (`settingsIndex.ts`), a new action in
+   the command palette where it fits, and a new thing people see has its tour stop (above).
+8. **Look at it.** Open the state in a `?preview=` fixture (or the website's dev server) in Ghost's
+   own browser and compare it with the references. To see everything at once,
+   `node apps/desktop/scripts/shots.mjs --label after` pictures every preview surface into
+   `target/shots/after` (`--themes dark,light`, `--palette obsidian` or any theme's id, `--only`
+   for a few), and `node apps/desktop/scripts/diff-shots.mjs before after` sets two runs against
+   each other, so a surface nobody meant to touch shows up. Take the second set twice first: live
+   states and clocks differ between any two runs. A change that was never seen drawn is not
    finished, whatever its tests say.
-7. **On the website**: dark, complete without JavaScript, still under reduced motion, no sideways
+9. **On the website**: dark, complete without JavaScript, still under reduced motion, no sideways
    scroll.
 
 The tour stop and the changelog line below are part of the same habit: a feature is introduced

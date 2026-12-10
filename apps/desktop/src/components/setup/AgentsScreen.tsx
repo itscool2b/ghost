@@ -141,7 +141,7 @@ export function AgentsScreen({
   const refreshButton = (
     <button
       type="button"
-      className="g-button g-button-outline"
+      className={embedded ? "g-button g-button-outline g-button-28" : "g-button g-button-outline"}
       disabled={state.agentsRefreshing}
       onClick={() => void refresh()}
     >
@@ -195,15 +195,22 @@ export function AgentsScreen({
     ) : (
       <ul className="agent-list">{items}</ul>
     );
+  // In Settings the page is a section like any other: its heading with the one action, the count
+  // as its line, then the list.
   if (embedded)
     return (
       <div className="agents-page" data-embedded="" data-setting="Agents">
         {connect.length > 0 ? <AgentConnect agents={connect} /> : null}
-        <div className="agents-head">
-          {summary}
-          {refreshButton}
-        </div>
-        {list}
+        <section className="g-section settings-section" aria-labelledby="settings-your-agents">
+          <div className="g-section-head">
+            <h2 className="g-section-title" id="settings-your-agents">
+              Your agents
+            </h2>
+            {refreshButton}
+          </div>
+          <div className="g-section-note agents-count">{summary}</div>
+          {list}
+        </section>
       </div>
     );
   return (

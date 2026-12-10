@@ -209,7 +209,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-6);
-  min-height: 24px;
+  min-height: var(--g-control-sm);
   padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);
   color: var(--g-fg-3);
@@ -437,23 +437,16 @@ ul.chat-user-memory-changed {
   width: var(--ui-gutter);
 }
 
-.chat-byline,
 .chat-now {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--g-space-6);
-  min-height: 24px;
   padding-left: var(--ui-gutter);
 }
 
-.chat-byline {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
 .chat-now {
-  min-height: 28px;
+  min-height: var(--g-control);
   color: var(--g-fg-2);
 }
 
@@ -477,7 +470,7 @@ ul.chat-user-memory-changed {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   padding: 0 var(--g-space-8) 0 var(--ui-gutter);
   color: var(--g-fg-2);
   transition:
@@ -488,7 +481,7 @@ ul.chat-user-memory-changed {
 /* The mark stays on the verb's line when the reasoning runs under it. */
 .chat-working > .chat-gutter {
   bottom: auto;
-  height: 28px;
+  height: var(--g-control);
 }
 
 /* The reasoning being thought: its newest words, under the verb, cut at the line's end. */
@@ -661,7 +654,7 @@ ul.chat-user-memory-changed {
   align-items: center;
   gap: var(--g-space-8);
   width: 100%;
-  min-height: 28px;
+  min-height: var(--g-control);
   padding: 0 var(--g-space-8) 0 var(--ui-gutter);
   border-radius: var(--g-radius-10);
   color: var(--g-fg-2);
@@ -825,6 +818,41 @@ ul.chat-user-memory-changed {
   overflow: auto;
 }
 
+/*
+ * A command reads as it would in a terminal: a prompt, then the line. The field's name stays for
+ * screen readers; the prompt is drawn, so copying the command never takes it along.
+ */
+.chat-tool-input > :where(div[data-prompt]) > dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat-tool-input > :where(div[data-prompt]) > dd {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--g-space-8);
+}
+
+.chat-tool-input > :where(div[data-prompt]) > dd::before {
+  content: "$";
+  color: var(--g-fg-3);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-code);
+  line-height: var(--g-leading-code);
+  user-select: none;
+}
+
+/* What the call was given stands over what came back, one hairline between them. */
+.chat-tool-well > .chat-tool-input + * {
+  margin-top: var(--g-space-4);
+  padding-top: var(--g-space-12);
+  border-top: 1px solid var(--g-glass-rim);
+}
+
 /* A web search's pages: each title opens in the browser, its site beside it. */
 .chat-tool-links {
   display: grid;
@@ -875,13 +903,6 @@ ul.chat-user-memory-changed {
   border: 0;
   border-radius: 0;
   background-color: transparent;
-}
-
-.chat-tool:has(.chat-tool-status[data-status="failed"]) .chat-tool-well {
-  border-radius: var(--g-radius-12);
-  box-shadow:
-    inset 2px 0 var(--g-red),
-    inset 0 0 0 1px var(--g-line);
 }
 
 /*
@@ -1277,8 +1298,18 @@ ul.chat-user-memory-changed {
   line-height: var(--g-leading-meta);
 }
 
-.chat-output-actions,
-.chat-receipt-actions {
+/* How the command ended, as a state: a green dot when it exited clean, red and brighter when not. */
+.chat-command > .chat-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-6);
+}
+
+.chat-command > .chat-exit[data-failed] {
+  color: var(--g-fg-1);
+}
+
+.chat-output-actions {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -1362,7 +1393,7 @@ ul.chat-user-memory-changed {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding: var(--g-space-2) var(--g-space-6) var(--g-space-2) var(--g-space-12);
   border-bottom: 1px solid var(--g-line-faint);
   color: var(--g-fg-3);
@@ -1514,7 +1545,7 @@ ul.chat-user-memory-changed {
 .chat-diff-expand {
   display: block;
   width: 100%;
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-12);
   border-top: 1px solid var(--g-line-faint);
   color: var(--g-fg-2);
@@ -1550,7 +1581,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   padding: var(--g-space-4) var(--g-space-12);
   border: 1px dashed var(--g-line-strong);
   border-radius: var(--g-radius-12);
@@ -1592,9 +1623,7 @@ ul.chat-user-memory-changed {
   padding: var(--g-space-12) var(--g-space-16);
   border-radius: var(--g-radius-14);
   background-color: var(--g-red-tint);
-  box-shadow:
-    inset 2px 0 var(--g-red),
-    inset 0 0 0 1px var(--g-line);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
 }
 
 .chat-block[data-kind="error"] .chat-block-head::before {
@@ -1826,7 +1855,7 @@ ul.chat-user-memory-changed {
 }
 
 .chat-plan-section {
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-12);
   border: 0;
   border-radius: var(--g-radius-pill);
@@ -2101,7 +2130,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: flex-start;
   gap: var(--g-space-12);
-  min-height: 40px;
+  min-height: var(--g-row-tall);
   padding: var(--g-space-8);
   box-shadow: inset 0 1px var(--g-line);
   cursor: pointer;
@@ -2188,7 +2217,7 @@ ul.chat-user-memory-changed {
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: baseline;
   gap: var(--g-space-12);
-  min-height: 28px;
+  min-height: var(--g-control);
   padding: var(--g-space-4) 0;
 }
 
@@ -2359,7 +2388,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 36px;
+  min-height: calc(var(--g-control) + var(--g-space-8));
   padding: 0 var(--g-space-8) 0 var(--g-space-16);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -2563,7 +2592,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   border-radius: var(--g-radius-8);
   list-style: none;
   cursor: pointer;
@@ -2624,7 +2653,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   min-width: 0;
 }
 
@@ -2904,7 +2933,7 @@ ul.chat-user-memory-changed {
   align-items: center;
   gap: var(--g-space-8);
   padding: 0 var(--g-space-4) 0 var(--g-space-16);
-  min-height: 36px;
+  min-height: calc(var(--g-control) + var(--g-space-8));
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-control);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim);
@@ -2942,7 +2971,7 @@ ul.chat-user-memory-changed {
   align-self: flex-start;
   align-items: center;
   gap: var(--g-space-4);
-  min-height: 28px;
+  min-height: var(--g-control);
   margin-left: calc(var(--g-space-8) * -1);
   padding: 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);
@@ -3074,7 +3103,7 @@ ul.chat-user-memory-changed {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--g-space-2);
-  min-height: 28px;
+  min-height: var(--g-control);
   margin: 0 0 0 calc(var(--ui-gutter) - var(--g-space-6));
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -3102,8 +3131,8 @@ ul.chat-user-memory-changed {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--g-control);
+  height: var(--g-control);
   border-radius: var(--g-radius-pill);
   color: var(--g-fg-3);
   transition:
@@ -3169,7 +3198,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   color: var(--g-fg-2);
 }
 
@@ -3199,7 +3228,7 @@ ul.chat-user-memory-changed {
   gap: var(--g-space-8);
   box-sizing: border-box;
   width: min(var(--g-app-column), calc(100% - 32px));
-  height: 32px;
+  height: var(--g-control-lg);
   margin: 0 auto;
   padding: 0 var(--g-space-16);
   border-radius: 0 0 var(--g-radius-14) var(--g-radius-14);
@@ -3239,7 +3268,7 @@ ul.chat-user-memory-changed {
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-6);
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-12);
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-pop);
@@ -3371,7 +3400,9 @@ ul.chat-user-memory-changed {
   transition: text-decoration-color var(--g-dur-fast) var(--g-ease);
 }
 
+/* The icon rides the name's line (an svg is a block by the reset, which set it on a line above). */
 .chat-app .file-link-icon {
+  display: inline-block;
   margin-inline-end: var(--g-space-4);
   color: var(--g-fg-3);
   vertical-align: -2px;
@@ -3443,7 +3474,7 @@ ul.chat-user-memory-changed {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 32px;
+  height: var(--g-control-lg);
   padding: 0 var(--g-space-4) 0 var(--g-space-16);
   border-bottom: 1px solid var(--g-line-faint);
 }
@@ -3707,7 +3738,7 @@ ul.chat-user-memory-changed {
 }
 
 .chat-steer {
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-12);
   border-radius: var(--g-radius-pill);
   color: var(--g-fg-1);
@@ -3732,7 +3763,7 @@ ul.chat-user-memory-changed {
 .chat-after-turn {
   display: inline-flex;
   align-items: center;
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-8) 0 var(--g-space-12);
   color: var(--g-fg-2);
   white-space: nowrap;
@@ -3762,7 +3793,7 @@ ul.chat-user-memory-changed {
   align-items: center;
   gap: var(--g-space-6);
   max-width: min(100%, 280px);
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-2) 0 var(--g-space-8);
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-control-active);
@@ -3787,8 +3818,8 @@ ul.chat-user-memory-changed {
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--g-control-sm);
+  height: var(--g-control-sm);
   border-radius: var(--g-radius-pill);
   color: var(--g-fg-3);
   transition:
@@ -3965,13 +3996,6 @@ ul.chat-user-memory-changed {
   white-space: nowrap;
 }
 
-.chat-pill-autonomy {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  color: var(--g-fg-1);
-}
-
 .chat-autonomy-glyph {
   flex: none;
 }
@@ -4101,8 +4125,8 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--g-control-sm);
+  height: var(--g-control-sm);
   color: var(--g-fg-1);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -4328,7 +4352,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   align-items: center;
   gap: var(--g-space-12);
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   padding: var(--g-space-4) var(--g-space-8);
   box-shadow: inset 0 1px var(--g-line);
 }
@@ -4456,7 +4480,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   align-items: center;
   gap: var(--g-space-8);
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--g-row-tall);
   padding: var(--g-space-4) var(--g-space-8);
   border-radius: var(--g-radius-10);
   color: var(--g-fg-2);
@@ -4464,10 +4488,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   transition:
     background-color var(--g-dur-micro) var(--g-ease),
     color var(--g-dur-micro) var(--g-ease);
-}
-
-.picker-choices:not([data-layout]) > button {
-  min-height: 40px;
 }
 
 .picker-choice-copy {
@@ -4544,7 +4564,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   max-height: none;
   overflow: visible;
   /* A 32px track with 24px levels 4px in, so every level sits on the grid. */
-  height: 32px;
+  height: var(--g-control-lg);
   padding: var(--g-space-4);
   gap: var(--g-space-2);
 }
@@ -4552,7 +4572,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 .picker-choices[data-layout="segments"] > .g-segment {
   flex: 1 1 auto;
   min-width: 0;
-  height: 24px;
+  height: var(--g-control-sm);
   padding: 0 var(--g-space-8);
 }
 
@@ -4578,17 +4598,12 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   line-height: var(--g-leading-meta);
 }
 
-/* Effort and autonomy as compact fields: the name at the left, the control at the right. */
-.chat-picker-fields {
-  gap: var(--g-space-4);
-}
-
 .chat-picker-field {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 40px;
+  min-height: var(--g-row-tall);
   padding: 0 var(--g-space-8);
 }
 
@@ -4637,24 +4652,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   flex: 1 1 0;
 }
 
-.chat-autonomy-select {
-  position: relative;
-  display: block;
-  min-width: 0;
-}
-
-.chat-autonomy-select > .chat-autonomy-glyph {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  color: var(--g-fg-1);
-  pointer-events: none;
-}
-
-.chat-autonomy-select > .g-select {
-  padding-left: var(--g-space-32);
-}
-
 .chat-picker-note {
   display: flex;
   flex-direction: column;
@@ -4685,7 +4682,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 .chat-other-options > summary {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   color: var(--g-fg-2);
   cursor: pointer;
   transition: color var(--g-dur-micro) var(--g-ease);
@@ -4718,7 +4715,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   align-items: center;
   gap: var(--g-space-6);
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   color: var(--g-fg-2);
   list-style: none;
   cursor: pointer;
@@ -4785,7 +4782,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 .chat-picker-role-title {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   color: var(--g-fg-2);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
@@ -5086,7 +5083,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   align-items: center;
   gap: var(--g-space-8);
   width: 100cqi;
-  min-height: 28px;
+  min-height: var(--g-control);
   padding: 0 var(--g-space-8);
   font-family: var(--g-sans);
 }
@@ -5095,7 +5092,7 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-6);
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-4);
   border: 0;
   background: none;

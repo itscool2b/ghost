@@ -573,7 +573,7 @@ export class RemoteClient {
       void this.#refusedDevice(credential.host);
     } else {
       this.#end(
-        "This pairing link was already used or has expired. Create a new one in Ghost: Settings, Remote access, Pair.",
+        "This pairing link was already used or has expired. Create a new one in Ghost: Settings, Remote access, Pair a device.",
       );
     }
   }

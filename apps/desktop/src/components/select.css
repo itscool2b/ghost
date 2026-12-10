@@ -91,7 +91,7 @@
 .ui-select-group {
   display: flex;
   align-items: center;
-  height: 28px;
+  height: var(--g-control);
   padding: var(--g-space-4) calc(var(--g-space-8) + var(--g-space-2)) 0;
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   padding: 0 calc(var(--g-space-8) + var(--g-space-2));
   border-radius: var(--g-radius-10);
   white-space: nowrap;

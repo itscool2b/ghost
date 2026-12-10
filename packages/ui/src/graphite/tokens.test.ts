@@ -80,6 +80,16 @@ describe("Graphite colour tokens", () => {
     }
   });
 
+  it("gives the system's light appearance the same values as the chosen one", () => {
+    // tokens.css holds light twice: under [data-theme="light"] and under the system's own
+    // preference, for a page with no script. Nothing else compares the two.
+    const system = declarations(
+      tokensCss.match(/:root:not\(\[data-theme="dark"\]\) \{([^}]+)\}/)?.[1] ?? "",
+    );
+    expect(system.size).toBeGreaterThan(80);
+    expect([...system]).toEqual([...light]);
+  });
+
   it("keeps light text, meaningful boundaries and focus readable", () => {
     const colors = GRAPHITE_LIGHT_COLORS;
     for (const surface of [...SURFACES, "surface-4"] as const) {
@@ -266,14 +276,23 @@ describe("Graphite motion tokens", () => {
 describe("Graphite stylesheet rules", () => {
   it("imports the tokens and sets type only through the three weight tokens", () => {
     expect(graphiteCss).toContain('@import "./tokens.css";');
-    for (const match of graphiteCss.matchAll(/font-weight:\s*([^;]+);/g)) {
+    const weights = [...graphiteCss.matchAll(/font-weight:\s*([^;]+);/g)].map((match) =>
+      (match[1] ?? "").trim(),
+    );
+    for (const weight of weights) {
       expect([
         "var(--g-weight-regular)",
         "var(--g-weight-medium)",
         "var(--g-weight-semibold)",
+        "var(--g-weight-statement)",
         "inherit",
-      ]).toContain((match[1] ?? "").trim());
+      ]).toContain(weight);
     }
+    // The display face has one weight of its own, the serif's regular, and one rule wears it: a
+    // statement. No platform grades it, as each grades the interface's three.
+    expect(token("weight-statement")).toBe("400");
+    expect(weights.filter((weight) => weight === "var(--g-weight-statement)")).toHaveLength(1);
+    expect(tokensCss.match(/--g-weight-statement:/g)).toHaveLength(1);
     // 400, 500 and 600 by default; each platform grades them (macOS a touch heavier, Linux more),
     // always in order and within the face's range.
     expect(token("weight-regular")).toBe("400");

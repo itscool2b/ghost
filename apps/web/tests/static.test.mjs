@@ -280,7 +280,54 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.equal((home.match(/<ul class="spec">/g) ?? []).length, 2);
 });
 /**
- * The agent stage wears each agent's own dark theme, and any ACP agent wears Main (base.css,
+ * The app drawn on the site wears the desktop's own palette, Ghost (base.css, --m-*): each value
+ * is copied from packages/ui/src/graphite/tokens.css, so a default that changes there fails here
+ * until the copy follows. The site stands on that palette's page colour too.
+ */
+test("the drawn app wears the desktop's Ghost palette", async () => {
+  const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
+  const tokens = await readFile(
+    new URL("../../../packages/ui/src/graphite/tokens.css", import.meta.url),
+    "utf8",
+  );
+  const first = (css, name) => new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m").exec(css)?.[1];
+  const same = {
+    "--m-ink": "--g-fg-1",
+    "--m-on-ink": "--g-on-light",
+    "--m-window": "--g-window",
+    "--m-surface": "--g-glass-layer",
+    "--m-raised": "--g-glass-pop",
+    "--m-code": "--g-code-bg",
+    "--m-line": "--g-line",
+    "--m-rim": "--g-glass-rim",
+    "--m-rim-strong": "--g-glass-rim-strong",
+    "--m-fg-3": "--g-fg-3",
+    "--m-fill": "--g-glass-control",
+    "--m-fill-hover": "--g-glass-control-hover",
+    "--m-card": "--g-glass-card",
+    "--m-selected": "--g-glass-selected",
+    "--m-paper-ink": "--g-fg-1",
+    "--m-green": "--g-green",
+    "--m-red": "--g-red",
+    "--m-add-bg": "--g-diff-add-line",
+    "--m-del-bg": "--g-diff-del-line",
+    "--m-amber": "--g-warning",
+    "--m-amber-bg": "--g-warning-tint",
+    "--s-green": "--g-green",
+    "--s-red": "--g-red",
+    "--s-bg": "--g-bg",
+  };
+  for (const [ours, theirs] of Object.entries(same)) {
+    assert.ok(first(tokens, theirs), theirs);
+    assert.equal(first(site, ours), first(tokens, theirs), `${ours} is the desktop's ${theirs}`);
+  }
+  // The ink as channels, for the site's own alphas.
+  const channels = (hex) =>
+    [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ");
+  assert.equal(first(site, "--m-k"), channels(first(tokens, "--g-fg-1")));
+});
+/**
+ * The agent stage wears each agent's own dark theme, and any ACP agent wears Ghost (base.css,
  * [data-stage]). The colours are copied from the desktop (packages/ui/src/graphite/themes.css and
  * tokens.css), so a theme that changes there fails here until the copy follows.
  */

@@ -5,6 +5,7 @@ import { errorMessage } from "../../lib/errors";
 import { pluginsApi as nativePluginsApi, type PluginsApi } from "../../lib/plugins/api";
 import { PluginLibraryLoader } from "../../lib/plugins/loading";
 import { customizeTransport, type TerminalTransport } from "../../lib/terminal";
+import { Empty, Notice, Section } from "../settings/SettingsRow";
 import { AgentRows, type OpenAgent } from "./AgentCustomize";
 import "./library.css";
 import "./plugin-library.css";
@@ -34,7 +35,7 @@ export function PluginLibraryScreen({
   /** Starts an agent's own program in a terminal; the app's own unless a preview gives one. */
   readonly agentTerminal?: (agentId: string) => TerminalTransport;
   readonly embedded?: boolean;
-  /** Settings names the page itself: the page then shows only its description and Refresh. */
+  /** Settings names the page itself and says its one line: the page then starts at its list. */
   readonly titled?: boolean;
   /** Opens a part of the page (a search result in it): a new `id` asks again. */
   readonly select?: { readonly id: number; readonly agent: string } | null;
@@ -102,54 +103,57 @@ export function PluginLibraryScreen({
           </header>
         </>
       ) : null}
-      <div className="library-heading">
-        <div>
-          {titled ? <h1>Customize</h1> : null}
-          <p>Each agent manages its own plugins and MCP servers. Ghost opens it for you.</p>
+      {titled ? (
+        <div className="library-heading">
+          <div>
+            <h1>Customize</h1>
+            <p>Each agent manages its own plugins and MCP servers. Ghost opens it for you.</p>
+          </div>
         </div>
-        <div className="library-heading-actions">
-          <button
-            type="button"
-            className="g-button g-button-ghost g-button-icon"
-            aria-label="Look for agents again"
-            title="Look for agents again"
-            onClick={() => void load(true)}
-            disabled={loading || busy !== null}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      {error ? (
-        <p className="library-feedback" role="alert">
-          {error}
-        </p>
       ) : null}
       <div className="customize-page">
-        {library ? (
-          <AgentRows
-            agents={library.agents}
-            open={open}
-            onOpen={(agentId) => {
-              rounds.current += 1;
-              setOpen({ agentId, round: rounds.current });
-            }}
-            onClose={() => setOpen(null)}
-            transport={agentTerminal}
-            onAgents={onAgents}
-          />
-        ) : loading ? (
-          <p className="customize-empty" role="status">
-            Looking for your agents…
-          </p>
-        ) : (
-          <p className="customize-empty">
-            <strong>Nothing to show</strong>
-            Look for agents again with the button above.
-          </p>
-        )}
+        {error ? (
+          <Notice tone="danger" role="alert">
+            {error}
+          </Notice>
+        ) : null}
+        <Section
+          title="Your agents"
+          action={
+            <button
+              type="button"
+              className="g-button g-button-ghost g-button-icon"
+              aria-label="Look for agents again"
+              title="Look for agents again"
+              onClick={() => void load(true)}
+              disabled={loading || busy !== null}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+            </button>
+          }
+        >
+          {library ? (
+            <AgentRows
+              agents={library.agents}
+              open={open}
+              onOpen={(agentId) => {
+                rounds.current += 1;
+                setOpen({ agentId, round: rounds.current });
+              }}
+              onClose={() => setOpen(null)}
+              transport={agentTerminal}
+              onAgents={onAgents}
+            />
+          ) : loading ? (
+            <Notice role="status">Looking for your agents…</Notice>
+          ) : (
+            <Empty title="Nothing to show">
+              Look for agents again with the button beside Your agents.
+            </Empty>
+          )}
+        </Section>
         {library?.notices.length ? (
-          <p className="customize-missing">{library.notices[library.notices.length - 1]}</p>
+          <p className="settings-footnote">{library.notices[library.notices.length - 1]}</p>
         ) : null}
       </div>
     </Container>

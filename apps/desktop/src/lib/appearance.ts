@@ -11,7 +11,7 @@ export function isTheme(value: unknown): value is ThemePreference {
 
 /**
  * The theme a profile has until it chooses one, and what a missing or unknown saved theme reads
- * as: Main (owner, 25 November 2026), which is saved as "aura", the name its palette had before.
+ * as: Ghost (owner, 25 November 2026, as Main), which is saved as "aura", its palette's first name.
  * A saved choice is kept.
  */
 export const DEFAULT_THEME: ThemePreference = "aura";
@@ -19,7 +19,7 @@ export const DEFAULT_THEME: ThemePreference = "aura";
 let theme: ThemePreference = DEFAULT_THEME;
 const themeListeners = new Set<() => void>();
 
-/** Main is the base palette itself and sets no attribute; every other theme names its own. */
+/** Ghost is the base palette itself and sets no attribute; every other theme names its own. */
 function paintPalette(next: ThemePreference): void {
   if (typeof document === "undefined") return;
   if (next === "aura") delete document.documentElement.dataset.palette;

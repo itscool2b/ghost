@@ -46,7 +46,7 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
  * on what Ghost is at right; the two tactile pills, Download naming the visitor's system, and the
  * version under them. Under it the app itself, live, standing on the page as Grok's product does:
  * the window drawn in HTML (HeroWindow.tsx) replaying one session handed from agent to agent, in
- * the desktop's own Main look. It runs while it is on screen, the tab is visible and motion is
+ * the desktop's own Ghost look. It runs while it is on screen, the tab is visible and motion is
  * welcome; otherwise it is the printed frame. The window leans back and comes upright as the page
  * scrolls where the browser ties motion to the scroll. On its top edge rests the wing, drawn by
  * hand and boiling: its eyes follow the pointer, as the app's own wing's do, and it hops each time

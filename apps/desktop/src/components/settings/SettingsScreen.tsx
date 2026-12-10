@@ -46,7 +46,13 @@ import { COPYRIGHT, OPERATOR, PRIVACY_URL, TERMS_URL } from "../../lib/legal";
 import type { MobileStore } from "../../lib/mobile";
 import { type ProfileApi, profileApi } from "../../lib/profiles";
 import { type RemoteApi, remoteApi } from "../../lib/remote";
-import { type GeneralApi, generalApi, type SetupApi, setupApi } from "../../lib/setup";
+import {
+  DEFAULT_GENERAL,
+  type GeneralApi,
+  generalApi,
+  type SetupApi,
+  setupApi,
+} from "../../lib/setup";
 import { type SpeechApi, speechApi } from "../../lib/speech";
 import { type UpdatesApi, updatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore } from "../../lib/workspace";
@@ -64,10 +70,11 @@ import { ProfilePicker } from "./ProfilePicker";
 import { ProjectMemoryPanel } from "./ProjectMemoryPanel";
 import { usePreferences } from "./preferences";
 import { RemotePanel } from "./RemotePanel";
-import { Row } from "./SettingsRow";
+import { Card, Row, Section, Switch } from "./SettingsRow";
 import {
   PAGE_GROUPS,
   PAGE_LABELS,
+  PAGE_LEADS,
   type Page,
   type SettingEntry,
   searchSettings,
@@ -100,9 +107,6 @@ const ICONS: Readonly<Record<Page, LucideIcon>> = {
   about: Info,
 };
 
-/** Pages laid out wider than the reading column: lists and libraries with columns of their own. */
-const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
-
 /** Fixture services for the pages Customize used to hold (development previews only). */
 export interface CustomizeServices {
   readonly plugins?: Pick<ComponentProps<typeof PluginLibraryScreen>, "api" | "agentTerminal">;
@@ -116,7 +120,10 @@ export interface CustomizeServices {
   readonly game?: GameStore;
 }
 
-/** One keycap per key in a chord; a repeated key shows twice. */
+/**
+ * One keycap per key in a chord; a repeated key shows twice, and "/" between two chords is the
+ * word "or", never a key.
+ */
 function Keys({ keys, mac }: { readonly keys: string; readonly mac: boolean }) {
   const names: Record<string, string> = {
     "⌘": "Command",
@@ -133,7 +140,11 @@ function Keys({ keys, mac }: { readonly keys: string; readonly mac: boolean }) {
       {caps.map((key, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a chord can repeat a key, so position is its identity.
         <Fragment key={index}>
-          <Keycap label={names[key]}>{mac && key === "Shift" ? "⇧" : key}</Keycap>
+          {key === "/" ? (
+            <span className="settings-keys-or">or</span>
+          ) : (
+            <Keycap label={names[key]}>{mac && key === "Shift" ? "⇧" : key}</Keycap>
+          )}
         </Fragment>
       ))}
     </span>
@@ -230,6 +241,8 @@ export function SettingsScreen({
   );
   const [notices, setNotices] = useState(false);
   const [deleting, setDeleting] = useState(deleteDataOpenOnLoad);
+  // Whether the page's title has scrolled out from under the pane's top band, which then names it.
+  const [stuck, setStuck] = useState(false);
   const prefs = usePreferences(setup);
   const heading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -340,36 +353,79 @@ export function SettingsScreen({
       window.clearTimeout(clear);
     };
   }, [found]);
+  useEffect(() => {
+    const pane = main.current;
+    if (!pane) return;
+    const read = () => {
+      const title = heading.current;
+      const gone = title
+        ? title.getBoundingClientRect().bottom < pane.getBoundingClientRect().top + 40
+        : false;
+      setStuck((current) => (current === gone ? current : gone));
+    };
+    read();
+    pane.addEventListener("scroll", read, { passive: true });
+    return () => pane.removeEventListener("scroll", read);
+  }, []);
+  // A new page starts at its top, where its title shows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what resets it.
+  useEffect(() => setStuck(false), [page]);
   const results = useMemo(() => searchSettings(query), [query]);
   const offered = (value: Page) => value !== "agents" || agents !== undefined;
   const mac = info.os === "macos";
   const key = mac ? "⌘" : "Ctrl";
-  const shortcuts = [
-    ["New chat", `${key} N`],
-    ["Open chat 1 to 9 in the sidebar", `${key} 1–9`],
-    ["Search chats, projects and files", `${key} K`],
-    ["Find in chat", `${key} F`],
-    ["Next or previous match", "Enter / Shift Enter"],
-    ["Open context panel", `${key} J`],
-    ["Show or hide the browser", `${key} Shift B`],
-    ["Show or hide the device", `${key} Shift D`],
-    ["Show or hide the game", `${key} Shift G`],
-    ["Show or hide the terminal", `${key} \``],
-    ["New terminal", `${key} Shift \``],
-    ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
-    ["Collapse the sidebar", `${key} \\`],
-    ["Choose model and thinking", `${key} .`],
-    ["Open settings", `${key} ,`],
-    ["Send message", "Enter"],
-    ["New line", "Shift Enter"],
-    ["Accept a plan", `${key} Enter`],
-    ["Finish dictation", "Enter"],
-    ["Cancel dictation", "Esc"],
-    ["Interrupt agent", "Esc"],
-    ["Force stop after interrupt", "Esc again"],
-    ["Move through a menu", "↑ ↓"],
-    ["Close a menu or dialog", "Esc"],
+  const shortcuts: readonly (readonly [string, readonly (readonly [string, string])[]])[] = [
+    [
+      "Chats",
+      [
+        ["New chat", `${key} N`],
+        ["Open chat 1 to 9 in the sidebar", `${key} 1–9`],
+        ["Search chats, projects and files", `${key} K`],
+        ["Find in chat", `${key} F`],
+        ["Next or previous match", "Enter / Shift Enter"],
+      ],
+    ],
+    [
+      "Panels",
+      [
+        ["Open context panel", `${key} J`],
+        ["Show or hide the browser", `${key} Shift B`],
+        ["Show or hide the device", `${key} Shift D`],
+        ["Show or hide the game", `${key} Shift G`],
+        ["Show or hide the terminal", `${key} \``],
+        ["New terminal", `${key} Shift \``],
+        ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
+        ["Collapse the sidebar", `${key} \\`],
+      ],
+    ],
+    [
+      "Message box",
+      [
+        ["Send message", "Enter"],
+        ["New line", "Shift Enter"],
+        ["Choose model and thinking", `${key} .`],
+        ["Accept a plan", `${key} Enter`],
+        ["Finish dictation", "Enter"],
+        ["Cancel dictation", "Esc"],
+      ],
+    ],
+    [
+      "Agents",
+      [
+        ["Interrupt agent", "Esc"],
+        ["Force stop after interrupt", "Esc again"],
+      ],
+    ],
+    [
+      "Everywhere",
+      [
+        ["Open settings", `${key} ,`],
+        ["Move through a menu", "↑ ↓"],
+        ["Close a menu or dialog", "Esc"],
+      ],
+    ],
   ];
+  const saved = prefs.shown?.general ?? DEFAULT_GENERAL;
   const title = PAGE_LABELS[page];
   const pane = (id: Page, content: ReactNode) =>
     visited.has(id) ? (
@@ -459,28 +515,35 @@ export function SettingsScreen({
           </nav>
         )}
       </aside>
-      <main className="settings-main" ref={main} data-page={page}>
-        <nav className="settings-breadcrumb" aria-label="Settings breadcrumbs">
-          <div className="settings-breadcrumb-drag" data-tauri-drag-region="" aria-hidden="true" />
-          <span>Settings</span>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">{title}</span>
-        </nav>
-        <div className="settings-content" data-wide={WIDE.has(page) ? "" : undefined}>
+      <main
+        className="settings-main"
+        ref={main}
+        data-page={page}
+        data-stuck={stuck ? "" : undefined}
+      >
+        {/* The pane's top band drags the window. The page's name shows in it only once the title
+            has scrolled away; the one heading is the title itself. */}
+        <div className="settings-bar" data-tauri-drag-region="" aria-hidden="true">
+          <span className="settings-bar-name">{title}</span>
+        </div>
+        <div className="settings-content">
           {page === "about" ? (
-            <header className="settings-identity">
+            <header className="settings-head settings-identity">
               <Logo size={64} />
               <div>
-                <h1 ref={heading} tabIndex={-1}>
+                <h1 className="g-statement" ref={heading} tabIndex={-1}>
                   <span className="sr-only">About </span>Ghost ADE
                 </h1>
                 <p>Version {info.app_version}</p>
               </div>
             </header>
           ) : (
-            <h1 ref={heading} tabIndex={-1}>
-              {title}
-            </h1>
+            <header className="settings-head">
+              <h1 className="g-statement" ref={heading} tabIndex={-1}>
+                {title}
+              </h1>
+              {PAGE_LEADS[page] ? <p className="settings-head-lead">{PAGE_LEADS[page]}</p> : null}
+            </header>
           )}
           {pane(
             "general",
@@ -497,16 +560,21 @@ export function SettingsScreen({
           {pane("voice", <VoicePage api={dictation} speech={speech} prefs={prefs} />)}
           {pane(
             "shortcuts",
-            <dl className="settings-group settings-shortcuts" data-setting="Shortcuts">
-              {shortcuts.map(([action, keys]) => (
-                <div key={action}>
-                  <dt>{action}</dt>
-                  <dd>
-                    <Keys keys={keys ?? ""} mac={mac} />
-                  </dd>
-                </div>
-              ))}
-            </dl>,
+            shortcuts.map(([group, keys], index) => (
+              // The search's one result for this page is its first group.
+              <Section key={group} title={group} setting={index ? undefined : "Shortcuts"}>
+                <dl className="g-card settings-group settings-shortcuts">
+                  {keys.map(([action, chord]) => (
+                    <div key={action}>
+                      <dt>{action}</dt>
+                      <dd>
+                        <Keys keys={chord} mac={mac} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Section>
+            )),
           )}
           {agents
             ? pane(
@@ -532,64 +600,25 @@ export function SettingsScreen({
           )}
           {pane(
             "browser",
-            <>
-              <p className="settings-lead">
-                The browser beside your chats is part of Ghost, and so are the tools agents get to
-                use it. It is on unless you turn it off here.
-              </p>
-              <UniversalPlugins prefs={prefs} os={info.os} browser={services?.browser} />
-            </>,
+            <UniversalPlugins prefs={prefs} os={info.os} browser={services?.browser} />,
           )}
-          {pane(
-            "mobile",
-            <>
-              <p className="settings-lead">
-                The phone beside your chats is part of Ghost, and so are the tools agents get to use
-                it. It is on unless you turn it off here.
-              </p>
-              <MobileSettings prefs={prefs} mobile={services?.mobile} />
-            </>,
-          )}
-          {pane(
-            "game",
-            <>
-              <p className="settings-lead">
-                The game beside your chats is part of Ghost, and so are the tools agents get to play
-                it. It is on unless you turn it off here.
-              </p>
-              <GameSettings prefs={prefs} game={services?.game} />
-            </>,
-          )}
-          {pane(
-            "terminal",
-            <>
-              <p className="settings-lead">
-                The terminal agents run commands in is part of Ghost, and so are the tools they use
-                it with. It is on unless you turn it off here.
-              </p>
-              <TerminalSettings prefs={prefs} />
-            </>,
-          )}
+          {pane("mobile", <MobileSettings prefs={prefs} mobile={services?.mobile} />)}
+          {pane("game", <GameSettings prefs={prefs} game={services?.game} />)}
+          {pane("terminal", <TerminalSettings prefs={prefs} />)}
           {pane(
             "instructions",
-            <>
-              <p className="settings-lead">
-                Tell agents how to work. Review the files and who reads them before applying
-                changes.
-              </p>
-              {target ? (
-                <InstructionsPanel
-                  api={services?.instructions ?? instructions}
-                  setup={setup}
-                  initialTarget={target}
-                  folders={folders}
-                  chatLabel={chatLabel}
-                  openOnLoad={instructionsOpenOnLoad}
-                />
-              ) : (
-                <p role="status">Loading instruction scope…</p>
-              )}
-            </>,
+            target ? (
+              <InstructionsPanel
+                api={services?.instructions ?? instructions}
+                setup={setup}
+                initialTarget={target}
+                folders={folders}
+                chatLabel={chatLabel}
+                openOnLoad={instructionsOpenOnLoad}
+              />
+            ) : (
+              <p role="status">Loading instruction scope…</p>
+            ),
           )}
           {pane(
             "memory",
@@ -602,105 +631,90 @@ export function SettingsScreen({
             />,
           )}
           {pane("experiments", <ExperimentsPage prefs={prefs} />)}
-          {pane("remote", <RemotePanel api={remote} account={account} />)}
+          {pane(
+            "remote",
+            <RemotePanel
+              api={remote}
+              account={account}
+              reveal={
+                found?.entry.page === "remote" ? { title: found.entry.title, id: found.id } : null
+              }
+            />,
+          )}
           {pane(
             "privacy",
             <>
-              <div className="settings-group">
-                <Row
-                  title="Data folder"
-                  detail={
-                    info.data_dir ? (
-                      <span className="settings-mono">{info.data_dir}</span>
-                    ) : (
-                      "Chats stay on this device."
-                    )
-                  }
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    disabled={!info.data_dir}
-                    onClick={() => void reveal().catch(() => {})}
+              <Section title="Your data">
+                <Card>
+                  <Row
+                    title="Data folder"
+                    detail={
+                      info.data_dir ? (
+                        <span className="settings-mono">{info.data_dir}</span>
+                      ) : (
+                        "Chats stay on this device."
+                      )
+                    }
                   >
-                    Open folder
-                  </button>
-                </Row>
-                <Row
-                  title="What stays on this device"
-                  detail="Chats, drafts and attachments stay in the data folder. Dictation's audio is never saved or uploaded. Your agents talk to their own services as they always do."
-                />
-                <Row
-                  title="Delete all Ghost data"
-                  detail="As if Ghost was never installed. Your agents and repositories stay."
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    data-testid="settings-delete-data"
-                    onClick={() => setDeleting(true)}
-                  >
-                    Review
-                  </button>
-                </Row>
-              </div>
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      disabled={!info.data_dir}
+                      onClick={() => void reveal().catch(() => {})}
+                    >
+                      Open folder
+                    </button>
+                  </Row>
+                  <Row
+                    title="What stays on this device"
+                    detail="Chats, drafts and attachments stay in the data folder. Dictation's audio is never saved or uploaded. Your agents talk to their own services as they always do."
+                  />
+                </Card>
+              </Section>
               {/* Which profile is open matters only once the data folder holds more than one. */}
               <ProfilePicker activeId={info.profile?.id ?? null} api={profiles} />
+              <Section title="Remove">
+                <Card>
+                  <Row
+                    title="Delete all Ghost data"
+                    detail="As if Ghost was never installed. Your agents and repositories stay."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      data-testid="settings-delete-data"
+                      onClick={() => setDeleting(true)}
+                    >
+                      Review
+                    </button>
+                  </Row>
+                </Card>
+              </Section>
             </>,
           )}
           {pane(
             "about",
             <>
-              <div className="settings-group">
-                <UpdatePanel api={updates} />
-                <Row title="Diagnostics" detail="Startup details and local troubleshooting tools.">
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    onClick={onDiagnostics}
+              <Section title="Updates">
+                <Card>
+                  <UpdatePanel api={updates} />
+                  <Row
+                    title="Check automatically"
+                    setting="Check for updates automatically"
+                    detail="Looks for a newer Ghost a few times a day and shows Update. Nothing installs until you choose."
                   >
-                    Open
-                  </button>
-                </Row>
-                <Row
-                  title="Third-party notices"
-                  detail="Licenses for the open source software inside Ghost."
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    onClick={() => setNotices(true)}
-                  >
-                    View
-                  </button>
-                </Row>
-                <Row title="Terms of Service" detail="The terms for using Ghost, on onghost.dev.">
-                  <a
-                    className="g-button g-button-outline g-button-28"
-                    href={TERMS_URL}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Open
-                  </a>
-                </Row>
-                <Row
-                  title="Privacy Policy"
-                  detail="What Ghost keeps on your computer and what goes online."
-                >
-                  <a
-                    className="g-button g-button-outline g-button-28"
-                    href={PRIVACY_URL}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Open
-                  </a>
-                </Row>
-              </div>
-              <section className="settings-section" aria-labelledby="settings-this-device">
-                <h2 id="settings-this-device">This device</h2>
-                <div className="settings-group">
+                    <Switch
+                      label="Check for updates automatically"
+                      testId="settings-automatic-updates"
+                      checked={saved.automatic_updates}
+                      disabled={!prefs.saved}
+                      onChange={(enabled) => prefs.change({ type: "automatic_updates", enabled })}
+                    />
+                  </Row>
+                </Card>
+              </Section>
+              <Section title="This device" id="settings-this-device">
+                <Card>
                   <Row
                     title={
                       info.os === "macos" ? "macOS" : info.os === "linux" ? "Linux" : "Windows"
@@ -712,8 +726,59 @@ export function SettingsScreen({
                       </>
                     }
                   />
-                </div>
-              </section>
+                  <Row
+                    title="Diagnostics"
+                    detail="Startup details and local troubleshooting tools."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      onClick={onDiagnostics}
+                    >
+                      Open
+                    </button>
+                  </Row>
+                </Card>
+              </Section>
+              <Section title="Legal">
+                <Card>
+                  <Row
+                    title="Third-party notices"
+                    detail="Licenses for the open source software inside Ghost."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      onClick={() => setNotices(true)}
+                    >
+                      View
+                    </button>
+                  </Row>
+                  <Row title="Terms of Service" detail="The terms for using Ghost, on onghost.dev.">
+                    <a
+                      className="g-button g-button-outline g-button-28"
+                      href={TERMS_URL}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Open
+                    </a>
+                  </Row>
+                  <Row
+                    title="Privacy Policy"
+                    detail="What Ghost keeps on your computer and what goes online."
+                  >
+                    <a
+                      className="g-button g-button-outline g-button-28"
+                      href={PRIVACY_URL}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Open
+                    </a>
+                  </Row>
+                </Card>
+              </Section>
               <p className="settings-lead settings-legal" data-testid="settings-copyright">
                 {COPYRIGHT} Ghost ADE is a product of {OPERATOR}. Its source code is available under
                 the MIT License.

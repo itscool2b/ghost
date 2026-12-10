@@ -8,7 +8,7 @@
  * Depth is tone and one faint edge, never blur.
  */
 @import "@ghost/ui/graphite.css";
-/* Desktop themes, one per supported agent: palettes over these tokens (themes.ts). */
+/* Desktop themes, Ghost's colorways and one per agent: palettes over these tokens (themes.ts). */
 @import "@ghost/ui/themes.css";
 @import "@ghost/ui/desktop-fonts.css";
 
@@ -71,7 +71,7 @@
   --ui-card-flat: var(--g-glass-card);
 
   /* A quiet disclosure chevron, as a mask so it takes any colour. */
-  --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='m4.5 3 3 3-3 3'/%3E%3C/svg%3E");
+  --ui-chevron: var(--g-chevron);
 
   /* A checkbox's check, as a mask in the colour of words on the primary fill (--g-on-light). */
   --ui-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='black' stroke-width='1.75'%3E%3Cpath d='m2 5.25 2 2 4-4.5'/%3E%3C/svg%3E");

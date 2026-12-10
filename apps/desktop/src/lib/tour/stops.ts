@@ -183,6 +183,13 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "Themes, agents, voices, a more accurate dictation model, phone access and updates. General has this tour, to take again whenever you like.",
   },
   {
+    id: "colorways",
+    place: "window",
+    side: "right",
+    title: "Ghost's own theme",
+    body: "Ghost wears a theme of its own in six colorways, from Void's black to Bone's cream, beside a theme for each agent. Settings, Appearance has them all, in light and dark.",
+  },
+  {
     id: "assistants",
     place: "window",
     side: "right",

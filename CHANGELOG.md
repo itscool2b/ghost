@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-10
+
+- Ghost has its own theme, in six colorways. The theme called Main is now Ghost and a touch warmer. Pick Ghost, Void, Bone, Obsidian, Moss or Orchid in Settings > Appearance, each in light and dark, beside the agents' themes. Settings is easier to read, with every page as short rows in cards, and Remote access is rebuilt: one card shows if it is on, Devices, Bots and Automations each have a tab, and Link a bot is four short steps. Opened tool calls, empty screens and the start screen got the same care. ([#281](https://github.com/itscool2b/ghost/pull/281))
+
 ## 2026-12-07
 
 - New chats in their own worktree start from the latest code. Ghost first gets the newest main branch from origin, so a project folder you never pull, or one left on an old branch, no longer gives new chats old code. Commits you have not pushed are kept, and when Ghost cannot reach origin it says so under the worktree chip. Turn off Latest from origin in the worktree menu to start from your local branch as it is. ([#277](https://github.com/itscool2b/ghost/pull/277))

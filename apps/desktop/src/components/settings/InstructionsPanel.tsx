@@ -29,7 +29,7 @@ import {
 import { type SetupApi, setupApi } from "../../lib/setup";
 import { Modal } from "../chat/Modal";
 import { type ReviewChoice, ReviewDialog } from "./InstructionsReview";
-import { Row, Switch } from "./SettingsRow";
+import { Fold, Row, Section, Switch } from "./SettingsRow";
 import "./instructions.css";
 import { Select } from "../Select";
 
@@ -344,11 +344,13 @@ export function InstructionsPanel({
   // Installed agents lead; the rest fold away, as on the Agents page.
   const shown = agents.filter((agent) => agent.installed);
   const absent = agents.filter((agent) => !agent.installed);
+  // Instruction files above and below this folder: read where they are, edited elsewhere.
+  const others = snapshot ? [...snapshot.parents, ...snapshot.nested] : [];
 
   return (
     <div className="instructions" data-testid="instructions">
       <section className="settings-section" aria-label="Scope and mode">
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <Row
             title="Applies to"
             mark={<FolderOpen size={18} />}
@@ -424,12 +426,12 @@ export function InstructionsPanel({
 
       {snapshot ? (
         <>
-          <section className="settings-section" aria-labelledby="instructions-text">
-            <h2 id="instructions-text">Text</h2>
-            <p className="settings-lead">
-              Agents read it when a session starts. Running chats keep what they started with.
-            </p>
-            <div className="settings-group instructions-editor">
+          <Section
+            title="Text"
+            id="instructions-text"
+            note="Agents read it when a session starts. Running chats keep what they started with."
+          >
+            <div className="g-card settings-group instructions-editor">
               {!universal && files.length > 1 ? (
                 <div className="instructions-files">
                   <div className="instructions-tabs" role="tablist" aria-label="Files">
@@ -489,51 +491,15 @@ export function InstructionsPanel({
                 {status.text}
               </p>
             ) : null}
-          </section>
-
-          <section className="settings-section" aria-labelledby="instructions-agents">
-            <h2 id="instructions-agents">Agents</h2>
-            <ul className="settings-group instructions-agents">
-              {shown.map((agent) => (
-                <AgentRow
-                  key={agent.id}
-                  agent={agent}
-                  snapshot={snapshot}
-                  onSetUp={reviewUniversal}
-                />
-              ))}
-            </ul>
-            {absent.length > 0 ? (
-              <details className="instructions-more">
-                <summary>
-                  {absent.length} {absent.length === 1 ? "agent" : "agents"} not installed
-                </summary>
-                <ul className="settings-group instructions-agents">
-                  {absent.map((agent) => (
-                    <AgentRow
-                      key={agent.id}
-                      agent={agent}
-                      snapshot={snapshot}
-                      onSetUp={reviewUniversal}
-                    />
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </section>
-
-          {snapshot.nested.length + snapshot.parents.length > 0 ? (
-            <section className="settings-section" aria-label="Files in other folders">
-              <details className="instructions-more">
-                <summary>
-                  {snapshot.nested.length + snapshot.parents.length}{" "}
-                  {snapshot.nested.length + snapshot.parents.length === 1 ? "file" : "files"} in
-                  other folders
-                </summary>
-                <ul className="settings-group">
-                  {[...snapshot.parents, ...snapshot.nested].map((other) => (
-                    <li className="settings-row" key={other.path}>
-                      <div className="settings-row-text">
+            {others.length > 0 ? (
+              <Fold
+                rows
+                summary={`${others.length} ${others.length === 1 ? "file" : "files"} in other folders`}
+              >
+                <ul className="g-card settings-group instructions-others">
+                  {others.map((other) => (
+                    <li className="g-card-row settings-row" key={other.path}>
+                      <div className="g-card-text settings-row-text">
                         <div>
                           <span className="settings-row-label settings-mono">{other.path}</span>
                           <p>
@@ -546,15 +512,114 @@ export function InstructionsPanel({
                     </li>
                   ))}
                 </ul>
-              </details>
-            </section>
-          ) : null}
+              </Fold>
+            ) : null}
+          </Section>
+
+          <Section title="Agents" id="instructions-agents">
+            <ul className="g-card settings-group instructions-agents">
+              {shown.map((agent) => (
+                <AgentRow
+                  key={agent.id}
+                  agent={agent}
+                  snapshot={snapshot}
+                  onSetUp={reviewUniversal}
+                />
+              ))}
+            </ul>
+            {absent.length > 0 ? (
+              <Fold
+                rows
+                summary={`${absent.length} ${absent.length === 1 ? "agent" : "agents"} not installed`}
+              >
+                <ul className="g-card settings-group instructions-agents">
+                  {absent.map((agent) => (
+                    <AgentRow
+                      key={agent.id}
+                      agent={agent}
+                      snapshot={snapshot}
+                      onSetUp={reviewUniversal}
+                    />
+                  ))}
+                </ul>
+              </Fold>
+            ) : null}
+          </Section>
         </>
       ) : !loadError ? (
         <p className="settings-footnote" role="status">
           Reading instruction files…
         </p>
       ) : null}
+
+      <Section title="Sharing" id="instructions-sharing">
+        <div className="g-card settings-group">
+          <div className="instructions-mode-choice">
+            <h3>How instructions are shared</h3>
+            <p>{snapshot ? modeSentence(snapshot) : "Reading files…"}</p>
+            <fieldset
+              className="instructions-mode-options"
+              disabled={!snapshot || pending !== null}
+              data-testid="instructions-mode"
+            >
+              <legend className="sr-only">How instructions are shared</legend>
+              {(
+                [
+                  [
+                    "universal",
+                    "Shared instructions",
+                    "Maintain one shared source. Ghost shows how each agent reads it.",
+                  ],
+                  [
+                    "per_agent",
+                    "Agent-specific files",
+                    "Edit native files separately. Some agents may read the same files.",
+                  ],
+                ] as const
+              ).map(([value, label, description]) => (
+                <label key={value} className="g-choice">
+                  <input
+                    type="radio"
+                    name="instructions-mode"
+                    value={value}
+                    checked={snapshot?.mode === "none" ? view === value : snapshot?.mode === value}
+                    onChange={() => switchMode(value)}
+                  />
+                  <span className="g-choice-text">
+                    <strong className="g-choice-name">{label}</strong>
+                    <span className="g-choice-line">{description}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
+          <Row
+            title="Copy into new worktree chats"
+            detail={
+              copiesIgnored
+                ? "Instruction files Git ignores, like a local AGENTS.md or CLAUDE.md, are copied into each new worktree chat, so its agents read them too. Files already there are kept."
+                : "New worktree chats get only the instruction files committed to Git."
+            }
+          >
+            <Switch
+              label="Copy instruction files into new worktree chats"
+              testId="instructions-worktree-copies"
+              checked={copiesIgnored}
+              disabled={!preferences || savingCopies}
+              onChange={(enabled) => void setCopies(enabled)}
+            />
+          </Row>
+        </div>
+        <p className="settings-footnote">
+          Files that are new but not ignored are not copied, since an agent could commit them on the
+          chat's branch. Commit them instead.
+        </p>
+        {copiesError ? (
+          <p className="settings-footnote instructions-error" role="alert">
+            {copiesError}
+          </p>
+        ) : null}
+      </Section>
 
       {pending ? (
         <ReviewDialog
@@ -606,75 +671,6 @@ export function InstructionsPanel({
           </div>
         </Modal>
       ) : null}
-      <section className="settings-section" aria-labelledby="instructions-sharing">
-        <h2 id="instructions-sharing">Sharing</h2>
-        <div className="settings-group">
-          <div className="instructions-mode-choice">
-            <h3>How instructions are shared</h3>
-            <p>{snapshot ? modeSentence(snapshot) : "Reading files…"}</p>
-            <fieldset
-              className="instructions-mode-options"
-              disabled={!snapshot || pending !== null}
-              data-testid="instructions-mode"
-            >
-              <legend className="sr-only">How instructions are shared</legend>
-              {(
-                [
-                  [
-                    "universal",
-                    "Shared instructions",
-                    "Maintain one shared source. Ghost shows how each agent reads it.",
-                  ],
-                  [
-                    "per_agent",
-                    "Agent-specific files",
-                    "Edit native files separately. Some agents may read the same files.",
-                  ],
-                ] as const
-              ).map(([value, label, description]) => (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name="instructions-mode"
-                    value={value}
-                    checked={snapshot?.mode === "none" ? view === value : snapshot?.mode === value}
-                    onChange={() => switchMode(value)}
-                  />
-                  <span>
-                    <strong>{label}</strong>
-                    <small>{description}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          </div>
-          <Row
-            title="Copy into new worktree chats"
-            detail={
-              copiesIgnored
-                ? "Instruction files Git ignores, like a local AGENTS.md or CLAUDE.md, are copied into each new worktree chat, so its agents read them too. Files already there are kept."
-                : "New worktree chats get only the instruction files committed to Git."
-            }
-          >
-            <Switch
-              label="Copy instruction files into new worktree chats"
-              testId="instructions-worktree-copies"
-              checked={copiesIgnored}
-              disabled={!preferences || savingCopies}
-              onChange={(enabled) => void setCopies(enabled)}
-            />
-          </Row>
-        </div>
-        <p className="settings-footnote">
-          Files that are new but not ignored are not copied, since an agent could commit them on the
-          chat's branch. Commit them instead.
-        </p>
-        {copiesError ? (
-          <p className="settings-footnote instructions-error" role="alert">
-            {copiesError}
-          </p>
-        ) : null}
-      </section>
     </div>
   );
 }
@@ -709,11 +705,11 @@ function AgentRow({
       : null;
   return (
     <li
-      className="settings-row instructions-agent"
+      className="g-card-row settings-row instructions-agent"
       data-agent={agent.id}
       data-status={agent.status}
     >
-      <div className="settings-row-text">
+      <div className="g-card-text settings-row-text">
         <AgentMark agent={MARK[agent.id] ?? agent.id} size={24} ghost={!agent.installed} />
         <div>
           <strong>{agent.name}</strong>

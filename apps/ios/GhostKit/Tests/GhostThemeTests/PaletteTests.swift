@@ -49,25 +49,33 @@ struct RGBATests {
 
 @Suite("Themes")
 struct ThemeTests {
-    @Test("lists the desktop's themes, Main first")
+    @Test("lists the desktop's themes: Ghost, its colorways, then the agents'")
     func order() {
         #expect(ThemeID.allCases.map(\.rawValue) == [
-            "aura", "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
+            "aura", "void", "bone", "obsidian", "moss", "orchid",
+            "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
         ])
-        #expect(ThemeID.aura.name == "Main")
+        #expect(ThemeID.aura.name == "Ghost")
         #expect(ThemeID.aura.agent == nil)
+        // A colorway is Ghost's own: it has a name and no agent.
+        #expect(ThemeID.obsidian.name == "Obsidian")
+        #expect(ThemeID.obsidian.agent == nil)
+        #expect(ThemeID.void.name == "Void")
         #expect(ThemeID.ohMyPi.name == "oh-my-pi")
         #expect(ThemeID.ohMyPi.agent == "oh-my-pi")
         #expect(ThemeID.default == .aura)
     }
 
-    @Test("reads any string, falling back to Main")
+    @Test("reads any string, falling back to Ghost")
     func lenient() {
         #expect(ThemeID(lenient: "codex") == .codex)
         #expect(ThemeID(lenient: " Hermes ") == .hermes)
         #expect(ThemeID(lenient: "oh-my-pi") == .ohMyPi)
         #expect(ThemeID(lenient: "OH_MY_PI") == .ohMyPi)
         #expect(ThemeID(lenient: "Grok Build") == .grok)
+        #expect(ThemeID(lenient: "Ghost") == .aura)
+        #expect(ThemeID(lenient: "bone") == .bone)
+        #expect(ThemeID(lenient: "Orchid") == .orchid)
         #expect(ThemeID(lenient: "solarized") == .aura)
         #expect(ThemeID(lenient: "") == .aura)
         #expect(Appearance(lenient: "Dark") == .dark)
@@ -92,7 +100,7 @@ struct ThemeTests {
 
     @Test("holds every theme in both appearances")
     func lookup() {
-        #expect(Palettes.all.count == 20)
+        #expect(Palettes.all.count == 30)
         for id in ThemeID.allCases {
             for dark in [true, false] {
                 let palette = Palettes.palette(id, dark: dark)
@@ -105,13 +113,19 @@ struct ThemeTests {
         #expect(Palettes.palette(.codex, appearance: .dark, systemIsDark: false).isDark)
     }
 
-    @Test("keeps the base palette's own values as Main and lays each theme over it")
+    @Test("keeps the base palette's own values as Ghost and lays each theme over it")
     func values() {
         let auraDark = Palettes.palette(.aura, dark: true)
-        #expect(auraDark.page == RGBA(hex: 0x131313))
-        #expect(auraDark.pane == RGBA(hex: 0x131313))
-        #expect(auraDark.raised == RGBA(hex: 0x1b1b1b))
-        #expect(auraDark.window == RGBA(hex: 0x0e0e0e))
+        #expect(auraDark.page == RGBA(hex: 0x131211))
+        #expect(auraDark.pane == RGBA(hex: 0x131211))
+        #expect(auraDark.raised == RGBA(hex: 0x1c1b19))
+        #expect(auraDark.window == RGBA(hex: 0x0e0d0c))
+        // A colorway keeps the button that acts in its ink and wears its colour small.
+        let obsidianDark = Palettes.palette(.obsidian, dark: true)
+        #expect(obsidianDark.page == RGBA(hex: 0x0f1218))
+        #expect(obsidianDark.window == RGBA(hex: 0x0a0c11))
+        #expect(obsidianDark.primary == RGBA(hex: 0xeef1f7))
+        #expect(obsidianDark.accentTint == RGBA(hex: 0x8fb4ff, alpha: 0.12))
         let claudeDark = Palettes.palette(.claude, dark: true)
         #expect(claudeDark.page == RGBA(hex: 0x191817))
         #expect(claudeDark.pane == RGBA(hex: 0x21201d))
@@ -129,7 +143,7 @@ struct ThemeTests {
         }
         // The brand plate is set once, in dark; light keeps Graphite's.
         #expect(Palettes.palette(.codex, dark: true).brandPlate == RGBA(hex: 0x20252c))
-        #expect(Palettes.palette(.codex, dark: false).brandPlate == RGBA(hex: 0x212121))
+        #expect(Palettes.palette(.codex, dark: false).brandPlate == RGBA(hex: 0x232220))
     }
 
     @Test("sets the paper as the desktop's sent message")
@@ -142,15 +156,19 @@ struct ThemeTests {
         }
     }
 
-    @Test("keeps the ink ladder's strengths from tokens.css")
+    @Test("keeps the ink ladder's strengths from tokens.css, cut from each theme's own ink")
     func ink() {
         let dark = Palettes.palette(.claude, dark: true)
         #expect([dark.inkCard, dark.inkControl, dark.inkSelected, dark.inkHover, dark.inkActive, dark.rim, dark.rimStrong]
             .map(\.a) == [0.04, 0.06, 0.08, 0.1, 0.16, 0.08, 0.14])
-        #expect(dark.inkCard.opacity(1) == RGBA(hex: 0xf5f5f5))
+        // A theme's fills and hairlines are its own ink, not one grey for every theme.
+        #expect(dark.inkCard.opacity(1) == RGBA(hex: 0xf5f1e8))
         let light = Palettes.palette(.claude, dark: false)
         #expect([light.inkCard, light.inkControl, light.inkSelected, light.inkHover, light.inkActive, light.rim, light.rimStrong]
             .map(\.a) == [0.035, 0.05, 0.06, 0.08, 0.12, 0.08, 0.14])
-        #expect(light.inkCard.opacity(1) == RGBA(hex: 0x1c1c1c))
+        #expect(light.inkCard.opacity(1) == RGBA(hex: 0x1f1d1a))
+        // A colorway with a colour cuts them from an ink of that colour, stronger than its text's.
+        #expect(Palettes.palette(.obsidian, dark: true).inkCard == RGBA(hex: 0xbccdf5, alpha: 0.04))
+        #expect(Palettes.palette(.obsidian, dark: true).fg1 == RGBA(hex: 0xeef1f7))
     }
 }

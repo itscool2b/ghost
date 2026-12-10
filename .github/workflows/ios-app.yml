@@ -161,3 +161,19 @@ jobs:
           name: ios-screenshots-xcode-${{ inputs.xcode }}
           path: ${{ runner.temp }}/Screenshots.xcresult
           if-no-files-found: ignore
+      # The result bundle opens in Xcode alone. The same pictures as files, with a manifest that
+      # names each, can be read on any system. The tests' verdict stands whether or not this works.
+      - name: Export the screenshots as pictures
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/screenshot-pictures"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Screenshots.xcresult" \
+            --output-path "$RUNNER_TEMP/screenshot-pictures"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-screenshot-pictures-xcode-${{ inputs.xcode }}
+          path: ${{ runner.temp }}/screenshot-pictures
+          if-no-files-found: ignore

@@ -1,9 +1,10 @@
 /**
  * Scripted theme checks (`?preview=settings`, `?preview=plan`, `?preview=permission`,
- * `?preview=new`, `?preview=settings&page=agents`). The gallery lists Aura and one theme per agent,
- * each named by its theme alone; a click or an arrow key applies a theme at once, a reload keeps
- * it, and Aura sets no palette. Every theme then passes axe, contrast included, over the chat's
- * busiest surfaces, New chat's stage and Settings > Agents, in both appearances.
+ * `?preview=new`, `?preview=settings&page=agents`). The gallery lists Ghost and its colorways, then
+ * one theme per agent, each named by its theme alone; a click or an arrow key applies a theme at
+ * once, a reload keeps it, and Ghost sets no palette. The drawn window follows the theme the
+ * pointer is on. Every theme then passes axe, contrast included, over the chat's busiest surfaces,
+ * New chat's stage and Settings > Agents, in both appearances.
  * Usage: node scripts/check-themes.mjs (CHECK_URL defaults to http://localhost:1448).
  */
 import assert from "node:assert/strict";
@@ -14,7 +15,12 @@ import AxeBuilder from "@axe-core/playwright";
 
 /** What Settings lists, in order: the saved name, then the name a person reads. */
 const THEMES = [
-  ["aura", "Main"],
+  ["aura", "Ghost"],
+  ["void", "Void"],
+  ["bone", "Bone"],
+  ["obsidian", "Obsidian"],
+  ["moss", "Moss"],
+  ["orchid", "Orchid"],
   ["claude", "Claude Code"],
   ["codex", "Codex"],
   ["grok", "Grok Build"],
@@ -96,13 +102,26 @@ export async function checkThemes(browser, url, out, engine) {
       );
       // Each choice is named by its theme alone, never by its mark's "Claude Code, Idle".
       for (const [id, name] of THEMES) assert.equal(await radio(name).getAttribute("value"), id);
-      // A fresh profile starts on the default, Main (owner, 25 November 2026): the base palette,
-      // saved as "aura", which names no palette of its own.
+      // A fresh profile starts on the default, Ghost (owner, 25 November 2026, as Main): the base
+      // palette, saved as "aura", which names no palette of its own.
       await chosen("aura");
       assert.equal(await page.locator("html").getAttribute("data-palette"), null);
       await gallery.scrollIntoViewIfNeeded();
       await settled(page);
       await gallery.screenshot({ path: resolve(out, `${engine}-${appearance}-gallery.png`) });
+
+      // The drawn window shows the chosen theme, and the one the pointer rests on while it does.
+      const stage = gallery.locator(".theme-stage");
+      // The stage is drawn a render after the pointer moves, so each name is waited for.
+      const drawn = (name) =>
+        stage.locator(".theme-stage-name", { hasText: new RegExp(`^${name}$`) }).waitFor();
+      assert.equal(await stage.getAttribute("aria-hidden"), "true");
+      await drawn("Ghost");
+      await gallery.getByTestId("theme-obsidian").hover();
+      await drawn("Obsidian");
+      assert.equal(await palette(), "aura", "looking at a theme does not choose it");
+      await page.mouse.move(0, 0);
+      await drawn("Ghost");
 
       // A click applies the theme at once, and the page stays accessible in every one.
       for (const [id] of THEMES) {
@@ -156,7 +175,7 @@ export async function checkThemes(browser, url, out, engine) {
       assert.equal(await saved(), "cursor");
       await page.evaluate(() => sessionStorage.removeItem("settings-fail-save"));
 
-      // Back to Main clears the palette and the error.
+      // Back to Ghost clears the palette and the error.
       await gallery.getByTestId("theme-aura").click();
       await page.waitForFunction(() => document.documentElement.dataset.palette === undefined);
       await chosen("aura");

@@ -155,7 +155,7 @@ export function ReviewDialog({
           <fieldset className="instructions-choices">
             <legend className="instructions-lead">{choose.sentence}</legend>
             {choose.choices.map((option) => (
-              <label key={option.id} className="instructions-choice">
+              <label key={option.id} className="g-choice">
                 <input
                   type="radio"
                   name={choiceName}
@@ -164,9 +164,9 @@ export function ReviewDialog({
                   disabled={busy}
                   onChange={() => setChoice(option.id)}
                 />
-                <span>
-                  <strong>{option.label}</strong>
-                  {option.detail ? <small>{option.detail}</small> : null}
+                <span className="g-choice-text">
+                  <strong className="g-choice-name">{option.label}</strong>
+                  {option.detail ? <span className="g-choice-line">{option.detail}</span> : null}
                 </span>
               </label>
             ))}

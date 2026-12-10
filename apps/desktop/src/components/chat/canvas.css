@@ -6,12 +6,6 @@
  * glows.
  */
 
-/* The composer's Canvas button is open while the canvas is. */
-.chat-composer-canvas[aria-pressed="true"] {
-  background-color: var(--g-glass-raised);
-  color: var(--g-fg-1);
-}
-
 .canvas-pane {
   container: canvas-pane / inline-size;
   display: flex;

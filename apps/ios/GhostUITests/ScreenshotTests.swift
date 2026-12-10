@@ -3,10 +3,11 @@ import XCTest
 /// Every theme, light and dark, at the usual text size and a large one, on the screens people see
 /// most: the Inbox, a chat and its changes. The screenshots are kept in the test results. Run on
 /// purpose only (`TEST_RUNNER_GHOST_SCREENSHOTS=1`, or the iPhone app workflow's screenshots input):
-/// forty launches take minutes. `TEST_RUNNER_GHOST_SCREENSHOT_THEMES=claude,codex` narrows the themes.
+/// sixty launches take minutes. `TEST_RUNNER_GHOST_SCREENSHOT_THEMES=claude,codex` narrows the themes.
 final class ScreenshotTests: XCTestCase {
     static let themes = [
-        "aura", "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
+        "aura", "void", "bone", "obsidian", "moss", "orchid",
+        "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
     ]
     static let sizes = [("usual", "UICTContentSizeCategoryL"), ("large", "UICTContentSizeCategoryAccessibilityL")]
 

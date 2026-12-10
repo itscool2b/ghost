@@ -659,7 +659,7 @@ function Agents({
     const state = chatState(live.get(chatId));
     return (
       <li key={key} className="project-agent" data-testid="project-agent" data-test-name={name}>
-        <span className="settings-tile" aria-hidden="true">
+        <span className="g-tile-mark settings-tile" aria-hidden="true">
           {worker ? <Bot size={16} /> : <Workflow size={16} />}
         </span>
         <div className="project-agent-text">
@@ -710,7 +710,7 @@ function Agents({
         which reports back when its turn ends.
       </p>
       {!snapshot.coordinator_chat_id && snapshot.workers.length === 0 ? (
-        <p className="settings-empty">
+        <p className="g-empty settings-empty">
           <strong>No agents yet</strong>Start the coordinator above and its workers show here.
         </p>
       ) : (
@@ -825,7 +825,7 @@ function Context({
       <div className="project-context-grid">
         <div className="project-files">
           {snapshot.files.length === 0 ? (
-            <p className="settings-empty">
+            <p className="g-empty settings-empty">
               <strong>No Context files yet</strong>Agents add them as they learn, or add one
               yourself.
             </p>
@@ -1075,7 +1075,7 @@ function Decisions({
         </button>
       </form>
       {snapshot.decisions.length === 0 ? (
-        <p className="settings-empty">
+        <p className="g-empty settings-empty">
           <strong>Nothing decided yet</strong>The coordinator records what you approve; you can
           record a decision here too.
         </p>
@@ -1147,7 +1147,7 @@ function Routines({
         </button>
       </div>
       {snapshot.routines.length === 0 ? (
-        <p className="settings-empty">
+        <p className="g-empty settings-empty">
           <strong>No routines</strong>Ask the coordinator to keep watching something, or add one
           here.
         </p>

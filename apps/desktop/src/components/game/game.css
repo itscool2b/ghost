@@ -130,7 +130,7 @@
   flex: none;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   margin: 0 var(--g-space-8) var(--g-space-6);
   padding: var(--g-space-4) var(--g-space-6) var(--g-space-4) var(--g-space-12);
   border-radius: var(--g-radius-12);
@@ -382,7 +382,7 @@
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 44px;
+  min-height: var(--g-row-plain);
   padding: var(--g-space-6) var(--g-space-8) var(--g-space-6) var(--g-space-12);
 }
 
@@ -450,7 +450,7 @@
   align-items: center;
   gap: var(--g-space-8);
   width: 100%;
-  min-height: 32px;
+  min-height: var(--g-control-lg);
   box-sizing: border-box;
   padding: var(--g-space-2) var(--g-space-4) var(--g-space-2) var(--g-space-12);
   border-radius: var(--g-radius-12);
@@ -798,7 +798,7 @@ button.game-log-where:focus-visible {
   grid-template-columns: minmax(72px, 30%) minmax(0, 1fr) minmax(48px, auto);
   align-items: center;
   gap: var(--g-space-12);
-  min-height: 28px;
+  min-height: var(--g-control);
 }
 
 .game-tune-name {
@@ -965,7 +965,7 @@ button.game-log-where:focus-visible {
 .game-assets-find {
   flex: 1;
   min-width: 96px;
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-12);
   border: 0;
   border-radius: var(--g-radius-pill);

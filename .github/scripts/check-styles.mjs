@@ -23,9 +23,18 @@
  *   palette that no theme or appearance reaches);
  * - a soft shadow that is not a shadow token: a box-shadow layer that blurs must be
  *   var(--g-shadow-*) or var(--ui-*-shadow*); hairline rings (no blur) pass;
- * - a control height off Main's three (24, 28 and 32px, with the 30px row): a height on a button,
+ * - a control height off the three (24, 28 and 32px, with the 30px row): a height on a button,
  *   field or select, or a --g-button-h, must be var(--g-control-sm), var(--g-control),
- *   var(--g-control-lg) or var(--g-row).
+ *   var(--g-control-lg) or var(--g-row);
+ * - a height off the scale on anything else (the Ghost standard, 9 December 2026): whatever stands
+ *   from 24 to 68px tall is a control, a row, a tile, a tab or a band, so a height or a minimum
+ *   height in that band is one of the tokens (tokens.css, "Control heights") or a sum of them and
+ *   the spacing steps. Under 24px is a mark's own size (a dot, a bar, an icon, a badge), over 68px
+ *   is layout (a well, a pane, a drawing), and a text area is as tall as its lines.
+ *
+ * The shared primitives' own stylesheet (graphite.css) is held to the scales as the app's are: its
+ * spacing, radii, type and times are tokens, and the few optical values it keeps are on the
+ * allowlist with their reasons.
  *
  * And in the app's and the shared primitives' components, on a raw colour in an inline style.
  *
@@ -93,7 +102,7 @@ export const ALLOWLIST = [
     file: "shell.css",
     fragment: "height: 52px",
     reason:
-      "The command palette's query is the palette's header line, set at its title's scale, not a form field (visual-language, Main: the command palette's rows).",
+      "The command palette's query is the palette's header line, set at its title's scale, not a form field (visual-language, Ghost: the command palette's rows).",
   },
   {
     file: "packages/ui/src/graphite/graphite.css",
@@ -105,6 +114,90 @@ export const ALLOWLIST = [
     file: "packages/ui/src/graphite/graphite.css",
     fragment: "--g-button-h: 44px",
     reason: "The remote page's answers on a phone, 44px touch targets.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding: 0 10px",
+    reason:
+      "A 28px pill, a segment and a field keep 10px at their sides: between the steps (8 reads cramped beside a 13px word, 12 loose), and the scale has no 10 on purpose.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding: var(--g-space-6) 10px",
+    reason: "A text area's sides line up with a field's 10px.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding-right: 28px",
+    reason: "Room for a select's 12px chevron, 10px from the field's edge and 6px from its words.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding: 0 9px",
+    reason: "A 22px chip's sides: 9px sets its word optically inside the pill's round ends.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding: 0 5px",
+    reason: "A 20px keycap's sides, so one letter makes a square key.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "line-height: 1",
+    reason:
+      "An agent's letter in its mark and the wordmark are one line set in a box of their own size, not running text.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "padding-top: 0.06em",
+    reason: "Centres an agent's letter optically in its mark, at whatever size the mark is.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "g-pixel-on 40ms",
+    reason: "A pixel of the drawn check turns on in one step; the component sets each one's delay.",
+  },
+  {
+    file: "packages/ui/src/graphite/graphite.css",
+    fragment: "gap: 0.375em",
+    reason: "The wordmark's wing stands off its word by a share of the type, at every size.",
+  },
+  {
+    file: "components/chat/new-chat.css",
+    fragment: "min-height: 64px",
+    reason:
+      "The start screen's message box is a text area: two lines and its padding, then it grows.",
+  },
+  {
+    file: "components/browser/browser.css",
+    fragment: "min-height: 44px",
+    reason: "An annotation's note is a text area: two lines, then it grows.",
+  },
+  {
+    file: "components/settings/settings.css",
+    fragment: "height: 34px",
+    reason:
+      "The theme gallery's small drawing of the window: its message box is drawn to the drawing's scale, not a control.",
+  },
+  {
+    file: "components/setup/agent-connect.css",
+    fragment: "height: 66px",
+    reason: "The hub of the drawing of agents joining Ghost, sized for the drawing.",
+  },
+  {
+    file: "components/setup/agent-connect.css",
+    fragment: "height: 44px",
+    reason: "An agent's tile in that drawing, sized for the drawing.",
+  },
+  {
+    file: "components/setup/setup-map.css",
+    fragment: "height: 44px",
+    reason: "A tile in onboarding's drawn map, sized for the drawing.",
+  },
+  {
+    file: "styles/chat-images.css",
+    fragment: "height: 68px",
+    reason: "A draft picture's thumbnail in the message box: a picture's size, not a row's.",
   },
 ];
 
@@ -131,6 +224,12 @@ const SHADOW_TOKEN = /^var\(--(?:g-shadow[\w-]*|ui-[\w-]*shadow[\w-]*)\)$/;
 const CONTROL_HEIGHT =
   /^(?:var\(--g-(?:control-sm|control|control-lg|row|button-h)\)|auto|none|inherit|0|100%|fit-content)$/;
 const HEIGHT = /^(?:height|min-height|block-size|min-block-size)$/;
+/**
+ * The band the scale of heights owns, in px: from the smallest control (24) to a card's row with a
+ * tile (68). Under it stand marks (dots, bars, icons, badges) and over it layout (wells, panes,
+ * drawings), which are sizes of their own.
+ */
+export const SCALE_BAND = [24, 68];
 
 /** Comments become spaces, so offsets and line numbers stay true. */
 function stripComments(css) {
@@ -193,7 +292,7 @@ function selectorAt(blocks, offset) {
 }
 
 /**
- * Whether a selector list styles a control that takes one of Main's heights: a button, a field or a
+ * Whether a selector list styles a control that takes one of the three heights: a button, a field or a
  * select (by Graphite's class, by tag, or by a class named "-input"). Pseudo-elements, text areas,
  * check boxes, radios, switches and ranges are not.
  */
@@ -215,7 +314,24 @@ export function stylesControl(selector) {
   });
 }
 
-/** What breaks a theme in one declaration: a raw colour, a soft shadow, an off-scale control. */
+/** The last compound of each selector in a list: what the rule styles. */
+function subjectsOf(selector) {
+  return splitTop(selector).map((one) => {
+    const compounds = one.split(/\s*[>+~]\s*|\s+(?![^[(]*[\])])/);
+    return compounds[compounds.length - 1] ?? "";
+  });
+}
+
+/** Whether a selector list styles only text areas, which are as tall as their lines. */
+export function stylesTextArea(selector) {
+  const subjects = subjectsOf(selector);
+  return subjects.length > 0 && subjects.every((subject) => /textarea/i.test(subject));
+}
+
+/**
+ * What breaks a theme in one declaration: a raw colour, a soft shadow, an off-scale control, a
+ * height off the scale.
+ */
 function themeProblems(property, value, selector) {
   const problems = [];
   const bare = withoutVars(value);
@@ -246,6 +362,15 @@ function themeProblems(property, value, selector) {
     problems.push(
       `${property}: ${value.trim()} on a control; use var(--g-control-sm), var(--g-control) or var(--g-control-lg) (24, 28, 32px)`,
     );
+  else if (HEIGHT.test(property) && !stylesTextArea(selector)) {
+    for (const [, number, unit] of bare.matchAll(LENGTH)) {
+      const size = Number(number);
+      if (unit !== "px" || size < SCALE_BAND[0] || size > SCALE_BAND[1]) continue;
+      problems.push(
+        `${property}: ${number}px; a height from ${SCALE_BAND[0]} to ${SCALE_BAND[1]}px is one of the scale's: use a control's (var(--g-control-sm), var(--g-control), var(--g-control-lg)), a row's (var(--g-row), -tall, -plain, -card, -tile), var(--g-tile), var(--g-tile-sm), var(--g-tab), var(--g-band) or var(--g-band-window), or a sum of one and the spacing steps`,
+      );
+    }
+  }
   return problems;
 }
 
@@ -514,9 +639,9 @@ export function lintInlineColours(source, file, allowlist = ALLOWLIST) {
 }
 
 /**
- * What breaks a theme in the shared primitives (packages/ui/src/graphite), whose other values are
- * the primitives' own scale: their colours, shadows and control heights, and their components'
- * inline styles.
+ * The shared primitives (packages/ui/src/graphite): their stylesheet is held to the scales and to
+ * what breaks a theme, as the app's are, and their components' inline styles to the palette. The
+ * token files define the scales, so only their colours' absence elsewhere is checked.
  */
 export function lintShared(root) {
   const folder = resolve(root, "packages/ui/src/graphite");
@@ -525,7 +650,7 @@ export function lintShared(root) {
     const file = relative(root, path).split(sep).join("/");
     const text = readFileSync(path, "utf8");
     return path.endsWith(".css")
-      ? lintStylesheet(text, file, ALLOWLIST, { scales: false })
+      ? lintStylesheet(text, file, ALLOWLIST, { scales: !TOKEN_FILES.has(file) })
       : lintInlineColours(text, file);
   });
 }
@@ -690,14 +815,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ];
     if (problems.length === 0) {
       console.log(
-        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow or off-scale control. The website's sheets keep to its scales and palettes, and nothing on it rests blurred or glows.",
+        "Desktop stylesheets and the shared primitives use Graphite tokens only: no raw colour, soft shadow, off-scale control or height off the scale. The website's sheets keep to its scales and palettes, and nothing on it rests blurred or glows.",
       );
     } else {
       for (const { file, line, declaration, problem } of problems) {
         console.error(`${file}:${line}: ${problem}\n    ${declaration}`);
       }
       console.error(
-        `${problems.length} declaration(s) leave their scales. Use the --g-* tokens in the app (docs/design/visual-language.md, "Main" and "Shared foundation") and the site's own in apps/web/app/styles ("Website"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
+        `${problems.length} declaration(s) leave their scales. Use the --g-* tokens in the app (docs/design/visual-language.md, "Ghost" and "Shared foundation") and the site's own in apps/web/app/styles ("Website"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
       );
       process.exitCode = 1;
     }

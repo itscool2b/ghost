@@ -6,6 +6,7 @@ import "./styles/chat-images.css";
 import "./context-panel.css";
 import "./diagnostics.css";
 import "./motion.css";
+import "./art.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

@@ -7,11 +7,11 @@
  * Grok's do, and the drawings made by hand stand on the page itself in its white line, as Venice's
  * do. Colour is the agents' own and it is small: a mark, a spot, a thread's line. A serif for the
  * opening and the closing statement, Geist for everything else. The app is shown as itself: real
- * pictures of the desktop app (public/product) and the app drawn in HTML in its own Main palette.
+ * pictures of the desktop app (public/product) and the app drawn in HTML in its own Ghost palette.
  *
  * The site's palette, scales and layout are here: --s-* for colour and layout, --sp-* for space,
  * --t-* and --l-* for type, --r* for corners and --d-* for time. The drawn app wears the desktop's
- * Main palette (--m-*) and, on the agent stage, each agent's own theme (--st-*), copied from
+ * Ghost palette (--m-*) and, on the agent stage, each agent's own theme (--st-*), copied from
  * packages/ui's themes (static.test.mjs holds them equal). check-styles.mjs keeps the site's own
  * sheets on these scales. Nothing glows: depth is tone, a hairline and an inset highlight. Motion
  * may sharpen out of a blur as it arrives (Venice); nothing rests blurred.
@@ -45,8 +45,8 @@
   --s-k: 255 255 255;
   --s-dark-k: 19 18 17;
   --s-selection: rgb(255 255 255 / 0.22);
-  --s-green: #3dd68c;
-  --s-red: #ff5c5c;
+  --s-green: #5fd598;
+  --s-red: #fd7772;
   /*
    * The agents' own colours, one each, as their themes have them ([data-stage] below, --st-accent;
    * static.test.mjs holds the two equal): the page's only colour, and never a field of it. It is a
@@ -67,34 +67,38 @@
   /* The display face: Source Serif 4 at its display optical size, for two statements only. */
   --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
 
-  /* The drawn app, in the desktop's Main palette (packages/ui, tokens.css). */
-  --m-k: 245 245 245;
-  --m-ink: #f5f5f5;
-  --m-on-ink: #131313;
-  --m-window: #0e0e0e;
-  --m-surface: #131313;
-  --m-raised: #1b1b1b;
-  --m-code: #171717;
-  --m-line: #282828;
-  --m-rim: rgb(245 245 245 / 0.08);
-  --m-rim-strong: rgb(245 245 245 / 0.14);
+  /*
+   * The drawn app, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
+   * each of these equal to the desktop's token; the paper is the desktop's own mix, a tenth of
+   * the ink over the pane.
+   */
+  --m-k: 246 245 243;
+  --m-ink: #f6f5f3;
+  --m-on-ink: #131211;
+  --m-window: #0e0d0c;
+  --m-surface: #131211;
+  --m-raised: #1c1b19;
+  --m-code: #181716;
+  --m-line: #2b2927;
+  --m-rim: rgb(246 245 243 / 0.08);
+  --m-rim-strong: rgb(246 245 243 / 0.14);
   --m-ring: rgb(255 255 255 / 0.07);
-  --m-fg-3: #a0a0a0;
+  --m-fg-3: #979491;
   --m-frame: rgb(255 255 255 / 0.09);
-  --m-fill: rgb(245 245 245 / 0.06);
-  --m-fill-hover: rgb(245 245 245 / 0.1);
-  --m-card: rgb(245 245 245 / 0.04);
-  --m-selected: rgb(245 245 245 / 0.08);
-  --m-paper: #2a2a2a;
-  --m-paper-ink: #f5f5f5;
+  --m-fill: rgb(246 245 243 / 0.06);
+  --m-fill-hover: rgb(246 245 243 / 0.1);
+  --m-card: rgb(246 245 243 / 0.04);
+  --m-selected: rgb(246 245 243 / 0.08);
+  --m-paper: #2a2928;
+  --m-paper-ink: #f6f5f3;
   --m-float: 0 1px 2px rgb(0 0 0 / 0.3);
   --m-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -12px rgb(0 0 0 / 0.55);
-  --m-green: #3dd68c;
-  --m-red: #ff5c5c;
-  --m-add-bg: rgb(61 214 140 / 0.1);
-  --m-del-bg: rgb(255 92 92 / 0.1);
-  --m-amber: #e6cc6e;
-  --m-amber-bg: #2a2517;
+  --m-green: #5fd598;
+  --m-red: #fd7772;
+  --m-add-bg: rgb(95 213 152 / 0.1);
+  --m-del-bg: rgb(253 119 114 / 0.1);
+  --m-amber: #e7cc76;
+  --m-amber-bg: #2c281d;
 
   /* Space: one scale on a 4px grid. */
   --sp-1: 4px;
@@ -222,67 +226,67 @@
 @property --st-window {
   syntax: "<color>";
   inherits: true;
-  initial-value: #0e0e0e;
+  initial-value: #0e0d0c;
 }
 
 @property --st-bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: #131313;
+  initial-value: #131211;
 }
 
 @property --st-1 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #171717;
+  initial-value: #181716;
 }
 
 @property --st-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #1b1b1b;
+  initial-value: #1c1b19;
 }
 
 @property --st-line {
   syntax: "<color>";
   inherits: true;
-  initial-value: #282828;
+  initial-value: #2b2927;
 }
 
 @property --st-ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f5f5f5;
+  initial-value: #f6f5f3;
 }
 
 @property --st-mid {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ababab;
+  initial-value: #adaaa6;
 }
 
 @property --st-soft {
   syntax: "<color>";
   inherits: true;
-  initial-value: #959595;
+  initial-value: #979491;
 }
 
 @property --st-accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f5f5f5;
+  initial-value: #f6f5f3;
 }
 
 @property --st-selected {
   syntax: "<color>";
   inherits: true;
-  initial-value: #272727;
+  initial-value: #292726;
 }
 
 /*
  * The agent stage's palettes (home/Agents.tsx): each agent's own dark theme, as the desktop wears
  * it (packages/ui/src/graphite/themes.css): the window, the page, two surfaces, the hairline, the
- * ink, the grey, the agent's colour and a selected row. Any ACP agent wears Main.
+ * ink, the grey, the agent's colour and a selected row. Any ACP agent wears Ghost.
  */
 [data-stage="claude-code"] {
   --st-window: #121110;
@@ -402,16 +406,16 @@
 }
 
 [data-stage="generic"] {
-  --st-window: #0e0e0e;
-  --st-bg: #131313;
-  --st-1: #171717;
-  --st-2: #1b1b1b;
-  --st-line: #282828;
-  --st-ink: #f5f5f5;
-  --st-soft: #959595;
-  --st-mid: #ababab;
-  --st-accent: #f5f5f5;
-  --st-selected: #272727;
+  --st-window: #0e0d0c;
+  --st-bg: #131211;
+  --st-1: #181716;
+  --st-2: #1c1b19;
+  --st-line: #2b2927;
+  --st-ink: #f6f5f3;
+  --st-soft: #979491;
+  --st-mid: #adaaa6;
+  --st-accent: #f6f5f3;
+  --st-selected: #292726;
 }
 
 /* Cross-document view transitions: pages cross-fade and the bar stays put. */

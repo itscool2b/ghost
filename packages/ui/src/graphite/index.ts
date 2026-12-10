@@ -43,6 +43,7 @@ export {
 } from "./pixels";
 export { StatusDot, type StatusDotProps, type StatusTone } from "./StatusDot";
 export {
+  BASE_THEME_NAME,
   THEME_IDS,
   THEMES,
   type ThemeDefinition,

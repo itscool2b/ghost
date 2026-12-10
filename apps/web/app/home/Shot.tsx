@@ -4,7 +4,7 @@ export type PictureName = keyof typeof pictures;
 
 /**
  * A real picture of the app (public/product, made by scripts/product-images.mjs from the desktop
- * app's own previews, in Main and dark, at twice the size it is shown). Its size comes from the
+ * app's own previews, in Ghost and dark, at twice the size it is shown). Its size comes from the
  * file the script wrote with it, so the page keeps its room before the picture arrives. Pictures
  * under the opening load as they near the window.
  */

@@ -38,7 +38,7 @@ import { takePairingLink } from "../remote/link";
 import { Markdown } from "../remote/markdown";
 import { ChatPickers } from "../remote/pickers";
 import { keepsPairings, loadHosts, type SavedHost } from "../remote/storage";
-// The desktop's themes, one per agent: the page wears the one its computer wears.
+// The desktop's themes (Ghost's colorways and one per agent): the page wears its computer's.
 import "@ghost/ui/themes.css";
 import "../styles/remote.css";
 
@@ -56,7 +56,7 @@ function relayOrigin(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 }
 
-/** Ghost's own default, Main (saved as "aura"), until the computer says otherwise. */
+/** Ghost's own default, the Ghost colorway (saved as "aura"), until the computer says otherwise. */
 const DEFAULT_LOOK: Look = { theme: "aura", appearance: "system" };
 
 /**
@@ -295,8 +295,8 @@ function Remote({ client }: { readonly client: RemoteClient }) {
     return (
       <Centered title="Reach your computer from here.">
         <p>
-          In Ghost on your computer, open Settings, then Remote access, and choose Pair. Scan the
-          code it shows with this device, or open its link here.
+          In Ghost on your computer, open Settings, then Remote access, and choose Pair a device.
+          Scan the code it shows with this device, or open its link here.
         </p>
         <p>
           <a className="g-button remote-button remote-quiet" href="/download">

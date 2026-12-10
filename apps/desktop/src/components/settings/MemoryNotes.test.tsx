@@ -48,7 +48,8 @@ describe("the notes of a project's memory", () => {
   });
   it("says what notes are for when there are none, and still offers a new one", () => {
     const html = render([]);
-    expect(html).toContain("No notes yet.");
+    expect(html).toContain("No notes yet");
+    expect(html).toContain("Agents add them as they learn how this project works");
     expect(html).toMatch(/<button[^>]*>New note<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>New note<\/button>/);
   });

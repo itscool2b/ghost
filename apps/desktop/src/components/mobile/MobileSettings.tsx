@@ -2,11 +2,11 @@ import { Smartphone } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { type MobileStore, mobileStore as nativeMobileStore } from "../../lib/mobile";
 import type { Preferences } from "../settings/preferences";
-import { Switch } from "../settings/SettingsRow";
-import "../library/plugin-library.css";
+import { Card, Row, Section, State } from "../settings/SettingsRow";
+import { type AgentTools, ToolPage } from "../settings/ToolPage";
 
 /** What an agent can do on the chat's device, in a person's words. The tool names are Ghost's. */
-const AGENT_TOOLS: readonly (readonly [string, string])[] = [
+const AGENT_TOOLS: AgentTools = [
   ["mobile_devices", "See the devices"],
   ["mobile_start", "Start a phone"],
   ["mobile_install", "Install an app"],
@@ -44,100 +44,97 @@ export function MobileSettings({
   const general = prefs.shown?.general ?? null;
   const on = general?.mobile ?? true;
   const setup = status?.setup ?? null;
-  const running = status?.devices.filter(
-    (device) => device.kind === "emulator" && device.state !== "stopped",
-  ).length;
-  const iphones = status?.devices.filter(
-    (device) => device.kind === "simulator" && device.state !== "stopped",
-  ).length;
+  const running =
+    status?.devices.filter((device) => device.kind === "emulator" && device.state !== "stopped")
+      .length ?? 0;
+  const iphones =
+    status?.devices.filter((device) => device.kind === "simulator" && device.state !== "stopped")
+      .length ?? 0;
+  const slow = setup?.emulator && setup.acceleration && !setup.acceleration.usable;
   return (
-    <div className="plugins-agent plugins-universal" data-testid="mobile-settings">
-      {prefs.error ? (
-        <p className="library-feedback" role="alert">
-          {prefs.error}
-        </p>
-      ) : null}
-      <section className="plugins-universal-card" aria-labelledby="plugins-universal-mobile">
-        <div className="plugins-universal-head" data-setting="Mobile">
-          <span className="plugins-universal-mark" aria-hidden="true">
-            <Smartphone size={18} />
-          </span>
-          <div className="plugins-universal-text">
-            <h2 id="plugins-universal-mobile">Mobile</h2>
-            <p>
-              {on
-                ? "A phone beside each chat, for building phone apps: an Android emulator of the chat's own, an iPhone simulator of its own on a Mac, or your phone on a cable. You and the agent use the same device."
-                : "Off for every agent: chats show no device, agents' device tools stop working, and every phone Ghost started is stopped."}
-            </p>
-          </div>
-          <Switch
-            label="Mobile"
-            testId="plugins-mobile"
-            checked={on}
-            disabled={general === null}
-            onChange={(enabled) => prefs.change({ type: "mobile", enabled })}
-          />
-        </div>
-        {on && status?.unavailable ? (
-          <p className="plugins-universal-note" role="status">
-            {status.unavailable}
-          </p>
-        ) : null}
-        {on ? (
-          <>
-            <div className="plugins-universal-tools" data-setting="Device tools for agents">
-              <div>
-                <strong>Device tools for agents</strong>
-                <span>
-                  Every agent you chat with, on its own chat's device. Your own phone only once you
-                  allow it in the Device pane; no agent can accept Google's licence for you.
-                </span>
-              </div>
-              <ul aria-label="Device tools agents get">
-                {AGENT_TOOLS.map(([tool, does]) => (
-                  <li key={tool} title={tool}>
-                    {does}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="plugins-universal-setting" data-setting="Android">
-              <div>
-                <strong>Android</strong>
-                <span data-testid="mobile-android">
-                  {setup === null
-                    ? "Looking for Android's tools."
-                    : setup.emulator
-                      ? setup.acceleration && !setup.acceleration.usable
-                        ? `The emulator is installed, but this computer cannot run it fast yet. ${setup.acceleration.fix ?? setup.acceleration.detail}`
-                        : running
-                          ? `Set up. ${running === 1 ? "One phone is" : `${running} phones are`} running.`
-                          : "Set up. Open the Device pane in a chat to start a phone."
-                      : setup.adb
-                        ? "Phones on a cable work. The emulator is not downloaded yet: open the Device pane in a chat to set it up."
-                        : "Not set up. Open the Device pane in a chat (the phone button in its header) and Ghost downloads Android's emulator from Google."}
-                </span>
-              </div>
-            </div>
-            <div className="plugins-universal-setting" data-setting="iPhone">
-              <div>
-                <strong>iPhone</strong>
-                <span data-testid="mobile-iphone">
-                  {setup === null
-                    ? "Looking for Xcode."
-                    : !setup.ios.possible
-                      ? "An iPhone simulator needs a Mac with Xcode."
-                      : setup.ios.ready
-                        ? iphones
-                          ? `Ready: ${setup.ios.detail}. ${iphones === 1 ? "One iPhone is" : `${iphones} iPhones are`} running.`
-                          : `Ready: ${setup.ios.detail}. Open the Device pane in a chat to start an iPhone.`
-                        : (setup.ios.missing ?? "Looking for Xcode.")}
-                </span>
-              </div>
-            </div>
-          </>
-        ) : null}
-      </section>
-    </div>
+    <ToolPage
+      testId="mobile-settings"
+      name="Mobile"
+      mark={<Smartphone size={18} />}
+      prefs={prefs}
+      on={on}
+      line={
+        on
+          ? "A phone beside each chat, for building phone apps: an Android emulator of the chat's own, an iPhone simulator of its own on a Mac, or your phone on a cable. You and the agent use the same device."
+          : "Off for every agent: chats show no device, agents' device tools stop working, and every phone Ghost started is stopped."
+      }
+      toggle={{
+        testId: "plugins-mobile",
+        onChange: (enabled) => prefs.change({ type: "mobile", enabled }),
+      }}
+      unavailable={status?.unavailable}
+      tools={{
+        setting: "Device tools for agents",
+        label: "Device tools agents get",
+        note: "Every agent you chat with, on its own chat's device. Your own phone only once you allow it in the Device pane; no agent can accept Google's licence for you.",
+        list: AGENT_TOOLS,
+      }}
+    >
+      <Section title="Devices">
+        <Card>
+          <Row
+            title="Android"
+            detail={
+              <span data-testid="mobile-android">
+                {setup === null
+                  ? "Looking for Android's tools."
+                  : setup.emulator
+                    ? setup.acceleration && !setup.acceleration.usable
+                      ? `The emulator is installed, but this computer cannot run it fast yet. ${setup.acceleration.fix ?? setup.acceleration.detail}`
+                      : running
+                        ? `Set up. ${running === 1 ? "One phone is" : `${running} phones are`} running.`
+                        : "Set up. Open the Device pane in a chat to start a phone."
+                    : setup.adb
+                      ? "Phones on a cable work. The emulator is not downloaded yet: open the Device pane in a chat to set it up."
+                      : "Not set up. Open the Device pane in a chat (the phone button in its header) and Ghost downloads Android's emulator from Google."}
+              </span>
+            }
+          >
+            {setup === null ? (
+              <State tone="off">Looking</State>
+            ) : slow ? (
+              <State tone="amber">Too slow here</State>
+            ) : setup.emulator ? (
+              <State tone="green">{running ? `${running} running` : "Set up"}</State>
+            ) : setup.adb ? (
+              <State tone="off">Cable only</State>
+            ) : (
+              <State tone="off">Not set up</State>
+            )}
+          </Row>
+          <Row
+            title="iPhone"
+            detail={
+              <span data-testid="mobile-iphone">
+                {setup === null
+                  ? "Looking for Xcode."
+                  : !setup.ios.possible
+                    ? "An iPhone simulator needs a Mac with Xcode."
+                    : setup.ios.ready
+                      ? iphones
+                        ? `Ready: ${setup.ios.detail}. ${iphones === 1 ? "One iPhone is" : `${iphones} iPhones are`} running.`
+                        : `Ready: ${setup.ios.detail}. Open the Device pane in a chat to start an iPhone.`
+                      : (setup.ios.missing ?? "Looking for Xcode.")}
+              </span>
+            }
+          >
+            {setup === null ? (
+              <State tone="off">Looking</State>
+            ) : !setup.ios.possible ? (
+              <State tone="off">Needs a Mac</State>
+            ) : setup.ios.ready ? (
+              <State tone="green">{iphones ? `${iphones} running` : "Ready"}</State>
+            ) : (
+              <State tone="amber">Not ready</State>
+            )}
+          </Row>
+        </Card>
+      </Section>
+    </ToolPage>
   );
 }

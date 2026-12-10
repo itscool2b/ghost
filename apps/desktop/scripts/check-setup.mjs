@@ -196,6 +196,13 @@ try {
       assert.deepEqual(await page.evaluate(() => window.remoteFixture.calls()), []);
       // A link made here shows as linked, on its button and in the picture.
       await page.getByTestId("setup-link-hermes").click();
+      // The dialog's steps: the assistant, what it can do, what it may approve. Nothing is made
+      // before the last one's Create link.
+      await linking.getByRole("button", { name: "Next" }).click();
+      await linking.getByRole("group", { name: "What it can do" }).waitFor();
+      await linking.getByRole("button", { name: "Next" }).click();
+      await linking.getByRole("group", { name: "What it may approve" }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.remoteFixture.calls()), []);
       await linking.getByRole("button", { name: "Create link" }).click();
       await linking.getByRole("textbox", { name: "Lines for Hermes' config" }).waitFor();
       await linking.getByRole("button", { name: "Done" }).click();
@@ -486,8 +493,10 @@ try {
       // A saved model the agent no longer lists is kept in the list, not dropped.
       await page.goto(`${url}/?preview=project-settings`);
       const saved = page.getByRole("dialog", { name: "Project settings" });
-      await saved.getByTestId("project-default-model").waitFor();
-      assert.equal(await chosen(saved.getByTestId("project-default-model")), "gpt-5.5-codex");
+      // Until the agent's models arrive the field is a typed one: wait for the list itself.
+      const savedModel = saved.locator('[data-testid="project-default-model"][role="combobox"]');
+      await savedModel.waitFor();
+      assert.equal(await chosen(savedModel), "gpt-5.5-codex");
       assert.equal(await saved.getByTestId("project-needs").count(), 0);
       assert.deepEqual(errors, [], `${engine} page errors`);
       console.log(

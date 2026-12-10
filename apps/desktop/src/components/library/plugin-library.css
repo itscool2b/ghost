@@ -1,162 +1,24 @@
-/* Customize: one card of agents, each one press from its own program. */
-
-/* Align Refresh with the right edge of the agents' card. */
-.plugins-screen .library-heading {
-  width: 100%;
-  max-width: 988px;
-}
-
-/* One column: the agents, then any notice. */
+/*
+ * Customize: one section, Your agents, a card with a row an agent, each one press from its own
+ * program. The page is Settings' reading column; standalone (a preview) it keeps the same width.
+ */
 .customize-page {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--g-space-40);
   width: 100%;
-  max-width: 988px;
   min-height: 0;
-  padding: 0 var(--g-space-32) var(--g-space-48);
 }
 
-/* ------------------------------------------------------------------ the agent page */
-
-.plugins-agent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-16);
-  max-width: 700px;
+.plugins-screen:not([data-embedded]) > :is(.library-heading, .customize-page) {
+  box-sizing: border-box;
+  max-width: 780px;
+  padding-inline: var(--g-space-40);
 }
 
-.plugins-universal-card {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
-  box-shadow: none;
-}
-
-.plugins-universal-head {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-height: 76px;
-  padding: var(--g-space-12) var(--g-space-16);
-}
-
-.plugins-universal-mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-}
-
-.plugins-universal-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--g-space-2);
-  min-width: 0;
-}
-
-.plugins-universal-text h2 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-semibold);
-}
-
-.plugins-universal-text p {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-universal-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-16);
-  min-height: 60px;
-  padding: var(--g-space-8) var(--g-space-16);
-  border-top: 1px solid var(--g-glass-rim);
-}
-
-.plugins-universal-setting > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.plugins-universal-setting strong {
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-}
-
-.plugins-universal-setting span {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-/* What agents get: said outright, with each tool as a quiet chip. */
-.plugins-universal-tools {
-  display: grid;
-  gap: var(--g-space-12);
-  padding: var(--g-space-16);
-  border-top: 1px solid var(--g-line);
-}
-
-.plugins-universal-tools > div {
-  display: grid;
-  gap: var(--g-space-2);
-}
-
-.plugins-universal-tools strong {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
-.plugins-universal-tools span {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-universal-tools > ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--g-space-6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.plugins-universal-tools li {
-  padding: var(--g-space-2) var(--g-space-8);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.plugins-universal-note {
-  margin: 0;
-  padding: var(--g-space-12) var(--g-space-16);
-  border-top: 1px solid var(--g-glass-rim);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+.plugins-screen:not([data-embedded]) > .customize-page {
+  padding-bottom: var(--g-space-48);
+  overflow: auto;
 }
 
 /* History in a dialog: the panel's own view, given a height of its own. */
@@ -172,109 +34,9 @@
   background-color: transparent;
 }
 
-/*
- * Customize's agents (AgentCustomize.tsx): one card of rows, each the agent's mark, its name and
- * version, and at the right one 28px outline pill, Manage plugins and MCP servers. An opened
- * agent's terminal hangs under its own row, in the card.
- */
-.customize-agents {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-12);
-}
-
-.customize-card {
-  overflow: hidden;
-  border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
-}
-
-.customize-row + .customize-row {
-  border-top: 1px solid var(--g-glass-rim);
-}
-
-.customize-row-line {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-height: 56px;
-  padding: var(--g-space-8) var(--g-space-12) var(--g-space-8) var(--g-space-16);
-}
-
-.customize-row-mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-}
-
-.customize-row-name {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: var(--g-space-8);
-  min-width: 0;
-}
-
-.customize-row-name > strong {
-  overflow: hidden;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.customize-row-name > span {
-  flex: none;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-variant-numeric: tabular-nums;
-}
-
-.customize-row-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--g-space-4);
-}
-
 /* The open agent's row: a step of ink, as the open settings page is. */
-.customize-row[data-open] > .customize-row-line {
+.customize-row[data-open] > .settings-row {
   background-color: var(--g-glass-control);
-}
-
-.customize-empty {
-  margin: 0;
-  padding: var(--g-space-16);
-  border-radius: var(--g-radius-16);
-  box-shadow: inset 0 0 0 1px var(--g-line);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.customize-empty > strong {
-  display: block;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-}
-
-.customize-missing {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
 /* An action inside a sentence: the sentence's own type, underlined, ink under the hand. */
@@ -350,4 +112,10 @@
   border-radius: var(--g-radius-12);
   background-color: var(--g-terminal-bg);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+}
+
+/* In Settings the page is as tall as what it holds, and scrolls with the pane. */
+.plugins-screen[data-embedded] {
+  height: auto;
+  overflow: visible;
 }

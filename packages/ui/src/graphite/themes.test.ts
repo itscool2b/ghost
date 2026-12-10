@@ -1,8 +1,24 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { THEME_IDS, THEMES, themesCss, themeTokens } from "./themes";
+import {
+  BASE_THEME_NAME,
+  nativeColors,
+  nativeColorsRust,
+  THEME_IDS,
+  THEMES,
+  themesCss,
+  themeTokens,
+} from "./themes";
 import themesFile from "./themes.css?raw";
 import themesSource from "./themes.ts?raw";
-import { contrastRatio, GRAPHITE_COLORS, GRAPHITE_LIGHT_COLORS, relativeLuminance } from "./tokens";
+import {
+  contrastRatio,
+  GRAPHITE_COLORS,
+  GRAPHITE_LIGHT_COLORS,
+  GRAPHITE_THEMES,
+  relativeLuminance,
+} from "./tokens";
 import tokensCss from "./tokens.css?raw";
 
 function declarations(css: string): Map<string, string> {
@@ -65,18 +81,95 @@ const CASES = THEMES.flatMap((theme) =>
 );
 
 describe("Desktop themes", () => {
-  it("lists every theme once, Aura first, with a name and an agent", () => {
+  it("lists every theme once: Ghost, its colorways, then the agents'", () => {
     expect(THEME_IDS[0]).toBe("aura");
     expect(THEMES.map((theme) => theme.id)).toEqual(THEME_IDS.slice(1));
+    // The iPhone app and Settings find a theme by its name.
+    const names = [BASE_THEME_NAME, ...THEMES.map((theme) => theme.name)];
+    expect(new Set(names).size).toBe(names.length);
     for (const theme of THEMES) {
       expect(theme.name.length, theme.id).toBeGreaterThan(1);
-      expect(theme.agent.length, theme.id).toBeGreaterThan(1);
+      if (theme.family === "agent") expect(theme.agent?.length, theme.id).toBeGreaterThan(1);
+      else expect(theme.agent, theme.id).toBeUndefined();
+    }
+    // Colorways first, so the gallery reads Ghost's own before the agents'.
+    const families = THEMES.map((theme) => theme.family);
+    expect(families.lastIndexOf("ghost")).toBeLessThan(families.indexOf("agent"));
+    expect(THEMES.filter((theme) => theme.family === "ghost").map((theme) => theme.id)).toEqual([
+      "void",
+      "bone",
+      "obsidian",
+      "moss",
+      "orchid",
+    ]);
+  });
+
+  it("keeps a colorway's button in ink and its colour small", () => {
+    for (const theme of THEMES) {
+      if (theme.family !== "ghost") continue;
+      for (const appearance of ["dark", "light"] as const) {
+        const seed = theme[appearance];
+        // The button that acts is the ink itself, never the colorway's colour.
+        expect(seed.primary[0], `${theme.name} ${appearance}`).toBe(seed.fg[0]);
+        expect(seed.primary[0]).not.toBe(seed.accent);
+      }
+    }
+  });
+
+  it("cuts every theme's fills and hairlines from its own ink", () => {
+    for (const { label, appearance, own } of CASES) {
+      const names = [
+        "fill-primary-disabled",
+        "glass-card",
+        "glass-control",
+        "glass-control-hover",
+        "glass-control-active",
+        "glass-selected",
+        "glass-rim",
+        "glass-rim-strong",
+        ...(appearance === "dark" ? ["glass-raised"] : []),
+      ];
+      const inks = new Set(
+        names.map((name) => {
+          const value = own[name];
+          if (value === undefined) throw new Error(`${label}: --g-${name} is not set`);
+          expect(value, `${label}: --g-${name}`).toMatch(/^rgb\(\d+ \d+ \d+ \/ 0?\.\d+\)$/);
+          // The same strength the base palette gives it.
+          expect(value.split("/")[1], `${label}: --g-${name}`).toBe(
+            base[appearance].get(`--g-${name}`)?.split("/")[1],
+          );
+          return value.split("/")[0];
+        }),
+      );
+      expect(inks.size, label).toBe(1);
+      // What is raised in light is white, in every theme.
+      if (appearance === "light") expect(own["glass-raised"], label).toBeUndefined();
     }
   });
 
   it("writes themes.css from themes.ts", () => {
     // Out of date? Run `node packages/ui/scripts/write-themes.mts`.
     expect(themesFile.replace(/\r\n/g, "\n")).toBe(themesCss());
+  });
+
+  it("writes the desktop's native window colours from themes.ts", () => {
+    // Out of date? Run `node packages/ui/scripts/write-themes.mts`.
+    const written = readFileSync(
+      fileURLToPath(
+        new URL("../../../../apps/desktop/src-tauri/src/theme_colors.rs", import.meta.url),
+      ),
+      "utf8",
+    );
+    expect(written.replace(/\r\n/g, "\n")).toBe(nativeColorsRust(GRAPHITE_THEMES));
+    // One arm for each theme in each appearance, and its title bar's text reads on its ground.
+    expect(written.match(/ThemePreference::\w+, (?:true|false)\) =>/g)).toHaveLength(
+      THEME_IDS.length * 2,
+    );
+    for (const id of THEME_IDS)
+      for (const appearance of ["dark", "light"] as const) {
+        const { window, text } = nativeColors(id, appearance, GRAPHITE_THEMES);
+        expect(contrastRatio(text, window), `${id} ${appearance}`).toBeGreaterThanOrEqual(4.5);
+      }
   });
 
   it("sets only tokens Graphite declares, with plain colour values", () => {
@@ -192,10 +285,11 @@ describe("Desktop themes", () => {
     }
   });
 
-  it("leaves Graphite's own palette as Aura", () => {
-    // Aura is the base: no themes.css block, the TypeScript mirror unchanged.
+  it("leaves the base palette as Ghost, on the website's warm black", () => {
+    // Ghost is the base: no themes.css block. Its ground is the website's (--s-bg).
     expect(themesFile).not.toContain('data-palette="aura"');
-    expect(BASE_COLORS.dark.bg).toBe("#131313");
+    expect(BASE_COLORS.dark.bg).toBe("#131211");
+    expect(BASE_COLORS.light.bg).toBe("#ffffff");
   });
 
   it("contains no em dash", () => {

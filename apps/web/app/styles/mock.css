@@ -1,6 +1,6 @@
 /*
  * The app drawn in HTML (home/Mock.tsx and HeroWindow.tsx for the live handoff, Games.tsx and
- * Away.tsx for two small drawings): the desktop in miniature, in its own measures and in Main,
+ * Away.tsx for two small drawings): the desktop in miniature, in its own measures and in Ghost,
  * dark. The sidebar sits on the window's colour, the work happens on a solid pane a step lighter,
  * 8px in from the window's edges, and one ink at set strengths draws fields, controls and the
  * open row. Depth is tone and one faint edge; no glass, no blur, no glow. Its palette (--m-*) is

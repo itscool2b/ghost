@@ -73,7 +73,16 @@ export function createCustomizeFixture() {
     game: new GameStore(new FakeGame()),
     plugins: {
       api: {
-        snapshot: async () => pluginFixture("plugins"),
+        snapshot: async () => {
+          const library = pluginFixture("plugins");
+          // `&agents=0`: a computer with no agent installed yet.
+          return new URLSearchParams(location.search).get("agents") === "0"
+            ? {
+                ...library,
+                agents: library.agents.map((agent) => ({ ...agent, installed: false })),
+              }
+            : library;
+        },
         update: unsupported,
       },
       agentTerminal: nativeTerminal,

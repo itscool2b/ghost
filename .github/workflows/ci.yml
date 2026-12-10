@@ -298,15 +298,30 @@ jobs:
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:chat --engines webkit
 
+      # The Settings check took a little over ten minutes in each engine on GitHub's Macs by
+      # 8 December 2026. The Ghost theme's pass made it a third to a half longer on a desktop
+      # (fifteen themes where ten, Remote access's tabs, opened rows and steps, the Terminal page),
+      # which here would have run past a step's 15: it runs in two parts. The second is the themes,
+      # two fifths of the whole.
       - name: Check settings and explicit update controls in Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
         timeout-minutes: 15
-        run: pnpm --filter @ghost/desktop check:settings --engines chromium
+        run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 1
+
+      - name: Check every theme in Chromium
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 2
 
       - name: Check settings and explicit update controls in WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
         timeout-minutes: 15
-        run: pnpm --filter @ghost/desktop check:settings --engines webkit
+        run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 1
+
+      - name: Check every theme in WebKit
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 2
 
       # Fourteen checks in two engines took 16 minutes on GitHub's Macs by November 2026, past one
       # step's 15: the suite runs in parts. By 30 November the second of two parts alone ran past 15

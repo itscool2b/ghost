@@ -200,7 +200,9 @@ export async function checkBrowser(browser, url, out, engine) {
         .click();
       const card = page.getByTestId("plugins-universal");
       await card.waitFor();
-      await card.getByText("Exposed to every AI agent", { exact: true }).waitFor();
+      await card.getByRole("heading", { name: "Tools for agents", exact: true }).waitFor();
+      await card.getByText("Exposed to every AI agent", { exact: false }).waitFor();
+      await card.getByText("On for every agent", { exact: true }).waitFor();
       assert.equal(
         await card
           .getByRole("list", { name: "Browser tools agents get" })
@@ -216,6 +218,11 @@ export async function checkBrowser(browser, url, out, engine) {
       await toggle.click();
       await card.getByText("Off for every agent:", { exact: false }).waitFor();
       assert.equal(await card.getByText("Browsing history").count(), 0, `${label}: settings go`);
+      assert.equal(
+        await card.getByRole("list", { name: "Browser tools agents get" }).count(),
+        0,
+        `${label}: tools go`,
+      );
       await toggle.click();
       await card.getByText("Browsing history").waitFor();
       await card.getByRole("button", { name: "Open browsing history" }).click();

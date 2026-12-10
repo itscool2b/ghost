@@ -21,7 +21,7 @@
 .error-drag {
   position: absolute;
   inset: 0 0 auto;
-  height: 52px;
+  height: var(--g-band-window);
 }
 
 .error-panel {
@@ -75,7 +75,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--g-space-12);
-  height: 36px;
+  height: var(--g-tab);
   padding: 0 var(--g-space-6) 0 var(--g-space-16);
   border-bottom: 1px solid var(--g-glass-rim);
   color: var(--g-fg-3);

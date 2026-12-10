@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import type { AgentPlugins } from "../../bindings";
 import { customizeHint } from "../../lib/plugins/customize";
 import type { TerminalTransport } from "../../lib/terminal";
+import { AgentsDrawing } from "../art/Drawings";
+import { Card, Empty } from "../settings/SettingsRow";
 import { AgentTerminal } from "./AgentTerminal";
 
 /** Which agent is open. */
@@ -18,7 +20,8 @@ export interface OpenAgent {
  * plugins and mcp servers next to the harness, and it opens a terminal with it running. THATS
  * IT"). The agent manages its own plugins and MCP servers there; Ghost reads and writes none of
  * them, since the agent's own program is the one thing that keeps working when a vendor changes
- * how they are kept. It opens in the person's home folder.
+ * how they are kept. It opens in the person's home folder. The rows are the shared card's
+ * (SettingsRow.tsx): the agent's mark in a tile, its name, its version as the one line under it.
  */
 export function AgentRows({
   agents,
@@ -40,9 +43,9 @@ export function AgentRows({
   const installed = agents.filter((agent) => agent.installed);
   const missing = agents.filter((agent) => !agent.installed);
   return (
-    <section className="customize-agents" aria-label="Your agents">
+    <>
       {installed.length ? (
-        <div className="customize-card">
+        <Card>
           {installed.map((agent) => (
             <AgentRow
               key={agent.agent_id}
@@ -53,15 +56,14 @@ export function AgentRows({
               transport={transport}
             />
           ))}
-        </div>
+        </Card>
       ) : (
-        <p className="customize-empty">
-          <strong>No agents yet</strong>
+        <Empty title="No agents yet" art={<AgentsDrawing />}>
           Install one from Agents and it shows here.
-        </p>
+        </Empty>
       )}
       {missing.length ? (
-        <p className="customize-missing" data-testid="customize-missing">
+        <p className="settings-footnote" data-testid="customize-missing">
           Not on this computer: {missing.map((agent) => agent.name).join(", ")}.
           {onAgents ? (
             <>
@@ -73,7 +75,7 @@ export function AgentRows({
           ) : null}
         </p>
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -103,26 +105,26 @@ function AgentRow({
       data-agent={agent.agent_id}
       data-open={open ? "" : undefined}
     >
-      <div className="customize-row-line">
-        <span className="customize-row-mark" aria-hidden="true">
-          <AgentMark agent={agent.agent_id} size={20} />
-        </span>
-        <div className="customize-row-name">
-          <strong>{agent.name}</strong>
-          {agent.version ? <span>{agent.version}</span> : null}
+      <div className="g-card-row settings-row">
+        <div className="g-card-text settings-row-text">
+          <span className="g-tile-mark settings-tile" aria-hidden="true">
+            <AgentMark agent={agent.agent_id} size={20} />
+          </span>
+          <div>
+            <strong>{agent.name}</strong>
+            {agent.version ? <p className="settings-mono">{agent.version}</p> : null}
+          </div>
         </div>
-        <div className="customize-row-actions">
-          <button
-            type="button"
-            className="g-button g-button-outline g-button-28"
-            aria-label={`Manage plugins and MCP servers for ${agent.name}`}
-            aria-expanded={open !== null}
-            data-testid="customize-manage"
-            onClick={() => onOpen(agent.agent_id)}
-          >
-            Manage plugins and MCP servers
-          </button>
-        </div>
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-28"
+          aria-label={`Manage plugins and MCP servers for ${agent.name}`}
+          aria-expanded={open !== null}
+          data-testid="customize-manage"
+          onClick={() => onOpen(agent.agent_id)}
+        >
+          Manage plugins and MCP servers
+        </button>
       </div>
       {open && opened ? (
         <AgentTerminal

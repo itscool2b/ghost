@@ -265,7 +265,9 @@ export function ToolBlock({
         >
           <div className="chat-reveal-clip">
             <div className="chat-tool-well">
-              {input.length > 0 ? <ToolInput fields={input} /> : null}
+              {input.length > 0 ? (
+                <ToolInput fields={input} command={tool.toolKind === "execute"} />
+              ) : null}
               <Locations locations={tool.locations} />
               {links.length > 0 ? <SearchLinks links={links} /> : null}
               {contents.length > 0 ? (
@@ -314,22 +316,42 @@ export function ToolBlock({
   );
 }
 
-/** What the call was given, each input by its name; long values set on their own lines. */
-function ToolInput({ fields }: { readonly fields: readonly InputField[] }) {
+/** The names agents give the command line of a call that runs one. */
+const COMMAND_KEYS: ReadonlySet<string> = new Set(["command", "cmd", "script"]);
+
+/**
+ * What the call was given, each input by its name; long values set on their own lines. A call that
+ * runs a command shows it as a prompt line (`command`): the line itself, after a `$`, as it
+ * would stand in a terminal, with its name kept for screen readers.
+ */
+function ToolInput({
+  fields,
+  command = false,
+}: {
+  readonly fields: readonly InputField[];
+  readonly command?: boolean;
+}) {
   return (
     <dl className="chat-tool-input" data-testid="tool-input">
-      {fields.map((field) => (
-        <div key={field.key} data-block={field.block ? "" : undefined}>
-          <dt>{field.key}</dt>
-          <dd>
-            {field.block ? (
-              <pre className="ui-pre chat-tool-input-code">{field.value}</pre>
-            ) : (
-              field.value
-            )}
-          </dd>
-        </div>
-      ))}
+      {fields.map((field) => {
+        const prompt = command && COMMAND_KEYS.has(field.key);
+        return (
+          <div
+            key={field.key}
+            data-block={field.block || prompt ? "" : undefined}
+            data-prompt={prompt ? "" : undefined}
+          >
+            <dt>{field.key}</dt>
+            <dd>
+              {field.block || prompt ? (
+                <pre className="ui-pre chat-tool-input-code">{field.value}</pre>
+              ) : (
+                field.value
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -481,7 +503,13 @@ export function ToolContentView({
             )}
           </TerminalOutput>
           {content.exit_code !== null ? (
-            <span className="ui-muted ui-mono">exit {content.exit_code}</span>
+            <span
+              className="ui-muted ui-mono chat-exit"
+              data-failed={content.exit_code === 0 ? undefined : ""}
+            >
+              <StatusDot tone={content.exit_code === 0 ? "green" : "red"} />
+              {`exit ${content.exit_code}`}
+            </span>
           ) : null}
           <div className="chat-output-actions">
             <CopyButton text={visible} label="Copy output" caption="Copy output" />

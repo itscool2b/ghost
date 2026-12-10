@@ -50,7 +50,7 @@
   flex: none;
   align-items: center;
   gap: var(--g-space-4);
-  height: 36px;
+  height: var(--g-tab);
   min-width: 0;
 }
 
@@ -65,7 +65,7 @@
   gap: var(--g-space-2);
   box-sizing: border-box;
   min-width: 0;
-  height: 36px;
+  height: var(--g-tab);
   margin-left: calc(var(--g-space-4) * -1);
   padding: 0 var(--g-space-4);
   overflow-x: auto;
@@ -79,7 +79,7 @@
   align-items: center;
   gap: var(--g-space-6);
   max-width: 200px;
-  height: 28px;
+  height: var(--g-control);
   padding: 0 var(--g-space-6) 0 var(--g-space-12);
   border: 0;
   border-radius: var(--g-radius-pill);
@@ -161,7 +161,7 @@
 .terminal-panel-rename {
   flex: none;
   width: 160px;
-  height: 28px;
+  height: var(--g-control);
 }
 
 .terminal-panel-shells > summary {
@@ -229,7 +229,7 @@
   flex: none;
   align-items: center;
   gap: var(--g-space-8);
-  min-height: 28px;
+  min-height: var(--g-control);
   margin: 0;
   padding: 0 var(--g-space-4);
   color: var(--g-fg-3);
