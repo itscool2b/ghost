@@ -114,9 +114,10 @@ export function lockfileSparesApp(before, after) {
 /**
  * What is wrong with `version`, given main's version, the paths this branch changed (null when
  * main could not be read: only the shape is checked then), and the newest published version
- * (null when none is known). Builds are made only when the owner approves one, so several pull
- * requests gather into one release: once main's VERSION is above the last published one, a pull
- * request may leave it, or raise it further when it is a bigger change than what was raised.
+ * (null when none is known). A build is made when a piece of work is finished, not on every
+ * merge, so several pull requests gather into one release: once main's VERSION is above the last
+ * published one, a pull request may leave it, or raise it further when it is a bigger change than
+ * what was raised.
  */
 export function checkVersion(version, mainVersion, changed, published = null) {
   const mine = parse(version);

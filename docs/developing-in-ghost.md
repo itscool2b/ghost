@@ -39,7 +39,9 @@ machines instead:
   (CI once took 27 minutes of Clippy on Windows), so after a merge that changes dependencies, run
   Check on `main` too: `--ref main` (a worktree cannot check main out).
 - **CI** is the full run on every system, before a release.
-- **Publish** runs only with the owner's approval for that build.
+- **Publish** is yours to start, without asking, once a request is fully built, tested and
+  merged (owner, 10 December 2026: "always publish if u have built and done eveyrthing"): once
+  for the whole of it, never for a part ([releases.md](releases.md)).
 - **Each time you start a build or a CI run, tell the owner the GitHub bill so far.** The helper
   prints it. It needs `gh`'s `user` scope once: `gh auth refresh -h github.com -s user`.
 
@@ -296,13 +298,14 @@ it alone; the tests include `*.test.*` files, the crates' `tests/` folders and t
 (`apps/desktop/scripts/check-*.mjs`), none of which ship. One `pnpm-lock.yaml` serves every
 workspace, so a change to it that only moves what the website, its Worker, the relay or the design
 lab depend on (a font for the site) is not a change to the app either: the check reads which
-workspaces a lockfile change is for. Builds are made only when the owner approves one, so pull
-requests gather into one release: once main's `VERSION` is above the last published version, a pull request may leave it
-as it is, and raises it further only when it is a bigger change than what was already raised (a
-big feature after only small ones). The published version is what main holds when the build is
-made. `pnpm lint` runs `.github/scripts/check-version.mjs`, which refuses a branch that changes
-the app without a raise where one is due (it reads the published versions from the `v*` tags),
-and Publish refuses one at build time.
+workspaces a lockfile change is for. A build is made when a piece of work is finished, not on
+every merge, so pull requests gather into one release: once main's `VERSION` is above the last
+published version, a pull request may leave it as it is, and raises it further only when it is a
+bigger change than what was already raised (a big feature after only small ones). The published
+version is what main holds when the build is made. `pnpm lint` runs
+`.github/scripts/check-version.mjs`, which refuses a branch that changes the app without a raise
+where one is due (it reads the published versions from the `v*` tags), and Publish refuses one at
+build time.
 
 ## Changelog
 

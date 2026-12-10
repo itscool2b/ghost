@@ -1,4 +1,4 @@
-# Publish: when the owner approves a build, main becomes a version people can install, and the
+# Publish: when a piece of work is finished, main becomes a version people can install, and the
 # one every installed copy offers as an update. It builds each target with its updater signature,
 # checks every byte and signature with ghost-release, publishes them as a GitHub release, and points
 # the download page at it. docs/releases.md has the whole design and the one-time setup.
@@ -9,8 +9,9 @@
 name: Publish
 
 on:
-  # Started by hand only, when the owner approves a build (23 November 2026: builds cost money,
-  # and features keep coming, so merges are batched into one build). A merge publishes nothing.
+  # Started by hand only, once a piece of work is built, tested and merged (owner, 10 December
+  # 2026; from 23 November until then a build waited for the owner's approval). Merges are batched
+  # into one build: a merge publishes nothing.
   workflow_dispatch:
 
 permissions:
