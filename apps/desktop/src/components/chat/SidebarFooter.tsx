@@ -42,8 +42,11 @@ export function SidebarFooter({
             data-tour="settings"
             onClick={onSettings}
           >
-            {/* The tour's stop for linking an assistant, which is done in Settings. */}
-            <Settings size={16} aria-hidden="true" data-tour="assistants" />
+            {/* Two more of the tour's stops stand here, for what is done in Settings: choosing
+                Ghost's theme (the glyph's box) and linking an assistant (the glyph). */}
+            <span data-tour="colorways">
+              <Settings size={16} aria-hidden="true" data-tour="assistants" />
+            </span>
           </button>
         ) : null}
       </div>

@@ -1379,6 +1379,11 @@ details.setup-install-review[open] > summary::before {
   color: var(--g-fg-3);
 }
 
+/* The glyph's own box, as large as the glyph: a stop of the tour stands on it. */
+.chat-sidebar-settings > span {
+  display: grid;
+}
+
 /* The notifications bell and Settings, side by side at the footer's right. */
 .chat-sidebar-footer-actions {
   display: flex;

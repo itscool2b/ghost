@@ -102,7 +102,7 @@ export const ALLOWLIST = [
     file: "shell.css",
     fragment: "height: 52px",
     reason:
-      "The command palette's query is the palette's header line, set at its title's scale, not a form field (visual-language, Main: the command palette's rows).",
+      "The command palette's query is the palette's header line, set at its title's scale, not a form field (visual-language, Ghost: the command palette's rows).",
   },
   {
     file: "packages/ui/src/graphite/graphite.css",
@@ -822,7 +822,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         console.error(`${file}:${line}: ${problem}\n    ${declaration}`);
       }
       console.error(
-        `${problems.length} declaration(s) leave their scales. Use the --g-* tokens in the app (docs/design/visual-language.md, "Main" and "Shared foundation") and the site's own in apps/web/app/styles ("Website"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
+        `${problems.length} declaration(s) leave their scales. Use the --g-* tokens in the app (docs/design/visual-language.md, "Ghost" and "Shared foundation") and the site's own in apps/web/app/styles ("Website"), or add a justified entry to ALLOWLIST in .github/scripts/check-styles.mjs.`,
       );
       process.exitCode = 1;
     }
