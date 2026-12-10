@@ -71,7 +71,7 @@ export function VoicePage({
       : false;
   return (
     <>
-      <div className="settings-group">
+      <div className="g-card settings-group">
         <Row title="Dictation" detail={modelDetail(model)} />
         {larger && api.larger && model !== null && model !== "failed" ? (
           <LargerModel api={api.larger} model={model} onChanged={read} />

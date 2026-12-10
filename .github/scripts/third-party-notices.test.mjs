@@ -49,6 +49,7 @@ test("locked catalogue includes complete font notices and explicit native source
   for (const name of [
     "@fontsource-variable/geist",
     "@fontsource-variable/geist-mono",
+    "@fontsource-variable/source-serif-4",
     "@fontsource/instrument-serif",
   ]) {
     const record = catalogue.records.find((r) => r.name === name);

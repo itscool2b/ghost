@@ -32,7 +32,7 @@ import { FLIGHT_MS } from "../../lib/tour/flight";
 import type { WorkspaceStore } from "../../lib/workspace";
 import { projectName } from "../chat/ChatList";
 import { phoneReady, SetupPhone } from "../mobile/SetupPhone";
-import { type BotChoice, BotDialog } from "../settings/RemotePanel";
+import { type BotChoice, BotDialog } from "../settings/RemoteBotDialog";
 import { AgentRoster } from "./AgentsScreen";
 import { CloneBody, cloneHeading, useClone } from "./CloneProject";
 import { type IntroMode, SetupIntro } from "./SetupIntro";

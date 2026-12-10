@@ -59,7 +59,7 @@ export function ReadAloudSettings({
   const voice = chosenVoice(voices, saved);
   const sampling = playing.key === SAMPLE && playing.phase !== "idle";
   return (
-    <div className="settings-group" data-testid="read-aloud-settings">
+    <div className="g-card settings-group" data-testid="read-aloud-settings">
       <Row title="Read aloud" detail={speechDetail(status)} />
       {ready && voice ? (
         <Row title="Voice" detail={voice.description}>

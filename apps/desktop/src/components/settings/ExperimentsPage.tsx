@@ -17,7 +17,7 @@ export function ExperimentsPage({ prefs }: { readonly prefs: Preferences }) {
         Features that work and are still finding their shape. Each is off until you turn it on, and
         turning one off keeps what you made with it.
       </p>
-      <div className="settings-group">
+      <div className="g-card settings-group">
         <Row
           title="Coordinated projects"
           mark={<Workflow size={16} />}
@@ -32,7 +32,7 @@ export function ExperimentsPage({ prefs }: { readonly prefs: Preferences }) {
           />
         </Row>
       </div>
-      <details className="settings-more">
+      <details className="g-fold settings-more">
         <summary>What a coordinator can and cannot do</summary>
         <p className="settings-note">
           The coordinator and its workers are ordinary chats on this computer, run by the agents you

@@ -37,6 +37,27 @@ const press = (name) => async (page) => {
   await page.getByRole("dialog").first().waitFor();
 };
 
+/** One step after another. */
+const then =
+  (...steps) =>
+  async (page) => {
+    for (const step of steps) await step(page);
+  };
+
+/** A tab of Remote access (Devices, Bots, Automations), by its name. */
+const tab = (name) => (page) => page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+
+/** A button inside the open dialog, by its name. */
+const inDialog = (name) => (page) =>
+  page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+
+/** A row that opens, by the name it wears. */
+const open = (name) => (page) =>
+  page
+    .getByRole("button", { name: new RegExp(`^${name}`), expanded: false })
+    .first()
+    .click();
+
 const SETTINGS_PAGES = [
   "general",
   "appearance",
@@ -165,12 +186,101 @@ const SURFACES = [
   { name: "remote-over", query: `${REMOTE}&account=free&plan=over`, tall: true },
   { name: "remote-paywall-later", query: `${REMOTE}&account=free&paywall=later`, tall: true },
   { name: "remote-billing-off", query: `${REMOTE}&account=free&billing=off`, tall: true },
-  { name: "remote-link-a-bot", query: `${REMOTE}&account=plus`, steps: press("Link a bot") },
+  { name: "remote-off", query: "preview=settings&page=remote&account=plus", tall: true },
+  { name: "remote-bots", query: `${REMOTE}&account=plus`, steps: tab("Bots"), tall: true },
+  {
+    name: "remote-bots-none",
+    query: "preview=settings&page=remote&account=plus",
+    steps: tab("Bots"),
+    tall: true,
+  },
+  {
+    name: "remote-automations",
+    query: `${REMOTE}&account=plus`,
+    steps: tab("Automations"),
+    tall: true,
+  },
+  {
+    name: "remote-automations-none",
+    query: "preview=settings&page=remote&account=plus",
+    steps: tab("Automations"),
+    tall: true,
+  },
+  { name: "remote-device-open", query: `${REMOTE}&account=plus`, steps: open("Travel") },
+  {
+    name: "remote-bot-open",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Bots"), open("Grok Bot")),
+  },
+  {
+    name: "remote-automation-open",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Automations"), open("CI failures")),
+  },
+  {
+    name: "remote-link-a-bot",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Bots"), press("Link a bot")),
+  },
+  {
+    name: "remote-link-a-bot-2",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Bots"), press("Link a bot"), inDialog("Next")),
+  },
+  {
+    name: "remote-link-a-bot-3",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Bots"), press("Link a bot"), inDialog("Next"), inDialog("Next")),
+  },
+  {
+    name: "remote-link-a-bot-4",
+    query: `${REMOTE}&account=plus`,
+    steps: then(
+      tab("Bots"),
+      press("Link a bot"),
+      inDialog("Next"),
+      inDialog("Next"),
+      inDialog("Create link"),
+      (page) => page.getByRole("textbox", { name: "Bot address" }).waitFor(),
+    ),
+  },
+  {
+    name: "remote-link-hermes",
+    query: `${REMOTE}&account=plus`,
+    steps: then(
+      tab("Bots"),
+      press("Link a bot"),
+      (page) => page.getByRole("dialog").getByRole("radio", { name: "Hermes" }).check(),
+      inDialog("Next"),
+      inDialog("Next"),
+      inDialog("Create link"),
+      (page) => page.getByRole("textbox", { name: "Command for Hermes" }).waitFor(),
+    ),
+  },
+  {
+    name: "remote-call-back",
+    query: `${REMOTE}&account=plus`,
+    steps: then(tab("Bots"), open("Grok Bot"), (page) =>
+      page.getByTestId("remote-bot-callback").click(),
+    ),
+  },
   { name: "remote-pair-a-device", query: `${REMOTE}&account=plus`, steps: press("Pair a device") },
+  {
+    name: "remote-paired",
+    query: `${REMOTE}&account=plus`,
+    steps: then(press("Pair a device"), (page) =>
+      page.evaluate(() => window.remoteFixture.pairDevice("Pixel (Chrome)")),
+    ),
+  },
   {
     name: "remote-new-automation",
     query: `${REMOTE}&account=plus`,
-    steps: press("New automation"),
+    steps: then(tab("Automations"), press("New automation")),
+  },
+  {
+    name: "remote-ghost-plus",
+    query: `${REMOTE}&account=free`,
+    steps: (page) => page.getByTestId("account-upgrade").click(),
   },
 ];
 

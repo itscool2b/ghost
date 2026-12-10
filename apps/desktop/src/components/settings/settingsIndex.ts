@@ -1,7 +1,9 @@
 /**
- * Settings' pages, in the order and groups the navigation shows them (owner's plan, 4 November
- * 2026): the app, then agents and what they use, then remote access and the person's data. The
- * search reads the index below; check-settings.mjs keeps it in step with the rows the pages draw.
+ * Settings' pages, in the order and groups the navigation shows them (owner, 9 December 2026:
+ * "overall organization also needs to be better"): the app itself; the agents and what they are
+ * told; the tools beside a chat; reaching this computer from elsewhere; then what is still being
+ * shaped, the person's data and the app's own facts. The search reads the index below;
+ * check-settings.mjs keeps it in step with the rows the pages draw.
  */
 export type Page =
   | "general"
@@ -24,18 +26,10 @@ export type Page =
 
 export const PAGE_GROUPS: readonly (readonly Page[])[] = [
   ["general", "appearance", "chats", "voice", "shortcuts"],
-  [
-    "agents",
-    "plugins",
-    "browser",
-    "mobile",
-    "game",
-    "terminal",
-    "instructions",
-    "memory",
-    "experiments",
-  ],
-  ["remote", "privacy", "about"],
+  ["agents", "plugins", "instructions", "memory"],
+  ["browser", "mobile", "game", "terminal"],
+  ["remote"],
+  ["experiments", "privacy", "about"],
 ];
 
 export const PAGE_LABELS: Readonly<Record<Page, string>> = {
@@ -56,6 +50,30 @@ export const PAGE_LABELS: Readonly<Record<Page, string>> = {
   remote: "Remote access",
   privacy: "Data & privacy",
   about: "About",
+};
+
+/**
+ * The one line under a page's title: what the page is for, in a sentence. A page says the rest in
+ * its sections. About has none: its head is the logo, the name and the version.
+ */
+export const PAGE_LEADS: Readonly<Record<Page, string | null>> = {
+  general: "How new chats start, and what Ghost does while agents work.",
+  appearance: "Light or dark, Ghost's colorways and the agents' themes, motion and text.",
+  chats: "How a chat opens, folds its steps and keeps its changes.",
+  voice: "Dictation and reading aloud, both done on this computer.",
+  shortcuts: "Every key Ghost answers to.",
+  agents: "The agents on this computer: what is installed, what is signed in, what is new.",
+  plugins: "Plugins and MCP servers, managed in each agent's own program.",
+  instructions: "Tell agents how to work. Review the files and who reads them before applying.",
+  memory: "What every chat in a project is told before it starts.",
+  browser: "The browser beside your chats, and the tools agents use it with.",
+  mobile: "The phone beside your chats, and the tools agents use it with.",
+  game: "The game beside your chats, and the tools agents play it with.",
+  terminal: "The terminal agents run commands in, and the tools they use it with.",
+  remote: "Reach this computer's chats from your phone, your assistants and your automations.",
+  experiments: "Features still being shaped. They may change, or go.",
+  privacy: "Where Ghost keeps what it knows, and how to remove it.",
+  about: null,
 };
 
 /**
@@ -228,6 +246,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     page: "remote",
     title: "Keep this computer awake",
     words: "sleep power idle awake reachable remote",
+  },
+  {
+    page: "remote",
+    title: "Ghost account",
+    words: "sign in email code plan plus upgrade subscription billing connections computers remote",
   },
   { page: "remote", title: "Pair a device", words: "phone qr code link scan remote" },
   { page: "remote", title: "Devices", words: "paired phone browser remove unpair remote" },

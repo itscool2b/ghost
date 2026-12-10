@@ -1,8 +1,13 @@
 /**
  * Scripted checks for Settings' Remote access page (`?preview=settings&page=remote`). Nothing
  * connects anywhere: the fixture stands in for the service, and `window.remoteFixture` plays the
- * device that opens a pairing link. The Ghost account at the top of the page is checked the same
- * way (`?account=`, `?plan=`): the account fixture stands in for the site, and no code is mailed.
+ * device that opens a pairing link. The Ghost account on the page is checked the same way
+ * (`?account=`, `?plan=`): the account fixture stands in for the site, and no code is mailed.
+ *
+ * The page's three lists are tabs (Devices, Bots, Automations), one in view at a time with its
+ * count and its one action; a row opens to say what the thing may do and to offer its actions;
+ * and a bot link is made in four steps. Every right, refusal and warning is asserted where it now
+ * stands, and that nothing is made, and nothing turns on, before Create link.
  */
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -16,6 +21,37 @@ const settled = (page) =>
       .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
   );
 
+/** The three lists, a tab each: `show` brings one into view. */
+function listsOf(page) {
+  const list = page.getByRole("tablist", { name: "What reaches this computer" });
+  const tab = (name) => list.getByRole("tab", { name: new RegExp(`^${name} \\d+$`) });
+  return {
+    tab,
+    count: async (name) => Number((await tab(name).textContent()).replace(/\D/g, "")),
+    show: async (name) => {
+      await tab(name).click();
+      assert.equal(await tab(name).getAttribute("aria-selected"), "true", name);
+      await page.getByRole("tabpanel", { name: new RegExp(`^${name} `) }).waitFor();
+    },
+  };
+}
+
+/** Opens a row of the list in view, by what it is called: its facts and actions are inside. */
+async function openRow(page, name) {
+  const row = page.locator(".settings-row.remote-item", { hasText: name });
+  const head = row.getByRole("button", { expanded: false });
+  if (await head.count()) await head.click();
+  await row.locator(".g-card-detail").waitFor();
+  return row;
+}
+
+/** The three things that make a connection, each on its own tab. */
+const MAKERS = [
+  ["Devices", "Pair a device"],
+  ["Bots", "Link a bot"],
+  ["Automations", "New automation"],
+];
+
 export async function checkRemote(browser, url, out, engine) {
   for (const colorScheme of ["light", "dark"]) {
     const context = await browser.newContext({
@@ -27,6 +63,8 @@ export async function checkRemote(browser, url, out, engine) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const calls = () => page.evaluate(() => window.remoteFixture.calls());
+    const lists = listsOf(page);
+    const open = (name) => openRow(page, name);
 
     // Off: nothing is paired, and the page says nothing can be reached.
     await page.goto(`${url}/?preview=settings&page=remote`);
@@ -35,9 +73,30 @@ export async function checkRemote(browser, url, out, engine) {
     assert.equal(await toggle.isChecked(), false);
     await page.getByText("Off. Nothing on this computer can be reached from outside.").waitFor();
     assert.equal(await page.getByRole("button", { name: /^Remove / }).count(), 0);
-    // With nothing paired or linked, each list says so where its rows will be.
+    // With nothing paired or linked, each tab counts none and says so where its rows will be.
+    // One list is in view at a time, with its one action; the arrow keys move between them.
+    for (const [name] of MAKERS) assert.equal(await lists.count(name), 0, name);
+    assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
     await page.getByText("No devices yet", { exact: true }).waitFor();
+    assert.equal(await page.getByText("No bots linked", { exact: true }).count(), 0);
+    await lists.tab("Devices").focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await lists.tab("Bots").getAttribute("aria-selected"), "true");
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.id),
+      "remote-tab-bots",
+      "the keyboard followed the tab",
+    );
     await page.getByText("No bots linked", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Link a bot", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Pair a device", exact: true }).count(), 0);
+    await page.keyboard.press("ArrowRight");
+    await page.getByText("No automations", { exact: true }).waitFor();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await lists.tab("Automations").getAttribute("aria-selected"), "true");
+    await lists.show("Devices");
     // What the relay can read is one line away, folded.
     const fine = page.locator("details.settings-more");
     assert.equal(await fine.evaluate((node) => node.open), false);
@@ -46,11 +105,41 @@ export async function checkRemote(browser, url, out, engine) {
     await settled(page);
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
 
-    // Reading what a bot link allows turns nothing on: closing the dialog leaves it off.
+    // Reading what a bot link allows turns nothing on. The dialog is four steps, a decision each,
+    // and every one before the address can be read, gone back from and closed: nothing is made
+    // until Create link, so closing the dialog leaves remote access off.
+    await lists.show("Bots");
     await page.getByRole("button", { name: "Link a bot", exact: true }).click();
-    await page.getByRole("dialog", { name: "Link a bot" }).waitFor();
+    const reading = page.getByRole("dialog", { name: "Link a bot" });
+    await reading.waitFor();
+    const stands = (words) =>
+      reading.getByRole("status").getByText(words, { exact: true }).waitFor({ state: "attached" });
+    await stands("Step 1 of 4: Your assistant");
+    // The dialog opens with the keyboard on the assistant that stands, not on its close button.
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute("name")),
+      "remote-bot-kind",
+    );
+    await reading.getByRole("button", { name: "Cancel" }).waitFor();
+    assert.equal(await reading.getByRole("button", { name: "Create link" }).count(), 0);
+    await reading.getByRole("button", { name: "Next" }).click();
+    await stands("Step 2 of 4: What it can do");
+    await reading.getByRole("group", { name: "What it can do" }).waitFor();
+    // Each step takes the keyboard to its own choice, so Enter goes on from there.
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("name") === "remote-bot-level",
+    );
+    await page.keyboard.press("Enter");
+    await stands("Step 3 of 4: What it may approve");
+    await reading.getByRole("group", { name: "What it may approve" }).waitFor();
+    await reading.getByRole("button", { name: "Create link" }).waitFor();
+    // Going back keeps what was chosen, and still makes nothing.
+    await reading.getByRole("button", { name: "Back" }).click();
+    await reading.getByRole("button", { name: "Back" }).click();
+    await stands("Step 1 of 4: Your assistant");
+    assert.equal(await reading.getByRole("radio", { name: "Grok Bot" }).isChecked(), true);
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog", { name: "Link a bot" }).waitFor({ state: "detached" });
+    await reading.waitFor({ state: "detached" });
     assert.deepEqual(await calls(), []);
     assert.equal(await toggle.isChecked(), false);
 
@@ -76,6 +165,7 @@ export async function checkRemote(browser, url, out, engine) {
     assert.deepEqual(await calls(), []);
 
     // Pairing turns remote access on by itself and shows the link once, as a code and as text.
+    await lists.show("Devices");
     await page.getByRole("button", { name: "Pair a device", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Pair a device" });
     await dialog.waitFor();
@@ -104,6 +194,10 @@ export async function checkRemote(browser, url, out, engine) {
       await dialog.getByTestId("remote-pairing-time").textContent(),
       /^Opens once, for another (10:00|9:5\d)\./,
     );
+    // Who opens it first can read and steer this computer's chats: said beside the time it has.
+    await dialog.getByText("so keep it to yourself", { exact: false }).waitFor();
+    // It says it is waiting, in words, while nothing has opened the link.
+    await dialog.getByText("Waiting for a device to open it", { exact: true }).waitFor();
     if (engine === "chromium") {
       await dialog.getByRole("button", { name: "Copy" }).click();
       await dialog.getByText("Copied").waitFor();
@@ -130,6 +224,7 @@ export async function checkRemote(browser, url, out, engine) {
     await dialog.waitFor({ state: "detached" });
     assert.equal((await calls()).includes("cancel-pairing"), false, "a used link was cancelled");
     assert.equal(await page.getByText("Connected now", { exact: true }).count(), 2);
+    assert.equal(await lists.count("Devices"), 2);
 
     // Closing an unused link cancels it; an expired one offers a new link instead of a dead code.
     await page.getByRole("button", { name: "Pair a device", exact: true }).click();
@@ -146,46 +241,119 @@ export async function checkRemote(browser, url, out, engine) {
     await dialog.getByRole("img", { name: "Pairing code" }).waitFor();
     await dialog.getByRole("button", { name: "Close" }).click();
 
+    // A row is closed until it is opened: a mark, a name and how it stands, and no action. Opened,
+    // it says what the device may do and offers its actions by name.
+    assert.equal(await page.getByRole("button", { name: /^Remove / }).count(), 0);
+    const pixel = await open("Pixel (Chrome)");
+    await pixel.getByText("Read your chats, send messages and answer what agents ask.").waitFor();
+    await pixel.getByText("Encrypted end to end.", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /^Remove / }).count(), 1);
+    // It closes again from the same button, by keyboard.
+    await pixel.getByRole("button", { expanded: true }).press("Enter");
+    await pixel.locator(".g-card-detail").waitFor({ state: "detached" });
+    assert.equal(await page.getByRole("button", { name: /^Remove / }).count(), 0);
+    await open("Pixel (Chrome)");
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+    await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-device.png`) });
     // Removing a device asks the service by id.
     await page.getByRole("button", { name: "Remove Pixel (Chrome)" }).click();
     await page.getByText("Pixel (Chrome)").waitFor({ state: "detached" });
     assert.equal((await calls()).at(-1), "remove-device:device-1");
+    assert.equal(await lists.count("Devices"), 1);
 
-    // A bot link: named, created, and its address shown once with where to put it.
+    // A bot link: named, its rights chosen a step at a time, created, and its address shown once
+    // with where to put it.
+    await lists.show("Bots");
     await page.getByRole("button", { name: "Link a bot", exact: true }).click();
     const bot = page.getByRole("dialog", { name: "Link a bot" });
     await bot.waitFor();
+    const next = () => bot.getByRole("button", { name: "Next" }).click();
+    const back = () => bot.getByRole("button", { name: "Back" }).click();
     const name = bot.getByRole("textbox", { name: "Name" });
     assert.equal(await name.inputValue(), "Grok Bot");
     await name.fill("fail");
-    await bot.getByRole("button", { name: "Create link" }).click();
-    await bot.getByRole("alert").getByText("already has 16 bot links").waitFor();
+    await next();
     // The link's level is chosen here: the chat tools unless full control is asked for.
     const levels = bot.getByRole("group", { name: "What it can do" });
+    assert.equal(await levels.getByRole("radio").count(), 3);
     assert.equal(await levels.getByRole("radio", { name: /^Chats/ }).isChecked(), true);
+    // Each level says all of what it allows on its face; full control says what it still cannot.
+    await levels.getByText("It sends nothing and changes nothing.", { exact: false }).waitFor();
+    await levels.getByText("It has no tool for Settings", { exact: false }).waitFor();
+    await next();
     // Approving and full access are off unless chosen, and full access is full control's alone.
     const approvals = bot.getByRole("group", { name: "What it may approve" });
     const approving = approvals.getByRole("checkbox", { name: /^Answer what agents ask/ });
     const fullAccess = approvals.getByRole("checkbox", { name: /^Full access in a chat/ });
     assert.equal(await approving.isChecked(), false);
     assert.equal(await fullAccess.isDisabled(), true);
-    await levels.getByRole("radio", { name: /^Read only/ }).check();
-    assert.equal(await approving.isDisabled(), true, "a read-only link approves nothing");
-    await levels.getByText("It has no tool for Settings", { exact: false }).waitFor();
-    // Neither level is a wall: an agent the bot directs can still run commands.
+    // What approving risks is said where it is ticked.
+    await approvals
+      .getByText("what it reads could talk it into saying yes", { exact: false })
+      .waitFor();
+    // Neither level is a wall: an agent the bot directs can still run commands. It is said on the
+    // step where the link is made, with how long an unused link lasts.
     await bot.getByText("the choices above limit the bot's own tools", { exact: false }).waitFor();
+    await bot.getByText("A link unused for 90 days stops working", { exact: false }).waitFor();
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+    await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-approve.png`) });
+    // The service's refusal is shown where the link was asked for, and nothing was made.
+    await bot.getByRole("button", { name: "Create link" }).click();
+    await bot.getByRole("alert").getByText("already has 16 bot links").waitFor();
+    assert.equal(await bot.getByRole("textbox", { name: "Bot address" }).count(), 0);
+    // A read-only link approves nothing, whatever was ticked before.
+    await back();
+    assert.equal(await bot.getByRole("alert").count(), 0, "the refusal followed to another step");
+    await levels.getByRole("radio", { name: /^Read only/ }).check();
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+    await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-level.png`) });
+    await next();
+    assert.equal(await approving.isDisabled(), true, "a read-only link approves nothing");
+    assert.equal(await fullAccess.isDisabled(), true);
+    await back();
     await levels.getByRole("radio", { name: /^Full control/ }).check();
+    await next();
     await approving.check();
     assert.equal(await fullAccess.isDisabled(), false);
+    // A tick left behind is not asked for: back at read only, the box is shown empty again.
+    await back();
+    await levels.getByRole("radio", { name: /^Read only/ }).check();
+    await next();
+    assert.equal(await approving.isChecked(), false, "a read-only link kept an approval");
+    await back();
+    await levels.getByRole("radio", { name: /^Full control/ }).check();
+    await back();
+    // Enter in the name goes on to the next step: it makes nothing by itself.
     await name.fill("Research bot");
     await name.press("Enter");
+    await levels.waitFor();
+    assert.equal((await calls()).filter((call) => call.startsWith("create-bot")).length, 1);
+    await next();
+    assert.equal(await approving.isChecked(), true, "full control kept its approval");
+    await bot.getByRole("button", { name: "Create link" }).click();
     const address = bot.getByRole("textbox", { name: "Bot address" });
     assert.match(
       await address.inputValue(),
       /^https:\/\/onghost\.dev\/api\/remote\/v1\/mcp\/h{22}\/b{11}\.t{43}$/,
     );
+    await bot
+      .getByRole("status")
+      .getByText("Step 4 of 4: Its address", { exact: true })
+      .waitFor({ state: "attached" });
+    // The address is shown once, so there is no way back from it, and the keyboard is not on
+    // Done: a key pressed once too often cannot close what will not be shown again.
+    assert.equal(await bot.getByRole("button", { name: "Back" }).count(), 0);
+    await page.waitForFunction(() => document.activeElement?.classList.contains("remote-step"));
+    await page.keyboard.press("Enter");
+    await address.waitFor();
     await bot.getByText("Add a custom connector").waitFor();
     await bot.getByText("works like a password").waitFor();
+    await bot
+      .getByText("anyone who has it can read your chats and direct your agents", { exact: false })
+      .waitFor();
     // The dialog says whether the assistant has reached this computer yet.
     await bot.getByText("Waiting for Research bot's first call", { exact: false }).waitFor();
     // Then Ghost's skill, at the site's own address.
@@ -209,9 +377,24 @@ export async function checkRemote(browser, url, out, engine) {
     await bot.getByRole("button", { name: "Done" }).click();
     await page.getByText("Research bot", { exact: true }).waitFor();
     assert.equal((await calls()).at(-1), "create-bot:Research bot:full:approve");
+    assert.equal(await lists.count("Bots"), 1);
     // The link's level is a chip beside its name; whether it was used is the line under it.
     const linked = page.locator(".settings-row", { hasText: "Research bot" });
     assert.equal(await linked.locator(".g-chip").textContent(), "Full control · answers agents");
+    // Opened, the row says what the link was given, in the dialog's words, and when it lapses.
+    assert.equal(await linked.getByRole("button", { name: /^Renew/ }).count(), 0);
+    await open("Research bot");
+    await linked.getByText("It has no tool for Settings", { exact: false }).waitFor();
+    await linked
+      .getByText(
+        "What agents ask (permission requests and questions) and loosening a chat's access.",
+        { exact: true },
+      )
+      .waitFor();
+    await linked.getByText("Stops working on", { exact: false }).waitFor();
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
+    await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-bot-row.png`) });
     // A new address replaces the old one, shown once with the assistant's steps.
     await page.getByRole("button", { name: "Renew, Research bot" }).click();
     const renewal = page.getByRole("dialog", { name: "A new address for Research bot" });
@@ -303,6 +486,8 @@ export async function checkRemote(browser, url, out, engine) {
     ]) {
       await page.getByRole("button", { name: "Link a bot", exact: true }).click();
       await bot.getByRole("radio", { name: assistant }).check();
+      await next();
+      await next();
       await bot.getByRole("button", { name: "Create link" }).click();
       assert.match(await bot.getByRole("textbox", { name: label }).inputValue(), wanted);
       assert.equal(await bot.getByText("Add a custom connector").count(), 0);
@@ -317,6 +502,12 @@ export async function checkRemote(browser, url, out, engine) {
         await bot.getByText("removing this link removes the file", { exact: false }).waitFor();
         // The helper is Hermes' own way in here, so the general "on this computer" part is gone.
         assert.equal(await bot.getByText("If your assistant runs on this computer").count(), 0);
+        // The command is shown whole, however many lines it takes: none of it is cut off.
+        await page.evaluate(() => document.fonts.ready);
+        const fits = await bot
+          .getByRole("textbox", { name: "Command for Hermes" })
+          .evaluate((node) => node.scrollHeight <= node.clientHeight + 1);
+        assert.ok(fits, "the command for Hermes is cut off");
         await settled(page);
         assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
         await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-hermes.png`) });
@@ -336,7 +527,9 @@ export async function checkRemote(browser, url, out, engine) {
       await bot.getByRole("button", { name: "Done" }).click();
       const row = page.locator(".settings-row", { hasText: assistant });
       assert.equal(await row.locator(".g-agent-mark").count(), 1, assistant);
+      await open(assistant);
       await page.getByRole("button", { name: `Remove ${assistant}` }).click();
+      await row.waitFor({ state: "detached" });
     }
 
     // When the relay cannot be reached the row says so and why; turning it off says off.
@@ -353,7 +546,13 @@ export async function checkRemote(browser, url, out, engine) {
     await page.goto(`${url}/?preview=settings&page=remote&remote=on`);
     await page.getByText("iPhone (Safari)", { exact: true }).waitFor();
     await page.getByText("Last seen 7 min ago", { exact: true }).waitFor();
+    assert.deepEqual(
+      [await lists.count("Devices"), await lists.count("Bots"), await lists.count("Automations")],
+      [2, 1, 1],
+    );
+    await lists.show("Bots");
     await page.getByText("Grok Bot", { exact: true }).waitFor();
+    await lists.show("Devices");
     // Ghost for iPhone says which app it is, whether it hears from this computer and when it last
     // did, and wears the phone by its kind: its name is one the name's guess would not take for
     // a phone.
@@ -365,9 +564,12 @@ export async function checkRemote(browser, url, out, engine) {
       )
       .waitFor();
     assert.equal(await iphone.locator("svg.lucide-smartphone").count(), 1, "the app's glyph");
+    await open("Travel");
     await iphone.getByRole("button", { name: "Send test notification, Travel" }).waitFor();
     // A browser says nothing of an app or notifications; its name still chooses its glyph.
     const safari = page.locator(".settings-row", { hasText: "iPhone (Safari)" });
+    await open("iPhone (Safari)");
+    await safari.getByRole("button", { name: "Remove iPhone (Safari)" }).waitFor();
     assert.equal(await safari.getByText("Ghost for iPhone", { exact: false }).count(), 0);
     assert.equal(await safari.getByText("Notifications", { exact: false }).count(), 0);
     assert.equal(await safari.getByRole("button", { name: /^Send test notification/ }).count(), 0);
@@ -377,12 +579,23 @@ export async function checkRemote(browser, url, out, engine) {
     await settled(page);
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
     await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote.png`) });
-    await page.getByRole("searchbox", { name: "Search settings" }).fill("grok");
-    await page
-      .getByRole("navigation", { name: "Matching settings" })
-      .getByRole("button", { name: /Link a bot/ })
-      .click();
+    // The search finds a row on a tab that is not in view, and opens that tab to show it.
+    const search = page.getByRole("searchbox", { name: "Search settings" });
+    const found = page.getByRole("navigation", { name: "Matching settings" });
+    assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
+    await search.fill("grok");
+    await found.getByRole("button", { name: /Link a bot/ }).click();
     await page.getByRole("heading", { level: 1, name: "Remote access" }).waitFor();
+    await page.getByRole("button", { name: "Link a bot", exact: true }).waitFor();
+    assert.equal(await lists.tab("Bots").getAttribute("aria-selected"), "true");
+    await search.fill("new automation");
+    await found.getByRole("button", { name: /New automation/ }).click();
+    await page.getByRole("button", { name: "New automation", exact: true }).waitFor();
+    assert.equal(await lists.tab("Automations").getAttribute("aria-selected"), "true");
+    await search.fill("pair a device");
+    await found.getByRole("button", { name: /Pair a device/ }).click();
+    await page.getByRole("button", { name: "Pair a device", exact: true }).waitFor();
+    assert.equal(await lists.tab("Devices").getAttribute("aria-selected"), "true");
 
     // Staying reachable: both off until chosen. Opening at sign-in is the system's own record,
     // keeping awake the service's; each switch says what it now is.
@@ -407,6 +620,7 @@ export async function checkRemote(browser, url, out, engine) {
 
     // A test notification goes from the phone's row, through the relay and Apple; the row then
     // says the last one went just now.
+    await open("Travel");
     await iphone.getByRole("button", { name: "Send test notification, Travel" }).click();
     await page
       .getByRole("status")
@@ -436,10 +650,20 @@ export async function checkRemote(browser, url, out, engine) {
 
     // Automations: the one there says where its tasks start; a new one needs an instruction, is
     // made in the project chosen, and shows its address once, at /hook/.
+    await lists.show("Automations");
     const automations = page.locator(".settings-row", { hasText: "CI failures" });
     await automations.getByText("In web. Last used", { exact: false }).waitFor();
+    // Opened, it says what its agent is told, and that what a service sends is never obeyed.
+    await open("CI failures");
+    await automations
+      .getByText("Handed to the agent as data. It is never an instruction.", { exact: true })
+      .waitFor();
     await page.getByRole("button", { name: "New automation", exact: true }).click();
     const making = page.getByRole("dialog", { name: "New automation" });
+    await making
+      .getByRole("status")
+      .getByText("Step 1 of 2: What it does", { exact: true })
+      .waitFor({ state: "attached" });
     await making.getByRole("textbox", { name: "Name" }).fill("New issues");
     await choose(making.getByRole("combobox", { name: "Project" }), "project-api");
     const create = making.getByRole("button", { name: "Create automation" });
@@ -456,10 +680,21 @@ export async function checkRemote(browser, url, out, engine) {
       /^https:\/\/onghost\.dev\/api\/remote\/v1\/hook\//,
     );
     assert.equal((await calls()).at(-1), "create-automation:New issues:project-api");
+    // Its address is shown once too, and says so.
+    await making
+      .getByRole("status")
+      .getByText("Step 2 of 2: Its address", { exact: true })
+      .waitFor({ state: "attached" });
+    await making.getByText("works like a password", { exact: false }).waitFor();
+    await settled(page);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
     await page.screenshot({ path: resolve(out, `${engine}-${colorScheme}-remote-automation.png`) });
     await making.getByRole("button", { name: "Done" }).click();
     const made = page.locator(".settings-row", { hasText: "New issues" });
     await made.getByText("In api. Not used yet").waitFor();
+    assert.equal(await lists.count("Automations"), 2);
+    await open("New issues");
+    await made.getByText("Reproduce the issue and fix it on a branch.", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Renew, New issues" }).click();
     const renewed = page.getByRole("dialog", { name: "A new address for New issues" });
     assert.match(
@@ -475,11 +710,18 @@ export async function checkRemote(browser, url, out, engine) {
 
     // From off, creating a bot link is what turns remote access on.
     await page.goto(`${url}/?preview=settings&page=remote`);
+    await lists.show("Bots");
     await page.getByRole("button", { name: "Link a bot", exact: true }).click();
+    await next();
+    await next();
+    assert.deepEqual(await calls(), [], "something was made before Create link");
+    assert.equal(await toggle.isChecked(), false);
     await bot.getByRole("button", { name: "Create link" }).click();
     await bot.getByRole("textbox", { name: "Bot address" }).waitFor();
     assert.deepEqual(await calls(), ["enabled:true", "create-bot:Grok Bot"]);
     assert.equal(await toggle.isChecked(), true);
+    await bot.getByRole("button", { name: "Done" }).click();
+    await bot.waitFor({ state: "detached" });
     // Where the site has no accounts, as above, the page says nothing of one. It says remote
     // access is free for now, and when and past how many connections that ends.
     assert.equal(await page.getByRole("heading", { name: "Ghost account" }).count(), 0);
@@ -487,8 +729,10 @@ export async function checkRemote(browser, url, out, engine) {
       await page.getByTestId("remote-free-for-now").textContent(),
       "Remote access is free for now. From late January or early February 2027, more than 2 connections at once will need a paid plan.",
     );
-    for (const maker of ["Pair a device", "Link a bot", "New automation"])
+    for (const [name, maker] of MAKERS) {
+      await lists.show(name);
       assert.equal(await page.getByRole("button", { name: maker, exact: true }).isEnabled(), true);
+    }
     await checkAccount(page, url, out, `${engine}-${colorScheme}`);
     assert.deepEqual(errors, []);
     await context.close();
@@ -503,15 +747,27 @@ export async function checkRemote(browser, url, out, engine) {
 async function checkAccount(page, url, out, name) {
   const at = (query) => page.goto(`${url}/?preview=settings&page=remote&remote=on&${query}`);
   const made = () => page.evaluate(() => window.accountFixture.calls());
-  const makers = ["Pair a device", "Link a bot", "New automation"];
+  const lists = listsOf(page);
+  // Each list's one action, on its own tab; the check ends where the page opens, on Devices.
   const able = async (enabled) => {
-    for (const maker of makers)
+    for (const [name, maker] of MAKERS) {
+      await lists.show(name);
       assert.equal(
         await page.getByRole("button", { name: maker, exact: true }).isEnabled(),
         enabled,
         maker,
       );
+    }
+    await lists.show("Devices");
   };
+  /** Whether the account's section comes before the page's switch. */
+  const accountLeads = () =>
+    page.evaluate(() => {
+      const account = document.getElementById("settings-remote-account");
+      const toggle = document.querySelector('[data-testid="remote-enabled"]');
+      if (!account || !toggle) return null;
+      return Boolean(account.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
 
   // A relay that counts, and nobody signed in: nothing new can be made, and the page says why.
   await at("account=out&plan=unsigned");
@@ -519,14 +775,7 @@ async function checkAccount(page, url, out, name) {
   // With accounts on and the paywall passed, the plan is what counts: the line about later is gone.
   assert.equal(await page.getByTestId("remote-free-for-now").count(), 0);
   // Signed out, the account leads the page: it comes before the switches.
-  const order = await page.evaluate(() => {
-    const account = document.getElementById("settings-remote-account");
-    const toggle = document.querySelector('[data-testid="remote-enabled"]');
-    return account && toggle
-      ? account.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING
-      : 0;
-  });
-  assert.ok(order, "the account comes before the switches when signed out");
+  assert.equal(await accountLeads(), true, "the account comes before the switches when signed out");
   await page
     .getByText("Remote access needs a free Ghost account: your email address and a code", {
       exact: false,
@@ -535,7 +784,11 @@ async function checkAccount(page, url, out, name) {
   await page.getByTestId("remote-blocked").getByText("Sign in to your Ghost account").waitFor();
   await able(false);
   // What is already paired stays listed, and can still be removed.
-  assert.ok((await page.getByRole("button", { name: /^Remove / }).count()) > 0);
+  await openRow(page, "iPhone (Safari)");
+  assert.equal(
+    await page.getByRole("button", { name: "Remove iPhone (Safari)" }).isEnabled(),
+    true,
+  );
   await settled(page);
   assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
   await page.screenshot({ path: resolve(out, `${name}-remote-account-out.png`) });
@@ -567,6 +820,8 @@ async function checkAccount(page, url, out, name) {
   await at("account=free&plan=room");
   await card.getByText("Free · 1 of 2 connections in use").waitFor();
   assert.equal(await page.getByTestId("remote-blocked").count(), 0);
+  // Signed in, what reaches this computer comes first and the account follows it.
+  assert.equal(await accountLeads(), false, "the account follows the lists when signed in");
   await able(true);
   // The account's other computer is listed and can be taken off; this one is not listed.
   await card.getByText("Laptop", { exact: true }).waitFor();

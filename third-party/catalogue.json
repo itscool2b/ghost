@@ -25,8 +25,8 @@
     "crates/ghost-protocol/Cargo.toml": "9cf1c79a4528ea1cafc73ae3c6f8ab7c738304df0d72bfd2cbec1a843dc2c857",
     "crates/ghost-release/Cargo.toml": "69b34e328e5928bc8da2457025b05c846bba4fd70019f8b55fce5ef891251769",
     "crates/ghost-remote/Cargo.toml": "a585579fc41901f7a8dfda8d2f7108099133cf314f25dc1ea17f9b73897427e3",
-    "packages/ui/package.json": "01dc29689b64582c647c9696a20f94bdcc810ddeac6671442dba7b101da7f31b",
-    "pnpm-lock.yaml": "3bac4c7b46c6c80a25a64168a11b332798173241e725453b44fdeefbe778fde2",
+    "packages/ui/package.json": "e40f1c37ca0dabd21b72fa150c951445574a04ee24387c80e33c2786a934a871",
+    "pnpm-lock.yaml": "74d00e84d86b5b661b99a99a16ddb346ae8ab5f221e030bf8d9d56d2ab0924a7",
     "third-party/models.json": "86823e00ae9b863c74eee067e833792869e50d0359709ee381bd24d0a8108eda",
     "third-party/overrides.json": "2d4bae7744b98a2d1fb5c2d465867d0d4a5c78321fc7c5a048ab116ff168c948"
   },
@@ -12690,7 +12690,7 @@
       "version": "5.3.2",
       "license": "OFL-1.1",
       "source": "https://registry.npmjs.org/@fontsource-variable/source-serif-4/-/source-serif-4-5.3.2.tgz",
-      "distributions": ["web"],
+      "distributions": ["desktop", "web"],
       "targets": [],
       "files": [
         {

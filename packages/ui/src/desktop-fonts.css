@@ -1,8 +1,12 @@
 /*
- * Halo sets the desktop in Geist, the website's face, so the app and onghost.dev read as one
- * brand. Graphite already bundles Geist and Geist Mono; this file keeps the desktop's font
- * entry point so the app's import order stays the same.
+ * The desktop's faces. Geist, the website's, sets the interface, so the app and onghost.dev read as
+ * one brand; Graphite already bundles it and Geist Mono. Source Serif 4, with its optical sizes,
+ * sets the few statements the app makes (--g-display), as it does on the website (OFL-1.1, from
+ * @fontsource-variable/source-serif-4). It is loaded here and not in graphite.css, which the
+ * website loads too and which brings its own copy.
  */
+@import "@fontsource-variable/source-serif-4/opsz.css";
+
 :root {
   --g-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }

@@ -185,7 +185,7 @@ export function MemoryNotes({
         </button>
       </div>
       {notes.length > 0 ? (
-        <ul className="settings-group project-memory-note-list" aria-label="Notes">
+        <ul className="g-card settings-group project-memory-note-list" aria-label="Notes">
           {notes.map((note) => (
             <li key={note.name}>
               <Row

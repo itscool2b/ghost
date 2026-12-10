@@ -348,7 +348,7 @@ export function InstructionsPanel({
   return (
     <div className="instructions" data-testid="instructions">
       <section className="settings-section" aria-label="Scope and mode">
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <Row
             title="Applies to"
             mark={<FolderOpen size={18} />}
@@ -429,7 +429,7 @@ export function InstructionsPanel({
             <p className="settings-lead">
               Agents read it when a session starts. Running chats keep what they started with.
             </p>
-            <div className="settings-group instructions-editor">
+            <div className="g-card settings-group instructions-editor">
               {!universal && files.length > 1 ? (
                 <div className="instructions-files">
                   <div className="instructions-tabs" role="tablist" aria-label="Files">
@@ -493,7 +493,7 @@ export function InstructionsPanel({
 
           <section className="settings-section" aria-labelledby="instructions-agents">
             <h2 id="instructions-agents">Agents</h2>
-            <ul className="settings-group instructions-agents">
+            <ul className="g-card settings-group instructions-agents">
               {shown.map((agent) => (
                 <AgentRow
                   key={agent.id}
@@ -508,7 +508,7 @@ export function InstructionsPanel({
                 <summary>
                   {absent.length} {absent.length === 1 ? "agent" : "agents"} not installed
                 </summary>
-                <ul className="settings-group instructions-agents">
+                <ul className="g-card settings-group instructions-agents">
                   {absent.map((agent) => (
                     <AgentRow
                       key={agent.id}
@@ -530,10 +530,10 @@ export function InstructionsPanel({
                   {snapshot.nested.length + snapshot.parents.length === 1 ? "file" : "files"} in
                   other folders
                 </summary>
-                <ul className="settings-group">
+                <ul className="g-card settings-group">
                   {[...snapshot.parents, ...snapshot.nested].map((other) => (
-                    <li className="settings-row" key={other.path}>
-                      <div className="settings-row-text">
+                    <li className="g-card-row settings-row" key={other.path}>
+                      <div className="g-card-text settings-row-text">
                         <div>
                           <span className="settings-row-label settings-mono">{other.path}</span>
                           <p>
@@ -608,7 +608,7 @@ export function InstructionsPanel({
       ) : null}
       <section className="settings-section" aria-labelledby="instructions-sharing">
         <h2 id="instructions-sharing">Sharing</h2>
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <div className="instructions-mode-choice">
             <h3>How instructions are shared</h3>
             <p>{snapshot ? modeSentence(snapshot) : "Reading files…"}</p>
@@ -709,11 +709,11 @@ function AgentRow({
       : null;
   return (
     <li
-      className="settings-row instructions-agent"
+      className="g-card-row settings-row instructions-agent"
       data-agent={agent.id}
       data-status={agent.status}
     >
-      <div className="settings-row-text">
+      <div className="g-card-text settings-row-text">
         <AgentMark agent={MARK[agent.id] ?? agent.id} size={24} ghost={!agent.installed} />
         <div>
           <strong>{agent.name}</strong>

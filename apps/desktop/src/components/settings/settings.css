@@ -1,7 +1,10 @@
 /*
- * Halo settings: the navigation sits on the window's glass, the pages on a floating layer, and
- * each group of rows is a raised card. Every row keeps its label, description and control clear
- * in both appearances.
+ * Settings, to the Ghost standard (owner, 9 December 2026: "every single pixel ... the styling and
+ * the organization"). The navigation sits on the window, the pages on the pane beside it. A page is
+ * a title in the display face and one line, then sections: a heading, at most one action, and one
+ * card of rows. The parts are Graphite's (graphite.css, "parts": .g-section, .g-card, .g-card-row,
+ * .g-tile-mark, .g-state, .g-empty, .g-notice, .g-fold). This sheet lays the screen out and holds
+ * only what Settings alone draws.
  */
 
 .settings-shell {
@@ -18,7 +21,7 @@
 .settings-drag {
   position: absolute;
   inset: 0 0 auto;
-  height: 52px;
+  height: var(--g-band-window);
 }
 
 /* --------------------------------------------------------------------------- pane */
@@ -29,7 +32,7 @@
   min-width: 0;
   margin: var(--ui-pane-inset) var(--ui-pane-inset) var(--ui-pane-inset) 0;
   overflow: auto;
-  /* The pages float on a glass layer beside the navigation, as the chat does. */
+  /* The pages sit on the pane beside the navigation, as the chat does. */
   border-radius: var(--ui-pane-radius);
   background-color: var(--ui-pane-fill);
   box-shadow: var(--ui-pane-shadow);
@@ -38,58 +41,84 @@
   scrollbar-color: var(--g-line-strong) transparent;
 }
 
-.settings-breadcrumb {
+/*
+ * The pane's top band, as tall as the chat's header: it drags the window. While the page's title
+ * is in view it is empty, so the title stands alone; once the title has scrolled away it takes the
+ * pane's colour and a hairline and names the page. Its words are never a second heading.
+ */
+.settings-bar {
   position: sticky;
   top: 0;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--g-space-8);
-  /* The pane's header row, as tall as the chat header and in the same band. */
+  justify-content: center;
   height: var(--g-app-header);
-  padding: 0 var(--g-space-32);
-  border-bottom: 1px solid var(--g-glass-rim);
-  background-color: var(--g-glass-bar);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-}
-
-/* The whole row drags the window; its words are not interactive. */
-.settings-breadcrumb-drag {
-  position: absolute;
-  inset: 0;
-}
-
-.settings-breadcrumb > :last-child {
+  border-bottom: 1px solid transparent;
   color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+  transition:
+    background-color var(--g-dur-fast) var(--g-ease),
+    border-color var(--g-dur-fast) var(--g-ease);
+}
+
+.settings-bar-name {
+  opacity: 0;
+  transform: translateY(var(--g-space-4));
+  pointer-events: none;
+  transition:
+    opacity var(--g-dur-fast) var(--g-ease),
+    transform var(--g-dur-panel) var(--g-ease);
+}
+
+.settings-main[data-stuck] > .settings-bar {
+  border-bottom-color: var(--g-glass-rim);
+  background-color: var(--g-glass-bar);
+}
+
+.settings-main[data-stuck] .settings-bar-name {
+  opacity: 1;
+  transform: none;
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"]) .settings-bar-name {
+  transform: none;
+  transition: none;
 }
 
 .settings-content {
   box-sizing: border-box;
   width: min(100%, 780px);
   margin-inline: auto;
-  padding: var(--g-space-32) var(--g-space-40) var(--g-space-64);
+  padding: var(--g-space-24) var(--g-space-40) var(--g-space-80);
 }
 
-.settings-content h1 {
-  margin: 0 0 var(--g-space-24);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
+/* A page's head: its title, a statement in the display face, and the one line under it. */
+.settings-head {
+  margin: 0 0 var(--g-space-32);
 }
 
-.settings-content h1:focus {
+.settings-head h1:focus {
   outline: none;
 }
 
-/* About's title: the logo, the name and the version in mono. */
+.settings-head-lead {
+  max-width: 560px;
+  margin: var(--g-space-8) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-chat);
+  line-height: var(--g-leading-chat);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* About's head: the logo, the name and the version in mono. */
 .settings-identity {
   display: flex;
   align-items: center;
-  gap: var(--g-space-16);
-  margin-bottom: var(--g-space-24);
+  gap: var(--g-space-20);
 }
 
 .settings-identity > svg {
@@ -97,12 +126,8 @@
   color: var(--g-fg-1);
 }
 
-.settings-identity h1 {
-  margin: 0;
-}
-
 .settings-identity p {
-  margin: 0;
+  margin: var(--g-space-2) 0 0;
   color: var(--g-fg-3);
   font-family: var(--g-mono);
   font-size: var(--g-text-meta);
@@ -110,38 +135,47 @@
   font-variant-ligatures: none;
 }
 
-/* ------------------------------------------------------------- groups and rows */
-
-/* A group (X Money): an optional heading and one short line, then the well. */
-.settings-section + .settings-section,
-.settings-group + .settings-section,
-.settings-section + :is(.settings-error, .settings-footnote) + .settings-section {
-  margin-top: var(--g-space-32);
-}
+/* ------------------------------------------------------------- sections and rows */
 
 /*
- * A section's title stands alone over its card, as the Grok Bot app sets its settings: the page's
- * chrome size in medium, a step quieter than the page title, no rule after it.
+ * A section is Graphite's (.g-section, from Section in SettingsRow.tsx). The pages that still write
+ * a section by hand get the same heading and the same distances here, so no page reads differently.
  */
+.settings-section + .settings-section,
+.settings-group + .settings-section,
+.settings-page > :is(.settings-error, .settings-footnote, .g-notice, .g-empty) + .settings-section,
+.settings-section + :is(.settings-error, .settings-footnote) + .settings-section {
+  margin-top: var(--g-space-40);
+}
+
 .settings-section > h2,
 .settings-heading {
   display: flex;
   align-items: center;
-  gap: var(--g-space-8);
-  min-height: 28px;
-  margin: 0 0 0 var(--g-space-4);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  gap: var(--g-space-12);
+  min-height: var(--g-control);
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-prose);
+  line-height: var(--g-leading-prose);
   font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-heading);
 }
 
 .settings-heading > :is(h2, h3) {
   flex: 1;
+  min-width: 0;
   margin: 0;
   font: inherit;
+  letter-spacing: inherit;
 }
 
+/* A heading with its section's one action beside it. */
+.settings-heading > .g-button {
+  flex: none;
+}
+
+/* A paragraph inside a page, under a heading or over a card. The page's own line is its head's. */
 .settings-lead {
   max-width: 600px;
   margin: var(--g-space-4) 0 0;
@@ -151,61 +185,28 @@
   overflow-wrap: anywhere;
 }
 
+/* A card sits 12px under what names it; the first thing on a page sits under the head. */
 .settings-group {
-  position: relative;
-  margin: var(--g-space-12) 0 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border: 0;
-  border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
-  box-shadow: none;
-}
-
-.settings-group:empty {
-  display: none;
+  margin-top: var(--g-space-12);
 }
 
 .settings-section > .settings-group:first-child,
-.settings-content > .settings-group:first-child,
-h1 + .settings-group {
+.settings-page > .settings-group:first-child {
   margin-top: 0;
 }
 
-/*
- * A row: the label and description at left, one control at right. Anything else in the row (a
- * form, a list, a notice) spans both columns under them. A row is 60px: the label and its line
- * (20 + 16) inside 12px padding, so a 28px button sits 16px in and the 36px segmented track 12px
- * in, both on the 4px grid.
- */
-.settings-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--g-space-24);
-  row-gap: var(--g-space-12);
-  min-height: 60px;
-  box-sizing: border-box;
-  padding: var(--g-space-12) var(--g-space-16);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
+/* Under a row led by a 16px icon or a 32px badge, what opens lines up with the label. */
 .settings-row > .settings-span {
   grid-column: 1 / -1;
-  padding-left: var(--settings-indent, 0);
+  padding-left: var(--g-card-indent, 0);
 }
 
-/* Under a row led by a 16px icon or a 32px badge, what opens lines up with the label, not the icon. */
 .settings-row:has(> .settings-row-text > svg:first-child) {
-  --settings-indent: calc(var(--g-space-16) + var(--g-space-12));
+  --g-card-indent: calc(var(--g-space-16) + var(--g-space-12));
 }
 
 .settings-row:has(> .settings-row-text > .settings-badge) {
-  --settings-indent: calc(var(--g-space-32) + var(--g-space-12));
+  --g-card-indent: calc(var(--g-tile-sm) + var(--g-space-12));
 }
 
 /* Avatar circle: what leads a profile's row. */
@@ -213,8 +214,8 @@ h1 + .settings-group {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--g-tile-sm);
+  height: var(--g-tile-sm);
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-control-hover);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
@@ -222,8 +223,8 @@ h1 + .settings-group {
 }
 
 /*
- * lib/profiles.ts covers the window with this while drafts save and a profile opens: frosted
- * glass, heavy enough that the app under it never reads through.
+ * lib/profiles.ts covers the window with this while drafts save and a profile opens: the pane's
+ * own colour, solid, so the app under it never reads through.
  */
 .profile-transition {
   position: fixed;
@@ -238,37 +239,12 @@ h1 + .settings-group {
   line-height: var(--g-leading-ui);
 }
 
-/* Hairlines between rows, inset 16px on both sides, a faint step of ink. */
-.settings-group > * + *::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: 16px;
-  height: 1px;
-  background-color: var(--g-glass-rim);
-}
-
-.settings-group > * {
-  position: relative;
-}
-
-.settings-row-text {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-width: 0;
-}
-
-.settings-row-text > div {
-  min-width: 0;
-}
-
 .settings-row-text > svg {
   flex: none;
   color: var(--g-fg-3);
 }
 
+/* A row's name and its line, written as a strong and a paragraph by Row and by the pages. */
 .settings-row strong,
 .settings-row-label {
   display: block;
@@ -290,7 +266,6 @@ h1 + .settings-group {
   overflow-wrap: anywhere;
 }
 
-.settings-row > .g-button,
 .settings-row > .settings-control {
   justify-self: end;
 }
@@ -308,7 +283,7 @@ h1 + .settings-group {
   gap: var(--g-space-6);
 }
 
-/* A choice from a list (the default agent and model): an input's 36px, 12px in like the track. */
+/* A choice from a list (the default agent and model): one width, so a column of them lines up. */
 .settings-select {
   width: 220px;
 }
@@ -350,26 +325,6 @@ h1 + .settings-group {
 
 /* ------------------------------------------------------- marks, states and sheets */
 
-/* A row's mark: a 36px tile holding the glyph of what the row is about, as the Browser card's. */
-.settings-tile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-}
-
-/* A row led by a tile is 68px (36 inside 16px), and what opens under it lines up with the label. */
-.settings-row:has(> .settings-row-text > .settings-tile) {
-  --settings-indent: calc(36px + var(--g-space-12));
-  min-height: 68px;
-}
-
 /* A label with a chip beside it: a bot link's level. */
 .settings-row-title {
   display: flex;
@@ -378,82 +333,27 @@ h1 + .settings-group {
   gap: var(--g-space-2) var(--g-space-8);
 }
 
-/* How something stands: a flat dot and a few words. Green works, amber waits, red failed. */
-.settings-state {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--g-space-6);
-}
-
-.settings-state > .g-status-dot {
-  width: 6px;
-  height: 6px;
-  transform: translateY(-1px);
-}
-
-.settings-state > .g-status-dot[data-tone="amber"] {
-  background-color: var(--g-warning);
-}
-
-.settings-state > .g-status-dot[data-tone="off"] {
-  background-color: var(--g-fg-4);
-}
-
-/* A heading with its section's one action beside it. */
-.settings-heading > .g-button {
-  flex: none;
-}
-
-/* A list with nothing in it yet says so in a hairline well, where its rows will be. */
+/* An empty list sits 12px under its heading, where its card would. */
 .settings-empty {
   margin: var(--g-space-12) 0 0;
-  padding: var(--g-space-16);
-  border-radius: var(--g-radius-16);
-  box-shadow: inset 0 0 0 1px var(--g-line);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
+/* Written by hand as a strong and its sentence, the name still leads. */
 .settings-empty > strong {
   display: block;
   color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
   font-weight: var(--g-weight-medium);
 }
 
-/* Fine print, folded under one line until it is wanted. */
+/* Fine print (Graphite's fold) keeps a step under what it explains. */
 .settings-more {
   margin-top: var(--g-space-12);
-}
-
-.settings-more > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .settings-more > summary:hover {
-    color: var(--g-fg-1);
-  }
-}
-
-.settings-more > summary:focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-  border-radius: var(--g-radius-6);
 }
 
 .settings-more > p {
   max-width: 600px;
   margin: var(--g-space-4) 0 0;
+  padding-left: var(--g-fold-indent);
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -1108,7 +1008,7 @@ h1 + .settings-group {
   }
 
   .settings-content {
-    padding: var(--g-space-40) var(--g-space-24) var(--g-space-48);
+    padding: var(--g-space-24) var(--g-space-24) var(--g-space-48);
   }
 }
 

@@ -1,0 +1,131 @@
+/*
+ * Drawings made by hand (owner, 9 December 2026: the app takes the website's art style). The
+ * markup is the art kit's (@ghost/ui/art, Boil): the same lines three times over, each take pushed
+ * about by its own noise and shown in turn, so the line boils. On the desktop a drawing is the
+ * theme's own ink, a step back from the words beside it, and its one spot of colour is the
+ * theme's accent (green where it shows something connected).
+ *
+ * A drawing never moves for its own sake. Its lines draw themselves once as it arrives. After that
+ * it boils only when what it shows is live (data-boil="always": someone is connected) or while the
+ * pointer or the keyboard is on what holds it ([data-boil-host]). Under reduced motion, with motion
+ * off, and where the window paints on the CPU, it is one still drawing.
+ */
+.boil {
+  display: grid;
+  color: var(--g-fg-3);
+}
+
+.boil > svg {
+  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--line, 1.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.boil-take + .boil-take {
+  opacity: 0;
+}
+
+/* The part of a drawing the eye should land on: the wing, the thing that is yours. */
+.boil .ink {
+  color: var(--g-fg-1);
+}
+
+.boil .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* A spot: a small solid shape in the theme's accent. A lit one says something is connected. */
+.boil .dot {
+  fill: var(--g-volt);
+  stroke: none;
+}
+
+.boil .dot.live {
+  fill: var(--g-green);
+}
+
+.boil .faded {
+  opacity: 0.4;
+}
+
+/* A line not yet made: a link that is off. */
+.boil .dash {
+  stroke-dasharray: 2 5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boil .boil-take :is(path, use):not(.dash, .fill, .dot) {
+    stroke-dasharray: 1;
+    animation: boil-draw var(--g-dur-draw) var(--g-ease-glide)
+      calc(var(--i, 0) * var(--g-dur-draw-step)) backwards;
+  }
+
+  .boil :is(.dash, .fill, .dot) {
+    animation: boil-arrive var(--g-dur-reveal) var(--g-ease)
+      calc(var(--g-dur-draw) + var(--i, 0) * var(--g-dur-draw-step)) backwards;
+  }
+
+  .boil[data-boil="always"] .boil-take,
+  [data-boil-host]:is(:hover, :focus-within) .boil[data-boil="hover"] .boil-take {
+    animation: boil var(--g-dur-boil) steps(1) var(--take, 0ms) infinite;
+  }
+
+  /* Each take starts a third of the way round from the one before, so one is always showing. */
+  .boil-take:nth-of-type(2) {
+    --take: calc(var(--g-dur-boil) / -1.5);
+  }
+
+  .boil-take:nth-of-type(3) {
+    --take: calc(var(--g-dur-boil) / -3);
+  }
+}
+
+/* The person's own choice of motion, and a window painted on the CPU: one still drawing. */
+:root:is([data-motion="reduced"], [data-motion="off"], [data-paint="cpu"])
+  .boil
+  :is(svg, path, use, g) {
+  animation: none;
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"], [data-paint="cpu"])
+  .boil
+  .boil-take
+  + .boil-take {
+  opacity: 0;
+}
+
+@keyframes boil {
+  0%,
+  33.32% {
+    opacity: 1;
+  }
+
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes boil-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes boil-arrive {
+  from {
+    opacity: 0;
+  }
+}

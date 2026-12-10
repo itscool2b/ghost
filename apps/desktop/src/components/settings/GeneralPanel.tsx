@@ -162,7 +162,7 @@ export function GeneralPage({
     <>
       <section className="settings-section" aria-labelledby="settings-new-chats">
         <h2 id="settings-new-chats">New chats</h2>
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <Row title="Agent" detail="New chat starts with this agent selected.">
             <span className="settings-control settings-agent-choice">
               {/* The chosen agent's mark; the select's own text names it. */}
@@ -283,7 +283,7 @@ export function GeneralPage({
       </section>
       <section className="settings-section" aria-labelledby="settings-background">
         <h2 id="settings-background">While agents work</h2>
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <Row
             title="Notifications"
             detail="When a chat you are not looking at finishes, fails or needs you."
@@ -358,7 +358,7 @@ export function GeneralPage({
       </section>
       <section className="settings-section" aria-labelledby="settings-setup">
         <h2 id="settings-setup">Setup</h2>
-        <div className="settings-group">
+        <div className="g-card settings-group">
           <Row
             title="Welcome and setup"
             detail="Review your agents and pick a first project again."
@@ -397,7 +397,7 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
   const disabled = !prefs.saved;
   return (
     <>
-      <div className="settings-group">
+      <div className="g-card settings-group">
         <Row title="Appearance" detail="System follows your device's light or dark appearance.">
           <fieldset className="settings-segmented settings-control" disabled={disabled}>
             <legend className="sr-only">Appearance</legend>
@@ -596,7 +596,7 @@ export function ChatsPage({
   return (
     <>
       {/* Four choices, one list: a heading over each single row only made the page longer. */}
-      <div className="settings-group">
+      <div className="g-card settings-group">
         <Row
           title="Open new chats in"
           detail={

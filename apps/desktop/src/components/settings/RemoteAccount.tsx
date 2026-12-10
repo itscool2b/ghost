@@ -1,5 +1,5 @@
 import { Monitor, UserRound } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import type { AccountStatus, RemotePlan } from "../../bindings";
 import {
   type AccountApi,
@@ -29,25 +29,23 @@ function connections(status: AccountStatus, plan: RemotePlan | null): string {
 }
 
 /**
- * The Ghost account, at the top of Settings > Remote access (docs/accounts.md): signing in with
- * an email address and the code mailed to it, then the plan, the subscription and the account's
- * computers. It is shown only where the site has accounts; the page is as before where it has
- * none. Everything here is what the site and the relay said: the app decides no limit.
+ * The Ghost account, on Settings > Remote access (docs/accounts.md): signing in with an email
+ * address and the code mailed to it, which leads the page until someone has; then the plan, the
+ * subscription and the account's computers, after what reaches this computer. It is shown only
+ * where the site has accounts; the page is as before where it has none. Everything here is what
+ * the site and the relay said: the app decides no limit.
  */
 export function RemoteAccount({
   api,
   status,
   plan,
   onChange,
-  children,
 }: {
   readonly api: AccountApi;
   readonly status: AccountStatus;
   /** How the relay counted this computer's connections, when it counts. */
   readonly plan: RemotePlan | null;
   readonly onChange: (status: AccountStatus) => void;
-  /** What the page says under the account: why nothing new can be made, what is paused. */
-  readonly children?: ReactNode;
 }) {
   return (
     <section className="settings-section" aria-labelledby="settings-remote-account">
@@ -59,7 +57,6 @@ export function RemoteAccount({
       ) : (
         <SignIn api={api} onChange={onChange} />
       )}
-      {children}
     </section>
   );
 }
@@ -95,8 +92,8 @@ function SignIn({
     }
   };
   return (
-    <>
-      <p className="settings-lead">
+    <div className="g-plate remote-signin">
+      <p>
         Remote access needs a free Ghost account: your email address and a code, no password. Ghost
         itself needs none.
       </p>
@@ -148,7 +145,7 @@ function SignIn({
             />
           )}
           <button
-            className="g-button g-button-outline"
+            className="g-button g-button-primary"
             type="submit"
             disabled={busy}
             data-testid="account-submit"
@@ -172,7 +169,7 @@ function SignIn({
         ) : null}
       </form>
       {sent !== null && !error ? (
-        <p className="settings-lead" role="status">
+        <p role="status">
           The code lasts ten minutes. Signing in also opens the account if the address is new.
         </p>
       ) : null}
@@ -181,7 +178,7 @@ function SignIn({
           {error}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -216,9 +213,13 @@ function SignedIn({
   };
   const billing = billingLine(status);
   const others = status.computers.filter((computer) => !computer.this);
+  // How much of the plan is in use, as a line under the words, once the relay counted and the
+  // limit is what counts (not while remote access is free for everyone).
+  const counted = plan?.settled === true && !(freeForNow(status) && status.plan !== "plus");
+  const share = counted && plan && plan.limit > 0 ? Math.min(1, plan.used / plan.limit) : null;
   return (
     <>
-      <div className="settings-group" data-testid="account-card">
+      <div className="g-card settings-group" data-testid="account-card">
         <Row
           title={status.email}
           setting="Ghost account"
@@ -232,10 +233,18 @@ function SignedIn({
                   {billing}
                 </>
               ) : null}
+              {share === null ? null : (
+                <span
+                  className="g-meter remote-account-meter"
+                  data-tone={share >= 1 ? "amber" : undefined}
+                  style={{ "--g-meter": share } as CSSProperties}
+                  aria-hidden="true"
+                />
+              )}
             </>
           }
         >
-          <div className="remote-row-actions">
+          <div className="g-card-aside">
             {status.billing.available && (status.plan === "plus" || status.billing.can_manage) ? (
               <button
                 className="g-button g-button-ghost g-button-28"
@@ -279,7 +288,7 @@ function SignedIn({
           <Row
             key={computer.id}
             title={computer.name || "Another computer"}
-            setting="Ghost account"
+            setting={`computer:${computer.id}`}
             mark={<Monitor size={18} />}
             detail={`Signed in to this account. Last seen ${accountDay(computer.last_seen)}.`}
           >
@@ -374,20 +383,22 @@ export function UpgradeDialog({
   };
   return (
     <Modal title="Ghost Plus" onClose={onClose}>
-      <p className="remote-note">
-        {status.plus_limit} connections at once, where a free account has {status.free_limit}. Ghost
-        itself stays free.
-      </p>
-      <p className="remote-note">
-        {PLUS_PRICE.month}, or {PLUS_PRICE.year}. You pay on Stripe's page in your browser. It
-        renews until you cancel, which is one press under Manage subscription here, and Ghost Plus
-        then stays until the time you paid for runs out.
-      </p>
-      {error ? (
-        <p className="settings-error" role="alert">
-          {error}
+      <div className="remote-step">
+        <p className="remote-note">
+          {status.plus_limit} connections at once, where a free account has {status.free_limit}.
+          Ghost itself stays free.
         </p>
-      ) : null}
+        <p className="remote-note">
+          {PLUS_PRICE.month}, or {PLUS_PRICE.year}. You pay on Stripe's page in your browser. It
+          renews until you cancel, which is one press under Manage subscription here, and Ghost Plus
+          then stays until the time you paid for runs out.
+        </p>
+        {error ? (
+          <p className="settings-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
       <div className="g-dialog-actions">
         <button className="g-button g-button-ghost" type="button" onClick={onClose}>
           Not now

@@ -1,4 +1,71 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+
+/*
+ * Settings' parts, to the Ghost standard (docs/design/visual-language.md): a page is a title and
+ * one line, then sections; a section is a heading, at most one action, and one card of rows; a row
+ * is one thing with at most one line and one control. Every part here draws Graphite's shared one
+ * (graphite.css, "parts"); the settings-* names stay beside them for the checks and the search.
+ */
+
+/**
+ * A section of a page: its heading, at most one action beside it, at most one line under it, then
+ * what it holds (a Card, an Empty, a Notice).
+ */
+export function Section({
+  title,
+  note,
+  action,
+  id,
+  setting,
+  children,
+}: {
+  readonly title: string;
+  readonly note?: ReactNode;
+  readonly action?: ReactNode;
+  readonly id?: string;
+  /** The name Settings' search finds this section by, when it is one of its results. */
+  readonly setting?: string;
+  readonly children: ReactNode;
+}) {
+  const own = useId();
+  const heading = id ?? own;
+  return (
+    <section
+      className="g-section settings-section"
+      aria-labelledby={heading}
+      data-setting={setting}
+    >
+      <div className="g-section-head">
+        <h2 className="g-section-title" id={heading}>
+          {title}
+        </h2>
+        {action}
+      </div>
+      {note ? <p className="g-section-note">{note}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+/** One card of rows. */
+export function Card({
+  children,
+  className,
+  testId,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+  readonly testId?: string;
+}) {
+  return (
+    <div
+      className={className ? `g-card settings-group ${className}` : "g-card settings-group"}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * A settings row: the label, an optional one-line description, and at most one control. Settings'
@@ -21,10 +88,10 @@ export function Row({
   readonly badge?: ReactNode;
 }) {
   return (
-    <div className="settings-row" data-setting={setting}>
-      <div className="settings-row-text">
+    <div className="g-card-row settings-row" data-setting={setting}>
+      <div className="g-card-text settings-row-text">
         {mark ? (
-          <span className="settings-tile" aria-hidden="true">
+          <span className="g-tile-mark settings-tile" aria-hidden="true">
             {mark}
           </span>
         ) : null}
@@ -54,7 +121,7 @@ export function State({
   readonly children: ReactNode;
 }) {
   return (
-    <span className="settings-state" data-tone={tone}>
+    <span className="g-state settings-state" data-tone={tone}>
       <span className="g-status-dot" data-tone={tone} aria-hidden="true" />
       {children}
     </span>
@@ -87,5 +154,78 @@ export function Switch({
       disabled={disabled}
       onChange={(event) => onChange(event.currentTarget.checked)}
     />
+  );
+}
+
+/**
+ * A list with nothing in it yet: a drawing, what the list holds in one line, and the one action
+ * that fills it. The drawing boils while the pointer or the keyboard is on the slot.
+ */
+export function Empty({
+  title,
+  children,
+  art,
+  action,
+  className,
+  testId,
+}: {
+  readonly title: string;
+  readonly children?: ReactNode;
+  readonly art?: ReactNode;
+  readonly action?: ReactNode;
+  readonly className?: string;
+  readonly testId?: string;
+}) {
+  return (
+    <div
+      className={className ? `g-empty settings-empty ${className}` : "g-empty settings-empty"}
+      data-boil-host=""
+      data-testid={testId}
+    >
+      {art}
+      <strong className="g-empty-title">{title}</strong>
+      {children ? <p>{children}</p> : null}
+      {action}
+    </div>
+  );
+}
+
+/** Something to know before going on: quiet unless a tone says what kind. */
+export function Notice({
+  tone,
+  icon,
+  children,
+  role,
+  testId,
+}: {
+  readonly tone?: "warning" | "danger" | "done";
+  readonly icon?: ReactNode;
+  readonly children: ReactNode;
+  readonly role?: "status" | "alert" | "note";
+  readonly testId?: string;
+}) {
+  return (
+    <div className="g-notice" data-tone={tone} role={role} data-testid={testId}>
+      {icon}
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** Fine print folded under one line until it is wanted. */
+export function Fold({
+  summary,
+  children,
+  className,
+}: {
+  readonly summary: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+}) {
+  return (
+    <details className={className ? `g-fold settings-more ${className}` : "g-fold settings-more"}>
+      <summary>{summary}</summary>
+      <div className="g-fold-body">{children}</div>
+    </details>
   );
 }

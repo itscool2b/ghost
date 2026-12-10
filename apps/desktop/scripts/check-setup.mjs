@@ -196,6 +196,13 @@ try {
       assert.deepEqual(await page.evaluate(() => window.remoteFixture.calls()), []);
       // A link made here shows as linked, on its button and in the picture.
       await page.getByTestId("setup-link-hermes").click();
+      // The dialog's steps: the assistant, what it can do, what it may approve. Nothing is made
+      // before the last one's Create link.
+      await linking.getByRole("button", { name: "Next" }).click();
+      await linking.getByRole("group", { name: "What it can do" }).waitFor();
+      await linking.getByRole("button", { name: "Next" }).click();
+      await linking.getByRole("group", { name: "What it may approve" }).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.remoteFixture.calls()), []);
       await linking.getByRole("button", { name: "Create link" }).click();
       await linking.getByRole("textbox", { name: "Lines for Hermes' config" }).waitFor();
       await linking.getByRole("button", { name: "Done" }).click();

@@ -60,12 +60,12 @@ export function ProfilePicker({
     <section className="settings-section" aria-labelledby="profile-title">
       <h2 id="profile-title">Profiles</h2>
       <p className="settings-lead">Each profile keeps its own projects, chats and drafts.</p>
-      <ul className="settings-group">
+      <ul className="g-card settings-group">
         {profiles?.map((profile) => {
           const current = profile.id === activeId;
           return (
-            <li className="settings-row" key={profile.id}>
-              <div className="settings-row-text">
+            <li className="g-card-row settings-row" key={profile.id}>
+              <div className="g-card-text settings-row-text">
                 <span className="settings-badge" aria-hidden="true">
                   <HardDrive size={16} />
                 </span>

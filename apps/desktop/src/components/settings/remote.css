@@ -1,120 +1,137 @@
-/* Remote access (docs/remote-sessions.md): the pairing and bot-link dialogs. */
+/*
+ * Remote access (docs/remote-sessions.md), to the Ghost standard: the page's head, its tabs and its
+ * rows that open, then the pairing and bot-link dialogs. The parts are Graphite's; this sheet holds
+ * what only this page draws.
+ */
 
-/* A code to scan: black on white in either appearance, on a card with room around it. */
-.remote-qr {
-  display: block;
-  width: 208px;
-  height: 208px;
-  margin: var(--g-space-4) auto var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  box-shadow: inset 0 0 0 1px var(--g-line);
+/*
+ * The head: how remote access stands. A drawing of this computer, the relay and what reaches it,
+ * its links made only while it is on; beside it the name, the state in words and the switch.
+ */
+.remote-status {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--g-space-20);
+  padding: var(--g-space-24) var(--g-space-16) var(--g-space-24) var(--g-space-24);
 }
 
-.remote-note,
-.remote-result {
-  margin: 0 0 var(--g-space-12);
+.remote-status > .boil {
+  --line: 1.6;
+}
+
+.remote-status-text {
+  min-width: 0;
+}
+
+.remote-status-text > strong {
+  display: block;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-heading);
+  line-height: var(--g-leading-heading);
+  font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-heading);
+}
+
+.remote-status-text > p {
+  margin: var(--g-space-2) 0 0;
   color: var(--g-fg-2);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
+  overflow-wrap: anywhere;
 }
 
-.remote-result {
-  color: var(--g-fg-1);
+/* Off, the drawing steps back with its links. */
+.remote-status:where([data-reach="off"]) > .boil {
+  color: var(--g-fg-4);
 }
 
-/* The two levels of a bot link: each a row with its words beside the radio. */
-.remote-levels {
-  display: grid;
-  gap: var(--g-space-8);
-  margin: 0 0 var(--g-space-16);
-  padding: 0;
-  border: 0;
-}
-
-.remote-levels > legend {
-  margin-bottom: var(--g-space-8);
-  padding: 0;
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
-.remote-level {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--g-space-12);
-  align-items: start;
-  padding: var(--g-space-12);
-  border-radius: var(--g-radius-12);
-  background-color: var(--ui-card-flat);
-  cursor: pointer;
-}
-
-.remote-level > input {
-  margin-top: var(--g-space-2);
-  accent-color: var(--g-volt);
-}
-
-.remote-level > span {
-  display: grid;
-  gap: var(--g-space-2);
-}
-
-.remote-level strong {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
-.remote-level span > span {
+.remote-status[data-reach="off"] > .boil .ink {
   color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
-/* A secret shown once: one line, selected whole on focus, with Copy beside it. */
-.remote-copy {
+@media (max-width: 880px) {
+  .remote-status {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .remote-status > .boil {
+    display: none;
+  }
+}
+
+/* The line about what is free, where the site has no accounts: quiet, over the head. */
+.remote-free {
+  margin: 0 0 var(--g-space-16);
+}
+
+/* The tabs with their one action at the end of the line. */
+.remote-tabs {
   display: flex;
-  align-items: stretch;
-  gap: var(--g-space-8);
-  margin-bottom: var(--g-space-12);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--g-space-12);
 }
 
-.remote-secret {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  text-overflow: ellipsis;
+.remote-maker {
+  display: inline-flex;
 }
 
-.remote-copy > .g-button {
-  flex: none;
-  height: auto;
-  min-width: 72px;
+.remote-lists > .g-notice {
+  margin-top: var(--g-space-12);
 }
 
-.remote-steps {
+.remote-lists [role="tabpanel"] > .settings-lead:first-child {
+  margin-top: var(--g-space-12);
+}
+
+.remote-lists [role="tabpanel"]:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 4px;
+  border-radius: var(--g-radius-16);
+}
+
+/* A row that opens: its name and its line stack beside the tile. */
+.remote-item-text {
   display: grid;
-  gap: var(--g-space-6);
-  margin: 0 0 var(--g-space-12);
-  padding-left: var(--g-space-20);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  min-width: 0;
+}
+
+.remote-instruction {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Remove is the one action that cannot be taken back: it stands apart, at the end, in red ink. */
+.remote-remove {
+  margin-left: auto;
+  color: var(--g-red);
+}
+
+@media (hover: hover) {
+  .remote-remove:hover {
+    background-color: var(--g-red-tint);
+    color: var(--g-red);
+  }
+}
+
+.remote-fold {
+  margin-top: var(--g-space-24);
 }
 
 /*
  * No bot is linked yet: the well names the four assistants, each a button that opens the link
  * dialog for it, so the page says what can be linked before anything is.
  */
-.remote-bots > p {
-  margin: 0;
-}
-
 .remote-bot-picks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--g-space-8);
-  margin: var(--g-space-12) 0 0;
+  justify-self: stretch;
+  margin: var(--g-space-20) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -168,45 +185,152 @@
   line-height: var(--g-leading-meta);
 }
 
-/* The dialog's first choice: which assistant, each with its mark. */
-.remote-kinds {
-  display: flex;
-  flex-wrap: wrap;
+/*
+ * The dialogs: pairing a device, linking a bot, its call back, an automation, a renewed address.
+ * What a dialog holds stands in one column, its parts 16px apart; what belongs together (a field
+ * and the steps that say where it goes) stands closer.
+ */
+.remote-step,
+.remote-form {
+  display: grid;
+  gap: var(--g-space-16);
+  min-width: 0;
+}
+
+/* A step takes the keyboard by script alone, when the dialog moves on: it shows no ring. */
+.remote-step:focus {
+  outline: none;
+}
+
+.g-dialog > .remote-step + .g-dialog-actions {
+  margin-top: var(--g-space-16);
+}
+
+.remote-group {
+  display: grid;
+  gap: var(--g-space-12);
+  min-width: 0;
+}
+
+.remote-note,
+.remote-fine {
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.remote-fine {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* A code to scan, on its plate: black on white in either appearance, with what to do under it. */
+.remote-code {
+  display: grid;
+  justify-items: center;
+  gap: var(--g-space-16);
+  padding: var(--g-space-20) var(--g-space-20) var(--g-space-16);
+  text-align: center;
+}
+
+.remote-code > p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.remote-qr {
+  display: block;
+  width: 208px;
+  height: 208px;
+  border-radius: var(--g-radius-12);
+  box-shadow: inset 0 0 0 1px var(--g-line);
+}
+
+/* The link is out and nothing opened it yet: that it waits, how long it has, and what it opens. */
+.remote-waiting {
+  display: grid;
   gap: var(--g-space-8);
-  margin: 0 0 var(--g-space-16);
+}
+
+.remote-waiting > .g-state {
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+}
+
+/* Paired: this computer, the relay and the device that opened the link, drawn connected. */
+.remote-paired {
+  display: grid;
+  justify-items: center;
+  padding: var(--g-space-8) 0 var(--g-space-4);
+}
+
+.remote-paired > .boil {
+  --line: 1.6;
+  width: 240px;
+}
+
+/* Which assistant: a row of tiles, each its mark over its name, the whole tile the radio. */
+.remote-kinds,
+.remote-levels {
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
-.remote-kinds > legend {
+.remote-kinds > legend,
+.remote-levels > legend {
   margin-bottom: var(--g-space-8);
   padding: 0;
   color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
   font-weight: var(--g-weight-medium);
+}
+
+.remote-kind-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--g-space-8);
 }
 
 .remote-kind {
   position: relative;
-  display: inline-flex;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: var(--g-space-8);
-  padding: var(--g-space-6) var(--g-space-12) var(--g-space-6) var(--g-space-6);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--ui-card-flat);
+  min-width: 0;
+  padding: var(--g-space-12) var(--g-space-8);
+  border-radius: var(--g-radius-12);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
   color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  text-align: center;
   cursor: pointer;
-  transition: background-color var(--g-dur-fast) var(--g-ease);
+  transition:
+    background-color var(--g-dur-fast) var(--g-ease),
+    color var(--g-dur-fast) var(--g-ease);
 }
 
-.remote-kind:hover {
-  background-color: var(--g-glass-control-hover);
+@media (hover: hover) {
+  .remote-kind:hover {
+    background-color: var(--g-glass-card);
+    color: var(--g-fg-1);
+  }
 }
 
 .remote-kind > input {
   position: absolute;
-  /* Over the mark and the name, so the whole pill is the radio. */
+  /* Over the mark and the name, so the whole tile is the radio. */
   z-index: 1;
   inset: 0;
   width: 100%;
@@ -218,7 +342,8 @@
 }
 
 .remote-kind:has(> input:checked) {
-  background-color: var(--g-glass-control-active);
+  background-color: var(--g-glass-control);
+  box-shadow: inset 0 0 0 1px var(--g-line-strong);
   color: var(--g-fg-1);
 }
 
@@ -228,7 +353,7 @@
 }
 
 .remote-kind > .g-agent-mark {
-  border-radius: var(--g-radius-pill);
+  border-radius: var(--g-radius-8);
 }
 
 .remote-kind-glyph {
@@ -237,14 +362,46 @@
   justify-content: center;
   width: 28px;
   height: 28px;
+  border-radius: var(--g-radius-8);
+  background-color: var(--g-glass-control);
   color: var(--g-fg-2);
 }
 
-.remote-fine {
-  margin-top: var(--g-space-12);
-  color: var(--g-fg-3);
+/* What a link can do and may approve: a card a choice, one under another. */
+.remote-levels {
+  display: grid;
+  gap: var(--g-space-8);
+}
+
+/* Something to copy: one line, selected whole on focus, with Copy beside it. */
+.remote-copy {
+  display: flex;
+  align-items: stretch;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.remote-secret {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--g-mono);
   font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+  text-overflow: ellipsis;
+}
+
+.remote-copy > .g-button {
+  flex: none;
+  height: auto;
+  min-width: 72px;
+}
+
+/* Copied: the button says so in green ink for a moment. */
+.remote-copy > .g-button[data-state="copied"] {
+  color: var(--g-green);
+}
+
+.remote-copy > .g-button[data-state="failed"] {
+  color: var(--g-red);
 }
 
 /* A few lines to paste: shown whole, never wrapped, so what is copied reads as it will be used. */
@@ -256,21 +413,20 @@ textarea.remote-secret {
   white-space: pre;
 }
 
-.remote-bots > p > strong {
-  display: block;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-}
-
 /* Lines to paste get the dialog width; Copy sits under them at its own size. */
 .remote-copy:where([data-lines]) {
   flex-direction: column;
 }
 
+/* In a column the field is as tall as what it holds says, not what is left over. */
+.remote-copy:where([data-lines]) > .remote-secret {
+  flex: none;
+  min-height: 0;
+}
+
 .remote-copy:where([data-lines]) > .g-button {
   align-self: flex-end;
+  height: var(--g-control);
 }
 
 /*
@@ -278,15 +434,44 @@ textarea.remote-secret {
  * it must, so all of it can be read before it is run. What is copied is still the one line.
  */
 .remote-copy:where([data-wrapped]) > textarea.remote-secret {
+  overflow: hidden;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* A bot link's two actions sit on one line at the row's end. */
-.remote-row-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-4);
+/* What opens under a fold in a dialog lines up with the fold's words. */
+.remote-more > :not(summary) {
+  margin: var(--g-space-12) 0 0 var(--g-fold-indent);
+}
+
+.remote-more > p {
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+/* Whether the assistant reached this computer yet: a line of its own that changes by itself. */
+.remote-called {
+  margin: 0;
+  padding: var(--g-space-12) var(--g-space-16);
+  border-radius: var(--g-radius-12);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+/* Two short fields that belong together share a line. */
+.remote-pair-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--g-space-12);
+}
+
+/* The one action in a dialog's foot that ends something stands apart, at the far end, in red ink. */
+.g-dialog-actions > .remote-stop {
+  margin-right: auto;
+  color: var(--g-red);
 }
 
 /*
@@ -298,6 +483,25 @@ textarea.remote-secret {
   justify-items: start;
   gap: var(--g-space-6);
   max-width: 420px;
+  margin-top: var(--g-space-16);
+}
+
+/* Signed out, the sign-in is the page's one thing to do: it stands on a plate of its own. */
+.remote-signin {
+  margin-top: var(--g-space-12);
+  padding: var(--g-space-20);
+}
+
+.remote-signin > p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.remote-signin > p + p,
+.remote-signin > .settings-error {
   margin-top: var(--g-space-12);
 }
 
@@ -321,6 +525,12 @@ textarea.remote-secret {
 
 .remote-account-line > .g-button {
   flex: none;
+}
+
+/* How much of the plan is in use: a hairline under the account's line, the width of a phrase. */
+.remote-account-meter {
+  width: 160px;
+  margin-top: var(--g-space-8);
 }
 
 /* Six digits read as digits: evenly wide, a little apart. */
@@ -351,7 +561,7 @@ textarea.remote-secret {
   border-radius: var(--g-radius-4);
 }
 
-/* Signed out, the account leads the page and the switches follow it, a section's space apart. */
+/* Signed out, the account leads the page and the head follows it, a section's space apart. */
 .remote-after-account {
-  margin-top: var(--g-space-32);
+  margin-top: var(--g-space-40);
 }

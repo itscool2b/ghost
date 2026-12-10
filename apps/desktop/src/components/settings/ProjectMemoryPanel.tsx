@@ -223,7 +223,7 @@ export function ProjectMemoryPanel({
           your standing rules. Notes hold the rest, and an agent reads one when it fits the task.
         </p>
       </div>
-      <div className="settings-group">
+      <div className="g-card settings-group">
         <Row
           title="Let agents edit memory"
           mark={<BookOpen size={18} />}

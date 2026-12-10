@@ -113,7 +113,14 @@
   --g-switch-knob: #ffffff;
   /* Dark draws no shadows, as the Grok Bot app: edges and tone carry depth. A list entry, so it composes. */
   --g-shadow-control: 0 0 #0000;
-  --g-shadow-primary: none;
+  /*
+   * The pill that acts is tactile, as the website's is (Wabi's): a sheet of ink with more light at
+   * its top, a bright top edge and a shaded foot. The face only ever moves away from the label's
+   * colour, so the label never loses contrast. Both are edges and tone, not a glow. Set the face to
+   * none and the edge to none and the pill is flat again.
+   */
+  --g-pill-face: linear-gradient(180deg, rgb(255 255 255 / 0.62) 0%, rgb(255 255 255 / 0) 100%);
+  --g-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(0 0 0 / 0.16);
   --g-shadow-layer: 0 0 0 1px rgb(255 255 255 / 0.06);
   /* The layer shadow's hairline alone, for an outline where a shadow is too costly. */
   --g-ring-layer: rgb(255 255 255 / 0.06);
@@ -132,6 +139,12 @@
   --g-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --g-mono:
     "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /*
+   * The display face: Source Serif 4 at its display optical size, the website's, for the few
+   * statements the app makes (a Settings page's title, the start screen, setup, What's new). Never
+   * for a control, a label or a row. Set it to var(--g-sans) and every statement is Geist again.
+   */
+  --g-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
   --g-weight-regular: 400;
   --g-weight-medium: 500;
   --g-weight-semibold: 600;
@@ -166,6 +179,13 @@
   --g-text-display: 24px;
   --g-leading-display: 32px;
   --g-tracking-display: -0.02em;
+  /* A statement in the display face: a page's title, and the larger one that opens a screen. */
+  --g-text-statement: 28px;
+  --g-leading-statement: 36px;
+  --g-text-statement-lg: 40px;
+  --g-leading-statement-lg: 44px;
+  --g-tracking-statement: -0.02em;
+  --g-weight-statement: 400;
   --g-text-code: 13px;
   --g-leading-code: 20px;
   --g-text-code-inline: 0.9em; /* inline code, relative to the sentence around it */
@@ -237,6 +257,14 @@
   --g-icon-stroke-small: 1.75;
 
   /*
+   * A quiet chevron pointing right, as a mask: what draws it gives it any colour. A fold wears it
+   * before its summary, and what the fold holds starts under the summary's words: the chevron's
+   * 12px and the gap after it.
+   */
+  --g-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='m4.5 3 3 3-3 3'/%3E%3C/svg%3E");
+  --g-fold-indent: calc(12px + var(--g-space-6));
+
+  /*
    * Control heights: 24 for inline actions, 28 for toolbars and the message box, 32 for forms and
    * dialogs. A row in a list or a menu is 30.
    */
@@ -244,6 +272,18 @@
   --g-control: 28px;
   --g-control-lg: 32px;
   --g-row: 30px;
+  /*
+   * Heights that are not controls. A card's row holds a name and one line (60), or a 36px tile
+   * (68). A tile is 36, small 32. A tab is 36. A band (a pane's head or foot) is 44, and the
+   * window's own top band is 52.
+   */
+  --g-row-card: 60px;
+  --g-row-tile: 68px;
+  --g-tile: 36px;
+  --g-tile-sm: 32px;
+  --g-tab: 36px;
+  --g-band: 44px;
+  --g-band-window: 52px;
 
   /* Layout */
   --g-web-max: 1200px;
@@ -296,6 +336,10 @@
   --g-dur-dissolve: 320ms;
   /* Settings' search: how long the found row keeps its tint. */
   --g-dur-found: 1600ms;
+  /* A drawing in the boiling line: how long each take shows, and how long a line takes to draw. */
+  --g-dur-boil: 450ms;
+  --g-dur-draw: 900ms;
+  --g-dur-draw-step: 110ms;
   /* The wing, in setup and the tour only: one flight between two stops, its first arrival, the
      landing of a row or a card it brings, and its idle hover and blink. */
   --g-dur-flight: 640ms;
@@ -401,7 +445,10 @@
   --g-glass-rim-strong: rgb(28 27 25 / 0.14);
   --g-glass-highlight: rgb(255 255 255 / 0);
   --g-shadow-control: 0 1px 3px rgb(28 28 28 / 0.12);
-  --g-shadow-primary: 0 1px 2px rgb(28 28 28 / 0.12);
+  --g-pill-face: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.2) 100%);
+  --g-shadow-primary:
+    inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.32),
+    0 1px 2px rgb(28 28 28 / 0.14);
   --g-shadow-layer: 0 0 0 1px rgb(28 28 28 / 0.06);
   --g-ring-layer: rgb(28 28 28 / 0.06);
   --g-shadow-pop:
@@ -505,7 +552,10 @@
     --g-glass-rim-strong: rgb(28 27 25 / 0.14);
     --g-glass-highlight: rgb(255 255 255 / 0);
     --g-shadow-control: 0 1px 3px rgb(28 28 28 / 0.12);
-    --g-shadow-primary: 0 1px 2px rgb(28 28 28 / 0.12);
+    --g-pill-face: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.2) 100%);
+    --g-shadow-primary:
+      inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.32),
+      0 1px 2px rgb(28 28 28 / 0.14);
     --g-shadow-layer: 0 0 0 1px rgb(28 28 28 / 0.06);
     --g-ring-layer: rgb(28 28 28 / 0.06);
     --g-shadow-pop:

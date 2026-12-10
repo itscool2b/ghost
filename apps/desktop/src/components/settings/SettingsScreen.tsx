@@ -68,6 +68,7 @@ import { Row } from "./SettingsRow";
 import {
   PAGE_GROUPS,
   PAGE_LABELS,
+  PAGE_LEADS,
   type Page,
   type SettingEntry,
   searchSettings,
@@ -230,6 +231,8 @@ export function SettingsScreen({
   );
   const [notices, setNotices] = useState(false);
   const [deleting, setDeleting] = useState(deleteDataOpenOnLoad);
+  // Whether the page's title has scrolled out from under the pane's top band, which then names it.
+  const [stuck, setStuck] = useState(false);
   const prefs = usePreferences(setup);
   const heading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -340,6 +343,23 @@ export function SettingsScreen({
       window.clearTimeout(clear);
     };
   }, [found]);
+  useEffect(() => {
+    const pane = main.current;
+    if (!pane) return;
+    const read = () => {
+      const title = heading.current;
+      const gone = title
+        ? title.getBoundingClientRect().bottom < pane.getBoundingClientRect().top + 40
+        : false;
+      setStuck((current) => (current === gone ? current : gone));
+    };
+    read();
+    pane.addEventListener("scroll", read, { passive: true });
+    return () => pane.removeEventListener("scroll", read);
+  }, []);
+  // A new page starts at its top, where its title shows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what resets it.
+  useEffect(() => setStuck(false), [page]);
   const results = useMemo(() => searchSettings(query), [query]);
   const offered = (value: Page) => value !== "agents" || agents !== undefined;
   const mac = info.os === "macos";
@@ -459,28 +479,35 @@ export function SettingsScreen({
           </nav>
         )}
       </aside>
-      <main className="settings-main" ref={main} data-page={page}>
-        <nav className="settings-breadcrumb" aria-label="Settings breadcrumbs">
-          <div className="settings-breadcrumb-drag" data-tauri-drag-region="" aria-hidden="true" />
-          <span>Settings</span>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">{title}</span>
-        </nav>
+      <main
+        className="settings-main"
+        ref={main}
+        data-page={page}
+        data-stuck={stuck ? "" : undefined}
+      >
+        {/* The pane's top band drags the window. The page's name shows in it only once the title
+            has scrolled away; the one heading is the title itself. */}
+        <div className="settings-bar" data-tauri-drag-region="" aria-hidden="true">
+          <span className="settings-bar-name">{title}</span>
+        </div>
         <div className="settings-content" data-wide={WIDE.has(page) ? "" : undefined}>
           {page === "about" ? (
-            <header className="settings-identity">
+            <header className="settings-head settings-identity">
               <Logo size={64} />
               <div>
-                <h1 ref={heading} tabIndex={-1}>
+                <h1 className="g-statement" ref={heading} tabIndex={-1}>
                   <span className="sr-only">About </span>Ghost ADE
                 </h1>
                 <p>Version {info.app_version}</p>
               </div>
             </header>
           ) : (
-            <h1 ref={heading} tabIndex={-1}>
-              {title}
-            </h1>
+            <header className="settings-head">
+              <h1 className="g-statement" ref={heading} tabIndex={-1}>
+                {title}
+              </h1>
+              {PAGE_LEADS[page] ? <p className="settings-head-lead">{PAGE_LEADS[page]}</p> : null}
+            </header>
           )}
           {pane(
             "general",
@@ -497,7 +524,7 @@ export function SettingsScreen({
           {pane("voice", <VoicePage api={dictation} speech={speech} prefs={prefs} />)}
           {pane(
             "shortcuts",
-            <dl className="settings-group settings-shortcuts" data-setting="Shortcuts">
+            <dl className="g-card settings-group settings-shortcuts" data-setting="Shortcuts">
               {shortcuts.map(([action, keys]) => (
                 <div key={action}>
                   <dt>{action}</dt>
@@ -532,64 +559,25 @@ export function SettingsScreen({
           )}
           {pane(
             "browser",
-            <>
-              <p className="settings-lead">
-                The browser beside your chats is part of Ghost, and so are the tools agents get to
-                use it. It is on unless you turn it off here.
-              </p>
-              <UniversalPlugins prefs={prefs} os={info.os} browser={services?.browser} />
-            </>,
+            <UniversalPlugins prefs={prefs} os={info.os} browser={services?.browser} />,
           )}
-          {pane(
-            "mobile",
-            <>
-              <p className="settings-lead">
-                The phone beside your chats is part of Ghost, and so are the tools agents get to use
-                it. It is on unless you turn it off here.
-              </p>
-              <MobileSettings prefs={prefs} mobile={services?.mobile} />
-            </>,
-          )}
-          {pane(
-            "game",
-            <>
-              <p className="settings-lead">
-                The game beside your chats is part of Ghost, and so are the tools agents get to play
-                it. It is on unless you turn it off here.
-              </p>
-              <GameSettings prefs={prefs} game={services?.game} />
-            </>,
-          )}
-          {pane(
-            "terminal",
-            <>
-              <p className="settings-lead">
-                The terminal agents run commands in is part of Ghost, and so are the tools they use
-                it with. It is on unless you turn it off here.
-              </p>
-              <TerminalSettings prefs={prefs} />
-            </>,
-          )}
+          {pane("mobile", <MobileSettings prefs={prefs} mobile={services?.mobile} />)}
+          {pane("game", <GameSettings prefs={prefs} game={services?.game} />)}
+          {pane("terminal", <TerminalSettings prefs={prefs} />)}
           {pane(
             "instructions",
-            <>
-              <p className="settings-lead">
-                Tell agents how to work. Review the files and who reads them before applying
-                changes.
-              </p>
-              {target ? (
-                <InstructionsPanel
-                  api={services?.instructions ?? instructions}
-                  setup={setup}
-                  initialTarget={target}
-                  folders={folders}
-                  chatLabel={chatLabel}
-                  openOnLoad={instructionsOpenOnLoad}
-                />
-              ) : (
-                <p role="status">Loading instruction scope…</p>
-              )}
-            </>,
+            target ? (
+              <InstructionsPanel
+                api={services?.instructions ?? instructions}
+                setup={setup}
+                initialTarget={target}
+                folders={folders}
+                chatLabel={chatLabel}
+                openOnLoad={instructionsOpenOnLoad}
+              />
+            ) : (
+              <p role="status">Loading instruction scope…</p>
+            ),
           )}
           {pane(
             "memory",
@@ -602,11 +590,20 @@ export function SettingsScreen({
             />,
           )}
           {pane("experiments", <ExperimentsPage prefs={prefs} />)}
-          {pane("remote", <RemotePanel api={remote} account={account} />)}
+          {pane(
+            "remote",
+            <RemotePanel
+              api={remote}
+              account={account}
+              reveal={
+                found?.entry.page === "remote" ? { title: found.entry.title, id: found.id } : null
+              }
+            />,
+          )}
           {pane(
             "privacy",
             <>
-              <div className="settings-group">
+              <div className="g-card settings-group">
                 <Row
                   title="Data folder"
                   detail={
@@ -651,7 +648,7 @@ export function SettingsScreen({
           {pane(
             "about",
             <>
-              <div className="settings-group">
+              <div className="g-card settings-group">
                 <UpdatePanel api={updates} />
                 <Row title="Diagnostics" detail="Startup details and local troubleshooting tools.">
                   <button
@@ -700,7 +697,7 @@ export function SettingsScreen({
               </div>
               <section className="settings-section" aria-labelledby="settings-this-device">
                 <h2 id="settings-this-device">This device</h2>
-                <div className="settings-group">
+                <div className="g-card settings-group">
                   <Row
                     title={
                       info.os === "macos" ? "macOS" : info.os === "linux" ? "Linux" : "Windows"

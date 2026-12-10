@@ -104,6 +104,16 @@ export const MODES = [
   "settings&page=memory&scope=folder",
   "settings&page=remote",
   "settings&page=remote&remote=on",
+  // Remote access's other two lists, each a tab: with a row, and empty (the assistants' tiles).
+  "settings&page=remote&remote=on&setting=Bots",
+  "settings&page=remote&remote=on&setting=Automations",
+  "settings&page=remote&setting=Bots",
+  "settings&page=remote&setting=Automations",
+  // The Ghost account on it: leading the page signed out, then following the lists, and what
+  // the page says of a plan that is over its limit.
+  "settings&page=remote&remote=on&account=out&plan=unsigned",
+  "settings&page=remote&remote=on&account=plus&plan=room",
+  "settings&page=remote&remote=on&account=free&plan=over",
   "settings&page=privacy",
   "setup",
   "agents",
