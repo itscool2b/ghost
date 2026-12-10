@@ -3,7 +3,7 @@
  * Dashboard's frame (dashboard.css) with the project's name, its actions and three tabs under a
  * header that stays. Overview is five figures over two flat cards, its agents with share bars and
  * its last 30 days as bars; Chats is a searchable list; Environment is the project's variables.
- * Main's neutral greys only: nothing glows, no project colour reaches the chrome.
+ * The theme's own ink only: nothing glows, no project colour reaches the chrome.
  */
 
 .project-panel .dashboard-panel {

@@ -1,7 +1,7 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * Main theme, dark, at 2x, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * Ghost theme, dark, at 2x, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
@@ -48,7 +48,7 @@ const desktop = resolve(root, "apps/desktop");
 const out = resolve(web, "public/product");
 const sizesFile = resolve(web, "app/product-images.json");
 const url = values.server ?? "http://127.0.0.1:1427";
-/** The Main theme (saved as "aura", its palette's first name) in dark. */
+/** The Ghost theme (saved as "aura", its palette's first name) in dark. */
 const LOOK = "theme=dark&palette=aura";
 
 const wanted = (name) => !values.only || values.only.includes(name);
@@ -212,7 +212,7 @@ try {
   server?.kill();
 }
 
-/** Opens a preview in the Main theme, dark, and waits until it has joined and its fonts are in. */
+/** Opens a preview in the Ghost theme, dark, and waits until it has joined and its fonts are in. */
 async function open(page, query, { composer = true } = {}) {
   await page.goto(`${url}/?${query}&${LOOK}`);
   if (composer) await page.getByTestId("composer-input").waitFor({ state: "attached" });

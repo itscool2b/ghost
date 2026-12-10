@@ -43,7 +43,7 @@ let package = Package(
         // Paired computers, their keys in the Keychain, and what the widgets read.
         .target(
             name: "GhostStore", dependencies: ["GhostWire", "GhostCrypto", "GhostClient"], swiftSettings: strict),
-        // The desktop's ten themes, generated from `packages/ui/src/graphite/themes.ts`.
+        // The desktop's themes, generated from `packages/ui/src/graphite/themes.ts`.
         .target(name: "GhostTheme", swiftSettings: strict),
         // Ghost's own marks: the agent tile, the pixel loader, the agents' logos and the fonts.
         .target(

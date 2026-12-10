@@ -325,8 +325,8 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
   {
     id: "themes",
     glyph: [ringPath(10, 10, 7), "M10 3v14", "M10 6.5a3.5 3.5 0 0 1 0 7"],
-    title: "A theme for every agent",
-    text: "Ten palettes, each in light and dark, with the system's appearance followed by default.",
+    title: "Ghost's own theme",
+    text: "Six colorways, from Void's black to Bone's cream, and a theme for each agent, all in light and dark.",
   },
 ];
 

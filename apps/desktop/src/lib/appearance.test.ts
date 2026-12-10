@@ -52,7 +52,7 @@ describe("appearance preferences", () => {
     const appearance = await import("./appearance");
     appearance.initializeAppearance();
     expect(appearance.getAppearancePreference()).toBe("system");
-    // The first frame wears the default theme, Main, before the profile answers: Main is the
+    // The first frame wears the default theme, Ghost, before the profile answers: Ghost is the
     // base palette, so it names none.
     expect(root.dataset).toEqual({ theme: "light" });
     appearance.applySetupAppearance({ revision: 0, appearance: "dark" });
@@ -60,7 +60,7 @@ describe("appearance preferences", () => {
     expect(localStorage.getItem).not.toHaveBeenCalled();
     expect(localStorage.setItem).not.toHaveBeenCalled();
   });
-  it("applies the saved theme as a palette beside the appearance, Main as none, and ignores stale snapshots", async () => {
+  it("applies the saved theme as a palette beside the appearance, Ghost as none, and ignores stale snapshots", async () => {
     vi.resetModules();
     const os = system(true);
     const localStorage = { getItem: vi.fn(() => "claude"), setItem: vi.fn() };
@@ -70,7 +70,7 @@ describe("appearance preferences", () => {
     const appearance = await import("./appearance");
     const seen: string[] = [];
     appearance.subscribeTheme(() => seen.push(appearance.getThemePreference()));
-    // Production starts on the default, Main, and never reads a theme from storage.
+    // Production starts on the default, Ghost, and never reads a theme from storage.
     expect(appearance.getThemePreference()).toBe("aura");
     expect(root.dataset).toEqual({ theme: "dark" });
     appearance.applySetupAppearance({ revision: 2, appearance: "light", theme: "grok" });

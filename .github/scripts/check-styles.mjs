@@ -292,7 +292,7 @@ function selectorAt(blocks, offset) {
 }
 
 /**
- * Whether a selector list styles a control that takes one of Main's heights: a button, a field or a
+ * Whether a selector list styles a control that takes one of the three heights: a button, a field or a
  * select (by Graphite's class, by tag, or by a class named "-input"). Pseudo-elements, text areas,
  * check boxes, radios, switches and ranges are not.
  */

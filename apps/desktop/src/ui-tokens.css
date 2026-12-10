@@ -8,7 +8,7 @@
  * Depth is tone and one faint edge, never blur.
  */
 @import "@ghost/ui/graphite.css";
-/* Desktop themes, one per supported agent: palettes over these tokens (themes.ts). */
+/* Desktop themes, Ghost's colorways and one per agent: palettes over these tokens (themes.ts). */
 @import "@ghost/ui/themes.css";
 @import "@ghost/ui/desktop-fonts.css";
 

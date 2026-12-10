@@ -45,7 +45,7 @@ the app in real pictures, and one scale each for space, type and corners in
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
 and fails on blur, soft shadows and raw colours outside `base.css`.
 
-The pictures in `public/product` are the real desktop app, in Main and dark, at twice the size
+The pictures in `public/product` are the real desktop app, in Ghost and dark, at twice the size
 they are shown. `scripts/product-images.mjs` takes them from the desktop's own preview states
 (it starts the desktop's Vite server itself, or takes `--server`), writes their sizes to
 `app/product-images.json` for `home/Shot.tsx`, and makes the link-preview card

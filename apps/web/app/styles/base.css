@@ -7,11 +7,11 @@
  * Grok's do, and the drawings made by hand stand on the page itself in its white line, as Venice's
  * do. Colour is the agents' own and it is small: a mark, a spot, a thread's line. A serif for the
  * opening and the closing statement, Geist for everything else. The app is shown as itself: real
- * pictures of the desktop app (public/product) and the app drawn in HTML in its own Main palette.
+ * pictures of the desktop app (public/product) and the app drawn in HTML in its own Ghost palette.
  *
  * The site's palette, scales and layout are here: --s-* for colour and layout, --sp-* for space,
  * --t-* and --l-* for type, --r* for corners and --d-* for time. The drawn app wears the desktop's
- * Main palette (--m-*) and, on the agent stage, each agent's own theme (--st-*), copied from
+ * Ghost palette (--m-*) and, on the agent stage, each agent's own theme (--st-*), copied from
  * packages/ui's themes (static.test.mjs holds them equal). check-styles.mjs keeps the site's own
  * sheets on these scales. Nothing glows: depth is tone, a hairline and an inset highlight. Motion
  * may sharpen out of a blur as it arrives (Venice); nothing rests blurred.

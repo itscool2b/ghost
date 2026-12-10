@@ -97,7 +97,7 @@ phone once.
 | Session | `GhostKit/Sources/GhostClient` | One actor per computer: the relay's frames, the handshake (exactly one welcome per hello), sealing in send order through one writer, the first request held alone until the computer accepts the socket, keep-alive, waking a quiet socket, backing off. |
 | Transcript | `GhostKit/Sources/GhostTranscript` | The desktop's reducer (`apps/desktop/src/lib/chat/transcript.ts` and its helpers) ported line by line, held to goldens the real TypeScript writes (`apps/ios/scripts/write-goldens.mts`). |
 | Keys | `GhostKit/Sources/GhostStore` | Device keys in the Keychain, on this device only, readable after the first unlock; the list of computers beside them. A fresh install starts with none. |
-| Look | `GhostKit/Sources/GhostTheme`, `GhostMarks` | The ten themes generated from `packages/ui/src/graphite/themes.ts`, the agent marks, the pixel loader, the logos, Geist and Geist Mono. |
+| Look | `GhostKit/Sources/GhostTheme`, `GhostMarks` | The desktop's themes (Ghost's six colorways and one per agent), generated from `packages/ui/src/graphite/themes.ts`, the agent marks, the pixel loader, the logos, Geist and Geist Mono. |
 | Words | `GhostMarkdown`, `GhostHighlight` | Markdown from Foundation's parser; code coloured by the desktop's own highlight.js, run in JavaScriptCore. |
 | A computer in a box | `GhostKit/Sources/GhostMockHost` | The desktop's half of the protocol with a scripted agent, for tests, previews, screenshots and the app's mock mode (`-GhostBackend mock`). |
 | The app | `apps/ios/Ghost` | SwiftUI: pairing, the tabs, chats, settings. |
