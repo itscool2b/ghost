@@ -53,6 +53,24 @@ async function inspect(engine, launcher) {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
+      // A row keeps its arrival mark for 700 ms. Reading it after the fact lost it on a slow
+      // machine (GitHub's Macs, 1 December 2026), and so did noting it from the middle of the
+      // kept lists' case (twice running on 10 December 2026): an audit, a picture and a click come
+      // first there, and the mark can have come and gone by then. Every row that is ever marked is
+      // noted as it happens, by the page, from before its own scripts run.
+      await page.addInitScript(() => {
+        window.__arrived = new Set();
+        const note = () => {
+          for (const node of document.querySelectorAll(".chat-row-container[data-arrived]"))
+            window.__arrived.add(node.textContent ?? "");
+        };
+        new MutationObserver(note).observe(document, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-arrived"],
+        });
+      });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const skeleton = page.getByTestId("chats-skeleton");
@@ -133,23 +151,6 @@ async function inspect(engine, launcher) {
       await row("Ship the release notes").click();
       assert.equal(await page.evaluate(() => document.body.dataset.openedChat), "chat-notes");
       const kept = await row("Fix the login flow").boundingBox();
-      // A row keeps its arrival mark for 700 ms. Reading it after the fact lost it on a slow
-      // machine (GitHub's Macs, 1 December 2026), so every row that is ever marked is noted as
-      // it happens, from before the database answers.
-      await page.evaluate(() => {
-        window.__arrived = new Set();
-        const note = () => {
-          for (const node of document.querySelectorAll(".chat-row-container[data-arrived]"))
-            window.__arrived.add(node.textContent ?? "");
-        };
-        new MutationObserver(note).observe(document.body, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          attributeFilter: ["data-arrived"],
-        });
-        note();
-      });
       await page.waitForTimeout(400);
       assert.equal(await skeleton.count(), 0, "kept lists never show placeholders");
       // The database's answer: the deleted chat leaves, the new one rises in, the rest stay put.
