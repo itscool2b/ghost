@@ -68,7 +68,7 @@ everything in place. A missing page is the styled `/404`, which the Worker serve
 The assets-only `wrangler.toml` remains available. The separate [Rust website Worker](../web-worker/README.md)
 embeds the same public build for ordinary code deployment without an Assets upload. It is deployed
 at [onghost.dev](https://onghost.dev) and [preview.onghost.dev](https://preview.onghost.dev).
-Installers are published by the `Publish` workflow when the owner approves a build
+Installers are published by the `Publish` workflow, started once a piece of work is finished
 ([docs/releases.md](../../docs/releases.md)); the home and download pages read them from
 `app/release-catalog.json`. Production styling deploys automatically from main after merge through Cloudflare Workers Builds;
 verify the deployment against the merged commit. Deploy only one website implementation per route

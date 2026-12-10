@@ -1,6 +1,6 @@
 # Windows, macOS and Linux packaging
 
-Two workflows build installers. `Publish` runs when the owner approves a build and puts a
+Two workflows build installers. `Publish` is started once a piece of work is finished and puts a
 version in front of people: see [Published builds and in-app updates](#published-builds-and-in-app-updates).
 `Build` is the manual one below, for trying a branch: its installers are never published and do
 not update themselves. No publisher signs either kind for the operating systems (the owner chose
@@ -34,16 +34,19 @@ preserved, while CI explicitly selects its ad-hoc identity.
 
 ## Published builds and in-app updates
 
-A build is published only when the owner approves one (owner, 23 November 2026: "dont make a
-build unless i approve a build ... money gets wasted"). Merges collect on main in between; the
-approved build puts everything merged since the last one in front of people, and every
-installed copy offers it as an update. (From 19 November 2026 until then every merge that changed
-the app was built and published by itself.)
+A build is published when a piece of work is finished: all of it built, tested and merged
+(owner, 10 December 2026: "always publish if u have built and done eveyrthing"). Whoever finished
+the work starts the build, without asking first, once for the whole of it and never for a part.
+Merges collect on main in between; the build puts everything merged since the last one in front
+of people, and every installed copy offers it as an update. (From 19 November 2026 every merge
+that changed the app was built and published by itself. From 23 November until 10 December a
+build waited for the owner to approve it: "dont make a build unless i approve a build ... money
+gets wasted".)
 
 ### How main reaches people
 
 1. **`Publish` is started by hand** (`.github/workflows/publish.yml`, `gh workflow run publish.yml
-   --ref main`), only after the owner approves a build. A merge starts nothing. One run at a time.
+   --ref main`), once the work is finished and merged. A merge starts nothing. One run at a time.
    It builds main as it is, so `VERSION` is whatever the merged pull requests raised it to: the
    versions in between are never published, which is fine.
 2. **The build is numbered by `VERSION`**, three numbers the pull request that changed the
@@ -51,9 +54,9 @@ the app was built and published by itself.)
    small change (docs/developing-in-ghost.md, "Version"). It must be newer than every published
    version, or installed copies would never be offered it; the workflow refuses one that is not.
    A version already published is skipped when nothing in the app changed since it (a rerun, or
-   release tooling alone) and refused when the app did change: raise `VERSION` in a pull request
-   and its merge publishes. `pnpm bundle --app-version` gives the number to Tauri; the workspace
-   version in `Cargo.toml` stays as it is. People see the number as it is, "Ghost 0.2.1".
+   release tooling alone) and refused when the app did change: raise `VERSION` in a pull request,
+   merge it and run `Publish` again. `pnpm bundle --app-version` gives the number to Tauri; the
+   workspace version in `Cargo.toml` stays as it is. People see the number as it is, "Ghost 0.2.1".
    Until 23 November 2026 the number was `0.1.N`, N the count of commits on main (the last was
    0.1.1787); the first chosen version, 0.2.0, is newer than all of those.
 3. **Four targets build with their updater signatures** (`pnpm bundle --signed-updater`): the
