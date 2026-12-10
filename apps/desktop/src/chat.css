@@ -822,7 +822,7 @@ ul.chat-user-memory-changed {
  * A command reads as it would in a terminal: a prompt, then the line. The field's name stays for
  * screen readers; the prompt is drawn, so copying the command never takes it along.
  */
-.chat-tool-input > div[data-prompt] > dt {
+.chat-tool-input > :where(div[data-prompt]) > dt {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -831,13 +831,13 @@ ul.chat-user-memory-changed {
   white-space: nowrap;
 }
 
-.chat-tool-input > div[data-prompt] > dd {
+.chat-tool-input > :where(div[data-prompt]) > dd {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--g-space-8);
 }
 
-.chat-tool-input > div[data-prompt] > dd::before {
+.chat-tool-input > :where(div[data-prompt]) > dd::before {
   content: "$";
   color: var(--g-fg-3);
   font-family: var(--g-mono);

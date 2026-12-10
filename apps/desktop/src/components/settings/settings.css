@@ -1159,7 +1159,7 @@
   background-color: var(--swatch-card);
 }
 
-.theme-stage-code > span {
+.theme-stage-code > [data-part] {
   height: 4px;
   border-radius: var(--g-radius-pill);
 }

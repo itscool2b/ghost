@@ -337,7 +337,7 @@
 }
 
 .agent-list:has(> .agent-list-label) > .agent-row:first-child,
-.agent-list-label + .agent-row {
+.agent-list > .agent-list-label + .agent-row {
   border-top-left-radius: var(--g-radius-16);
   border-top-right-radius: var(--g-radius-16);
 }
@@ -374,11 +374,6 @@
   display: none;
 }
 
-.agents-page[data-embedded] .agent-list,
-.agents-page[data-embedded] .agent-list-empty {
-  margin-top: var(--g-space-12);
-}
-
 .agent-list-empty {
   display: flex;
   flex-direction: column;
@@ -396,6 +391,11 @@
 
 .agent-list-empty p {
   margin: 0;
+}
+
+.agents-page[data-embedded] .agent-list,
+.agents-page[data-embedded] .agent-list-empty {
+  margin-top: var(--g-space-12);
 }
 
 /* ---------------------------------------------------------------------- details */
