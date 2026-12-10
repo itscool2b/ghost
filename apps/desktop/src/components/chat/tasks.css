@@ -440,9 +440,3 @@ button.chat-task-pill:active {
   background-color: var(--g-glass-card);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim);
 }
-
-.task-panel-summary[data-status="failed"] {
-  box-shadow:
-    inset 2px 0 var(--g-red),
-    inset 0 0 0 1px var(--g-line);
-}

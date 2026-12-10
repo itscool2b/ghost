@@ -24,6 +24,7 @@ import { workingContext, workingSince } from "../../lib/chat/working";
 import { formatDuration } from "../../lib/format";
 import { useStickToBottom } from "../../lib/hooks";
 import type { StickToBottom } from "../../lib/stick";
+import { ChatDrawing } from "../art/Drawings";
 import { type DisclosureChoices, DisclosureMemory } from "./DisclosureMemory";
 import { FindBar } from "./FindBar";
 import { ToolGroup } from "./ToolGroup";
@@ -479,8 +480,13 @@ export function Transcript({
   if (segments.length === 0 && state.phase === "live" && pendingLabel === null)
     rows.push({
       key: "empty",
-      estimate: 100,
-      content: <p className="chat-centered">Nothing here yet. Send a message to start.</p>,
+      estimate: 200,
+      content: (
+        <div className="chat-empty" data-boil-host="">
+          <ChatDrawing />
+          <p className="chat-centered">Nothing here yet. Send a message to start.</p>
+        </div>
+      ),
     });
   // A reveal ends with a render, so the rows it kept or marked settle as they are.
   useEffect(() => {

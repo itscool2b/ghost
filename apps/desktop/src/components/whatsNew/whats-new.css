@@ -88,13 +88,16 @@
 }
 
 /* One line at display size: "What's new" in ink, the version it is in grey. */
+/* The card opens on a statement, in the display face (.g-statement's own type). */
 .whats-new-title {
   margin: 0;
   color: var(--g-fg-1);
-  font-size: var(--g-text-display);
-  line-height: var(--g-leading-display);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-display);
+  font-family: var(--g-display);
+  font-size: var(--g-text-statement);
+  line-height: var(--g-leading-statement);
+  font-weight: var(--g-weight-statement);
+  font-optical-sizing: auto;
+  letter-spacing: var(--g-tracking-statement);
   text-wrap: balance;
 }
 

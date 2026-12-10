@@ -825,6 +825,41 @@ ul.chat-user-memory-changed {
   overflow: auto;
 }
 
+/*
+ * A command reads as it would in a terminal: a prompt, then the line. The field's name stays for
+ * screen readers; the prompt is drawn, so copying the command never takes it along.
+ */
+.chat-tool-input > div[data-prompt] > dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat-tool-input > div[data-prompt] > dd {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--g-space-8);
+}
+
+.chat-tool-input > div[data-prompt] > dd::before {
+  content: "$";
+  color: var(--g-fg-3);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-code);
+  line-height: var(--g-leading-code);
+  user-select: none;
+}
+
+/* What the call was given stands over what came back, one hairline between them. */
+.chat-tool-well > .chat-tool-input + * {
+  margin-top: var(--g-space-4);
+  padding-top: var(--g-space-12);
+  border-top: 1px solid var(--g-glass-rim);
+}
+
 /* A web search's pages: each title opens in the browser, its site beside it. */
 .chat-tool-links {
   display: grid;
@@ -875,13 +910,6 @@ ul.chat-user-memory-changed {
   border: 0;
   border-radius: 0;
   background-color: transparent;
-}
-
-.chat-tool:has(.chat-tool-status[data-status="failed"]) .chat-tool-well {
-  border-radius: var(--g-radius-12);
-  box-shadow:
-    inset 2px 0 var(--g-red),
-    inset 0 0 0 1px var(--g-line);
 }
 
 /*
@@ -1277,6 +1305,17 @@ ul.chat-user-memory-changed {
   line-height: var(--g-leading-meta);
 }
 
+/* How the command ended, as a state: a green dot when it exited clean, red and brighter when not. */
+.chat-command > .chat-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-6);
+}
+
+.chat-command > .chat-exit[data-failed] {
+  color: var(--g-fg-1);
+}
+
 .chat-output-actions,
 .chat-receipt-actions {
   display: inline-flex;
@@ -1592,9 +1631,7 @@ ul.chat-user-memory-changed {
   padding: var(--g-space-12) var(--g-space-16);
   border-radius: var(--g-radius-14);
   background-color: var(--g-red-tint);
-  box-shadow:
-    inset 2px 0 var(--g-red),
-    inset 0 0 0 1px var(--g-line);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
 }
 
 .chat-block[data-kind="error"] .chat-block-head::before {
@@ -3371,7 +3408,9 @@ ul.chat-user-memory-changed {
   transition: text-decoration-color var(--g-dur-fast) var(--g-ease);
 }
 
+/* The icon rides the name's line (an svg is a block by the reset, which set it on a line above). */
 .chat-app .file-link-icon {
+  display: inline-block;
   margin-inline-end: var(--g-space-4);
   color: var(--g-fg-3);
   vertical-align: -2px;

@@ -58,6 +58,21 @@ const open = (name) => (page) =>
     .first()
     .click();
 
+/** Onboarding, walked to the step whose heading starts with `heading`. */
+const ONBOARDING = [
+  ["Get started", /^Found 3 agents\./],
+  ["Continue", /^Bring your assistant\./],
+  ["Continue", /^Build phone apps\./],
+  ["Continue", /^Add a first project\./],
+];
+const onboarding = (count) => async (page) => {
+  await page.getByRole("button", { name: "Get started" }).waitFor();
+  for (const [button, heading] of ONBOARDING.slice(0, count)) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await page.getByRole("heading", { name: heading }).waitFor();
+  }
+};
+
 const SETTINGS_PAGES = [
   "general",
   "appearance",
@@ -170,8 +185,29 @@ const REMOTE = "preview=settings&page=remote&remote=on";
 /** name, query, and optionally: tall (also taken at full height) and steps (run before the picture). */
 const SURFACES = [
   ...CHAT_MODES.map((mode) => ({ name: `chat-${mode}`, query: `preview=${mode}` })),
+  {
+    name: "chat-tools-open",
+    query: "preview=tool-details",
+    // Every call of the turn opened, so each kind (a read, a search, a fetch, an edit, a command,
+    // an MCP call) is seen as it reads when someone looks inside.
+    steps: async (page) => {
+      await page.getByText("Read 2 files, browsed 1 page", { exact: false }).click();
+      await page.evaluate(() => {
+        for (const summary of document.querySelectorAll(".chat-tool-head")) {
+          const details = summary.parentElement;
+          if (details && !details.open) summary.click();
+        }
+      });
+    },
+    tall: true,
+  },
   { name: "whats-new", query: "preview=settled&whats-new=update" },
   { name: "quit", query: "preview=settled&quit" },
+  { name: "setup-welcome", query: "preview=setup", steps: onboarding(0) },
+  { name: "setup-agents", query: "preview=setup", steps: onboarding(1) },
+  { name: "setup-assistant", query: "preview=setup", steps: onboarding(2) },
+  { name: "setup-phone", query: "preview=setup", steps: onboarding(3) },
+  { name: "setup-project", query: "preview=setup", steps: onboarding(4) },
   ...OTHER_MODES.map((mode) => ({ name: mode, query: `preview=${mode}` })),
   ...SETTINGS_PAGES.map((page) => ({
     name: `settings-${page}`,
@@ -345,6 +381,8 @@ async function take(context, surface, theme) {
     await settle(page);
     if (surface.steps) {
       await surface.steps(page);
+      // A click leaves the pointer where it was, over whatever the next view puts there.
+      await page.mouse.move(0, 0);
       await settle(page);
     }
     await page.screenshot({ path: resolve(out, `${surface.name}-${theme}.png`) });

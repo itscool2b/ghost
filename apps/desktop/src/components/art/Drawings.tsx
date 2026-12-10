@@ -134,3 +134,39 @@ export function AutomationsDrawing() {
     </Drawing>
   );
 }
+
+/** A chat with nothing said yet: the message box, a few words in it, and an answer to come. */
+export function ChatDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d="M22 10h50M22 20h34" i={0} className="faded" />
+      <Line d={boxPath(14, 32, 92, 30, 10)} i={1} />
+      <Line d="M26 47h22" i={2} className="ink" />
+      <path d={ringPath(92, 47, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** A list of notes with none written: two sheets, the one in front ruled. */
+export function NotesDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(46, 8, 44, 52, 6)} i={0} className="faded" />
+      <Line d={boxPath(30, 14, 44, 52, 6)} i={1} />
+      <Line d="M40 28h24M40 38h16M40 48h20" i={2} className="faded" />
+      <path d={ringPath(64, 56, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** No agent on this computer yet: a terminal with a prompt, waiting for one. */
+export function AgentsDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(20, 12, 80, 48, 8)} i={0} />
+      <Line d="M32 30l8 6-8 6" i={1} className="ink" />
+      <Line d="M46 42h16" i={2} className="faded" />
+      <path d={ringPath(88, 22, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}

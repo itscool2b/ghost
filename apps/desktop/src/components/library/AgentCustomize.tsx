@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { AgentPlugins } from "../../bindings";
 import { customizeHint } from "../../lib/plugins/customize";
 import type { TerminalTransport } from "../../lib/terminal";
+import { AgentsDrawing } from "../art/Drawings";
 import { Card, Empty } from "../settings/SettingsRow";
 import { AgentTerminal } from "./AgentTerminal";
 
@@ -57,7 +58,9 @@ export function AgentRows({
           ))}
         </Card>
       ) : (
-        <Empty title="No agents yet">Install one from Agents and it shows here.</Empty>
+        <Empty title="No agents yet" art={<AgentsDrawing />}>
+          Install one from Agents and it shows here.
+        </Empty>
       )}
       {missing.length ? (
         <p className="settings-footnote" data-testid="customize-missing">

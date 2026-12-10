@@ -9,6 +9,7 @@ import {
   NOTE_NAME,
   type ProjectMemoryApi,
 } from "../../lib/projectMemory";
+import { NotesDrawing } from "../art/Drawings";
 import { Empty, Row } from "./SettingsRow";
 
 /** The reason a note changed here is saved with. Agents give their own. */
@@ -221,7 +222,7 @@ export function MemoryNotes({
           ))}
         </ul>
       ) : open === null ? (
-        <Empty title="No notes yet">
+        <Empty title="No notes yet" art={<NotesDrawing />}>
           Agents add them as they learn how this project works, and so can you.
         </Empty>
       ) : null}

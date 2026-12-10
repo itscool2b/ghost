@@ -389,6 +389,21 @@
   padding: var(--g-space-48) var(--g-space-24);
 }
 
+/* A chat with nothing said yet: its drawing over its one line, which keeps the air below it. */
+.chat-empty {
+  display: grid;
+  justify-items: center;
+  padding-top: var(--g-space-48);
+}
+
+.chat-empty > .boil {
+  width: 112px;
+}
+
+.chat-transcript .chat-empty > .chat-centered {
+  padding-top: var(--g-space-16);
+}
+
 /* ---------- Controls (4.1, 4.2) ---------- */
 
 /*

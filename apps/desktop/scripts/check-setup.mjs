@@ -493,8 +493,10 @@ try {
       // A saved model the agent no longer lists is kept in the list, not dropped.
       await page.goto(`${url}/?preview=project-settings`);
       const saved = page.getByRole("dialog", { name: "Project settings" });
-      await saved.getByTestId("project-default-model").waitFor();
-      assert.equal(await chosen(saved.getByTestId("project-default-model")), "gpt-5.5-codex");
+      // Until the agent's models arrive the field is a typed one: wait for the list itself.
+      const savedModel = saved.locator('[data-testid="project-default-model"][role="combobox"]');
+      await savedModel.waitFor();
+      assert.equal(await chosen(savedModel), "gpt-5.5-codex");
       assert.equal(await saved.getByTestId("project-needs").count(), 0);
       assert.deepEqual(errors, [], `${engine} page errors`);
       console.log(
