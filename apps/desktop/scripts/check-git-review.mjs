@@ -77,7 +77,7 @@ export async function checkGitReview(page, url, out, engine) {
   await page.screenshot({ path: resolve(out, `${engine}-isolation-review.png`) });
   await page.getByRole("button", { name: "Create isolated workspace" }).click();
   await page.getByRole("heading", { name: "Owned worktrees" }).waitFor();
-  await page.getByRole("button", { name: "Review moving this chat", exact: true }).click();
+  await fromRowMenu(page, "Review moving this chat");
   await page.getByRole("heading", { name: "Context for your next prompt" }).waitFor();
   assert.equal(
     await page.evaluate(() => window.gitFixture.calls().includes("apply-relocation")),
@@ -87,9 +87,13 @@ export async function checkGitReview(page, url, out, engine) {
   assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations, []);
   await page.screenshot({ path: resolve(out, `${engine}-worktree-move.png`) });
   await page.getByRole("button", { name: "Move chat to reviewed folder" }).click();
-  await page.getByRole("button", { name: "Review return to project folder", exact: true }).click();
+  await fromRowMenu(page, "Review return to project folder");
   await page.getByRole("button", { name: "Move chat to reviewed folder" }).click();
-  await page.getByRole("button", { name: "Review moving this chat", exact: true }).waitFor();
+  // Back in the project folder, the row's menu offers the move again; Escape leaves it closed.
+  await openRowMenu(page);
+  await page.getByRole("menuitem", { name: "Review moving this chat", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
   await page.evaluate(() => sessionStorage.setItem("git-conflict", "yes"));
   await page.getByRole("button", { name: "Review merge", exact: true }).click();
   await page.getByRole("heading", { name: "Conflicts to resolve first" }).waitFor();
@@ -114,7 +118,7 @@ export async function checkGitReview(page, url, out, engine) {
   await page.getByRole("alert").filter({ hasText: "repository changed" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Merge reviewed changes" }).count(), 0);
   await page.evaluate(() => sessionStorage.removeItem("git-stale"));
-  await page.getByRole("button", { name: "Review retirement", exact: true }).click();
+  await fromRowMenu(page, "Review retirement");
   await page.getByRole("button", { name: "Retire and keep files" }).click();
   await page.getByRole("button", { name: "Review restoration", exact: true }).click();
   await page.getByRole("heading", { name: "Review restoration" }).waitFor();
@@ -123,7 +127,7 @@ export async function checkGitReview(page, url, out, engine) {
   await page.screenshot({ path: resolve(out, `${engine}-worktree-restore.png`) });
   await page.getByRole("button", { name: "Restore retained worktree" }).click();
   await page.getByRole("button", { name: "Review merge", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Prepare pull request", exact: true }).click();
+  await fromRowMenu(page, "Prepare pull request");
   await page.getByLabel("Pull request title", { exact: true }).fill("Finish release checks");
   await page
     .getByLabel("Description", { exact: true })
@@ -336,6 +340,20 @@ export async function checkWorktreeRecreate(page, url, out, engine) {
  * Commit and push from the dialog (missing features C): only the chosen files go into the
  * reviewed commit, a stale review is refused, and a push shows its remote, branch and commits.
  */
+/**
+ * A ready worktree's row keeps one action, Review merge; the rest are in its menu ("<branch>
+ * actions"), by keyboard or pointer.
+ */
+async function openRowMenu(page) {
+  await page.locator(".git-worktrees").getByRole("button", { name: / actions$/ }).first().click();
+  await page.getByRole("menu").waitFor();
+}
+
+async function fromRowMenu(page, name) {
+  await openRowMenu(page);
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
 async function commitAndPush(page, url, out, engine) {
   await page.goto(`${url}/?preview=git&changes&live`);
   const form = page.getByRole("form", { name: "Commit changes" });

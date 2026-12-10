@@ -1,0 +1,175 @@
+import { ArrowUpRight, Ellipsis } from "lucide-react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import "./row-menu.css";
+
+/** One entry of a row's menu: an action, a page that opens outside, or the one divider. */
+export interface RowMenuItem {
+  readonly label: string;
+  readonly href?: string;
+  readonly onSelect?: () => void;
+  readonly separator?: boolean;
+  /** Shown, in its place, but not chosen: the row says why elsewhere. */
+  readonly disabled?: boolean;
+  /** An action that removes or ends something, in the red. */
+  readonly danger?: boolean;
+}
+
+/**
+ * A row's kebab (Vercel's project menu): one action stays on the row, the rest are here, plain
+ * rows and at most one divider. It owns the keyboard while open: arrows move, Home and End jump,
+ * Escape and Tab close and return focus. It opens in the page's landmark, or inside the dialog
+ * the row is in, so it stands over the dialog's own layer.
+ */
+export function RowMenu({
+  label,
+  items,
+  disabled = false,
+}: {
+  readonly label: string;
+  readonly items: readonly RowMenuItem[];
+  readonly disabled?: boolean;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>({});
+  const close = (focus = true) => {
+    setOpen(false);
+    if (focus) trigger.current?.focus();
+  };
+  useLayoutEffect(() => {
+    if (!open) return;
+    const box = trigger.current?.getBoundingClientRect();
+    if (!box) return;
+    const height = menu.current?.offsetHeight ?? 0;
+    const width = menu.current?.offsetWidth ?? 0;
+    const below = box.bottom + 4 + height <= window.innerHeight - 8;
+    // It hangs from the kebab's right edge (a row's end), or from its left where that would leave
+    // the dialog it is in (a kebab after a row's first action).
+    const edge = trigger.current?.closest("dialog")?.getBoundingClientRect().left ?? 0;
+    const fromLeft = box.right - width < edge + 8;
+    setPlace({
+      top: below ? box.bottom + 4 : Math.max(8, box.top - 4 - height),
+      ...(fromLeft
+        ? { left: Math.max(8, box.left) }
+        : { right: Math.max(8, window.innerWidth - box.right) }),
+      transformOrigin: `${below ? "top" : "bottom"} ${fromLeft ? "left" : "right"}`,
+    });
+    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !trigger.current?.contains(target)) close(false);
+    };
+    const dismiss = () => close(false);
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  });
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+  const move = (event: KeyboardEvent) => {
+    const entries = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    const go = (index: number) => entries[(index + entries.length) % entries.length]?.focus();
+    if (event.key === "ArrowDown") go(at + 1);
+    else if (event.key === "ArrowUp") go(at - 1);
+    else if (event.key === "Home") go(0);
+    else if (event.key === "End") go(entries.length - 1);
+    else if (event.key === "Escape") close();
+    // Tab leaves from the trigger, so focus continues to the next row instead of the page's end.
+    else if (event.key === "Tab") close();
+    else return;
+    if (event.key !== "Tab") event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="g-button g-button-ghost g-button-icon g-button-28 row-menu-trigger"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <Ellipsis size={16} aria-hidden="true" />
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={menu}
+              role="menu"
+              aria-label={label}
+              className="g-root g-menu row-menu"
+              style={place}
+              onKeyDown={move}
+            >
+              {items.map((item) =>
+                item.separator ? (
+                  <hr key={`${item.label}-separator`} className="g-menu-separator" />
+                ) : item.href ? (
+                  <a
+                    key={item.label}
+                    role="menuitem"
+                    tabIndex={-1}
+                    className="g-menu-item"
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => close()}
+                  >
+                    {item.label}
+                    <ArrowUpRight className="row-menu-out" size={14} aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    className={item.danger ? "g-menu-item g-menu-item-danger" : "g-menu-item"}
+                    aria-disabled={item.disabled || undefined}
+                    onClick={() => {
+                      if (item.disabled) return;
+                      close();
+                      item.onSelect?.();
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ),
+              )}
+            </div>,
+            // Into the dialog the row is in (a modal dialog is drawn over everything else), or the
+            // page's landmark, so the menu belongs to it; fixed, so the list cannot clip it.
+            trigger.current?.closest("dialog") ?? trigger.current?.closest("main") ?? document.body,
+          )
+        : null}
+    </>
+  );
+}

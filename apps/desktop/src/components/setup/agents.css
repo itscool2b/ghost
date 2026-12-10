@@ -278,12 +278,6 @@
   color: var(--g-fg-3);
 }
 
-/* The open menu's trigger stays pressed in, as the chat header's does. */
-.agent-menu-trigger[aria-expanded="true"] {
-  background-color: var(--g-glass-control-active);
-  color: var(--g-fg-1);
-}
-
 /* What an action said, under its row, in the row's text column. */
 .agent-row-note {
   margin: 0;
@@ -505,26 +499,6 @@
   margin-left: var(--g-space-12);
 }
 
-/* --------------------------------------------------------------------- the menu */
-
-.agent-menu {
-  position: fixed;
-  z-index: 50;
-  transform-origin: top right;
-  animation: agent-menu-in var(--g-dur-base) var(--g-ease-quint) both;
-}
-
-.agent-menu .g-menu-item {
-  text-decoration: none;
-  transition: background-color var(--g-dur-micro) var(--g-ease);
-}
-
-.agent-menu-out {
-  flex: none;
-  margin-left: auto;
-  color: var(--g-fg-3);
-}
-
 /* --------------------------------------------------------- setup's compact roster */
 
 /* Open at the sides on setup's card: no card of its own, only the top and bottom hairlines, drawn
@@ -732,17 +706,6 @@
   }
 }
 
-@keyframes agent-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Reduced motion: every state shows at once; the pulse holds a still dot (4.5). */
 @media (prefers-reduced-motion: reduce) {
   .agent-row-status,
@@ -750,8 +713,7 @@
   .agent-row-status .g-status-dot,
   .agent-row-found,
   .agent-row-check,
-  .agent-detail,
-  .agent-menu {
+  .agent-detail {
     animation: none;
   }
 
@@ -767,8 +729,7 @@
     .agent-row-status .g-status-dot,
     .agent-row-found,
     .agent-row-check,
-    .agent-detail,
-    .agent-menu
+    .agent-detail
   ) {
   animation: none;
 }

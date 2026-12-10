@@ -25,6 +25,7 @@ import { busyFolder, type FolderBusyApi } from "../../lib/folderBusy";
 import { type GitWorkspaceApi, sameFolder, withoutVerbatimPrefix } from "../../lib/gitWorkspace";
 import type { ProjectToolsApi } from "../../lib/projectTools";
 import type { WorktreeSetupApi } from "../../lib/worktreeSetup";
+import { RowMenu } from "../RowMenu";
 import { FolderBusy } from "./FolderBusy";
 import { MergeConflicts } from "./MergeConflicts";
 import { Modal } from "./Modal";
@@ -955,48 +956,9 @@ export function GitDialog({
                         </div>
                       ) : null}
                       {tree.state === "ready" ? (
+                        // One action on the row, the one the section is for (its merge message is
+                        // above); the rest in the row's menu, retirement last and apart.
                         <div className="git-actions">
-                          <button
-                            className="g-button"
-                            type="button"
-                            disabled={blocked}
-                            onClick={() => {
-                              setSetupTree(tree);
-                              setPrDraft(null);
-                            }}
-                          >
-                            Configure setup
-                          </button>
-                          <button
-                            className="g-button"
-                            type="button"
-                            disabled={blocked || prDraft !== null}
-                            onClick={() => {
-                              setPrDraft(tree);
-                              setPullRequest(null);
-                            }}
-                          >
-                            Prepare pull request
-                          </button>
-                          {workspace &&
-                          (sameFolder(workspace.root, tree.source) ||
-                            sameFolder(workspace.root, tree.path)) ? (
-                            <button
-                              type="button"
-                              className="g-button"
-                              disabled={blocked}
-                              onClick={() =>
-                                void reviewRelocation(
-                                  tree,
-                                  sameFolder(workspace.root, tree.path) ? "direct" : "isolated",
-                                )
-                              }
-                            >
-                              {sameFolder(workspace.root, tree.path)
-                                ? "Review return to project folder"
-                                : "Review moving this chat"}
-                            </button>
-                          ) : null}
                           <button
                             type="button"
                             className="g-button"
@@ -1005,14 +967,51 @@ export function GitDialog({
                           >
                             Review merge
                           </button>
-                          <button
-                            type="button"
-                            className="g-button"
+                          <RowMenu
+                            label={`${tree.branch} actions`}
                             disabled={blocked}
-                            onClick={() => void reviewAction(tree, "discard")}
-                          >
-                            Review retirement
-                          </button>
+                            items={[
+                              {
+                                label: "Prepare pull request",
+                                disabled: prDraft !== null,
+                                onSelect: () => {
+                                  setPrDraft(tree);
+                                  setPullRequest(null);
+                                },
+                              },
+                              ...(workspace &&
+                              (sameFolder(workspace.root, tree.source) ||
+                                sameFolder(workspace.root, tree.path))
+                                ? [
+                                    {
+                                      label: sameFolder(workspace.root, tree.path)
+                                        ? "Review return to project folder"
+                                        : "Review moving this chat",
+                                      onSelect: () =>
+                                        void reviewRelocation(
+                                          tree,
+                                          sameFolder(workspace.root, tree.path)
+                                            ? "direct"
+                                            : "isolated",
+                                        ),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                label: "Configure setup",
+                                onSelect: () => {
+                                  setSetupTree(tree);
+                                  setPrDraft(null);
+                                },
+                              },
+                              { label: "retire", separator: true },
+                              {
+                                label: "Review retirement",
+                                danger: true,
+                                onSelect: () => void reviewAction(tree, "discard"),
+                              },
+                            ]}
+                          />
                         </div>
                       ) : null}
                     </li>
