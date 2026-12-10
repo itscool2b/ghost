@@ -61,10 +61,12 @@ const DAY = 86_400_000;
 
 export function createProjectMemoryFixture(
   agentsEdit: () => boolean = () => true,
+  /** Whether the project starts with a note; without one its list of notes is empty. */
+  withNote = true,
 ): ProjectMemoryFixture {
   // Newest first. The fixture follows the app's rules where a check can see them: a save names
   // the revision it read, and Undo goes back only while nothing newer was saved.
-  const history: Saved[] = [
+  const seeded: Saved[] = [
     {
       revision: "revision-2",
       project: FIRST,
@@ -88,6 +90,7 @@ export function createProjectMemoryFixture(
       at: START,
     },
   ];
+  const history = withNote ? seeded : seeded.filter((saved) => saved.note === null);
   const projects = new Set([FIRST, "second-project"]);
   const listeners = new Set<(change: ProjectMemoryChanged) => void>();
   const notify = (change: ProjectMemoryChanged) => {
@@ -302,7 +305,11 @@ const CHATS: MemoryChats = new Map([
   ["chat-untitled", { title: null, agent: "Codex" }],
 ]);
 const setup = createSetupFixture();
-const fixture = createProjectMemoryFixture(() => setup.general().agent_memory_writes);
+// `&notes=0`: a project with its brief and no note yet.
+const fixture = createProjectMemoryFixture(
+  () => setup.general().agent_memory_writes,
+  new URLSearchParams(location.search).get("notes") !== "0",
+);
 
 export default function ProjectMemoryPreview() {
   const edits = useAgentMemoryEdits(fixture.api);

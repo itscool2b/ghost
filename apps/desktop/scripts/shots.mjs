@@ -283,6 +283,9 @@ const SURFACES = [
   { name: "setup-phone", query: "preview=setup", steps: onboarding(3) },
   { name: "setup-project", query: "preview=setup", steps: onboarding(4) },
   ...OTHER_MODES.map((mode) => ({ name: mode, query: `preview=${mode}` })),
+  // The lists with nothing in them yet, each with its drawing.
+  { name: "project-memory-empty", query: "preview=project-memory&notes=0", tall: true },
+  { name: "customize-empty", query: "preview=customize&agents=0" },
   ...SETTINGS_PAGES.map((page) => ({
     name: `settings-${page}`,
     query: `preview=settings&page=${page}`,
