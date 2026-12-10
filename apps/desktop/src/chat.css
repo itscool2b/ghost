@@ -437,7 +437,6 @@ ul.chat-user-memory-changed {
   width: var(--ui-gutter);
 }
 
-.chat-byline,
 .chat-now {
   position: relative;
   display: flex;
@@ -445,11 +444,6 @@ ul.chat-user-memory-changed {
   gap: var(--g-space-6);
   min-height: 24px;
   padding-left: var(--ui-gutter);
-}
-
-.chat-byline {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
 }
 
 .chat-now {
@@ -1316,8 +1310,7 @@ ul.chat-user-memory-changed {
   color: var(--g-fg-1);
 }
 
-.chat-output-actions,
-.chat-receipt-actions {
+.chat-output-actions {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -4004,13 +3997,6 @@ ul.chat-user-memory-changed {
   white-space: nowrap;
 }
 
-.chat-pill-autonomy {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  color: var(--g-fg-1);
-}
-
 .chat-autonomy-glyph {
   flex: none;
 }
@@ -4617,11 +4603,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   line-height: var(--g-leading-meta);
 }
 
-/* Effort and autonomy as compact fields: the name at the left, the control at the right. */
-.chat-picker-fields {
-  gap: var(--g-space-4);
-}
-
 .chat-picker-field {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
@@ -4674,24 +4655,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 
 .picker-choices-lines .picker-choice-copy small {
   flex: 1 1 0;
-}
-
-.chat-autonomy-select {
-  position: relative;
-  display: block;
-  min-width: 0;
-}
-
-.chat-autonomy-select > .chat-autonomy-glyph {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  color: var(--g-fg-1);
-  pointer-events: none;
-}
-
-.chat-autonomy-select > .g-select {
-  padding-left: var(--g-space-32);
 }
 
 .chat-picker-note {

@@ -97,6 +97,13 @@ export const MODES = [
   "settings&page=plugins",
   // Browser: Browser use on, with what agents get and its settings.
   "settings&page=browser",
+  // The other tool pages on Browser's template, then the pages that are sections of rows.
+  "settings&page=mobile",
+  "settings&page=game",
+  "settings&page=terminal",
+  "settings&page=shortcuts",
+  "settings&page=experiments",
+  "settings&page=about",
   // The pages that share its look: the instructions sheet, the notes' sheet, and Remote access
   // off and empty, then on with a device and a bot.
   "settings&page=instructions",

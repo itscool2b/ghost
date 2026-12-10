@@ -569,13 +569,6 @@
   white-space: nowrap;
 }
 
-.ui-rows-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--g-space-2);
-}
-
 .ui-rows-detail {
   grid-column: 1 / -1;
   min-width: 0;
@@ -596,14 +589,6 @@
 .ui-rows .ui-rows-name.ui-mono {
   font-size: var(--g-text-code);
   font-weight: var(--g-weight-regular);
-}
-
-/* Nothing in the list yet: one grey line where the card would be. */
-.ui-rows-empty {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
 .ui-row {
@@ -657,9 +642,7 @@
  * Disclosures in settings, setup and the Library open with a quiet chevron rather than the platform
  * triangle: an fg-3 fill through a chevron mask, turning a quarter when open.
  */
-:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen, .library-review)
-  details
-  > summary,
+:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen) details > summary,
 details.setup-install-review > summary {
   display: inline-flex;
   align-items: center;
@@ -667,16 +650,14 @@ details.setup-install-review > summary {
   list-style: none;
 }
 
-:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen, .library-review)
+:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen)
   details
   > summary::-webkit-details-marker,
 details.setup-install-review > summary::-webkit-details-marker {
   display: none;
 }
 
-:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen, .library-review)
-  details
-  > summary::before,
+:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen) details > summary::before,
 details.setup-install-review > summary::before {
   content: "";
   flex: none;
@@ -688,7 +669,7 @@ details.setup-install-review > summary::before {
   transition: transform var(--g-dur-base) var(--g-ease);
 }
 
-:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen, .library-review)
+:is(.settings-shell, .setup-shell, .setup-clone-dialog, .library-screen)
   details[open]
   > summary::before,
 details.setup-install-review[open] > summary::before {

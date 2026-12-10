@@ -112,14 +112,16 @@ export async function checkThemes(browser, url, out, engine) {
 
       // The drawn window shows the chosen theme, and the one the pointer rests on while it does.
       const stage = gallery.locator(".theme-stage");
-      const drawn = () => stage.locator(".theme-stage-name").textContent();
+      // The stage is drawn a render after the pointer moves, so each name is waited for.
+      const drawn = (name) =>
+        stage.locator(".theme-stage-name", { hasText: new RegExp(`^${name}$`) }).waitFor();
       assert.equal(await stage.getAttribute("aria-hidden"), "true");
-      assert.equal(await drawn(), "Ghost");
+      await drawn("Ghost");
       await gallery.getByTestId("theme-obsidian").hover();
-      assert.equal(await drawn(), "Obsidian");
+      await drawn("Obsidian");
       assert.equal(await palette(), "aura", "looking at a theme does not choose it");
       await page.mouse.move(0, 0);
-      assert.equal(await drawn(), "Ghost");
+      await drawn("Ghost");
 
       // A click applies the theme at once, and the page stays accessible in every one.
       for (const [id] of THEMES) {

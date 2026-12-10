@@ -120,7 +120,10 @@ export interface CustomizeServices {
   readonly game?: GameStore;
 }
 
-/** One keycap per key in a chord; a repeated key shows twice. */
+/**
+ * One keycap per key in a chord; a repeated key shows twice, and "/" between two chords is the
+ * word "or", never a key.
+ */
 function Keys({ keys, mac }: { readonly keys: string; readonly mac: boolean }) {
   const names: Record<string, string> = {
     "⌘": "Command",
@@ -137,7 +140,11 @@ function Keys({ keys, mac }: { readonly keys: string; readonly mac: boolean }) {
       {caps.map((key, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a chord can repeat a key, so position is its identity.
         <Fragment key={index}>
-          <Keycap label={names[key]}>{mac && key === "Shift" ? "⇧" : key}</Keycap>
+          {key === "/" ? (
+            <span className="settings-keys-or">or</span>
+          ) : (
+            <Keycap label={names[key]}>{mac && key === "Shift" ? "⇧" : key}</Keycap>
+          )}
         </Fragment>
       ))}
     </span>

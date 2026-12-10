@@ -421,13 +421,6 @@
   font-weight: var(--g-weight-regular);
 }
 
-.setup-hint {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-regular);
-}
-
 .setup-project-form {
   display: flex;
   align-items: flex-end;

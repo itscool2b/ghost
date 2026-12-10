@@ -58,6 +58,14 @@ const open = (name) => (page) =>
     .first()
     .click();
 
+/** A picker or menu of the chat, opened by the name its button wears (or the name's end). */
+const picker = (name) => (page) =>
+  page
+    .locator(`summary[aria-label="${name}"], summary[aria-label$="${name}"]`)
+    .locator("visible=true")
+    .first()
+    .click();
+
 /** Onboarding, walked to the step whose heading starts with `heading`. */
 const ONBOARDING = [
   ["Get started", /^Found 3 agents\./],
@@ -200,6 +208,46 @@ const SURFACES = [
       });
     },
     tall: true,
+  },
+  { name: "menu-chat", query: "preview=settled", steps: picker("Chat details and controls") },
+  { name: "menu-add", query: "preview=settled", steps: picker("Add to message") },
+  { name: "menu-access", query: "preview=settled", steps: picker("Access level") },
+  { name: "menu-mode", query: "preview=settled", steps: picker("Working mode") },
+  {
+    name: "menu-agent",
+    query: "preview=settled",
+    // Its name is its own text, with the state for a screen reader: no aria-label to go by.
+    steps: (page) =>
+      page
+        .locator("summary")
+        .filter({ hasText: /Agent$/ })
+        .first()
+        .click(),
+  },
+  {
+    name: "menu-account",
+    query: "preview=settled",
+    steps: (page) => page.locator('summary[aria-label^="Account"]').first().click(),
+  },
+  {
+    name: "menu-model",
+    query: "preview=settled",
+    steps: (page) => page.locator('summary[aria-label*="Model and"]').first().click(),
+  },
+  {
+    name: "search",
+    query: "preview=settled",
+    steps: (page) => page.getByRole("button", { name: "Search", exact: true }).click(),
+  },
+  {
+    name: "changes",
+    query: "preview=diff",
+    steps: (page) => page.getByRole("button", { name: "Changes", exact: true }).click(),
+  },
+  {
+    name: "sidebar-collapsed",
+    query: "preview=settled",
+    steps: (page) => page.getByRole("button", { name: "Collapse sidebar", exact: true }).click(),
   },
   { name: "whats-new", query: "preview=settled&whats-new=update" },
   { name: "quit", query: "preview=settled&quit" },

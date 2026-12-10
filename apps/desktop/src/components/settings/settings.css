@@ -42,6 +42,15 @@
 }
 
 /*
+ * A page with nothing to press (Shortcuts) leaves the pane itself as the stop a keyboard scrolls
+ * by. It then shows the focus line inside its edge, as the Dashboard's board does.
+ */
+.settings-main:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: -2px;
+}
+
+/*
  * The pane's top band, as tall as the chat's header: it drags the window. While the page's title
  * is in view it is empty, so the title stands alone; once the title has scrolled away it takes the
  * pane's colour and a hairline and names the page. Its words are never a second heading.
@@ -654,8 +663,17 @@
 
 .settings-keys {
   display: inline-flex;
+  align-items: center;
   gap: var(--g-space-4);
   white-space: nowrap;
+}
+
+/* Two ways to do one thing: the word between them is not a key. */
+.settings-keys-or {
+  padding: 0 var(--g-space-2);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 /* ------------------------------------------------------------------------ updates */
