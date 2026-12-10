@@ -1,7 +1,14 @@
 .project-memory {
   display: grid;
-  gap: var(--g-space-16);
   min-width: 0;
+}
+
+.project-memory > .settings-section-heading {
+  margin-bottom: var(--g-space-16);
+}
+
+.project-memory > :is(p, .project-memory-error) {
+  margin-top: var(--g-space-12);
 }
 
 .project-memory h2,
@@ -29,14 +36,12 @@
 
 /* The notes themselves, on a sheet (settings.css): how full they are in its head, what happened and
    the two actions in its foot. */
-.project-memory-editor {
-  display: grid;
-  gap: var(--g-space-8);
-  min-width: 0;
+.project-memory-editor > :is(.settings-sheet, .project-memory-newer) {
+  margin-top: var(--g-space-12);
 }
 
-.project-memory-editor > .settings-sheet {
-  margin-top: 0;
+.project-memory-editor > .project-memory-newer + .settings-sheet {
+  margin-top: var(--g-space-8);
 }
 
 .project-memory-text {
@@ -79,35 +84,9 @@
   color: var(--g-red);
 }
 
-/* The notes: a heading with New note beside it, the list, and the one note that is open. */
-.project-memory-notes {
-  display: grid;
-  gap: var(--g-space-8);
-  min-width: 0;
-  margin-top: var(--g-space-8);
-}
-
-.project-memory-notes-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--g-space-16);
-}
-
-.project-memory-notes-heading h3 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-medium);
-}
-
-.project-memory-notes-heading p {
-  margin-top: var(--g-space-4);
-}
-
-.project-memory-notes-heading > .g-button {
-  flex: none;
+/* The notes: a section with New note beside its heading, the list, and the one note that is open. */
+.project-memory-notes > :is(.settings-sheet, .project-memory-status, .project-memory-error) {
+  margin-top: var(--g-space-12);
 }
 
 /* The list is the page's own group of rows; only its markup is a list. */
@@ -117,13 +96,11 @@
   list-style: none;
 }
 
-.project-memory-notes-empty {
-  color: var(--g-fg-3);
-}
-
-/* Who saved a note and when, after what it is for. */
+/* Who saved a note and when, quiet beside its name; the line under them is what it is for. */
 .project-memory-note-meta {
   color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 .project-memory-note > .project-memory-note-fields {

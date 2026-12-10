@@ -16,7 +16,7 @@ import "../chat/dictation.css";
 import { LargerModel } from "./LargerModel";
 import type { Preferences } from "./preferences";
 import { ReadAloudSettings } from "./ReadAloudSettings";
-import { Row } from "./SettingsRow";
+import { Card, Fold, Row, Section } from "./SettingsRow";
 
 /** What dictation's bundled models say about this device. */
 function modelDetail(model: DictationModel | null | "failed"): string {
@@ -71,36 +71,47 @@ export function VoicePage({
       : false;
   return (
     <>
-      <div className="g-card settings-group">
-        <Row title="Dictation" detail={modelDetail(model)} />
-        {larger && api.larger && model !== null && model !== "failed" ? (
-          <LargerModel api={api.larger} model={model} onChanged={read} />
-        ) : null}
-        <Row
-          title="Microphone"
-          detail="Dictation hears your system's default input. Choose another in your system's sound settings."
-        />
-        <Row
-          title="Test your microphone"
-          detail="Speak a sentence to see the level and the words, without a chat."
-        >
-          <MicrophoneTest api={api} />
-        </Row>
-      </div>
-      <p className="settings-footnote">
-        In a chat, click the microphone in the message box. The words appear as you speak; Enter
-        finishes and adds them to your draft, Esc cancels. Speech stays on this device: audio is
-        never saved or uploaded, and nothing is sent until you send the message.
-      </p>
-      {speech && prefs ? (
-        <>
-          <ReadAloudSettings api={speech} prefs={prefs} />
-          <p className="settings-footnote">
-            Under an answer, the speaker reads it aloud and the same button stops it. Code is
-            skipped, since code is hard to follow by ear. The voice runs on this device: what is
-            read is not saved or uploaded.
+      <Section
+        title="Dictation"
+        note="Speech stays on this device: audio is never saved or uploaded."
+      >
+        <Card>
+          <Row title="Model" setting="Dictation" detail={modelDetail(model)} />
+          {larger && api.larger && model !== null && model !== "failed" ? (
+            <LargerModel api={api.larger} model={model} onChanged={read} />
+          ) : null}
+          <Row
+            title="Microphone"
+            detail="Dictation hears your system's default input. Choose another in your system's sound settings."
+          />
+          <Row
+            title="Test your microphone"
+            detail="Speak a sentence to see the level and the words, without a chat."
+          >
+            <MicrophoneTest api={api} />
+          </Row>
+        </Card>
+        <Fold summary="How to dictate">
+          <p>
+            In a chat, click the microphone in the message box. The words appear as you speak; Enter
+            finishes and adds them to your draft, Esc cancels. Nothing is sent until you send the
+            message.
           </p>
-        </>
+        </Fold>
+      </Section>
+      {speech && prefs ? (
+        <Section
+          title="Read aloud"
+          note="The voice runs on this device: what is read is not saved or uploaded."
+        >
+          <ReadAloudSettings api={speech} prefs={prefs} />
+          <Fold summary="How to listen">
+            <p>
+              Under an answer, the speaker reads it aloud and the same button stops it. Code is
+              skipped, since code is hard to follow by ear.
+            </p>
+          </Fold>
+        </Section>
       ) : null}
     </>
   );

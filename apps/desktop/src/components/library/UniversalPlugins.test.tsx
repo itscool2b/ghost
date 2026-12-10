@@ -64,7 +64,10 @@ describe("Universal plugins", () => {
     expect(html).toContain("Browser use");
     // It says outright that agents get its tools, and which.
     expect(html).toContain("Exposed to every AI agent");
-    expect(html).toContain("Every agent you chat with, nothing to install.");
+    expect(html).toContain("you chat with, with nothing to install.");
+    expect(html).toContain("Terminal chats do not get them.");
+    // How it stands is said beside its name.
+    expect(html).toContain("On for every agent");
     for (const tool of ["Open a page", "Click", "Take a screenshot", "Run JavaScript"])
       expect(html).toContain(tool);
     expect(html).toContain('title="browser_navigate"');
@@ -94,7 +97,9 @@ describe("Universal plugins", () => {
     });
     expect(html).toMatch(/aria-label="Browser use"(?![^>]*\schecked="")/);
     expect(html).toContain("Off for every agent");
+    expect(html).not.toContain("On for every agent");
     expect(html).not.toContain("Browsing history");
+    expect(html).not.toContain("Tools for agents");
   });
 
   it("shows the saved-passwords switch as saved", () => {
@@ -118,5 +123,13 @@ describe("Universal plugins", () => {
         browser: store({ unavailable: "The WebView2 runtime is missing." }),
       }),
     ).toContain("The WebView2 runtime is missing.");
+    // And its state no longer says it works.
+    const html = render({
+      prefs: prefs(),
+      os: "windows",
+      browser: store({ unavailable: "The WebView2 runtime is missing." }),
+    });
+    expect(html).toContain("Cannot run here");
+    expect(html).not.toContain("On for every agent");
   });
 });

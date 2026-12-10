@@ -1,7 +1,7 @@
 import { Workflow } from "lucide-react";
 import { DEFAULT_GENERAL } from "../../lib/setup";
 import type { Preferences } from "./preferences";
-import { Row, Switch } from "./SettingsRow";
+import { Card, Fold, Row, Switch } from "./SettingsRow";
 
 /**
  * Settings > Experiments (owner, 19 November 2026: "add it as an experimental feature so in
@@ -13,11 +13,7 @@ export function ExperimentsPage({ prefs }: { readonly prefs: Preferences }) {
   const general = prefs.shown?.general ?? DEFAULT_GENERAL;
   return (
     <>
-      <p className="settings-lead">
-        Features that work and are still finding their shape. Each is off until you turn it on, and
-        turning one off keeps what you made with it.
-      </p>
-      <div className="g-card settings-group">
+      <Card>
         <Row
           title="Coordinated projects"
           mark={<Workflow size={16} />}
@@ -31,10 +27,9 @@ export function ExperimentsPage({ prefs }: { readonly prefs: Preferences }) {
             onChange={(enabled) => prefs.change({ type: "coordinated_projects", enabled })}
           />
         </Row>
-      </div>
-      <details className="g-fold settings-more">
-        <summary>What a coordinator can and cannot do</summary>
-        <p className="settings-note">
+      </Card>
+      <Fold summary="What a coordinator can and cannot do">
+        <p>
           The coordinator and its workers are ordinary chats on this computer, run by the agents you
           already use, so their turns are billed as any chat's. A worker starts in one of the
           project's own folders, in its own Git worktree where the folder is a repository, with the
@@ -45,7 +40,7 @@ export function ExperimentsPage({ prefs }: { readonly prefs: Preferences }) {
           Ghost is open. Devices and bots you paired see these chats as the chats they are, and get
           no project tools.
         </p>
-      </details>
+      </Fold>
     </>
   );
 }

@@ -1555,6 +1555,7 @@
   letter-spacing: var(--g-tracking-heading);
 }
 
+/* A line that wraps never leaves a word alone on its last line (text-wrap: pretty). */
 .g-section-note {
   max-width: 600px;
   margin: 0;
@@ -1562,6 +1563,7 @@
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .g-section > :is(.g-card, .g-empty, .g-notice) {
@@ -1665,10 +1667,19 @@
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
-.g-card-row > :where(.g-button, .g-switch, .g-segmented, .g-select, .g-card-aside) {
+.g-card-row > :where(.g-button, .g-switch, .g-segmented, .g-select, .g-card-aside, .g-state) {
   justify-self: end;
+}
+
+/* How a row's thing stands, where its control would be: a dot and a word or two, never wrapped. */
+.g-card-row > :where(.g-state) {
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  white-space: nowrap;
 }
 
 /* What a row offers when it has more than one thing: a few quiet controls on the name's line. */

@@ -46,7 +46,13 @@ import { COPYRIGHT, OPERATOR, PRIVACY_URL, TERMS_URL } from "../../lib/legal";
 import type { MobileStore } from "../../lib/mobile";
 import { type ProfileApi, profileApi } from "../../lib/profiles";
 import { type RemoteApi, remoteApi } from "../../lib/remote";
-import { type GeneralApi, generalApi, type SetupApi, setupApi } from "../../lib/setup";
+import {
+  DEFAULT_GENERAL,
+  type GeneralApi,
+  generalApi,
+  type SetupApi,
+  setupApi,
+} from "../../lib/setup";
 import { type SpeechApi, speechApi } from "../../lib/speech";
 import { type UpdatesApi, updatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore } from "../../lib/workspace";
@@ -64,7 +70,7 @@ import { ProfilePicker } from "./ProfilePicker";
 import { ProjectMemoryPanel } from "./ProjectMemoryPanel";
 import { usePreferences } from "./preferences";
 import { RemotePanel } from "./RemotePanel";
-import { Row } from "./SettingsRow";
+import { Card, Row, Section, Switch } from "./SettingsRow";
 import {
   PAGE_GROUPS,
   PAGE_LABELS,
@@ -100,9 +106,6 @@ const ICONS: Readonly<Record<Page, LucideIcon>> = {
   privacy: ShieldCheck,
   about: Info,
 };
-
-/** Pages laid out wider than the reading column: lists and libraries with columns of their own. */
-const WIDE: ReadonlySet<Page> = new Set(["agents", "plugins"]);
 
 /** Fixture services for the pages Customize used to hold (development previews only). */
 export interface CustomizeServices {
@@ -364,32 +367,58 @@ export function SettingsScreen({
   const offered = (value: Page) => value !== "agents" || agents !== undefined;
   const mac = info.os === "macos";
   const key = mac ? "⌘" : "Ctrl";
-  const shortcuts = [
-    ["New chat", `${key} N`],
-    ["Open chat 1 to 9 in the sidebar", `${key} 1–9`],
-    ["Search chats, projects and files", `${key} K`],
-    ["Find in chat", `${key} F`],
-    ["Next or previous match", "Enter / Shift Enter"],
-    ["Open context panel", `${key} J`],
-    ["Show or hide the browser", `${key} Shift B`],
-    ["Show or hide the device", `${key} Shift D`],
-    ["Show or hide the game", `${key} Shift G`],
-    ["Show or hide the terminal", `${key} \``],
-    ["New terminal", `${key} Shift \``],
-    ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
-    ["Collapse the sidebar", `${key} \\`],
-    ["Choose model and thinking", `${key} .`],
-    ["Open settings", `${key} ,`],
-    ["Send message", "Enter"],
-    ["New line", "Shift Enter"],
-    ["Accept a plan", `${key} Enter`],
-    ["Finish dictation", "Enter"],
-    ["Cancel dictation", "Esc"],
-    ["Interrupt agent", "Esc"],
-    ["Force stop after interrupt", "Esc again"],
-    ["Move through a menu", "↑ ↓"],
-    ["Close a menu or dialog", "Esc"],
+  const shortcuts: readonly (readonly [string, readonly (readonly [string, string])[]])[] = [
+    [
+      "Chats",
+      [
+        ["New chat", `${key} N`],
+        ["Open chat 1 to 9 in the sidebar", `${key} 1–9`],
+        ["Search chats, projects and files", `${key} K`],
+        ["Find in chat", `${key} F`],
+        ["Next or previous match", "Enter / Shift Enter"],
+      ],
+    ],
+    [
+      "Panels",
+      [
+        ["Open context panel", `${key} J`],
+        ["Show or hide the browser", `${key} Shift B`],
+        ["Show or hide the device", `${key} Shift D`],
+        ["Show or hide the game", `${key} Shift G`],
+        ["Show or hide the terminal", `${key} \``],
+        ["New terminal", `${key} Shift \``],
+        ["Leave a terminal (other keys go to its program)", "Ctrl Tab"],
+        ["Collapse the sidebar", `${key} \\`],
+      ],
+    ],
+    [
+      "Message box",
+      [
+        ["Send message", "Enter"],
+        ["New line", "Shift Enter"],
+        ["Choose model and thinking", `${key} .`],
+        ["Accept a plan", `${key} Enter`],
+        ["Finish dictation", "Enter"],
+        ["Cancel dictation", "Esc"],
+      ],
+    ],
+    [
+      "Agents",
+      [
+        ["Interrupt agent", "Esc"],
+        ["Force stop after interrupt", "Esc again"],
+      ],
+    ],
+    [
+      "Everywhere",
+      [
+        ["Open settings", `${key} ,`],
+        ["Move through a menu", "↑ ↓"],
+        ["Close a menu or dialog", "Esc"],
+      ],
+    ],
   ];
+  const saved = prefs.shown?.general ?? DEFAULT_GENERAL;
   const title = PAGE_LABELS[page];
   const pane = (id: Page, content: ReactNode) =>
     visited.has(id) ? (
@@ -490,7 +519,7 @@ export function SettingsScreen({
         <div className="settings-bar" data-tauri-drag-region="" aria-hidden="true">
           <span className="settings-bar-name">{title}</span>
         </div>
-        <div className="settings-content" data-wide={WIDE.has(page) ? "" : undefined}>
+        <div className="settings-content">
           {page === "about" ? (
             <header className="settings-head settings-identity">
               <Logo size={64} />
@@ -524,16 +553,21 @@ export function SettingsScreen({
           {pane("voice", <VoicePage api={dictation} speech={speech} prefs={prefs} />)}
           {pane(
             "shortcuts",
-            <dl className="g-card settings-group settings-shortcuts" data-setting="Shortcuts">
-              {shortcuts.map(([action, keys]) => (
-                <div key={action}>
-                  <dt>{action}</dt>
-                  <dd>
-                    <Keys keys={keys ?? ""} mac={mac} />
-                  </dd>
-                </div>
-              ))}
-            </dl>,
+            shortcuts.map(([group, keys], index) => (
+              // The search's one result for this page is its first group.
+              <Section key={group} title={group} setting={index ? undefined : "Shortcuts"}>
+                <dl className="g-card settings-group settings-shortcuts">
+                  {keys.map(([action, chord]) => (
+                    <div key={action}>
+                      <dt>{action}</dt>
+                      <dd>
+                        <Keys keys={chord} mac={mac} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Section>
+            )),
           )}
           {agents
             ? pane(
@@ -603,101 +637,77 @@ export function SettingsScreen({
           {pane(
             "privacy",
             <>
-              <div className="g-card settings-group">
-                <Row
-                  title="Data folder"
-                  detail={
-                    info.data_dir ? (
-                      <span className="settings-mono">{info.data_dir}</span>
-                    ) : (
-                      "Chats stay on this device."
-                    )
-                  }
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    disabled={!info.data_dir}
-                    onClick={() => void reveal().catch(() => {})}
+              <Section title="Your data">
+                <Card>
+                  <Row
+                    title="Data folder"
+                    detail={
+                      info.data_dir ? (
+                        <span className="settings-mono">{info.data_dir}</span>
+                      ) : (
+                        "Chats stay on this device."
+                      )
+                    }
                   >
-                    Open folder
-                  </button>
-                </Row>
-                <Row
-                  title="What stays on this device"
-                  detail="Chats, drafts and attachments stay in the data folder. Dictation's audio is never saved or uploaded. Your agents talk to their own services as they always do."
-                />
-                <Row
-                  title="Delete all Ghost data"
-                  detail="As if Ghost was never installed. Your agents and repositories stay."
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    data-testid="settings-delete-data"
-                    onClick={() => setDeleting(true)}
-                  >
-                    Review
-                  </button>
-                </Row>
-              </div>
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      disabled={!info.data_dir}
+                      onClick={() => void reveal().catch(() => {})}
+                    >
+                      Open folder
+                    </button>
+                  </Row>
+                  <Row
+                    title="What stays on this device"
+                    detail="Chats, drafts and attachments stay in the data folder. Dictation's audio is never saved or uploaded. Your agents talk to their own services as they always do."
+                  />
+                </Card>
+              </Section>
               {/* Which profile is open matters only once the data folder holds more than one. */}
               <ProfilePicker activeId={info.profile?.id ?? null} api={profiles} />
+              <Section title="Remove">
+                <Card>
+                  <Row
+                    title="Delete all Ghost data"
+                    detail="As if Ghost was never installed. Your agents and repositories stay."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      data-testid="settings-delete-data"
+                      onClick={() => setDeleting(true)}
+                    >
+                      Review
+                    </button>
+                  </Row>
+                </Card>
+              </Section>
             </>,
           )}
           {pane(
             "about",
             <>
-              <div className="g-card settings-group">
-                <UpdatePanel api={updates} />
-                <Row title="Diagnostics" detail="Startup details and local troubleshooting tools.">
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    onClick={onDiagnostics}
+              <Section title="Updates">
+                <Card>
+                  <UpdatePanel api={updates} />
+                  <Row
+                    title="Check automatically"
+                    setting="Check for updates automatically"
+                    detail="Looks for a newer Ghost a few times a day and shows Update. Nothing installs until you choose."
                   >
-                    Open
-                  </button>
-                </Row>
-                <Row
-                  title="Third-party notices"
-                  detail="Licenses for the open source software inside Ghost."
-                >
-                  <button
-                    className="g-button g-button-outline g-button-28"
-                    type="button"
-                    onClick={() => setNotices(true)}
-                  >
-                    View
-                  </button>
-                </Row>
-                <Row title="Terms of Service" detail="The terms for using Ghost, on onghost.dev.">
-                  <a
-                    className="g-button g-button-outline g-button-28"
-                    href={TERMS_URL}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Open
-                  </a>
-                </Row>
-                <Row
-                  title="Privacy Policy"
-                  detail="What Ghost keeps on your computer and what goes online."
-                >
-                  <a
-                    className="g-button g-button-outline g-button-28"
-                    href={PRIVACY_URL}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Open
-                  </a>
-                </Row>
-              </div>
-              <section className="settings-section" aria-labelledby="settings-this-device">
-                <h2 id="settings-this-device">This device</h2>
-                <div className="g-card settings-group">
+                    <Switch
+                      label="Check for updates automatically"
+                      testId="settings-automatic-updates"
+                      checked={saved.automatic_updates}
+                      disabled={!prefs.saved}
+                      onChange={(enabled) => prefs.change({ type: "automatic_updates", enabled })}
+                    />
+                  </Row>
+                </Card>
+              </Section>
+              <Section title="This device" id="settings-this-device">
+                <Card>
                   <Row
                     title={
                       info.os === "macos" ? "macOS" : info.os === "linux" ? "Linux" : "Windows"
@@ -709,8 +719,59 @@ export function SettingsScreen({
                       </>
                     }
                   />
-                </div>
-              </section>
+                  <Row
+                    title="Diagnostics"
+                    detail="Startup details and local troubleshooting tools."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      onClick={onDiagnostics}
+                    >
+                      Open
+                    </button>
+                  </Row>
+                </Card>
+              </Section>
+              <Section title="Legal">
+                <Card>
+                  <Row
+                    title="Third-party notices"
+                    detail="Licenses for the open source software inside Ghost."
+                  >
+                    <button
+                      className="g-button g-button-outline g-button-28"
+                      type="button"
+                      onClick={() => setNotices(true)}
+                    >
+                      View
+                    </button>
+                  </Row>
+                  <Row title="Terms of Service" detail="The terms for using Ghost, on onghost.dev.">
+                    <a
+                      className="g-button g-button-outline g-button-28"
+                      href={TERMS_URL}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Open
+                    </a>
+                  </Row>
+                  <Row
+                    title="Privacy Policy"
+                    detail="What Ghost keeps on your computer and what goes online."
+                  >
+                    <a
+                      className="g-button g-button-outline g-button-28"
+                      href={PRIVACY_URL}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Open
+                    </a>
+                  </Row>
+                </Card>
+              </Section>
               <p className="settings-lead settings-legal" data-testid="settings-copyright">
                 {COPYRIGHT} Ghost ADE is a product of {OPERATOR}. Its source code is available under
                 the MIT License.

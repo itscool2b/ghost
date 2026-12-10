@@ -143,7 +143,10 @@
  */
 .settings-section + .settings-section,
 .settings-group + .settings-section,
-.settings-page > :is(.settings-error, .settings-footnote, .g-notice, .g-empty) + .settings-section,
+.settings-more + .settings-section,
+:is(.settings-page, .settings-tool)
+  > :is(.settings-error, .settings-footnote, .g-notice, .g-empty)
+  + .settings-section,
 .settings-section + :is(.settings-error, .settings-footnote) + .settings-section {
   margin-top: var(--g-space-40);
 }
@@ -191,8 +194,14 @@
 }
 
 .settings-section > .settings-group:first-child,
-.settings-page > .settings-group:first-child {
+:is(.settings-page, .settings-tool) > .settings-group:first-child {
   margin-top: 0;
+}
+
+/* Something to know about the card beside it keeps a step from it. */
+.settings-tool > .g-notice + .settings-group,
+.settings-tool > .settings-group + .g-notice {
+  margin-top: var(--g-space-12);
 }
 
 /* Under a row led by a 16px icon or a 32px badge, what opens lines up with the label. */
@@ -264,6 +273,7 @@
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .settings-row > .settings-control {
@@ -325,12 +335,33 @@
 
 /* ------------------------------------------------------- marks, states and sheets */
 
-/* A label with a chip beside it: a bot link's level. */
+/* A label with a chip or how it stands beside it: a bot link's level, a tool that is on. */
 .settings-row-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--g-space-2) var(--g-space-8);
+}
+
+.settings-row-title > .g-state {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+/* A tool's own quiet rows, under its switch, start where its name does: past the tile. */
+.settings-tool > .settings-group:first-of-type > .settings-row + .settings-row {
+  padding-left: calc(var(--g-space-16) + var(--g-tile) + var(--g-space-12));
+}
+
+/* What agents can do with one of Ghost's tools (ToolPage.tsx): each tool a quiet chip. */
+.settings-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--g-space-6);
+  margin: 0;
+  padding: var(--g-space-16);
+  list-style: none;
 }
 
 /* An empty list sits 12px under its heading, where its card would. */
@@ -549,51 +580,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--g-space-8);
-}
-
-/* Square white checkboxes with a black check, as in the chat (shell.css draws the same). */
-.settings-shell input[type="checkbox"]:not([role="switch"]) {
-  flex: none;
-  box-sizing: border-box;
-  width: 16px;
-  height: 16px;
-  margin: var(--g-space-2) 0 0;
-  border: 1px solid var(--g-line-strong);
-  border-radius: var(--g-radius-4);
-  background-color: var(--g-surface-1);
-  background-position: center;
-  background-repeat: no-repeat;
-  appearance: none;
-  cursor: pointer;
-  transition:
-    background-color var(--g-dur-fast) var(--g-ease),
-    border-color var(--g-dur-fast) var(--g-ease);
-}
-
-.settings-shell input[type="checkbox"]:not([role="switch"]):checked {
-  border-color: var(--g-primary);
-  background-color: var(--g-primary);
-}
-
-/* The check, as the chat's (shell.css): a mask in the colour of words on the primary fill. */
-.settings-shell input[type="checkbox"]:not([role="switch"]):checked::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  background-color: var(--g-on-light);
-  -webkit-mask: var(--ui-check) center / 10px no-repeat;
-  mask: var(--ui-check) center / 10px no-repeat;
-}
-
-.settings-shell input[type="checkbox"]:not([role="switch"]):disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.settings-shell input[type="checkbox"]:not([role="switch"]):focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
 }
 
 /* A consent: the checkbox and its sentence. */
@@ -1375,28 +1361,15 @@
   display: none;
 }
 
-/* Agents and Plugins & MCP have columns of their own, so their pages run wider. */
-.settings-content[data-wide] {
-  width: min(100%, 1080px);
-}
-
 .settings-page .agents-page[data-embedded] {
   max-width: none;
   margin: 0;
   padding: 0;
 }
 
-.settings-page .agents-page[data-embedded] > .agents-head {
-  margin: 0 0 var(--g-space-24);
-}
-
-.settings-page .plugins-screen[data-embedded] .library-heading,
-.settings-page .plugins-screen[data-embedded] .plugins-body {
-  padding-inline: 0;
-}
-
-.settings-page .plugins-screen[data-embedded] .library-heading {
-  padding-top: 0;
+/* The picture of agents joined to Ghost keeps a section's distance from the list. */
+.settings-page .agents-page[data-embedded] > .agent-connect + .settings-section {
+  margin-top: var(--g-space-32);
 }
 
 /* A search's row, tinted with the theme's mark a moment as its page opens. */
@@ -1449,7 +1422,7 @@
 }
 
 /* A page's one line of lead sits a step above the page's first card. */
-.settings-lead + :is(.instructions, .plugins-universal) {
+.settings-lead + .instructions {
   margin-top: var(--g-space-16);
 }
 

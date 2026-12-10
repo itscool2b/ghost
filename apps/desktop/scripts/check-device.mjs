@@ -558,7 +558,10 @@ export async function checkDevice(browser, url, out, engine) {
       await settings.waitFor();
       assert.equal(await settings.getByRole("switch", { name: "Mobile" }).isChecked(), true);
       assert.equal(
-        await settings.locator(".plugins-universal-tools li").count(),
+        await settings
+          .getByRole("list", { name: "Device tools agents get" })
+          .getByRole("listitem")
+          .count(),
         16,
         `${label}: sixteen tools`,
       );
@@ -575,7 +578,10 @@ export async function checkDevice(browser, url, out, engine) {
         async () => /Off for every agent/.test(await settings.textContent()),
         `${label}: off says what stops`,
       );
-      assert.equal(await settings.locator(".plugins-universal-tools").count(), 0);
+      assert.equal(
+        await settings.getByRole("list", { name: "Device tools agents get" }).count(),
+        0,
+      );
       await page.screenshot({ path: resolve(out, `${engine}-${theme}-settings-off.png`) });
 
       assert.deepEqual(errors, [], `${label}: page errors`);

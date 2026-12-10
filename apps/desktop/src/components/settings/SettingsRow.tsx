@@ -212,20 +212,25 @@ export function Notice({
   );
 }
 
-/** Fine print folded under one line until it is wanted. */
+/**
+ * What folds under one line until it is wanted: fine print, or with `rows` a card of the rows a
+ * list leaves out (the agents not installed, the files in other folders).
+ */
 export function Fold({
   summary,
   children,
   className,
+  rows,
 }: {
   readonly summary: string;
   readonly children: ReactNode;
   readonly className?: string;
+  readonly rows?: boolean;
 }) {
   return (
     <details className={className ? `g-fold settings-more ${className}` : "g-fold settings-more"}>
       <summary>{summary}</summary>
-      <div className="g-fold-body">{children}</div>
+      {rows ? children : <div className="g-fold-body">{children}</div>}
     </details>
   );
 }

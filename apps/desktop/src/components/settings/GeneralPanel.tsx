@@ -14,10 +14,9 @@ import { chatInterfaces } from "../../lib/chatInterface";
 import { editorName } from "../../lib/projectTools";
 import { DEFAULT_GENERAL, type GeneralApi } from "../../lib/setup";
 import { playNotice } from "../../lib/sounds";
-import { TERMINAL_SIZES, terminalFonts } from "../../lib/terminalFont";
 import { Select } from "../Select";
 import type { Preferences } from "./preferences";
-import { Row, Switch } from "./SettingsRow";
+import { Card, Row, Section, Switch } from "./SettingsRow";
 import { ThemeGallery } from "./ThemeGallery";
 
 /** One line under Autonomy for the level chosen. */
@@ -80,7 +79,8 @@ export function defaultLevelChoices(
 
 /**
  * Settings' General page: what new chats start with, what Ghost does while agents work in the
- * background, and setup. One control per row; each change shows at once and saves in turn.
+ * background, and setup. One control per row; each change shows at once and saves in turn. Looking
+ * for a newer Ghost is About's, with the rest of what updates it.
  */
 export function GeneralPage({
   info,
@@ -160,9 +160,8 @@ export function GeneralPage({
   const silent = info.media === false;
   return (
     <>
-      <section className="settings-section" aria-labelledby="settings-new-chats">
-        <h2 id="settings-new-chats">New chats</h2>
-        <div className="g-card settings-group">
+      <Section title="New chats" id="settings-new-chats" note="A project's own model comes first.">
+        <Card>
           <Row title="Agent" detail="New chat starts with this agent selected.">
             <span className="settings-control settings-agent-choice">
               {/* The chosen agent's mark; the select's own text names it. */}
@@ -276,14 +275,10 @@ export function GeneralPage({
               ))}
             </fieldset>
           </Row>
-        </div>
-        <p className="settings-footnote">
-          Applies to new chats. A project's own model comes first.
-        </p>
-      </section>
-      <section className="settings-section" aria-labelledby="settings-background">
-        <h2 id="settings-background">While agents work</h2>
-        <div className="g-card settings-group">
+        </Card>
+      </Section>
+      <Section title="While agents work" id="settings-background">
+        <Card>
           <Row
             title="Notifications"
             detail="When a chat you are not looking at finishes, fails or needs you."
@@ -341,24 +336,10 @@ export function GeneralPage({
               onChange={(enabled) => prefs.change({ type: "close_to_tray", enabled })}
             />
           </Row>
-          <Row
-            title="Check for updates"
-            setting="Check for updates automatically"
-            detail="Looks for a newer Ghost a few times a day and shows Update. Nothing installs until you choose."
-          >
-            <Switch
-              label="Check for updates automatically"
-              testId="settings-automatic-updates"
-              checked={general.automatic_updates}
-              disabled={disabled}
-              onChange={(enabled) => prefs.change({ type: "automatic_updates", enabled })}
-            />
-          </Row>
-        </div>
-      </section>
-      <section className="settings-section" aria-labelledby="settings-setup">
-        <h2 id="settings-setup">Setup</h2>
-        <div className="g-card settings-group">
+        </Card>
+      </Section>
+      <Section title="Setup" id="settings-setup">
+        <Card>
           <Row
             title="Welcome and setup"
             detail="Review your agents and pick a first project again."
@@ -383,178 +364,109 @@ export function GeneralPage({
               </button>
             </Row>
           ) : null}
-        </div>
-      </section>
+        </Card>
+      </Section>
       {prefs.saved?.notice ? <p className="settings-footnote">{prefs.saved.notice}</p> : null}
       <PreferencesError prefs={prefs} />
     </>
   );
 }
 
-/** Settings' Appearance page: light or dark, the theme, motion and text size. */
+/**
+ * Settings' Appearance page: light or dark and the theme, then motion and text size. How terminals
+ * draw their text is Settings > Terminal's.
+ */
 export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
   const shown = prefs.shown;
   const disabled = !prefs.saved;
   return (
     <>
-      <div className="g-card settings-group">
-        <Row title="Appearance" detail="System follows your device's light or dark appearance.">
-          <fieldset className="settings-segmented settings-control" disabled={disabled}>
-            <legend className="sr-only">Appearance</legend>
-            {(["system", "light", "dark"] as const).map((value) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="settings-appearance"
-                  value={value}
-                  checked={(shown?.appearance ?? "system") === value}
-                  onChange={() => prefs.change({ type: "appearance", value })}
-                />
-                <span>{value === "system" ? "System" : value === "light" ? "Light" : "Dark"}</span>
-              </label>
-            ))}
-          </fieldset>
-        </Row>
-        <Row
-          title="Theme"
-          detail="Ghost is the app's own, in six colorways. Each agent's theme carries its colours through the whole app. All work in light and dark."
-        >
-          <ThemeGallery
-            value={shown?.theme ?? getThemePreference()}
-            disabled={disabled}
-            onChange={(value) => prefs.change({ type: "theme", value })}
-          />
-        </Row>
-        <Row title="Motion" detail="Full still follows your system's reduced motion setting.">
-          <fieldset className="settings-segmented settings-control" disabled={disabled}>
-            <legend className="sr-only">Motion</legend>
-            {(["full", "reduced", "off"] as const).map((value) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="settings-motion"
-                  value={value}
-                  checked={shown?.motion === value}
-                  onChange={() => prefs.change({ type: "motion", value })}
-                />
-                <span>{value === "full" ? "Full" : value === "reduced" ? "Reduced" : "Off"}</span>
-              </label>
-            ))}
-          </fieldset>
-        </Row>
-        <Row
-          title="Text size"
-          detail="Compact fits more of a chat on screen. Comfortable sets its text larger."
-        >
-          <fieldset
-            className="settings-segmented settings-control"
-            disabled={disabled}
-            data-testid="settings-text-size"
+      <Section title="Colours">
+        <Card>
+          <Row title="Appearance" detail="System follows your device's light or dark appearance.">
+            <fieldset className="settings-segmented settings-control" disabled={disabled}>
+              <legend className="sr-only">Appearance</legend>
+              {(["system", "light", "dark"] as const).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="settings-appearance"
+                    value={value}
+                    checked={(shown?.appearance ?? "system") === value}
+                    onChange={() => prefs.change({ type: "appearance", value })}
+                  />
+                  <span>
+                    {value === "system" ? "System" : value === "light" ? "Light" : "Dark"}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </Row>
+          <Row
+            title="Theme"
+            detail="Ghost is the app's own, in six colorways. Each agent's theme carries its colours through the whole app. All work in light and dark."
           >
-            <legend className="sr-only">Text size</legend>
-            {(["compact", "comfortable"] as const).map((value) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="settings-text-size"
-                  value={value}
-                  checked={(shown?.text_size ?? "compact") === value}
-                  onChange={() => prefs.change({ type: "text_size", value })}
-                />
-                <span>{value === "compact" ? "Compact" : "Comfortable"}</span>
-              </label>
-            ))}
-          </fieldset>
-        </Row>
-        <TerminalFontRows />
-      </div>
+            <ThemeGallery
+              value={shown?.theme ?? getThemePreference()}
+              disabled={disabled}
+              onChange={(value) => prefs.change({ type: "theme", value })}
+            />
+          </Row>
+        </Card>
+      </Section>
+      <Section title="Motion and text">
+        <Card>
+          <Row title="Motion" detail="Full still follows your system's reduced motion setting.">
+            <fieldset className="settings-segmented settings-control" disabled={disabled}>
+              <legend className="sr-only">Motion</legend>
+              {(["full", "reduced", "off"] as const).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="settings-motion"
+                    value={value}
+                    checked={shown?.motion === value}
+                    onChange={() => prefs.change({ type: "motion", value })}
+                  />
+                  <span>{value === "full" ? "Full" : value === "reduced" ? "Reduced" : "Off"}</span>
+                </label>
+              ))}
+            </fieldset>
+          </Row>
+          <Row
+            title="Text size"
+            detail="Compact fits more of a chat on screen. Comfortable sets its text larger."
+          >
+            <fieldset
+              className="settings-segmented settings-control"
+              disabled={disabled}
+              data-testid="settings-text-size"
+            >
+              <legend className="sr-only">Text size</legend>
+              {(["compact", "comfortable"] as const).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="settings-text-size"
+                    value={value}
+                    checked={(shown?.text_size ?? "compact") === value}
+                    onChange={() => prefs.change({ type: "text_size", value })}
+                  />
+                  <span>{value === "compact" ? "Compact" : "Comfortable"}</span>
+                </label>
+              ))}
+            </fieldset>
+          </Row>
+        </Card>
+      </Section>
       <PreferencesError prefs={prefs} />
     </>
   );
 }
 
-/** "JetBrainsMono Nerd Font, 11 pt": what the person's terminal app uses, as its settings say it. */
-function systemFontText(): string | null {
-  const system = terminalFonts.system();
-  if (!system) return null;
-  const family = system.family === "ui-monospace" ? "SF Mono" : system.family;
-  const size =
-    system.size_points === null ? null : `${Math.round(system.size_points * 10) / 10} pt`;
-  return [family, size].filter(Boolean).join(", ") || null;
-}
-
 /**
- * The terminals' font and size, this device's choice (lib/terminalFont.ts): the person's own
- * terminal app's by default, or Ghost's.
- */
-function TerminalFontRows() {
-  useSyncExternalStore(terminalFonts.subscribe, terminalFonts.getVersion, terminalFonts.getVersion);
-  useEffect(() => {
-    void terminalFonts.load();
-  }, []);
-  const preference = terminalFonts.preference();
-  const system = terminalFonts.system();
-  const systemText = systemFontText();
-  const matching = system ? `Your terminal (${system.source})` : "Your terminal";
-  return (
-    <>
-      <Row
-        title="Terminal font"
-        detail={
-          preference.font === "system"
-            ? systemText
-              ? `Terminals and terminal chats draw like your own terminal app: ${systemText}.`
-              : "Terminals draw like your own terminal app once Ghost finds its font; until then they use Ghost's."
-            : "Terminals use Ghost's Geist Mono."
-        }
-      >
-        <Select
-          className="g-select settings-control settings-select"
-          aria-label="Terminal font"
-          data-testid="settings-terminal-font"
-          value={preference.font}
-          onChange={(event) =>
-            terminalFonts.set({
-              ...preference,
-              font: event.currentTarget.value === "auracode" ? "auracode" : "system",
-            })
-          }
-        >
-          <option value="system">{matching}</option>
-          <option value="auracode">Ghost's</option>
-        </Select>
-      </Row>
-      <Row title="Terminal size" detail="The size of text in terminals and terminal chats.">
-        <Select
-          className="g-select settings-control settings-select"
-          aria-label="Terminal size"
-          data-testid="settings-terminal-size"
-          value={preference.size === null ? "auto" : String(preference.size)}
-          onChange={(event) => {
-            const value = Number(event.currentTarget.value);
-            terminalFonts.set({
-              ...preference,
-              size: event.currentTarget.value === "auto" || !Number.isFinite(value) ? null : value,
-            });
-          }}
-        >
-          <option value="auto">
-            {preference.font === "system" ? "Same as the font" : "Default"}
-          </option>
-          {TERMINAL_SIZES.map((size) => (
-            <option key={size} value={String(size)}>
-              {size}
-            </option>
-          ))}
-        </Select>
-      </Row>
-    </>
-  );
-}
-
-/**
- * Settings' Chats page: whether finished turns fold, the editor a chat's files open in, and
- * checkpoints before each message.
+ * Settings' Chats page: where a new chat and a chat's files open, then what each turn keeps (its
+ * steps on the face, a checkpoint before each message).
  */
 export function ChatsPage({
   prefs,
@@ -595,100 +507,104 @@ export function ChatsPage({
       : (installed?.[0] ?? null);
   return (
     <>
-      {/* Four choices, one list: a heading over each single row only made the page longer. */}
-      <div className="g-card settings-group">
-        <Row
-          title="Open new chats in"
-          detail={
-            newChatInterface === "terminal"
-              ? "Agents open in their own interface, in Ghost's terminal. Any chat switches back from its header. This device only."
-              : "Ghost's chat. Any chat can switch to its agent's own interface from the header."
-          }
-        >
-          <Select
-            className="g-select settings-control settings-select"
-            aria-label="Open new chats in"
-            data-testid="settings-new-chat-interface"
-            value={newChatInterface}
-            onChange={(event) =>
-              chatInterfaces.setDefault(
-                event.currentTarget.value === "terminal" ? "terminal" : "chat",
-              )
-            }
-          >
-            <option value="chat">Chat</option>
-            <option value="terminal">Terminal</option>
-          </Select>
-        </Row>
-        {installed ? (
+      <Section title="Opening">
+        <Card>
           <Row
-            title="Open files in"
+            title="Open new chats in"
             detail={
-              chosen
-                ? "File names in answers, steps and Changes open in this editor, at their line."
-                : "No supported editor was found in its standard location (Cursor, Visual Studio Code, Zed or a JetBrains IDE). File names stay text until one is installed."
+              newChatInterface === "terminal"
+                ? "Agents open in their own interface, in Ghost's terminal. Any chat switches back from its header. This device only."
+                : "Ghost's chat. Any chat can switch to its agent's own interface from the header."
             }
           >
-            {chosen ? (
-              <Select
-                className="g-select settings-control settings-select"
-                aria-label="Open files in"
-                data-testid="settings-editor"
-                value={chosen}
-                disabled={disabled}
-                onChange={(event) =>
-                  prefs.change({
-                    type: "editor",
-                    editor: event.currentTarget.value as ProjectEditor,
-                  })
-                }
-              >
-                {installed.map((editor) => (
-                  <option key={editor} value={editor}>
-                    {editorName[editor]}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
+            <Select
+              className="g-select settings-control settings-select"
+              aria-label="Open new chats in"
+              data-testid="settings-new-chat-interface"
+              value={newChatInterface}
+              onChange={(event) =>
+                chatInterfaces.setDefault(
+                  event.currentTarget.value === "terminal" ? "terminal" : "chat",
+                )
+              }
+            >
+              <option value="chat">Chat</option>
+              <option value="terminal">Terminal</option>
+            </Select>
           </Row>
-        ) : null}
-        <Row
-          title="Keep steps open"
-          detail={
-            general.keep_steps_open
-              ? "A finished turn shows its messages, tools and thinking above its answer."
-              : "A finished turn folds its work under Worked for, above its answer."
-          }
-        >
-          <Switch
-            label="Keep steps open"
-            testId="settings-keep-steps-open"
-            checked={general.keep_steps_open}
-            disabled={disabled}
-            onChange={(enabled) => prefs.change({ type: "keep_steps_open", enabled })}
-          />
-        </Row>
-        <Row
-          title="Automatic checkpoints"
-          detail={
-            general.automatic_checkpoints
-              ? "Save workspace files before each message for per-turn file undo in Changes. Saving delays sending."
-              : "Send without saving a checkpoint first. Ghost's per-turn file undo is unavailable for new messages."
-          }
-        >
-          <Switch
-            label="Automatic checkpoints"
-            testId="settings-automatic-checkpoints"
-            checked={general.automatic_checkpoints}
-            disabled={disabled}
-            onChange={(enabled) => prefs.change({ type: "automatic_checkpoints", enabled })}
-          />
-        </Row>
-      </div>
-      <p className="settings-footnote">
-        Checkpoints apply from the next message in this profile. Saved checkpoints remain available
-        in Changes.
-      </p>
+          {installed ? (
+            <Row
+              title="Open files in"
+              detail={
+                chosen
+                  ? "File names in answers, steps and Changes open in this editor, at their line."
+                  : "No supported editor was found in its standard location (Cursor, Visual Studio Code, Zed or a JetBrains IDE). File names stay text until one is installed."
+              }
+            >
+              {chosen ? (
+                <Select
+                  className="g-select settings-control settings-select"
+                  aria-label="Open files in"
+                  data-testid="settings-editor"
+                  value={chosen}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    prefs.change({
+                      type: "editor",
+                      editor: event.currentTarget.value as ProjectEditor,
+                    })
+                  }
+                >
+                  {installed.map((editor) => (
+                    <option key={editor} value={editor}>
+                      {editorName[editor]}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+            </Row>
+          ) : null}
+        </Card>
+      </Section>
+      <Section
+        title="Each turn"
+        note="Checkpoints apply from the next message in this profile. Saved checkpoints remain available in Changes."
+      >
+        <Card>
+          <Row
+            title="Keep steps open"
+            detail={
+              general.keep_steps_open
+                ? "A finished turn shows its messages, tools and thinking above its answer."
+                : "A finished turn folds its work under Worked for, above its answer."
+            }
+          >
+            <Switch
+              label="Keep steps open"
+              testId="settings-keep-steps-open"
+              checked={general.keep_steps_open}
+              disabled={disabled}
+              onChange={(enabled) => prefs.change({ type: "keep_steps_open", enabled })}
+            />
+          </Row>
+          <Row
+            title="Automatic checkpoints"
+            detail={
+              general.automatic_checkpoints
+                ? "Save workspace files before each message for per-turn file undo in Changes. Saving delays sending."
+                : "Send without saving a checkpoint first. Ghost's per-turn file undo is unavailable for new messages."
+            }
+          >
+            <Switch
+              label="Automatic checkpoints"
+              testId="settings-automatic-checkpoints"
+              checked={general.automatic_checkpoints}
+              disabled={disabled}
+              onChange={(enabled) => prefs.change({ type: "automatic_checkpoints", enabled })}
+            />
+          </Row>
+        </Card>
+      </Section>
       <PreferencesError prefs={prefs} />
     </>
   );

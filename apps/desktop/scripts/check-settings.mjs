@@ -206,11 +206,11 @@ try {
       await page.getByRole("switch", { name: "Keep awake" }).uncheck();
       await page.getByRole("switch", { name: "Keep running in the tray" }).uncheck();
       await page.waitForFunction(() => !window.settingsFixture.general().close_to_tray);
-      // Looking for a newer Ghost is on until turned off, and the switch saves at once.
-      const automatic = page.getByRole("switch", { name: "Check for updates automatically" });
-      assert.equal(await automatic.isChecked(), true);
-      await automatic.uncheck();
-      await page.waitForFunction(() => !window.settingsFixture.general().automatic_updates);
+      // Updates are About's alone: General does not offer to look for them.
+      assert.equal(
+        await page.getByRole("switch", { name: "Check for updates automatically" }).count(),
+        0,
+      );
       assert.deepEqual(await general(), {
         default_agent: "codex",
         default_model: "gpt-5.5-codex",
@@ -231,7 +231,7 @@ try {
         game: true,
         terminal: true,
         terminal_opens: true,
-        automatic_updates: false,
+        automatic_updates: true,
         coordinated_projects: false,
         speech_voice: null,
       });
@@ -279,6 +279,13 @@ try {
         .getByRole("button", { name: "About", exact: true })
         .click();
       await page.getByRole("button", { name: "Check for updates" }).waitFor();
+      // Looking for a newer Ghost is on until turned off, and the switch saves at once.
+      const automatic = page.getByRole("switch", { name: "Check for updates automatically" });
+      assert.equal(await automatic.isChecked(), true);
+      await automatic.uncheck();
+      await page.waitForFunction(() => !window.settingsFixture.general().automatic_updates);
+      await automatic.check();
+      await page.waitForFunction(() => window.settingsFixture.general().automatic_updates);
       assert.deepEqual(
         await page.evaluate(() =>
           window.settingsFixture

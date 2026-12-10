@@ -5,8 +5,10 @@ import { ClearDataDialog } from "../browser/ClearDataDialog";
 import { HistoryView } from "../browser/HistoryView";
 import { Modal } from "../chat/Modal";
 import type { Preferences } from "../settings/preferences";
-import { Switch } from "../settings/SettingsRow";
+import { Card, Row, Section, Switch } from "../settings/SettingsRow";
+import { type AgentTools, ToolPage } from "../settings/ToolPage";
 import "../browser/browser.css";
+import "./plugin-library.css";
 
 /** What the Universal plugins section needs from Settings. */
 export interface UniversalSettings {
@@ -17,7 +19,7 @@ export interface UniversalSettings {
 }
 
 /** What an agent can do in the browser, in a person's words. The tool names are Ghost's. */
-const AGENT_TOOLS: readonly (readonly [string, string])[] = [
+const AGENT_TOOLS: AgentTools = [
   ["browser_navigate", "Open a page"],
   ["browser_snapshot", "Read a page"],
   ["browser_click", "Click"],
@@ -51,66 +53,42 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
   const [cleared, setCleared] = useState(false);
   const windows = os === "windows";
   return (
-    <div className="plugins-agent plugins-universal" data-testid="plugins-universal">
-      {prefs.error ? (
-        <p className="library-feedback" role="alert">
-          {prefs.error}
-        </p>
-      ) : null}
-      <section className="plugins-universal-card" aria-labelledby="plugins-universal-browser">
-        <div className="plugins-universal-head" data-setting="Browser use">
-          <span className="plugins-universal-mark" aria-hidden="true">
-            <Globe size={18} />
-          </span>
-          <div className="plugins-universal-text">
-            <h2 id="plugins-universal-browser">Browser use</h2>
-            <p>
-              {on
-                ? "A browser beside each chat, Annotate to point at what you mean on a page, and tools agents use to open, read, click through and test pages."
-                : "Off for every agent: chats show no browser, and agents' browser tools stop working. History and sign-ins stay for when it is back on."}
-            </p>
-          </div>
-          <Switch
-            label="Browser use"
-            testId="plugins-browser"
-            checked={on}
-            disabled={disabled}
-            onChange={(enabled) => prefs.change({ type: "browser", enabled })}
-          />
-        </div>
-        {on && status?.unavailable ? (
-          <p className="plugins-universal-note" role="status">
-            {status.unavailable}
-          </p>
-        ) : null}
-        {on ? (
-          <>
-            <div className="plugins-universal-tools" data-setting="Tools for agents">
-              <div>
-                <strong>Exposed to every AI agent</strong>
-                <span>
-                  Every agent you chat with, nothing to install. Terminal chats do not get them.
-                </span>
-              </div>
-              <ul aria-label="Browser tools agents get">
-                {AGENT_TOOLS.map(([tool, does]) => (
-                  <li key={tool} title={tool}>
-                    {does}
-                  </li>
-                ))}
-              </ul>
-            </div>
+    <>
+      <ToolPage
+        testId="plugins-universal"
+        name="Browser use"
+        mark={<Globe size={18} />}
+        prefs={prefs}
+        on={on}
+        line={
+          on
+            ? "A browser beside each chat, Annotate to point at what you mean on a page, and tools agents use to open, read, click through and test pages."
+            : "Off for every agent: chats show no browser, and agents' browser tools stop working. History and sign-ins stay for when it is back on."
+        }
+        toggle={{
+          testId: "plugins-browser",
+          onChange: (enabled) => prefs.change({ type: "browser", enabled }),
+        }}
+        unavailable={status?.unavailable}
+        tools={{
+          setting: "Tools for agents",
+          label: "Browser tools agents get",
+          note: "Exposed to every AI agent you chat with, with nothing to install. Terminal chats do not get them.",
+          list: AGENT_TOOLS,
+        }}
+      >
+        <Section title="Browsing data">
+          <Card>
             {/* Only Windows' engine keeps saved passwords; elsewhere the row says so outright, so
                 Settings search for passwords still lands on it. */}
-            <div className="plugins-universal-setting" data-setting="Save passwords">
-              <div>
-                <strong>Save passwords</strong>
-                <span>
-                  {windows
-                    ? "The browser offers to save sign-ins and fills them in. Agents never see saved passwords."
-                    : "Windows only. Here the browser does not offer to save sign-ins."}
-                </span>
-              </div>
+            <Row
+              title="Save passwords"
+              detail={
+                windows
+                  ? "The browser offers to save sign-ins and fills them in. Agents never see saved passwords."
+                  : "Windows only. Here the browser does not offer to save sign-ins."
+              }
+            >
               {windows ? (
                 <Switch
                   label="Save passwords"
@@ -120,14 +98,11 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
                   onChange={(enabled) => prefs.change({ type: "browser_passwords", enabled })}
                 />
               ) : null}
-            </div>
-            <div className="plugins-universal-setting" data-setting="Browsing history">
-              <div>
-                <strong>Browsing history</strong>
-                <span>
-                  The pages the address bar suggests, for every chat. Review or remove them.
-                </span>
-              </div>
+            </Row>
+            <Row
+              title="Browsing history"
+              detail="The pages the address bar suggests, for every chat. Review or remove them."
+            >
               <button
                 type="button"
                 className="g-button g-button-outline g-button-28"
@@ -136,16 +111,15 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
               >
                 Open
               </button>
-            </div>
-            <div className="plugins-universal-setting" data-setting="Clear browsing data">
-              <div>
-                <strong>Clear browsing data</strong>
-                <span>
-                  {cleared
-                    ? "Cleared. Your own browser was not touched."
-                    : "History, cookies, cached files and saved passwords. Your own browser is not touched."}
-                </span>
-              </div>
+            </Row>
+            <Row
+              title="Clear browsing data"
+              detail={
+                cleared
+                  ? "Cleared. Your own browser was not touched."
+                  : "History, cookies, cached files and saved passwords. Your own browser is not touched."
+              }
+            >
               <button
                 type="button"
                 className="g-button g-button-outline g-button-28"
@@ -157,10 +131,10 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
               >
                 Clear…
               </button>
-            </div>
-          </>
-        ) : null}
-      </section>
+            </Row>
+          </Card>
+        </Section>
+      </ToolPage>
       {history ? (
         <Modal
           title="Browsing history"
@@ -181,6 +155,6 @@ export function UniversalPlugins({ prefs, os, browser = nativeBrowserStore }: Un
           onCleared={() => setCleared(true)}
         />
       ) : null}
-    </div>
+    </>
   );
 }

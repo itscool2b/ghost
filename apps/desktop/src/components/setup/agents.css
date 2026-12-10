@@ -74,9 +74,9 @@
 /* ----------------------------------------------------------------------- the list */
 
 /*
- * The list is a card, as a settings group is. Its rim and the hairlines between rows are drawn over
- * the rows (a ring and 1px lines), not as borders, so every row is exactly 60px and starts on the
- * 4px grid.
+ * The list is the shared card (graphite.css, .g-card): a faint fill of the theme's ink at 16px and
+ * no rim. The hairlines between rows are drawn over the rows, not as borders, so every row is
+ * exactly 60px and starts on the 4px grid; they stop 16px short of each side, as the card's do.
  */
 .agent-list {
   position: relative;
@@ -89,31 +89,21 @@
   list-style: none;
 }
 
-.agent-list::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
-  pointer-events: none;
-}
-
 .agent-row,
 .agent-list-more,
 .agent-list-label {
   position: relative;
 }
 
-:is(.agent-row, .agent-list-more) + :is(.agent-row, .agent-list-more)::before,
-.agent-row + .agent-list-label::before {
+:is(.agent-row, .agent-list-more) + :is(.agent-row, .agent-list-more)::before {
   content: "";
   position: absolute;
   top: 0;
-  right: 0;
-  left: 0;
+  right: var(--g-space-16);
+  left: var(--g-space-16);
   z-index: 1;
   height: 1px;
-  background-color: var(--g-line);
+  background-color: var(--g-glass-rim);
   pointer-events: none;
 }
 
@@ -330,19 +320,63 @@
 }
 
 /*
- * Settings' line over the agents this computer lacks: the settings heading's quiet medium in the
- * name column's start, and no hairline under it, so it heads the rows it names.
+ * Settings' heading over the agents this computer lacks. It is a section's heading (graphite.css,
+ * .g-section-title) and it parts the list into two cards: what this computer has, then what it
+ * lacks. One list still, so a row installed from here moves up with its state instead of being
+ * drawn again; the rows carry the card's fill and its corners themselves.
  */
+.agent-list:has(> .agent-list-label) {
+  overflow: visible;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.agent-list:has(> .agent-list-label) > .agent-row {
+  overflow: hidden;
+  background-color: var(--ui-card-flat);
+}
+
+.agent-list:has(> .agent-list-label) > .agent-row:first-child,
+.agent-list-label + .agent-row {
+  border-top-left-radius: var(--g-radius-16);
+  border-top-right-radius: var(--g-radius-16);
+}
+
+.agent-list:has(> .agent-list-label) > .agent-row:has(+ .agent-list-label),
+.agent-list:has(> .agent-list-label) > .agent-row:last-child {
+  border-bottom-right-radius: var(--g-radius-16);
+  border-bottom-left-radius: var(--g-radius-16);
+}
+
 .agent-list-label {
-  padding: var(--g-space-16) var(--g-space-16) var(--g-space-4);
+  display: flex;
+  align-items: center;
+  min-height: var(--g-control);
+  padding: var(--g-space-40) 0 var(--g-space-12);
 }
 
 .agent-list-label h2 {
   margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  color: var(--g-fg-1);
+  font-size: var(--g-text-prose);
+  line-height: var(--g-leading-prose);
   font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-heading);
+}
+
+/* In Settings the count is the section's one line, and the evidence column waits in the details. */
+.agents-count > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.agents-page[data-embedded] .agent-row-verified {
+  display: none;
+}
+
+.agents-page[data-embedded] .agent-list,
+.agents-page[data-embedded] .agent-list-empty {
+  margin-top: var(--g-space-12);
 }
 
 .agent-list-empty {

@@ -9,7 +9,7 @@ import {
   NOTE_NAME,
   type ProjectMemoryApi,
 } from "../../lib/projectMemory";
-import { Row } from "./SettingsRow";
+import { Empty, Row } from "./SettingsRow";
 
 /** The reason a note changed here is saved with. Agents give their own. */
 const EDITED_HERE = "Edited in Settings";
@@ -42,7 +42,10 @@ export function MemoryNotes({
   notes,
   api,
   onChanged,
+  heading: Heading = "h3",
 }: {
+  /** The level of the section's heading: one under the page's own. */
+  readonly heading?: "h2" | "h3";
   readonly projectId: string;
   readonly notes: readonly MemoryNoteSummary[];
   readonly api: ProjectMemoryApi;
@@ -58,6 +61,7 @@ export function MemoryNotes({
   const [status, setStatus] = useState<string | null>(null);
   const size = useId();
   const nameHint = useId();
+  const title = useId();
   const sequence = useRef(0);
 
   // Another project's notes are another list: nothing of this one stays open.
@@ -165,15 +169,15 @@ export function MemoryNotes({
   const now = Date.now();
   const full = notes.length >= MAX_NOTES;
   return (
-    <div className="project-memory-notes" data-testid="memory-notes">
-      <div className="settings-section-heading project-memory-notes-heading">
-        <div>
-          <h3>Notes</h3>
-          <p>
-            What a chat needs only sometimes: how one area is built, a decision and its reason, a
-            trap. Every chat sees this list, and its agent reads a note when the line fits.
-          </p>
-        </div>
+    <section
+      className="g-section settings-section project-memory-notes"
+      data-testid="memory-notes"
+      aria-labelledby={title}
+    >
+      <div className="g-section-head">
+        <Heading className="g-section-title" id={title}>
+          Notes
+        </Heading>
         <button
           type="button"
           className="g-button g-button-28"
@@ -184,6 +188,10 @@ export function MemoryNotes({
           New note
         </button>
       </div>
+      <p className="g-section-note">
+        What a chat needs only sometimes: how one area is built, a decision and its reason, a trap.
+        Every chat sees this list, and its agent reads a note when the line fits.
+      </p>
       {notes.length > 0 ? (
         <ul className="g-card settings-group project-memory-note-list" aria-label="Notes">
           {notes.map((note) => (
@@ -191,15 +199,12 @@ export function MemoryNotes({
               <Row
                 title={note.name}
                 setting={`note:${note.name}`}
-                detail={
-                  <>
-                    {note.description}
-                    <span className="project-memory-note-meta">
-                      {" "}
-                      Saved by {savedBy(note.by)}, {noteAge(note.updated_at, now)}.
-                    </span>
-                  </>
+                badge={
+                  <span className="project-memory-note-meta">
+                    {`Saved by ${savedBy(note.by)}, ${noteAge(note.updated_at, now)}.`}
+                  </span>
                 }
+                detail={note.description}
               >
                 <button
                   type="button"
@@ -216,9 +221,9 @@ export function MemoryNotes({
           ))}
         </ul>
       ) : open === null ? (
-        <p className="project-memory-notes-empty">
-          No notes yet. Agents add them as they learn how this project works, and so can you.
-        </p>
+        <Empty title="No notes yet">
+          Agents add them as they learn how this project works, and so can you.
+        </Empty>
       ) : null}
       {open !== null ? (
         <div className="settings-sheet project-memory-note" data-testid="memory-note-editor">
@@ -329,6 +334,6 @@ export function MemoryNotes({
           {error}
         </p>
       ) : null}
-    </div>
+    </section>
   );
 }

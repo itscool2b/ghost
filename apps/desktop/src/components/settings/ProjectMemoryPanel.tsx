@@ -62,6 +62,7 @@ export function ProjectMemoryPanel({
   const sequence = useRef(0);
   const refreshes = useRef(0);
   const size = useId();
+  const brief = useId();
   const bytes = memoryBytes(markdown);
   const dirty = memory !== null && markdown !== memory.markdown;
   const newer = newerVersion(memory, saved, markdown);
@@ -213,16 +214,19 @@ export function ProjectMemoryPanel({
     }
   };
 
-  const heading = titled ? <h2>Project memory</h2> : null;
+  // Settings names the page and says its one line; standing alone, the panel does both itself.
+  const Heading = titled ? "h3" : "h2";
   return (
     <section className="project-memory" aria-label="Project memory">
-      <div className="settings-section-heading">
-        {heading}
-        <p>
-          What every chat in a project starts with. The brief goes to every chat, so it is short:
-          your standing rules. Notes hold the rest, and an agent reads one when it fits the task.
-        </p>
-      </div>
+      {titled ? (
+        <div className="settings-section-heading">
+          <h2>Project memory</h2>
+          <p>
+            What every chat in a project starts with. The brief goes to every chat, so it is short:
+            your standing rules. Notes hold the rest, and an agent reads one when it fits the task.
+          </p>
+        </div>
+      ) : null}
       <div className="g-card settings-group">
         <Row
           title="Let agents edit memory"
@@ -271,7 +275,18 @@ export function ProjectMemoryPanel({
       ) : null}
       {!projects.length ? <p>Create a project to keep shared project memory.</p> : null}
       {memory ? (
-        <div className="project-memory-editor">
+        <section
+          className="g-section settings-section project-memory-editor"
+          aria-labelledby={brief}
+        >
+          <div className="g-section-head">
+            <Heading className="g-section-title" id={brief}>
+              Brief
+            </Heading>
+          </div>
+          <p className="g-section-note">
+            It goes to every chat, so it is short: your standing rules.
+          </p>
           {newer ? (
             <div className="project-memory-newer" role="status">
               <span>
@@ -293,7 +308,7 @@ export function ProjectMemoryPanel({
           ) : null}
           <div className="settings-sheet">
             <div className="settings-sheet-head">
-              <strong>Brief</strong>
+              <strong>Sent to every chat</strong>
               <span
                 id={size}
                 className="settings-meter"
@@ -350,7 +365,7 @@ export function ProjectMemoryPanel({
               </button>
             </div>
           </div>
-        </div>
+        </section>
       ) : null}
       {error ? (
         <p role="alert" className="project-memory-error">
@@ -359,6 +374,7 @@ export function ProjectMemoryPanel({
       ) : null}
       {memory ? (
         <MemoryNotes
+          heading={Heading}
           projectId={projectId}
           notes={(saved ?? memory).notes ?? []}
           api={api}

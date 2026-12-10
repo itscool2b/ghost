@@ -412,9 +412,11 @@
 /*
  * Native checkboxes and radios, drawn square; checked, they take the primary fill with the check
  * in the colour of words on it. Switches (`.g-switch`, role="switch") keep Graphite's own drawing.
+ * They are drawn in the chat, in every dialog, and in a choice card (.g-choice) wherever it stands,
+ * so a page of Settings never shows the system's blue radio.
  */
-.chat-app :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]),
-.g-dialog :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]) {
+:is(.chat-app, .g-dialog, .g-choice)
+  :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]) {
   flex: none;
   box-sizing: border-box;
   width: 16px;
@@ -433,13 +435,12 @@
 }
 
 /* Radios repeat the shared selector's weight (the :not() included) so their own rules win. */
-.chat-app input[type="radio"]:not([role="switch"]),
-.g-dialog input[type="radio"]:not([role="switch"]) {
+:is(.chat-app, .g-dialog, .g-choice) input[type="radio"]:not([role="switch"]) {
   border-radius: var(--g-radius-pill);
 }
 
-.chat-app :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):checked,
-.g-dialog :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):checked {
+:is(.chat-app, .g-dialog, .g-choice)
+  :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):checked {
   border-color: var(--g-primary);
   background-color: var(--g-primary);
 }
@@ -449,8 +450,8 @@
  * primary in both appearances (it was black in dark and white in light, whatever the theme). A
  * question's options draw their own (chat.css).
  */
-.chat-app input[type="checkbox"]:not([role="switch"], .chat-question-option > *):checked::before,
-.g-dialog input[type="checkbox"]:not([role="switch"], .chat-question-option > *):checked::before {
+:is(.chat-app, .g-dialog, .g-choice)
+  input[type="checkbox"]:not([role="switch"], .chat-question-option > *):checked::before {
   content: "";
   display: block;
   width: 100%;
@@ -460,14 +461,13 @@
   mask: var(--ui-check) center / 10px no-repeat;
 }
 
-.chat-app input[type="radio"]:not([role="switch"]):checked,
-.g-dialog input[type="radio"]:not([role="switch"]):checked {
+:is(.chat-app, .g-dialog, .g-choice) input[type="radio"]:not([role="switch"]):checked {
   box-shadow: inset 0 0 0 4px var(--g-primary);
   background-color: var(--g-on-light);
 }
 
-.chat-app :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):disabled,
-.g-dialog :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):disabled {
+:is(.chat-app, .g-dialog, .g-choice)
+  :is(input[type="checkbox"]:not([role="switch"]), input[type="radio"]):disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }

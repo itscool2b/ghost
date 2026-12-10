@@ -12,7 +12,7 @@ import {
 } from "../../lib/speech";
 import { Select } from "../Select";
 import type { Preferences } from "./preferences";
-import { Row } from "./SettingsRow";
+import { Card, Row } from "./SettingsRow";
 
 /** The key the Voice page's sample plays under, so no answer's button shows as speaking. */
 const SAMPLE = "settings:voice-sample";
@@ -59,8 +59,8 @@ export function ReadAloudSettings({
   const voice = chosenVoice(voices, saved);
   const sampling = playing.key === SAMPLE && playing.phase !== "idle";
   return (
-    <div className="g-card settings-group" data-testid="read-aloud-settings">
-      <Row title="Read aloud" detail={speechDetail(status)} />
+    <Card testId="read-aloud-settings">
+      <Row title="Model" setting="Read aloud" detail={speechDetail(status)} />
       {ready && voice ? (
         <Row title="Voice" detail={voice.description}>
           <span className="settings-control settings-voice">
@@ -110,6 +110,6 @@ export function ReadAloudSettings({
           {playing.error}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }
