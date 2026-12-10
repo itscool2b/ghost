@@ -295,8 +295,8 @@ function Remote({ client }: { readonly client: RemoteClient }) {
     return (
       <Centered title="Reach your computer from here.">
         <p>
-          In Ghost on your computer, open Settings, then Remote access, and choose Pair a device. Scan the
-          code it shows with this device, or open its link here.
+          In Ghost on your computer, open Settings, then Remote access, and choose Pair a device.
+          Scan the code it shows with this device, or open its link here.
         </p>
         <p>
           <a className="g-button remote-button remote-quiet" href="/download">
