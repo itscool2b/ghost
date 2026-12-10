@@ -138,12 +138,12 @@ describe("Settings' General defaults", () => {
     // No default agent yet: no model row.
     expect(general).not.toContain('aria-label="Default model"');
     for (const level of ["Ask", "Auto-edit", "Full auto"])
-      expect(general).toContain(`>${level}</span>`);
+      expect(general).toContain(`/>${level}</label>`);
     for (const name of ["Notifications", "Keep awake", "Keep running in the tray"])
       expect(general).toContain(`aria-label="${name}"`);
     expect(appearance).toContain('name="settings-appearance"');
     for (const value of ["System", "Light", "Dark", "Compact", "Comfortable"])
-      expect(appearance).toContain(`>${value}</span>`);
+      expect(appearance).toContain(`/>${value}</label>`);
     for (const name of ["Keep steps open", "Automatic checkpoints"])
       expect(chats).toContain(`aria-label="${name}"`);
     expect(chats).toContain("folds its work under Worked for");

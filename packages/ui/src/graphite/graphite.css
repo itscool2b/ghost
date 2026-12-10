@@ -382,7 +382,7 @@
   color: var(--g-fg-1);
 }
 
-.g-segment:where(:focus-visible) {
+.g-segment:where(:focus-visible, :has(> input:focus-visible)) {
   outline: 2px solid var(--g-focus);
   outline-offset: 2px;
 }
@@ -391,12 +391,52 @@
   [aria-pressed="true"],
   [aria-selected="true"],
   [aria-checked="true"],
-  [data-active]
+  [data-active],
+  :has(> input:checked)
 ) {
   background-color: var(--g-segment-on-bg);
   box-shadow: inset 0 0 0 1px var(--g-segment-on-ring);
   color: var(--g-segment-on-fg);
   font-weight: var(--g-weight-medium);
+}
+
+/*
+ * The same control on native radios, for a choice that is kept (Settings' Appearance, Motion): a
+ * fieldset of labels, each holding its radio laid unseen over the whole segment, so the arrow keys
+ * move the choice and a screen reader hears one group.
+ * <fieldset class="g-segmented"><legend class="sr-only">Motion</legend>
+ *   <label class="g-segment"><input type="radio" name="motion">Full</label> ...</fieldset>
+ */
+fieldset.g-segmented {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+}
+
+label.g-segment {
+  position: relative;
+}
+
+.g-segment > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: inherit;
+  appearance: none;
+}
+
+/* Disabled (what it shows is not read yet), nothing lights under the pointer. */
+.g-segmented:where(:disabled) > .g-segment {
+  cursor: default;
+}
+
+.g-segmented:where(:disabled) > .g-segment:where(:not(:has(> input:checked))) {
+  color: var(--g-fg-3);
 }
 
 /* Switch on a native checkbox: <input type="checkbox" role="switch" class="g-switch"> */

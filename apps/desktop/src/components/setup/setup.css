@@ -1068,90 +1068,22 @@
   font-weight: var(--g-weight-regular);
 }
 
-/*
- * Each installation is a clear card on a hairline rim inside the details' well; the hand fills it
- * and the chosen one takes a strong ring. No fill marks the choice, so the paths and versions in
- * fg-3 keep their contrast on the glass.
- */
-.setup-executable {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--g-space-12);
-  padding: var(--g-space-12);
-  border: 1px solid var(--g-glass-rim);
-  border-radius: var(--g-radius-12);
-  background-color: transparent;
-  cursor: pointer;
-  transition:
-    border-color var(--g-dur-micro) var(--g-ease),
-    background-color var(--g-dur-micro) var(--g-ease);
-}
-
+/* Each installation is a choice card (.g-choice): its path in mono, then where it was found. */
 .setup-executable + .setup-executable {
   margin-top: var(--g-space-8);
 }
 
-@media (hover: hover) {
-  .setup-executable:hover:not([data-unavailable]) {
-    border-color: var(--g-line-strong);
-    background-color: var(--g-glass-control);
-  }
-}
-
-.setup-executable:has(input:checked) {
-  border-color: var(--g-fg-3);
-}
-
-.setup-executable[data-unavailable] {
-  cursor: not-allowed;
-}
-
-.setup-executable > span:first-of-type {
-  display: grid;
-  flex: 1;
-  gap: var(--g-space-2);
-  min-width: 0;
-}
-
-.setup-executable input {
-  flex: none;
-  margin: var(--g-space-2) 0 0;
-  accent-color: var(--g-fg-1);
-}
-
 .setup-executable code {
-  color: var(--g-fg-1);
   font-family: var(--g-mono);
   font-size: var(--g-text-code);
   line-height: var(--g-leading-code);
+  font-weight: var(--g-weight-regular);
   font-variant-ligatures: none;
   overflow-wrap: anywhere;
 }
 
-.setup-executable[data-unavailable] code {
-  color: var(--g-fg-3);
-}
-
-.setup-executable small {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+.setup-executable .g-choice-line {
   overflow-wrap: anywhere;
-}
-
-.setup-executable-used {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  height: 20px;
-  padding: 0 var(--g-space-8);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-medium);
 }
 
 .setup-executable-actions {
