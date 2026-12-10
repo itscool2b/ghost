@@ -156,15 +156,19 @@ struct ThemeTests {
         }
     }
 
-    @Test("keeps the ink ladder's strengths from tokens.css")
+    @Test("keeps the ink ladder's strengths from tokens.css, cut from each theme's own ink")
     func ink() {
         let dark = Palettes.palette(.claude, dark: true)
         #expect([dark.inkCard, dark.inkControl, dark.inkSelected, dark.inkHover, dark.inkActive, dark.rim, dark.rimStrong]
             .map(\.a) == [0.04, 0.06, 0.08, 0.1, 0.16, 0.08, 0.14])
-        #expect(dark.inkCard.opacity(1) == RGBA(hex: 0xf5f5f5))
+        // A theme's fills and hairlines are its own ink, not one grey for every theme.
+        #expect(dark.inkCard.opacity(1) == RGBA(hex: 0xf5f1e8))
         let light = Palettes.palette(.claude, dark: false)
         #expect([light.inkCard, light.inkControl, light.inkSelected, light.inkHover, light.inkActive, light.rim, light.rimStrong]
             .map(\.a) == [0.035, 0.05, 0.06, 0.08, 0.12, 0.08, 0.14])
-        #expect(light.inkCard.opacity(1) == RGBA(hex: 0x1c1c1c))
+        #expect(light.inkCard.opacity(1) == RGBA(hex: 0x1f1d1a))
+        // A colorway with a colour cuts them from an ink of that colour, stronger than its text's.
+        #expect(Palettes.palette(.obsidian, dark: true).inkCard == RGBA(hex: 0xbccdf5, alpha: 0.04))
+        #expect(Palettes.palette(.obsidian, dark: true).fg1 == RGBA(hex: 0xeef1f7))
     }
 }
