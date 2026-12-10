@@ -1,5 +1,6 @@
+import { Meter } from "@ghost/ui/graphite";
 import { Check, Clock } from "lucide-react";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import type { RemoteDevice, RemotePairing } from "../../bindings";
 import { remaining } from "../../lib/remote";
@@ -111,12 +112,7 @@ export function PairingDialog({
           <CopyField value={pairing.url} label="Pairing link" />
           <div className="remote-waiting">
             <State tone="amber">Waiting for a device to open it</State>
-            <span
-              className="g-meter"
-              data-tone={left < 60_000 ? "amber" : undefined}
-              style={{ "--g-meter": Math.min(1, left / span) } as CSSProperties}
-              aria-hidden="true"
-            />
+            <Meter share={left / span} tone={left < 60_000 ? "amber" : undefined} />
             <p className="remote-note" data-testid="remote-pairing-time">
               Opens once, for another {remaining(pairing.expires_at, now)}. Whoever opens it first
               can read and steer this computer's chats, so keep it to yourself.

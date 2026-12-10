@@ -1,4 +1,4 @@
-import { PixelLoader, StatusDot } from "@ghost/ui/graphite";
+import { Meter, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
   ArrowUpRight,
   Bot,
@@ -10,7 +10,7 @@ import {
   Trash2,
   Workflow,
 } from "lucide-react";
-import { type CSSProperties, type DragEvent, useEffect, useId, useState } from "react";
+import { type DragEvent, useEffect, useId, useState } from "react";
 import type {
   AgentEntry,
   ChatSummary,
@@ -265,19 +265,16 @@ function StartCoordinator({
       aria-label="Start the coordinator"
       data-testid="project-start"
     >
-      <div className="settings-sheet">
-        <div className="settings-sheet-head">
+      <div className="g-sheet">
+        <div className="g-sheet-head">
           <strong>What is this project for?</strong>
-          <span
-            id={size}
-            className="settings-meter"
-            data-over={bytes > BRIEF_BYTES ? "" : undefined}
-          >
+          <span id={size} className="g-sheet-size" data-over={bytes > BRIEF_BYTES ? "" : undefined}>
             {bytes.toLocaleString()} of {BRIEF_BYTES.toLocaleString()} bytes
+            <Meter share={bytes / BRIEF_BYTES} tone={bytes > BRIEF_BYTES ? "red" : undefined} />
           </span>
         </div>
         <textarea
-          className="g-textarea settings-sheet-text project-brief"
+          className="g-textarea g-sheet-text project-brief"
           aria-label="Brief"
           aria-describedby={size}
           rows={6}
@@ -286,7 +283,7 @@ function StartCoordinator({
           placeholder="The goal, what done looks like, and anything the agents must not change. A coordinator plans it, hands the work to worker chats and reports back to you."
           onChange={(event) => setBrief(event.currentTarget.value)}
         />
-        <div className="settings-sheet-foot">
+        <div className="g-sheet-foot">
           <label className="project-inline">
             <span>Agent</span>
             <Select
@@ -900,25 +897,23 @@ function Context({
           )}
         </div>
         {file && path ? (
-          <div className="settings-sheet project-sheet" data-testid="project-file-sheet">
-            <div className="settings-sheet-head">
+          <div className="g-sheet project-sheet" data-testid="project-file-sheet">
+            <div className="g-sheet-head">
               <strong>{file.path}</strong>
               <span
                 id={size}
-                className="settings-meter"
+                className="g-sheet-size"
                 data-over={bytes > CONTEXT_FILE_BYTES ? "" : undefined}
-                style={
-                  {
-                    "--settings-fill": `${Math.min(100, Math.round((bytes / CONTEXT_FILE_BYTES) * 100))}%`,
-                  } as CSSProperties
-                }
               >
                 {bytes.toLocaleString()} of {CONTEXT_FILE_BYTES.toLocaleString()} bytes
-                <i aria-hidden="true" />
+                <Meter
+                  share={bytes / CONTEXT_FILE_BYTES}
+                  tone={bytes > CONTEXT_FILE_BYTES ? "red" : undefined}
+                />
               </span>
             </div>
             <textarea
-              className="g-textarea settings-sheet-text project-file-text-area"
+              className="g-textarea g-sheet-text project-file-text-area"
               aria-label={file.path}
               aria-describedby={size}
               spellCheck={false}
@@ -928,7 +923,7 @@ function Context({
               disabled={coordination.busy}
               onChange={(event) => setText(event.currentTarget.value)}
             />
-            <div className="settings-sheet-foot">
+            <div className="g-sheet-foot">
               <span className="project-sheet-status" role="status">
                 {failure ??
                   (viewing !== null

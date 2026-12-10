@@ -1,5 +1,6 @@
+import { Meter } from "@ghost/ui/graphite";
 import { Monitor, UserRound } from "lucide-react";
-import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AccountStatus, RemotePlan } from "../../bindings";
 import {
   type AccountApi,
@@ -234,11 +235,10 @@ function SignedIn({
                 </>
               ) : null}
               {share === null ? null : (
-                <span
-                  className="g-meter remote-account-meter"
-                  data-tone={share >= 1 ? "amber" : undefined}
-                  style={{ "--g-meter": share } as CSSProperties}
-                  aria-hidden="true"
+                <Meter
+                  className="remote-account-meter"
+                  share={share}
+                  tone={share >= 1 ? "amber" : undefined}
                 />
               )}
             </>

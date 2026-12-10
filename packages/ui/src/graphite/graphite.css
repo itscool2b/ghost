@@ -1649,6 +1649,94 @@ label.g-segment {
   background-color: var(--g-red);
 }
 
+/*
+ * A sheet: a text written on a card. Its head names it and says how full it is, the text runs the
+ * card's width with no field of its own, and its foot says what happened and holds what to do. Focus
+ * in the text lights the card's rim. Instructions, Project memory and a project's files edit on it.
+ * <div class="g-sheet"><div class="g-sheet-head"><strong>Name</strong>
+ *   <span class="g-sheet-size">120 of 4,096 bytes <Meter /></span></div>
+ *   <textarea class="g-textarea g-sheet-text"></textarea><div class="g-sheet-foot">…</div></div>
+ */
+.g-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--g-radius-16);
+  background-color: var(--g-glass-card);
+  transition: box-shadow var(--g-dur-fast) var(--g-ease);
+}
+
+.g-sheet:where(:has(.g-sheet-text:focus-visible)) {
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
+}
+
+.g-sheet-head,
+.g-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8) var(--g-space-12);
+  min-width: 0;
+  min-height: var(--g-band);
+  box-sizing: border-box;
+  padding: var(--g-space-8) var(--g-space-16);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.g-sheet-head {
+  justify-content: space-between;
+  box-shadow: inset 0 -1px 0 var(--g-line);
+}
+
+.g-sheet-head > :where(strong) {
+  min-width: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.g-sheet-foot {
+  min-height: var(--g-band-window);
+  box-shadow: inset 0 1px 0 var(--g-line);
+}
+
+.g-sheet-text,
+.g-sheet-text:focus,
+.g-sheet-text:focus-visible {
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.g-sheet-text {
+  display: block;
+  padding: var(--g-space-16);
+}
+
+/* How full it is: the words, then a 64px meter; red once over its limit. */
+.g-sheet-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-sheet-size > .g-meter {
+  flex: none;
+  width: 64px;
+}
+
+.g-sheet-size:where([data-over]) {
+  color: var(--g-red);
+}
+
 /* A choice among a few, each a card: the name, one line, and what picking it means. */
 .g-choice {
   position: relative;
@@ -1798,6 +1886,7 @@ label.g-segment {
 
 @media (prefers-reduced-motion: reduce) {
   .g-meter::after,
+  .g-sheet,
   .g-steps > *,
   .g-fold > summary::before,
   .g-card-open-end > :where(svg) {

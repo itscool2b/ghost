@@ -10,6 +10,7 @@ import * as graphite from "./index";
 import { Keycap } from "./Keycap";
 import { Logo, Wordmark } from "./Logo";
 import { LOGO_PATH, LOGO_SMALL_PATH } from "./logoPaths";
+import { Meter } from "./Meter";
 import { PixelLoader } from "./PixelLoader";
 import { StatusDot } from "./StatusDot";
 
@@ -54,6 +55,17 @@ describe("server rendering", () => {
     expect(live).toContain("g-px-green");
     // Every still status dot is a flat circle, the owner's call on 2026-10-28.
     expect(graphiteCss).toMatch(/.g-status-dot {[^}]*border-radius: 50%;/);
+  });
+
+  it("renders a meter as a decorative track, its share held between empty and full", () => {
+    const html = renderToString(createElement(Meter, { share: 0.42 }));
+    expect(html).toBe('<span class="g-meter" style="--g-meter:0.42" aria-hidden="true"></span>');
+    const over = renderToString(createElement(Meter, { share: 1.3, tone: "red", className: "x" }));
+    expect(over).toContain('class="g-meter x"');
+    expect(over).toContain('data-tone="red"');
+    expect(over).toContain("--g-meter:1");
+    expect(renderToString(createElement(Meter, { share: Number.NaN }))).toContain("--g-meter:0");
+    expect(renderToString(createElement(Meter, { share: -2 }))).toContain("--g-meter:0");
   });
 
   it("renders a loader's six cells at their static pattern", () => {
