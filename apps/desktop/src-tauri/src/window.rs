@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use ghost_core::onboarding::ThemePreference;
 use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::{PageLoadEvent, WebviewWindowBuilder};
 use tauri::window::Color;
@@ -23,6 +24,7 @@ use crate::glass::GlassPlan;
 use crate::state::AppState;
 #[cfg(any(windows, test))]
 use crate::sync::lock;
+use crate::theme_colors::native_colors;
 
 /// Last successful WebView2 visibility change. Window visibility alone does not update the
 /// controller's IsVisible flag. Failed transitions remain retryable on the next native event.
@@ -116,12 +118,16 @@ pub fn main_title(configured: &str, development: bool) -> &str {
 /// How long the page gets to report its first paint before the window is shown regardless.
 pub const READY_FALLBACK: Duration = Duration::from_secs(3);
 
-/// The light `--g-window`, behind opaque windows (and the webview before it paints). The panes sit
-/// on this window colour, so the frame and the page start as one surface.
-pub const BASE_COLOR: Color = Color(245, 245, 245, 255);
+/// Ghost's light `--g-window`, behind an opaque window (and the webview before it paints) until
+/// the profile's own theme is known. The panes sit on the window colour, so the frame and the page
+/// start as one surface.
+pub const BASE_COLOR: Color = window_color(ThemePreference::Aura, tauri::Theme::Light);
 
-/// The dark `--g-window`, for opaque windows in the dark appearance.
-const BASE_COLOR_DARK: Color = Color(14, 14, 14, 255);
+/// `--g-window` of a theme in an appearance: what an opaque window paints behind the page.
+const fn window_color(palette: ThemePreference, theme: tauri::Theme) -> Color {
+    let [red, green, blue] = native_colors(palette, matches!(theme, tauri::Theme::Dark)).window;
+    Color(red, green, blue, 255)
+}
 
 /// What the window-state plugin restores: size, position, maximized, fullscreen. Never visibility
 /// (that would show the window before first paint) and never decorations (code owns the chrome).
@@ -244,8 +250,15 @@ pub fn create_main(
     }
 
     let window = builder.build()?;
+    // Ghost's own colours for now: no profile is open yet, so its theme is not known. Once one
+    // is, `appearance::refresh` repaints in that theme, before the window is shown.
     if let Ok(theme) = window.theme() {
-        paint_appearance(&window, theme, !plan.transparent);
+        paint_appearance(
+            &window,
+            theme,
+            ThemePreference::default(),
+            !plan.transparent,
+        );
     }
     Ok(window)
 }
@@ -272,30 +285,30 @@ fn paints_on_cpu(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
     })
 }
 
-/// The window colour (`--g-window`) and secondary text as Windows COLORREFs (0x00BBGGRR).
+/// A theme's window colour (`--g-window`) and secondary text (`--g-fg-2`) in an appearance, as
+/// Windows COLORREFs (0x00BBGGRR).
 #[cfg(any(windows, test))]
-fn caption_colors(theme: tauri::Theme) -> [u32; 2] {
-    match theme {
-        tauri::Theme::Dark => [0x000e_0e0e, 0x00ab_abab],
-        _ => [0x00f5_f5f5, 0x0050_5050],
-    }
+fn caption_colors(palette: ThemePreference, theme: tauri::Theme) -> [u32; 2] {
+    let colors = native_colors(palette, matches!(theme, tauri::Theme::Dark));
+    [colors.window, colors.text].map(|[red, green, blue]| {
+        u32::from(red) | (u32::from(green) << 8) | (u32::from(blue) << 16)
+    })
 }
 
-/// Repaint native chrome and opaque fallback windows without altering glass or window geometry.
-pub fn paint_appearance(window: &WebviewWindow, theme: tauri::Theme, opaque: bool) {
-    if opaque {
-        let color = if theme == tauri::Theme::Dark {
-            BASE_COLOR_DARK
-        } else {
-            BASE_COLOR
-        };
-        if let Err(error) = window.set_background_color(Some(color)) {
-            tracing::debug!(%error, "the window background could not follow appearance");
-        }
+/// Repaint native chrome and opaque fallback windows in the profile's theme (`palette`) and the
+/// appearance in effect, without altering glass or window geometry.
+pub fn paint_appearance(
+    window: &WebviewWindow,
+    theme: tauri::Theme,
+    palette: ThemePreference,
+    opaque: bool,
+) {
+    if opaque && let Err(error) = window.set_background_color(Some(window_color(palette, theme))) {
+        tracing::debug!(%error, "the window background could not follow appearance");
     }
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {
-        caption::paint(hwnd.0, caption_paint(theme, opaque));
+        caption::paint(hwnd.0, caption_paint(palette, theme, opaque));
     }
 }
 
@@ -303,9 +316,9 @@ pub fn paint_appearance(window: &WebviewWindow, theme: tauri::Theme, opaque: boo
 /// glass window the system's own, so the window's material runs up through the title bar and the
 /// two read as one sheet of glass.
 #[cfg(any(windows, test))]
-fn caption_paint(theme: tauri::Theme, opaque: bool) -> [u32; 2] {
+fn caption_paint(palette: ThemePreference, theme: tauri::Theme, opaque: bool) -> [u32; 2] {
     if opaque {
-        caption_colors(theme)
+        caption_colors(palette, theme)
     } else {
         [SYSTEM_COLOR; 2]
     }
@@ -520,6 +533,8 @@ fn leave_for_browser(app: &AppHandle, url: &Url) {
 
 #[cfg(test)]
 mod tests {
+    use ghost_core::onboarding::ThemePreference;
+
     /// A development window was once titled like the installed app's.
     #[test]
     fn a_development_window_has_its_own_title() {
@@ -528,12 +543,10 @@ mod tests {
         assert_ne!(super::DEVELOPMENT_TITLE, "Ghost");
     }
 
-    /// Native chrome must track both CSS palettes so switching appearance leaves no dark band.
-    #[test]
-    fn the_caption_matches_both_appearance_palettes() {
-        let tokens = include_str!("../../../../packages/ui/src/graphite/tokens.css");
-        let colorref = |palette: &str, name: &str| {
-            let line = palette
+    /// The `--g-window` and `--g-fg-2` a CSS block sets, as Windows' 0x00BBGGRR.
+    fn colorrefs(block: &str) -> [u32; 2] {
+        ["--g-window", "--g-fg-2"].map(|name| {
+            let line = block
                 .lines()
                 .find(|line| line.trim_start().starts_with(&format!("{name}:")))
                 .unwrap_or_else(|| panic!("{name} is a Graphite token"));
@@ -544,47 +557,84 @@ mod tests {
                 .get(..6)
                 .unwrap();
             let rgb = u32::from_str_radix(hex, 16).unwrap();
-            // 0x00RRGGBB to Windows' 0x00BBGGRR.
             ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF)
-        };
+        })
+    }
+
+    /// Native chrome must track both CSS palettes so switching appearance leaves no dark band.
+    #[test]
+    fn the_caption_matches_both_appearance_palettes() {
+        let tokens = include_str!("../../../../packages/ui/src/graphite/tokens.css");
         let light = tokens
             .split("[data-theme=\"light\"]")
             .nth(1)
             .expect("light palette");
+        let ghost = ThemePreference::Aura;
         for (theme, palette) in [(tauri::Theme::Dark, tokens), (tauri::Theme::Light, light)] {
-            assert_eq!(
-                super::caption_colors(theme),
-                [
-                    colorref(palette, "--g-window"),
-                    colorref(palette, "--g-fg-2")
-                ]
-            );
+            assert_eq!(super::caption_colors(ghost, theme), colorrefs(palette));
             // Opaque windows paint the same colour behind the page.
-            let base = if theme == tauri::Theme::Dark {
-                super::BASE_COLOR_DARK
-            } else {
-                super::BASE_COLOR
-            };
-            let [caption, _] = super::caption_colors(theme);
+            let base = super::window_color(ghost, theme);
+            let [caption, _] = super::caption_colors(ghost, theme);
             assert_eq!(
                 u32::from(base.0) | (u32::from(base.1) << 8) | (u32::from(base.2) << 16),
                 caption
             );
+            assert_eq!(base.3, 255, "the ground is opaque");
         }
+        // Before a profile is open the window stands on Ghost's light ground.
+        assert_eq!(
+            super::BASE_COLOR,
+            super::window_color(ghost, tauri::Theme::Light)
+        );
+    }
+
+    /// Every theme the profile can choose paints the window in its own colours, in both
+    /// appearances: the ones its palette gives the page (themes.css).
+    #[test]
+    fn the_window_wears_every_themes_own_colours() {
+        let themes = include_str!("../../../../packages/ui/src/graphite/themes.css");
+        let mut seen = std::collections::HashSet::new();
+        for name in ThemePreference::NAMES {
+            let palette: ThemePreference =
+                serde_json::from_value(serde_json::Value::String(name.to_owned())).unwrap();
+            for (theme, appearance) in
+                [(tauri::Theme::Dark, "dark"), (tauri::Theme::Light, "light")]
+            {
+                let colors = super::caption_colors(palette, theme);
+                seen.insert((colors, appearance));
+                if palette == ThemePreference::Aura {
+                    continue;
+                }
+                let selector =
+                    format!(":root[data-palette=\"{name}\"][data-theme=\"{appearance}\"] {{");
+                let block = themes
+                    .split(&selector)
+                    .nth(1)
+                    .unwrap_or_else(|| panic!("themes.css has {name} in {appearance}"))
+                    .split('}')
+                    .next()
+                    .unwrap();
+                assert_eq!(colors, colorrefs(block), "{name} {appearance}");
+            }
+        }
+        // No two themes share a window: each of the fifteen is told apart in both appearances.
+        assert_eq!(seen.len(), ThemePreference::NAMES.len() * 2);
     }
 
     /// A glass window gives its caption back to the system, so the material runs through it.
     #[test]
     fn a_glass_caption_is_the_systems_and_an_opaque_one_is_painted() {
-        for theme in [tauri::Theme::Dark, tauri::Theme::Light] {
-            assert_eq!(
-                super::caption_paint(theme, true),
-                super::caption_colors(theme)
-            );
-            assert_eq!(
-                super::caption_paint(theme, false),
-                [super::SYSTEM_COLOR, super::SYSTEM_COLOR]
-            );
+        for palette in [ThemePreference::Aura, ThemePreference::Obsidian] {
+            for theme in [tauri::Theme::Dark, tauri::Theme::Light] {
+                assert_eq!(
+                    super::caption_paint(palette, theme, true),
+                    super::caption_colors(palette, theme)
+                );
+                assert_eq!(
+                    super::caption_paint(palette, theme, false),
+                    [super::SYSTEM_COLOR, super::SYSTEM_COLOR]
+                );
+            }
         }
     }
 

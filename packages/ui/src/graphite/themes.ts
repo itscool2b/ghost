@@ -1,18 +1,32 @@
 /**
- * Desktop themes: one per supported agent, beside Aura's own neutral one (owner, 3 November 2026).
- * A theme is a palette layer over the Graphite tokens, independent of the appearance: each has a
- * dark and a light set, so System, Light and Dark keep working. It changes colour only, never type,
- * spacing or motion, and it adds no glow: the glass layers stay translucent fills cut from the
- * theme's own surfaces.
+ * Desktop themes. Ghost is the app's own theme and comes in colorways (owner, 9 December 2026:
+ * "our own theme ... the ghost theme ... gonna be colorways"): Ghost itself, which is the base
+ * palette in tokens.css under the stored id `aura`, then Void, Bone, Obsidian, Moss and Orchid.
+ * After them, one theme per supported agent (owner, 3 November 2026). A theme is a palette layer
+ * over the Graphite tokens, independent of the appearance: each has a dark and a light set, so
+ * System, Light and Dark keep working. It changes colour only, never type, spacing or motion, and
+ * it adds no glow.
+ *
+ * A colorway keeps the button that acts in ink (white on dark, black on light) and wears its
+ * colour small: the focus ring, selected text, the caret, links, a mark that needs you. An agent's
+ * theme may fill its primary button with the agent's colour.
  *
  * This file is the source of truth. `themes.css` is generated from it (`node
  * packages/ui/scripts/write-themes.mts`), and themes.test.ts fails if the two drift or if any
  * theme misses the contrast the base palette keeps.
  */
 
-/** Every theme, Aura first. Aura is the base palette itself and sets no overrides. */
+/**
+ * Every theme: Ghost first (the base palette itself, which sets no overrides), its colorways, then
+ * the agents'. The ids are stored in profiles and sent to paired devices; never rename one.
+ */
 export const THEME_IDS = [
   "aura",
+  "void",
+  "bone",
+  "obsidian",
+  "moss",
+  "orchid",
   "claude",
   "codex",
   "grok",
@@ -39,14 +53,18 @@ export interface ThemeSeed {
   readonly onPrimary: string;
   /** The theme's mark: focus rings and the volt accent. */
   readonly accent: string;
+  /**
+   * What fills and hairlines are cut from, at set strengths: the first text colour unless a theme
+   * names a more tinted one, so its edges and quiet fills carry its hue instead of a grey.
+   */
+  readonly ink?: string;
   /** Selected text and rows. */
   readonly selection: string;
   /** The opaque window under the glass. */
   readonly window: string;
-  /** RGB channels the pane, bar and popover glass are cut from. */
+  /** RGB channels of the solid pane and of what is raised off it (the message box, menus). */
   readonly glass: {
     readonly layer: readonly [number, number, number];
-    readonly bar: readonly [number, number, number];
     readonly pop: readonly [number, number, number];
   };
   /** Syntax colours that carry the theme in code. */
@@ -57,16 +75,190 @@ export interface ThemeDefinition {
   readonly id: Exclude<ThemeId, "aura">;
   /** The name Settings shows. */
   readonly name: string;
-  /** The agent whose mark Settings shows beside it (`AgentMark`'s id). */
-  readonly agent: string;
+  /** A colorway of Ghost's own theme, or an agent's theme. */
+  readonly family: "ghost" | "agent";
+  /** An agent theme's agent, whose mark Settings shows beside it (`AgentMark`'s id). */
+  readonly agent?: string;
   readonly dark: ThemeSeed;
   readonly light: ThemeSeed;
 }
 
+/** The name of the base palette, the first colorway, which has no entry in `THEMES`. */
+export const BASE_THEME_NAME = "Ghost";
+
 export const THEMES: readonly ThemeDefinition[] = [
+  {
+    id: "void",
+    name: "Void",
+    family: "ghost",
+    // True black and pure white, with no warmth and no colour: the starkest Ghost.
+    dark: {
+      bg: "#080808",
+      surfaces: ["#0d0d0d", "#121212", "#181818", "#1f1f1f"],
+      lines: ["#181818", "#232323", "#707070"],
+      fg: ["#ffffff", "#b2b2b2", "#999999", "#6a6a6a"],
+      primary: ["#ffffff", "#e6e6e6", "#d0d0d0"],
+      onPrimary: "#000000",
+      accent: "#e0e0e0",
+      selection: "#3a3a3a",
+      window: "#000000",
+      glass: { layer: [8, 8, 8], pop: [18, 18, 18] },
+      code: { keyword: "#f5968c", string: "#96b9f2", number: "#c8abf0" },
+    },
+    light: {
+      bg: "#ffffff",
+      surfaces: ["#ffffff", "#f7f7f7", "#f1f1f1", "#eaeaea"],
+      lines: ["#ebebeb", "#dedede", "#808080"],
+      fg: ["#000000", "#4a4a4a", "#636363", "#9c9c9c"],
+      primary: ["#000000", "#2b2b2b", "#000000"],
+      onPrimary: "#ffffff",
+      accent: "#333333",
+      selection: "#dcdcdc",
+      window: "#f2f2f2",
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
+      code: { keyword: "#b02a1c", string: "#0a52ad", number: "#6a25a6" },
+    },
+  },
+  {
+    id: "bone",
+    name: "Bone",
+    family: "ghost",
+    // Cream ink on espresso, cream paper in light, and ochre for what marks the place.
+    dark: {
+      bg: "#16130f",
+      surfaces: ["#1b1813", "#201c17", "#27221c", "#2e2922"],
+      lines: ["#231f19", "#2f2a22", "#73695a"],
+      fg: ["#efe6d5", "#b3aa9a", "#9b9384", "#6d665a"],
+      primary: ["#efe6d5", "#ddd3c0", "#c9bfab"],
+      onPrimary: "#16130f",
+      accent: "#d8b46a",
+      ink: "#f0dcb4",
+      selection: "#3a3327",
+      window: "#100e0a",
+      glass: { layer: [22, 19, 15], pop: [32, 28, 23] },
+      code: { keyword: "#e5a877", string: "#b3c690", number: "#dba9b8" },
+    },
+    light: {
+      bg: "#f6f1e6",
+      surfaces: ["#fbf8f0", "#f1ebdf", "#eae3d5", "#e2dbcb"],
+      lines: ["#e6dfd0", "#dbd3c2", "#857c6c"],
+      fg: ["#2a241a", "#564e41", "#645b4c", "#9d9483"],
+      primary: ["#2a241a", "#40382b", "#17120b"],
+      onPrimary: "#f6f1e6",
+      accent: "#7a5a14",
+      ink: "#3d2f14",
+      selection: "#e4d6b8",
+      window: "#ece5d6",
+      glass: { layer: [246, 241, 230], pop: [251, 248, 240] },
+      code: { keyword: "#96461a", string: "#4b6418", number: "#8a3a5c" },
+    },
+  },
+  {
+    id: "obsidian",
+    name: "Obsidian",
+    family: "ghost",
+    // Blue-black glass and a cool white, with steel blue for what marks the place.
+    dark: {
+      bg: "#0f1218",
+      surfaces: ["#13171f", "#171c25", "#1d232e", "#242b38"],
+      lines: ["#1b202a", "#252c38", "#667083"],
+      fg: ["#eef1f7", "#a6aebd", "#8e97a8", "#626a79"],
+      primary: ["#eef1f7", "#dbe0ea", "#c6cdda"],
+      onPrimary: "#0f1218",
+      accent: "#8fb4ff",
+      ink: "#bccdf5",
+      selection: "#27344d",
+      window: "#0a0c11",
+      glass: { layer: [15, 18, 24], pop: [23, 28, 37] },
+      code: { keyword: "#9fbcff", string: "#8ed3c0", number: "#d3b4fb" },
+    },
+    light: {
+      bg: "#fbfcfe",
+      surfaces: ["#ffffff", "#f5f7fa", "#eef1f6", "#e6eaf1"],
+      lines: ["#e8ecf2", "#dde2ea", "#7f8898"],
+      fg: ["#141a26", "#475063", "#5d667a", "#959daf"],
+      primary: ["#141a26", "#2a3345", "#05080f"],
+      onPrimary: "#ffffff",
+      accent: "#2c5bd0",
+      ink: "#16264d",
+      selection: "#d6e2fb",
+      window: "#edf0f5",
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
+      code: { keyword: "#2450c4", string: "#0b6b5c", number: "#7332b8" },
+    },
+  },
+  {
+    id: "moss",
+    name: "Moss",
+    family: "ghost",
+    // Green-black and a soft white, with sage for what marks the place.
+    dark: {
+      bg: "#101410",
+      surfaces: ["#141914", "#181e18", "#1e251e", "#252d25"],
+      lines: ["#1c221c", "#262e26", "#68745f"],
+      fg: ["#edf2ea", "#a7b0a2", "#8f998a", "#636c5f"],
+      primary: ["#edf2ea", "#dae1d6", "#c5cec0"],
+      onPrimary: "#101410",
+      accent: "#a6cf8c",
+      ink: "#c5dcb6",
+      selection: "#2b3a27",
+      window: "#0a0d0a",
+      glass: { layer: [16, 20, 16], pop: [24, 30, 24] },
+      code: { keyword: "#a6cf8c", string: "#e0c887", number: "#8ecad6" },
+    },
+    light: {
+      bg: "#fbfcf8",
+      surfaces: ["#ffffff", "#f5f7f1", "#eef1e9", "#e6eae0"],
+      lines: ["#e8ecdf", "#dde2d3", "#7f8975"],
+      fg: ["#182016", "#465043", "#5c6657", "#959e8f"],
+      primary: ["#182016", "#2c372a", "#070b06"],
+      onPrimary: "#ffffff",
+      accent: "#3a6b28",
+      ink: "#1d3413",
+      selection: "#d9e8cd",
+      window: "#edf0e8",
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
+      code: { keyword: "#2f6320", string: "#7a5a0c", number: "#0c6478" },
+    },
+  },
+  {
+    id: "orchid",
+    name: "Orchid",
+    family: "ghost",
+    // Plum-black and a soft white, with lilac for what marks the place.
+    dark: {
+      bg: "#141017",
+      surfaces: ["#19141d", "#1d1822", "#241e2a", "#2b2433"],
+      lines: ["#211b27", "#2b2433", "#736682"],
+      fg: ["#f2edf7", "#b0a7ba", "#988fa3", "#6b6375"],
+      primary: ["#f2edf7", "#e0d9e8", "#ccc4d6"],
+      onPrimary: "#141017",
+      accent: "#c8a8ff",
+      ink: "#d6c3f5",
+      selection: "#3a2c50",
+      window: "#0d0a10",
+      glass: { layer: [20, 16, 23], pop: [29, 24, 34] },
+      code: { keyword: "#c8a8ff", string: "#f0a9c4", number: "#8fcde4" },
+    },
+    light: {
+      bg: "#fdfbfe",
+      surfaces: ["#ffffff", "#f8f5fa", "#f1edf5", "#e9e4ef"],
+      lines: ["#ece7f1", "#e1dae8", "#887d96"],
+      fg: ["#1f1726", "#51475c", "#665c72", "#9e94aa"],
+      primary: ["#1f1726", "#352a40", "#0d0812"],
+      onPrimary: "#ffffff",
+      accent: "#7040c4",
+      ink: "#2f1a52",
+      selection: "#e6d9fa",
+      window: "#f1edf5",
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
+      code: { keyword: "#6a38bd", string: "#a12a5e", number: "#0c6282" },
+    },
+  },
   {
     id: "claude",
     name: "Claude Code",
+    family: "agent",
     agent: "claude",
     // Warm graphite and ivory paper, terracotta for what you act on.
     dark: {
@@ -79,7 +271,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#e3896b",
       selection: "#3d2c24",
       window: "#121110",
-      glass: { layer: [33, 32, 29], bar: [28, 27, 25], pop: [42, 40, 37] },
+      glass: { layer: [33, 32, 29], pop: [42, 40, 37] },
       code: { keyword: "#ee9a80", string: "#d6bd85", number: "#c3aef0" },
     },
     light: {
@@ -92,13 +284,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#a1461f",
       selection: "#f3dccf",
       window: "#eeebe4",
-      glass: { layer: [255, 255, 255], bar: [255, 254, 251], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#a33a1e", string: "#7a5b12", number: "#6b3fa0" },
     },
   },
   {
     id: "codex",
     name: "Codex",
+    family: "agent",
     agent: "codex",
     // Cool slate with an ice-blue mark.
     dark: {
@@ -111,7 +304,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#8fb3ff",
       selection: "#1f2b3d",
       window: "#0b0d10",
-      glass: { layer: [22, 26, 31], bar: [18, 21, 26], pop: [30, 35, 42] },
+      glass: { layer: [22, 26, 31], pop: [30, 35, 42] },
       code: { keyword: "#ff9f9f", string: "#93c5fd", number: "#c4b5fd" },
     },
     light: {
@@ -124,13 +317,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#2557d6",
       selection: "#dbe6fb",
       window: "#edf0f4",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#b42318", string: "#0550ae", number: "#6b21a8" },
     },
   },
   {
     id: "grok",
     name: "Grok Build",
+    family: "agent",
     agent: "grok",
     // The Grok Bot app's own colours in dark, read from the live app on its page (owner, 10
     // November 2026; docs/design/reference-audit.md): a graphite window, a lighter chat over it,
@@ -145,7 +339,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#ecece8",
       selection: "#3a3a3a",
       window: "#151514",
-      glass: { layer: [38, 38, 38], bar: [30, 30, 30], pop: [46, 46, 46] },
+      glass: { layer: [38, 38, 38], pop: [46, 46, 46] },
       code: { keyword: "#ff9b9b", string: "#9cc8ff", number: "#d0b3ff" },
     },
     light: {
@@ -158,13 +352,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#000000",
       selection: "#e6e6e6",
       window: "#f2f2f2",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#b42318", string: "#0550ae", number: "#6b21a8" },
     },
   },
   {
     id: "pi",
     name: "Pi",
+    family: "agent",
     agent: "pi",
     // Charcoal and amber.
     dark: {
@@ -177,7 +372,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#f5b44f",
       selection: "#3b2f1b",
       window: "#0d0e10",
-      glass: { layer: [26, 27, 31], bar: [22, 23, 27], pop: [36, 37, 42] },
+      glass: { layer: [26, 27, 31], pop: [36, 37, 42] },
       code: { keyword: "#ffb86b", string: "#9ccfd8", number: "#c4a7ff" },
     },
     light: {
@@ -190,13 +385,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#8a4f00",
       selection: "#f6e3c2",
       window: "#efece5",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#9a3a00", string: "#0b5c73", number: "#6b21a8" },
     },
   },
   {
     id: "antigravity",
     name: "Antigravity",
+    family: "agent",
     agent: "antigravity",
     // Indigo night with a violet mark.
     dark: {
@@ -209,7 +405,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#ab9dff",
       selection: "#2a2552",
       window: "#0a0912",
-      glass: { layer: [24, 22, 38], bar: [19, 18, 31], pop: [34, 31, 52] },
+      glass: { layer: [24, 22, 38], pop: [34, 31, 52] },
       code: { keyword: "#ff9fc6", string: "#8fd1ff", number: "#c9b6ff" },
     },
     light: {
@@ -222,13 +418,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#4a3ad6",
       selection: "#e0dcff",
       window: "#efedfa",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#a8155d", string: "#0550ae", number: "#5b21b6" },
     },
   },
   {
     id: "cursor",
     name: "Cursor",
+    family: "agent",
     agent: "cursor",
     // Ink with a periwinkle mark.
     dark: {
@@ -241,7 +438,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#a9b4e6",
       selection: "#23273c",
       window: "#08080c",
-      glass: { layer: [21, 21, 28], bar: [17, 17, 23], pop: [30, 30, 39] },
+      glass: { layer: [21, 21, 28], pop: [30, 30, 39] },
       code: { keyword: "#ff9ccf", string: "#a5d6ff", number: "#d2b8ff" },
     },
     light: {
@@ -254,13 +451,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#3b4a8f",
       selection: "#dfe3f6",
       window: "#eeeef4",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#a8155d", string: "#0550ae", number: "#5b21b6" },
     },
   },
   {
     id: "opencode",
     name: "OpenCode",
+    family: "agent",
     agent: "opencode",
     // A terminal at night: deep green-black, phosphor green.
     dark: {
@@ -273,7 +471,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#4fe085",
       selection: "#12361f",
       window: "#050b08",
-      glass: { layer: [14, 26, 19], bar: [11, 21, 15], pop: [22, 36, 28] },
+      glass: { layer: [14, 26, 19], pop: [22, 36, 28] },
       code: { keyword: "#ffb86b", string: "#8ddcff", number: "#d2b4ff" },
     },
     light: {
@@ -286,13 +484,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#0d6b35",
       selection: "#d3efdc",
       window: "#ecf4ef",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#9a3a00", string: "#0550ae", number: "#6b21a8" },
     },
   },
   {
     id: "oh_my_pi",
     name: "oh-my-pi",
+    family: "agent",
     agent: "oh-my-pi",
     // Plum dark and a magenta mark.
     dark: {
@@ -305,7 +504,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#ff7ccb",
       selection: "#42153a",
       window: "#0d050b",
-      glass: { layer: [30, 14, 25], bar: [25, 11, 21], pop: [42, 20, 35] },
+      glass: { layer: [30, 14, 25], pop: [42, 20, 35] },
       code: { keyword: "#ffb27a", string: "#8fd8ff", number: "#d9b8ff" },
     },
     light: {
@@ -318,13 +517,14 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#a3146f",
       selection: "#fbd9ec",
       window: "#f8eef3",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#9a3a00", string: "#0550ae", number: "#5b21b6" },
     },
   },
   {
     id: "hermes",
     name: "Hermes",
+    family: "agent",
     agent: "hermes",
     // Warm black and gold.
     dark: {
@@ -337,7 +537,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#f2c14e",
       selection: "#3b2e10",
       window: "#0e0b07",
-      glass: { layer: [29, 24, 16], bar: [24, 20, 13], pop: [40, 33, 23] },
+      glass: { layer: [29, 24, 16], pop: [40, 33, 23] },
       code: { keyword: "#ff9f80", string: "#9dd7c4", number: "#c9b3ff" },
     },
     light: {
@@ -350,7 +550,7 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: "#7a5512",
       selection: "#f6e7bf",
       window: "#f3eee2",
-      glass: { layer: [255, 255, 255], bar: [255, 255, 255], pop: [255, 255, 255] },
+      glass: { layer: [255, 255, 255], pop: [255, 255, 255] },
       code: { keyword: "#9a3a00", string: "#0b5c73", number: "#6b21a8" },
     },
   },
@@ -383,9 +583,37 @@ function channels(hex: string): readonly [number, number, number] {
 }
 
 /**
+ * The strengths fills and hairlines take of a theme's ink, by appearance: the same ones
+ * tokens.css gives the base palette. Light has no raised fill; what is raised there is white.
+ */
+const INK = {
+  dark: {
+    "fill-primary-disabled": 0.13,
+    "glass-raised": 0.1,
+    "glass-card": 0.04,
+    "glass-control": 0.06,
+    "glass-control-hover": 0.1,
+    "glass-control-active": 0.16,
+    "glass-selected": 0.08,
+    "glass-rim": 0.08,
+    "glass-rim-strong": 0.14,
+  },
+  light: {
+    "fill-primary-disabled": 0.15,
+    "glass-card": 0.035,
+    "glass-control": 0.05,
+    "glass-control-hover": 0.08,
+    "glass-control-active": 0.12,
+    "glass-selected": 0.06,
+    "glass-rim": 0.08,
+    "glass-rim-strong": 0.14,
+  },
+} as const;
+
+/**
  * Every `--g-*` value one appearance of a theme sets, without the `--g-` prefix, in the order
- * themes.css writes them. Status colours, the terminal palette, the neutral glass overlays,
- * shadows and every non-colour token stay Graphite's.
+ * themes.css writes them. Status colours, the terminal's sixteen, shadows and every non-colour
+ * token stay the base palette's.
  */
 export function themeTokens(
   seed: ThemeSeed,
@@ -398,6 +626,7 @@ export function themeTokens(
   const [primary, hover, active] = seed.primary;
   const codeBg = dark ? s1 : s2;
   const codeFg = mid(fg1, fg2);
+  const ink = channels(seed.ink ?? fg1);
   return {
     // Graphite sets the logo plate once, in dark; light keeps it.
     ...(dark ? { "brand-plate": s3 } : {}),
@@ -446,6 +675,10 @@ export function themeTokens(
     "glass-layer": hex(seed.glass.layer),
     "glass-bar": hex(seed.glass.layer),
     "glass-pop": hex(seed.glass.pop),
+    // Fills and hairlines in the theme's own ink, so a tinted theme has no grey edges.
+    ...Object.fromEntries(
+      Object.entries(INK[appearance]).map(([name, alpha]) => [name, rgba(ink, alpha)]),
+    ),
   };
 }
 
@@ -475,6 +708,71 @@ export function themesCss(): string {
     "    --g-glass-bar: var(--g-surface-1);",
     "    --g-glass-pop: var(--g-overlay);",
     "  }",
+    "}",
+    "",
+  ].join("\n");
+}
+
+/** The base palette's values in both appearances, as tokens.ts mirrors them (`GRAPHITE_THEMES`). */
+type BasePalette = Readonly<Record<"dark" | "light", Readonly<Record<string, string>>>>;
+
+/**
+ * The colours the desktop's native window takes from a theme in one appearance: `--g-window`, the
+ * opaque ground behind the page and the Windows title bar, and `--g-fg-2`, the title bar's text.
+ */
+export function nativeColors(
+  id: ThemeId,
+  appearance: "dark" | "light",
+  base: BasePalette,
+): { readonly window: string; readonly text: string } {
+  const theme = THEMES.find((candidate) => candidate.id === id);
+  const tokens = theme ? themeTokens(theme[appearance], appearance) : base[appearance];
+  const [window, text] = [tokens.window, tokens["fg-2"]];
+  if (!window || !text) throw new Error(`${id} has no window colour or second text colour`);
+  return { window, text };
+}
+
+/**
+ * The desktop's `src-tauri/src/theme_colors.rs`, as `node packages/ui/scripts/write-themes.mts`
+ * writes it: every theme's native colours as a Rust table, so the window's own ground and title
+ * bar follow the profile's theme.
+ */
+export function nativeColorsRust(base: BasePalette): string {
+  // A saved name as the Rust enum writes it: `oh_my_pi` is `OhMyPi`.
+  const variant = (id: ThemeId) =>
+    id
+      .split("_")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join("");
+  const rgb = (value: string) => `[${channels(value).join(", ")}]`;
+  const arms = THEME_IDS.flatMap((id) =>
+    (["dark", "light"] as const).map((appearance) => {
+      const { window, text } = nativeColors(id, appearance, base);
+      return `        (ThemePreference::${variant(id)}, ${appearance === "dark"}) => NativeColors {\n            window: ${rgb(window)},\n            text: ${rgb(text)},\n        },`;
+    }),
+  );
+  return [
+    "//! Generated from `packages/ui/src/graphite/themes.ts` by",
+    "//! `node packages/ui/scripts/write-themes.mts`. Do not edit: change the theme there and write",
+    "//! it again (`packages/ui/src/graphite/themes.test.ts` fails when the two drift).",
+    "//!",
+    "//! What the native window takes from the profile's theme: the opaque ground behind the page",
+    "//! and, on Windows, the title bar and its text. A theme with no arm here does not compile.",
+    "",
+    "use ghost_core::onboarding::ThemePreference;",
+    "",
+    "/// A theme's `--g-window` and `--g-fg-2` in one appearance, as red, green and blue.",
+    "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",
+    "pub struct NativeColors {",
+    "    pub window: [u8; 3],",
+    "    pub text: [u8; 3],",
+    "}",
+    "",
+    "/// The colours of `theme` in the dark or the light appearance.",
+    "pub const fn native_colors(theme: ThemePreference, dark: bool) -> NativeColors {",
+    "    match (theme, dark) {",
+    ...arms,
+    "    }",
     "}",
     "",
   ].join("\n");

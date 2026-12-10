@@ -74,6 +74,7 @@ pub mod state;
 mod sync;
 pub mod terminal;
 pub mod terminal_font;
+pub mod theme_colors;
 pub mod uninstall;
 pub mod updater;
 pub mod usage_count;

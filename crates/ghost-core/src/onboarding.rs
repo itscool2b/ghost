@@ -65,18 +65,25 @@ impl TextSizePreference {
     pub const NAMES: [&'static str; 2] = ["compact", "comfortable"];
 }
 
-/// The desktop's theme: Main, Ghost's own neutral palette, or one per supported agent (owner,
-/// 3 November 2026). It belongs to the profile on this device, like appearance, and works in both
-/// appearances. Main is the default (owner, 25 November 2026; Claude Code's was from 4 November):
-/// a profile that never chose one, or a file from a newer build that names a theme this build
-/// lacks, reads as it ([`fill_defaults`]). Main is saved as `aura`, the name this palette had
-/// before it was Main, so files written by earlier builds still read. A saved choice is kept,
-/// except the one move [`meet_main`] makes.
+/// The desktop's theme: Ghost, the app's own, in one of its colorways (Ghost itself, Void, Bone,
+/// Obsidian, Moss, Orchid; owner, 9 December 2026), or one per supported agent (owner, 3 November
+/// 2026). It belongs to the profile on this device, like appearance, and works in both
+/// appearances. Ghost is the default (owner, 25 November 2026, when it was called Main; Claude
+/// Code's was from 4 November): a profile that never chose one, or a file from a newer build that
+/// names a theme this build lacks, reads as it ([`fill_defaults`]). Ghost is saved as `aura`, the
+/// name this palette had first, so files written by earlier builds still read. A saved choice is
+/// kept, except the one move [`meet_main`] makes. The order is the one Settings shows, and
+/// `packages/ui/src/graphite/themes.ts` lists the same names in it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemePreference {
     #[default]
     Aura,
+    Void,
+    Bone,
+    Obsidian,
+    Moss,
+    Orchid,
     Claude,
     Codex,
     Grok,
@@ -90,8 +97,13 @@ pub enum ThemePreference {
 
 impl ThemePreference {
     /// Every theme's saved name, as serde writes it.
-    pub const NAMES: [&'static str; 10] = [
+    pub const NAMES: [&'static str; 15] = [
         "aura",
+        "void",
+        "bone",
+        "obsidian",
+        "moss",
+        "orchid",
         "claude",
         "codex",
         "grok",

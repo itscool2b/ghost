@@ -80,6 +80,16 @@ describe("Graphite colour tokens", () => {
     }
   });
 
+  it("gives the system's light appearance the same values as the chosen one", () => {
+    // tokens.css holds light twice: under [data-theme="light"] and under the system's own
+    // preference, for a page with no script. Nothing else compares the two.
+    const system = declarations(
+      tokensCss.match(/:root:not\(\[data-theme="dark"\]\) \{([^}]+)\}/)?.[1] ?? "",
+    );
+    expect(system.size).toBeGreaterThan(80);
+    expect([...system]).toEqual([...light]);
+  });
+
   it("keeps light text, meaningful boundaries and focus readable", () => {
     const colors = GRAPHITE_LIGHT_COLORS;
     for (const surface of [...SURFACES, "surface-4"] as const) {

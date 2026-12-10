@@ -62,7 +62,7 @@ extension EnvironmentValues {
 }
 
 extension GhostStyle {
-    /// Main, dark: Ghost's default until a computer says otherwise.
+    /// Ghost, dark: the default until a computer says otherwise.
     static let fallback = GhostStyle.make(theme: .default, dark: true)
 
     /// The style of a computer's look, resolved against the phone's own appearance.

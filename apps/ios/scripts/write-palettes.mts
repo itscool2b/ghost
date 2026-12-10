@@ -1,12 +1,12 @@
 /**
  * Writes the iPhone app's palettes, apps/ios/GhostKit/Sources/GhostTheme/Palettes.generated.swift, from
  * the desktop's themes, never by hand:
- *   - Main (the case `aura`, its saved name) is the base palette itself: GRAPHITE_COLORS and
+ *   - Ghost (the case `aura`, its saved name) is the base palette itself: GRAPHITE_COLORS and
  *     GRAPHITE_LIGHT_COLORS (tokens.ts), plus the
  *     values only tokens.css declares (the ink ladder, tints, the brand plate). Light cascades over
  *     dark, as the stylesheet does.
- *   - Every other theme lays themeTokens() (themes.ts) over Main for each appearance, as
- *     themes.css does on the desktop.
+ *   - Every other theme (Ghost's other colorways, then the agents') lays themeTokens()
+ *     (themes.ts) over Ghost for each appearance, as themes.css does on the desktop.
  *   - The sent message's paper comes from apps/desktop/src/ui-tokens.css: fg-1 mixed into the
  *     pane, 10% in dark and 7% in light, with fg-1 for the words in both.
  *
@@ -14,7 +14,12 @@
  *   node apps/ios/scripts/write-palettes.mts --check  fail when it is out of date (CI)
  */
 import { readFileSync } from "node:fs";
-import { THEME_IDS, THEMES, themeTokens } from "../../../packages/ui/src/graphite/themes.ts";
+import {
+  BASE_THEME_NAME,
+  THEME_IDS,
+  THEMES,
+  themeTokens,
+} from "../../../packages/ui/src/graphite/themes.ts";
 import {
   GRAPHITE_COLORS,
   GRAPHITE_LIGHT_COLORS,
@@ -315,7 +320,7 @@ for (const id of THEME_IDS) {
       `ansi: [\n${ANSI.map((token) => `            ${swiftColor(color(token))},`).join("\n")}\n        ]`,
     ];
     palettes.push(
-      `    /// ${theme?.name ?? "Main"}, ${appearance}.\n` +
+      `    /// ${theme?.name ?? BASE_THEME_NAME}, ${appearance}.\n` +
         `    static let ${name} = Palette(\n${args.map((arg) => `        ${arg}`).join(",\n")}\n    )`,
     );
   }
@@ -338,11 +343,11 @@ const themeCases = THEME_IDS.map((id) =>
 );
 const names = THEME_IDS.map((id) => {
   const theme = THEMES.find((candidate) => candidate.id === id);
-  return `        case .${caseName(id)}: ${swiftString(theme?.name ?? "Main")}`;
+  return `        case .${caseName(id)}: ${swiftString(theme?.name ?? BASE_THEME_NAME)}`;
 });
 const agents = THEME_IDS.map((id) => {
   const theme = THEMES.find((candidate) => candidate.id === id);
-  return `        case .${caseName(id)}: ${theme ? swiftString(theme.agent) : "nil"}`;
+  return `        case .${caseName(id)}: ${theme?.agent ? swiftString(theme.agent) : "nil"}`;
 });
 
 const swift = `${swiftHeader(
@@ -350,8 +355,8 @@ const swift = `${swiftHeader(
   "packages/ui/src/graphite/themes.ts, tokens.ts and tokens.css, and apps/desktop/src/ui-tokens.css",
   `${SCRIPT} --check`,
 )}
-/// The desktop's themes, Main first (its case is aura, the saved name): Ghost's own, then one per
-/// supported agent.
+/// The desktop's themes: Ghost first (its case is aura, the saved name) and its colorways, then
+/// one per supported agent.
 public enum ThemeID: String, CaseIterable, Sendable {
 ${themeCases.join("\n")}
 
@@ -362,7 +367,8 @@ ${names.join("\n")}
         }
     }
 
-    /// The agent whose mark Settings shows beside the theme; Main shows Ghost's own wing.
+    /// The agent whose mark Settings shows beside the theme; Ghost and its colorways show
+    /// Ghost's own wing.
     public var agent: String? {
         switch self {
 ${agents.join("\n")}

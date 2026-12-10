@@ -114,13 +114,18 @@ pub async fn setup_apply(
     revision: u32,
     action: SetupAction,
 ) -> Result<SetupSnapshot, AppError> {
-    let appearance_changed = matches!(&action, SetupAction::Appearance { .. });
+    // The native window follows both: its material and menus the appearance, its ground and
+    // title bar the theme.
+    let look_changed = matches!(
+        &action,
+        SetupAction::Appearance { .. } | SetupAction::Theme { .. }
+    );
     let (snapshot, lease) = run(&state, Some((revision, action))).await?;
     // Settings' switches take effect at once: new chats, notifications, keep-awake, closing.
     lease.apply_current_preferences(|preferences| {
         crate::general_preferences::apply(&app, &preferences.general);
-        if appearance_changed {
-            crate::appearance::apply(&app, preferences.appearance);
+        if look_changed {
+            crate::appearance::apply(&app, preferences.appearance, preferences.theme);
         }
     })?;
     Ok(snapshot)

@@ -1135,14 +1135,17 @@ h1 + .settings-group {
 }
 
 /*
- * Themes (owner, 3 November 2026): a gallery under its row, Aura first, then one per supported
- * agent. Each swatch paints its own theme's colours for the appearance in effect, from themes.ts;
- * the chosen card is a lit capsule with a rim, never a coloured bar or a glow.
+ * Themes (owner, 9 December 2026): Ghost in its colorways, then one theme per supported agent.
+ * Above them stands a small drawing of the window in the theme the pointer or the keyboard is on
+ * (the chosen one otherwise), painted from that theme's own tokens in themes.ts (--swatch-*): the
+ * window, the pane on it, a sent message, an answer with its code, and the message box with the
+ * button that acts. A colorway is a disc of its ground and its ink with its colour at the centre.
+ * The chosen one is a lit capsule with a rim, never a coloured bar or a glow.
  */
 .settings-themes {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--g-space-12);
   min-width: 0;
   margin: 0;
@@ -1150,14 +1153,189 @@ h1 + .settings-group {
   border: 0;
 }
 
-.settings-theme {
+.theme-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  height: 188px;
+  padding: var(--g-space-8);
+  overflow: hidden;
+  border-radius: var(--g-radius-14);
+  background-color: var(--swatch-window);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  color: var(--swatch-fg);
+  transition: background-color var(--g-dur-base) var(--g-ease);
+}
+
+.theme-stage-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-6);
+  padding: var(--g-space-8) var(--g-space-12) 0 var(--g-space-6);
+}
+
+.theme-stage-wing {
+  display: flex;
+  margin-bottom: var(--g-space-8);
+  color: var(--swatch-fg);
+}
+
+.theme-stage-row {
+  position: relative;
+  display: block;
+  height: 18px;
+  border-radius: var(--g-radius-6);
+}
+
+.theme-stage-row::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 58%;
+  height: 4px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--swatch-muted);
+  opacity: 0.7;
+}
+
+.theme-stage-row[data-short]::after {
+  width: 38%;
+}
+
+.theme-stage-row[data-on] {
+  background-color: color-mix(in srgb, var(--swatch-fg) 9%, transparent);
+}
+
+.theme-stage-row[data-on]::after {
+  background-color: var(--swatch-fg);
+  opacity: 1;
+}
+
+.theme-stage-pane {
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--g-space-8);
-  padding: var(--g-space-6);
-  border-radius: var(--g-radius-14);
+  padding: var(--g-space-16) var(--g-space-20) 0;
+  border-radius: var(--g-radius-10);
+  background-color: var(--swatch-pane);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swatch-fg) 7%, transparent);
+  transition: background-color var(--g-dur-base) var(--g-ease);
+}
+
+.theme-stage-sent {
+  align-self: flex-end;
+  width: 44%;
+  height: 22px;
+  margin-bottom: var(--g-space-4);
+  border-radius: var(--g-radius-12);
+  background-color: color-mix(in srgb, var(--swatch-fg) 10%, var(--swatch-pane));
+}
+
+.theme-stage-line {
+  width: 72%;
+  height: 5px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--swatch-fg);
+}
+
+.theme-stage-line[data-short] {
+  width: 48%;
+  background-color: var(--swatch-muted);
+}
+
+.theme-stage-code {
+  display: flex;
+  gap: var(--g-space-6);
+  width: 56%;
+  padding: var(--g-space-8);
+  border-radius: var(--g-radius-8);
+  background-color: var(--swatch-card);
+}
+
+.theme-stage-code > span {
+  height: 4px;
+  border-radius: var(--g-radius-pill);
+}
+
+.theme-stage-code > [data-part="keyword"] {
+  width: 26%;
+  background-color: var(--swatch-keyword);
+}
+
+.theme-stage-code > [data-part="string"] {
+  width: 40%;
+  background-color: var(--swatch-string);
+}
+
+.theme-stage-code > [data-part="number"] {
+  width: 14%;
+  background-color: var(--swatch-number);
+}
+
+.theme-stage-box {
+  position: absolute;
+  right: var(--g-space-20);
+  bottom: var(--g-space-12);
+  left: var(--g-space-20);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 var(--g-space-6) 0 var(--g-space-12);
+  border-radius: var(--g-radius-12);
+  background-color: var(--swatch-raised);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swatch-fg) 10%, transparent);
+}
+
+/* The colorway's colour, as small as it is in the app: the caret. */
+.theme-stage-caret {
+  width: 2px;
+  height: 14px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--swatch-mark);
+}
+
+.theme-stage-send {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--swatch-accent);
+}
+
+.theme-stage-name {
+  position: absolute;
+  bottom: var(--g-space-16);
+  left: var(--g-space-16);
+  color: var(--swatch-muted);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.theme-colorways {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--g-space-4);
+}
+
+.theme-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--g-space-6);
+  padding-top: var(--g-space-12);
+  border-top: 1px solid var(--g-glass-rim);
+}
+
+.settings-theme {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
   color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
   cursor: pointer;
   transition:
     background-color var(--g-dur-micro) var(--g-ease),
@@ -1165,15 +1343,30 @@ h1 + .settings-group {
     color var(--g-dur-micro) var(--g-ease);
 }
 
+.theme-colorway {
+  flex-direction: column;
+  gap: var(--g-space-8);
+  padding: var(--g-space-12) var(--g-space-4) var(--g-space-8);
+  border-radius: var(--g-radius-14);
+}
+
+.theme-agent {
+  gap: var(--g-space-6);
+  min-height: var(--g-control-lg);
+  padding: 0 var(--g-space-12) 0 var(--g-space-8);
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-glass-control);
+}
+
 @media (hover: hover) {
   .settings-theme:hover {
-    background-color: var(--g-glass-control);
+    background-color: var(--g-glass-control-hover);
     color: var(--g-fg-1);
   }
 }
 
 .settings-theme:has(input:checked) {
-  background-color: var(--g-glass-selected);
+  background-color: var(--g-glass-control-active);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
   color: var(--g-fg-1);
 }
@@ -1186,67 +1379,27 @@ h1 + .settings-group {
   cursor: default;
 }
 
-.settings-theme-swatch {
+/*
+ * A colorway: its ground and its ink, cut on the diagonal, with its own colour at the centre
+ * ringed in the ground. Ghost and Void carry none, so theirs is a grey.
+ */
+.theme-colorway-disc {
   position: relative;
   display: block;
-  height: 64px;
-  overflow: hidden;
-  border-radius: var(--g-radius-10);
-  background-color: var(--swatch-bg);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-}
-
-.settings-theme-card {
-  position: absolute;
-  inset: 10px 32px 10px 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--g-space-6);
-  padding: 0 var(--g-space-8);
-  border-radius: var(--g-radius-6);
-  background-color: var(--swatch-card);
-}
-
-.settings-theme-line {
-  display: block;
-  height: 4px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--g-radius-pill);
-  background-color: var(--swatch-fg);
+  background: linear-gradient(135deg, var(--swatch-window) 50%, var(--swatch-fg) 50%);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
 }
 
-.settings-theme-line[data-short] {
-  width: 60%;
-  background-color: var(--swatch-muted);
-}
-
-.settings-theme-pill {
+.theme-colorway-disc::after {
+  content: "";
   position: absolute;
-  right: 8px;
-  bottom: 10px;
-  width: 16px;
-  height: 8px;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--swatch-accent);
-}
-
-.settings-theme-dot {
-  position: absolute;
-  top: 12px;
-  right: 13px;
-  width: 6px;
-  height: 6px;
+  inset: 12px;
   border-radius: var(--g-radius-pill);
   background-color: var(--swatch-mark);
-}
-
-.settings-theme-name {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-6);
-  min-width: 0;
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  box-shadow: 0 0 0 2px var(--swatch-window);
 }
 
 .settings-theme-mark {
