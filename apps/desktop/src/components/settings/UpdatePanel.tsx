@@ -150,13 +150,13 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
         )
       ) : null}
       {status?.channel === "staging" ? (
-        <p className="settings-note settings-span" role="status">
+        <p className="settings-note g-card-span" role="status">
           Staging build. Updates are restricted to release qualification builds.
         </p>
       ) : null}
-      {status?.message ? <p className="settings-note settings-span">{status.message}</p> : null}
+      {status?.message ? <p className="settings-note g-card-span">{status.message}</p> : null}
       {phase === "downloading" && status ? (
-        <div className="settings-download settings-span">
+        <div className="settings-download g-card-span">
           <progress
             aria-label="Update download"
             value={status.total_bytes ? status.downloaded_bytes : undefined}
@@ -171,13 +171,13 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
         </div>
       ) : null}
       {status?.notes ? (
-        <details className="settings-disclosure settings-notes settings-span">
+        <details className="settings-disclosure settings-notes g-card-span">
           <summary>Release notes</summary>
           <p>{status.notes}</p>
         </details>
       ) : null}
       {confirm ? (
-        <div className="settings-confirm settings-span">
+        <div className="settings-confirm g-card-span">
           <strong>Install and restart Ghost?</strong>
           <p>
             Installing stops every chat's agent and closes terminals, then restarts. Chats pick up
@@ -203,7 +203,7 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
         </div>
       ) : null}
       {error ? (
-        <div className="settings-error settings-span" role="alert">
+        <div className="settings-error g-card-span" role="alert">
           <p>{error}</p>
           <button
             type="button"

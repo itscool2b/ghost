@@ -58,123 +58,6 @@
 
 /* ------------------------------------------------------------------------- type (3.2) */
 
-.g-text-ui {
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.g-text-prose {
-  font-size: var(--g-text-prose);
-  line-height: var(--g-leading-prose);
-}
-
-.g-text-meta {
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.g-text-heading {
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-heading);
-}
-
-.g-text-title {
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
-}
-
-.g-text-display {
-  font-size: var(--g-text-display);
-  line-height: var(--g-leading-display);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-display);
-  text-wrap: balance;
-}
-
-.g-text-code {
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-code);
-}
-
-.g-text-term {
-  font-family: var(--g-mono);
-  font-size: var(--g-text-term);
-  line-height: var(--g-leading-term);
-}
-
-.g-web-hero {
-  font-size: var(--g-web-hero);
-  line-height: var(--g-web-hero-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-hero-tracking);
-  text-wrap: balance;
-}
-
-.g-web-h2 {
-  font-size: var(--g-web-h2);
-  line-height: var(--g-web-h2-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-h2-tracking);
-  text-wrap: balance;
-}
-
-.g-web-h3 {
-  font-size: var(--g-web-h3);
-  line-height: var(--g-web-h3-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-h3-tracking);
-}
-
-.g-web-lead {
-  font-size: var(--g-web-lead);
-  line-height: var(--g-web-lead-leading);
-  color: var(--g-fg-2);
-}
-
-.g-web-body {
-  font-size: var(--g-web-body);
-  line-height: var(--g-web-body-leading);
-}
-
-.g-web-small {
-  font-size: var(--g-web-small);
-  line-height: var(--g-web-small-leading);
-}
-
-.g-mono {
-  font-family: var(--g-mono);
-  font-variant-ligatures: none;
-}
-
-.g-tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Two tones at one size and weight: the first clause in ink, the rest in grey (X Money). */
-.g-two-tone {
-  color: var(--g-fg-1);
-}
-
-.g-two-tone > span {
-  display: block;
-  color: var(--g-fg-3);
-}
-
-/* A bold lead sentence and a grey continuation in one paragraph (Aside). */
-.g-lead-in {
-  color: var(--g-fg-3);
-}
-
-.g-lead-in > :where(strong, b) {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
 .g-link {
   color: var(--g-fg-1);
   text-decoration-line: underline;
@@ -591,24 +474,6 @@
   white-space: nowrap;
 }
 
-/* "New", live counts and needs-you labels: volt on a volt tint, sentence case. */
-.g-new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-6);
-  box-sizing: border-box;
-  height: 20px;
-  padding: 0 var(--g-space-8);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-volt-tint);
-  color: var(--g-volt);
-  font-family: var(--g-sans);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-medium);
-  white-space: nowrap;
-}
-
 .g-keycap {
   position: relative;
   display: inline-flex;
@@ -907,124 +772,6 @@
   line-height: var(--g-leading-meta);
 }
 
-/* Live labels (X Money, measured): grey on grey, one sweep per 1.4s, static when reduced. */
-.g-shimmer {
-  color: var(--g-fg-2);
-  background-image: linear-gradient(
-    100deg,
-    var(--g-fg-3) 0%,
-    var(--g-fg-3) 38%,
-    var(--g-fg-1) 50%,
-    var(--g-fg-3) 62%,
-    var(--g-fg-3) 100%
-  );
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: g-shimmer var(--g-dur-shimmer) linear infinite;
-}
-
-@keyframes g-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
-}
-
-/* -------------------------------------------------------------- structure (4.10) */
-
-/* Vercel's frame: cells divided by 1px lines, not cards. Children paint the page colour. */
-.g-hairline-grid {
-  position: relative;
-  display: grid;
-  gap: 1px;
-  border: 1px solid var(--g-line);
-  background-color: var(--g-line);
-}
-
-.g-hairline-grid > * {
-  background-color: var(--g-bg);
-}
-
-/*
- * Vercel's registration mark, measured: a 21px "+" of 1px lines whose centre lands on a 1px rule.
- * The corner classes centre it on the grid's outer border; elsewhere set left and top to the
- * intersection minus 10px.
- */
-.g-crosshair {
-  position: absolute;
-  z-index: 1;
-  width: 21px;
-  height: 21px;
-  pointer-events: none;
-}
-
-.g-crosshair::before,
-.g-crosshair::after {
-  content: "";
-  position: absolute;
-  background-color: var(--g-fg-3);
-}
-
-.g-crosshair::before {
-  top: 0;
-  left: 10px;
-  width: 1px;
-  height: 21px;
-}
-
-.g-crosshair::after {
-  top: 10px;
-  left: 0;
-  width: 21px;
-  height: 1px;
-}
-
-.g-crosshair-tl {
-  top: -11px;
-  left: -11px;
-}
-
-.g-crosshair-tr {
-  top: -11px;
-  right: -11px;
-}
-
-.g-crosshair-bl {
-  bottom: -11px;
-  left: -11px;
-}
-
-.g-crosshair-br {
-  right: -11px;
-  bottom: -11px;
-}
-
-/* A recessed square tile that holds miniature real UI (X Money). */
-.g-tile {
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-card);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-}
-
-/* A row on a hairline. Rows contain their own layout, so a long list never relayouts as one. */
-.g-row {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  box-sizing: border-box;
-  min-height: var(--g-row-plain);
-  border-bottom: 1px solid var(--g-line-faint);
-  contain: layout style;
-}
-
 /* ----------------------------------------------------- menus, tooltips, dialogs (4.6) */
 
 /*
@@ -1078,14 +825,6 @@
 
 .g-menu-item-danger {
   color: var(--g-red);
-}
-
-.g-menu-shortcut {
-  margin-left: auto;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
 }
 
 .g-menu-separator {
@@ -1286,87 +1025,19 @@
   }
 }
 
-/* Lines drawing in from their start (x.ai's underline): 800ms ease-out, delay --g-draw-delay. */
-.g-draw-x,
-.g-draw-y {
-  animation: g-draw-x var(--g-dur-reveal) var(--g-ease-out) both;
-  animation-delay: var(--g-draw-delay, 0ms);
-}
-
-.g-draw-x {
-  transform-origin: 0 50%;
-}
-
-.g-draw-y {
-  transform-origin: 50% 0;
-  animation-name: g-draw-y;
-}
-
-@keyframes g-draw-x {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes g-draw-y {
-  from {
-    opacity: 0;
-    transform: scaleY(0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Hovering one child dims its siblings: tiles to half opacity (X Money), nav text to fg-3 (Harvey). */
-.g-dim-group > * {
-  transition: opacity var(--g-dur-dim) var(--g-ease-smooth);
-}
-
-.g-dim-group:where(:hover) > :where(:not(:hover)) {
-  opacity: 0.5;
-}
-
-.g-dim-text > * {
-  transition: color var(--g-dur-settle) var(--g-ease-soft);
-}
-
-.g-dim-text:where(:hover) > :where(:not(:hover)) {
-  color: var(--g-fg-3);
-}
-
 /* --------------------------------------------------------------- reduced motion (3.8) */
 
 @media (prefers-reduced-motion: reduce) {
-  .g-shimmer,
   .g-enter,
-  .g-draw-x,
-  .g-draw-y,
   .g-agent-mark-check,
   .g-dialog {
     animation: none;
   }
-
-  .g-shimmer {
-    background-image: none;
-    -webkit-text-fill-color: currentColor;
-  }
 }
 
 :root:is([data-motion="reduced"], [data-motion="off"])
-  :where(.g-shimmer, .g-enter, .g-draw-x, .g-draw-y, .g-agent-mark-check, .g-dialog) {
+  :where(.g-enter, .g-agent-mark-check, .g-dialog) {
   animation: none;
-}
-
-:root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-shimmer) {
-  background-image: none;
-  -webkit-text-fill-color: currentColor;
 }
 
 /* ------------------------------------------------------------ parts (the Ghost standard) */
@@ -1390,11 +1061,6 @@
   font-optical-sizing: auto;
   letter-spacing: var(--g-tracking-statement);
   text-wrap: balance;
-}
-
-.g-statement-lg {
-  font-size: var(--g-text-statement-lg);
-  line-height: var(--g-leading-statement-lg);
 }
 
 /* A section: its heading with one optional action, one optional line, then its card. */
@@ -1498,10 +1164,14 @@
   min-height: var(--g-row-tile);
 }
 
-.g-card-span {
+/*
+ * What opens under a row takes the whole width and lines up with the row's name. It moves over
+ * by a margin, so a well that opens there keeps its own padding.
+ */
+.g-card-row > .g-card-span {
   grid-column: 1 / -1;
   min-width: 0;
-  padding-left: var(--g-card-indent, 0);
+  margin-left: var(--g-card-indent, 0);
 }
 
 .g-card-text {
@@ -1672,12 +1342,6 @@
   background-color: var(--g-glass-control);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim);
   color: var(--g-fg-1);
-}
-
-.g-tile-mark-sm {
-  width: var(--g-tile-sm);
-  height: var(--g-tile-sm);
-  border-radius: var(--g-radius-8);
 }
 
 /* How something stands: a flat dot and a few words. Green works, amber waits, red failed. */

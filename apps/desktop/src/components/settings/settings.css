@@ -213,12 +213,7 @@
   margin-top: var(--g-space-12);
 }
 
-/* Under a row led by a 16px icon or a 32px badge, what opens lines up with the label. */
-.settings-row > .settings-span {
-  grid-column: 1 / -1;
-  padding-left: var(--g-card-indent, 0);
-}
-
+/* Under a row led by a 16px icon or a 32px badge, what opens (.g-card-span) lines up with the label. */
 .settings-row:has(> .settings-row-text > svg:first-child) {
   --g-card-indent: calc(var(--g-space-16) + var(--g-space-12));
 }
