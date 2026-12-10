@@ -150,6 +150,11 @@
   margin-top: var(--g-space-20);
 }
 
+/* The view's first section starts at the title's own 16px gap, as every dialog's first row does. */
+.git-dialog-body > :is(.git-section, .git-review, .git-result):first-child {
+  margin-top: 0;
+}
+
 .git-section h3,
 .git-review h3,
 .git-result h3 {

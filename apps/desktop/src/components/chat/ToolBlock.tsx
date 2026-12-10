@@ -8,6 +8,8 @@ import {
   FilePenLine,
   FileText,
   Globe,
+  ListTodo,
+  Plug,
   Search,
   SlidersHorizontal,
   SquareTerminal,
@@ -20,21 +22,51 @@ import {
   diffDelta,
   type InputField,
   prettyJson,
-  type SearchLink,
   searchLinks,
   toolInput,
   withoutSearchLinks,
 } from "../../lib/chat/toolDetails";
+import {
+  callArguments,
+  fetchTarget,
+  parsePatch,
+  patchKinds,
+  readListing,
+  readPath,
+  SEARCH_SHOWN,
+  searchQuery,
+  searchResults,
+  type ToolView,
+  tidyReply,
+  todoEntries,
+  toolView,
+} from "../../lib/chat/toolViews";
 import { toolPhrase } from "../../lib/chat/toolWords";
 import type { ToolDisplayStatus, ToolItem } from "../../lib/chat/transcript";
 import { imageSource } from "../../lib/chatImages";
 import { formatCount } from "../../lib/format";
+import { highlightCode } from "../../lib/highlight";
 import { type Inline, parseInline } from "../../lib/markdown";
+import { highlightNodes } from "../RichBlocks";
 import { ChatImageTile } from "./ChatImages";
 import { DiffBlock } from "./DiffBlock";
 import { useDisclosure } from "./DisclosureMemory";
+import { FileHead, PathText } from "./FileHead";
 import { FileLink } from "./FileLink";
 import { TerminalOutput } from "./TerminalOutput";
+import {
+  Checklist,
+  FileMark,
+  isImagePath,
+  ListingView,
+  PageAddress,
+  PatchView,
+  Prose,
+  ReplyText,
+  replyCopy,
+  SearchView,
+  WebLinks,
+} from "./ToolViews";
 import { TaskLinkContext } from "./taskLinks";
 import { RevealContext } from "./VirtualRows";
 
@@ -149,7 +181,9 @@ export function ToolBlock({
   readonly bare?: boolean;
 } & BlobProps) {
   const running = display === "pending" || display === "in_progress";
-  const Icon = TOOL_ICON[tool.toolKind];
+  const view = useMemo(() => toolView(tool), [tool]);
+  // A to-do update and an MCP call say what they are with their own marks.
+  const Icon = view === "todo" ? ListTodo : view === "mcp" ? Plug : TOOL_ICON[tool.toolKind];
   const reveal = useContext(RevealContext);
   // A call that started a background task opens it beside the chat.
   const task = useContext(TaskLinkContext)?.(tool.id) ?? null;
@@ -170,20 +204,41 @@ export function ToolBlock({
   const [moving, setMoving] = useState<"open" | "close" | null>(null);
   const open = bare || expanded || outputFocused || moving === "close";
   const title = tool.title || tool.toolName || "Tool";
-  const input = useMemo(() => toolInput(tool), [tool]);
+  const input = useMemo(() => toolInput(tool, shownElsewhere(tool, view)), [tool, view]);
   const links = useMemo(() => searchLinks(tool), [tool]);
-  // Once its links show as links, a search's text drops their JSON.
-  const contents = useMemo(
-    () =>
-      links.length > 0
-        ? tool.content.map((content) =>
-            content.type === "text" && content.truncated === null
-              ? { ...content, text: withoutSearchLinks(content.text) }
-              : content,
-          )
-        : tool.content,
-    [links, tool.content],
-  );
+  const todos = useMemo(() => (view === "todo" ? todoEntries(tool) : null), [tool, view]);
+  const page = useMemo(() => (view === "fetch" ? fetchTarget(tool) : null), [tool, view]);
+  // Once its links show as links, a search's text drops their JSON; a to-do update's text is
+  // its tool's word to the agent, and the list shows instead.
+  const contents = useMemo(() => {
+    if (todos !== null) return tool.content.filter((content) => content.type !== "text");
+    if (links.length === 0) return tool.content;
+    return tool.content.map((content) =>
+      content.type === "text" && content.truncated === null
+        ? { ...content, text: withoutSearchLinks(content.text) }
+        : content,
+    );
+  }, [links, todos, tool.content]);
+  const readImage = view === "read" && !running && contents.length === 0 ? readPath(tool) : null;
+  // A path the call's own file head (or a search's scope) shows is not listed again above it.
+  const located = useMemo(() => {
+    const shown = new Set<string>();
+    for (const content of contents) if (content.type === "diff") shown.add(content.path);
+    const texts = contents.some((content) => content.type === "text");
+    if (view === "read" && (texts || (readImage !== null && isImagePath(readImage)))) {
+      const path = readPath(tool);
+      if (path) shown.add(path);
+    }
+    if (view === "search" && texts) {
+      const path = searchQuery(tool).single;
+      if (path) shown.add(path);
+    }
+    return {
+      rest: tool.locations.filter((location) => !shown.has(location.path)),
+      line: (path: string) =>
+        tool.locations.find((location) => location.path === path)?.line ?? null,
+    };
+  }, [contents, readImage, tool, view]);
   const delta = useMemo(() => diffDelta(tool), [tool]);
   useEffect(() => {
     if (moving === null) return;
@@ -264,19 +319,25 @@ export function ToolBlock({
           }}
         >
           <div className="chat-reveal-clip">
-            <div className="chat-tool-well">
-              {input.length > 0 ? (
-                <ToolInput fields={input} command={tool.toolKind === "execute"} />
+            <div className="chat-tool-well" data-view={view}>
+              {input.length > 0 ? <ToolInput fields={input} command={view === "command"} /> : null}
+              {todos !== null ? <Checklist entries={todos} label="To-do list" /> : null}
+              {page !== null ? (
+                <PageAddress target={page} prompt={stringField(callArguments(tool)?.prompt)} />
               ) : null}
-              <Locations locations={tool.locations} />
-              {links.length > 0 ? <SearchLinks links={links} /> : null}
+              {links.length > 0 ? <WebLinks links={links} /> : null}
+              <Locations locations={located.rest} />
               {contents.length > 0 ? (
                 <div className="chat-segment">
                   {contents.map((content, index) => (
-                    <ToolContentView
+                    <ToolContentFor
                       // biome-ignore lint/suspicious/noArrayIndexKey: an update replaces content as a whole.
                       key={index}
+                      tool={tool}
+                      view={view}
+                      index={index}
                       content={content}
+                      line={content.type === "diff" ? located.line(content.path) : null}
                       disclosureKey={`${tool.key}:${index}`}
                       running={running}
                       blobs={blobs}
@@ -284,11 +345,22 @@ export function ToolBlock({
                     />
                   ))}
                 </div>
-              ) : (
-                <p className="ui-muted">
-                  {running ? "Waiting for output…" : "No output reported."}
+              ) : readImage !== null && isImagePath(readImage) ? (
+                <figure className="chat-diff chat-file" data-testid="file-image">
+                  <FileHead path={readImage} />
+                  <div className="chat-file-image">
+                    <ChatImageTile image={{ name: readImage, source: imageSource(readImage) }} />
+                  </div>
+                </figure>
+              ) : input.length === 0 &&
+                todos === null &&
+                page === null &&
+                links.length === 0 &&
+                located.rest.length === 0 ? (
+                <p className="chat-tool-caption">
+                  {running ? "Waiting for output…" : "No output."}
                 </p>
-              )}
+              ) : null}
               {tool.truncated ? (
                 <EventDetails truncation={tool.truncated} blobs={blobs} onLoadBlob={onLoadBlob} />
               ) : null}
@@ -319,10 +391,67 @@ export function ToolBlock({
 /** The names agents give the command line of a call that runs one. */
 const COMMAND_KEYS: ReadonlySet<string> = new Set(["command", "cmd", "script"]);
 
+const NOTHING: ReadonlySet<string> = new Set();
+/** A read's path and range show in its file head. */
+const READ_SHOWN: ReadonlySet<string> = new Set([
+  "file_path",
+  "path",
+  "notebook_path",
+  "absolute_path",
+  "offset",
+  "limit",
+]);
+const FETCH_SHOWN: ReadonlySet<string> = new Set(["url", "uri", "href", "prompt"]);
+
+/** The inputs a call's view already shows in its own way, which its input rows leave out. */
+function shownElsewhere(tool: ToolItem, view: ToolView): ReadonlySet<string> {
+  switch (view) {
+    case "read":
+      return READ_SHOWN;
+    case "search":
+      return SEARCH_SHOWN;
+    case "fetch":
+      return fetchTarget(tool) === null ? NOTHING : FETCH_SHOWN;
+    case "web-search":
+      return new Set(["query"]);
+    case "todo":
+      return new Set(["todos"]);
+    case "command": {
+      // Claude Code titles a command by its description: said once, in the call's own line.
+      const description = stringField(callArguments(tool)?.description);
+      return description !== null && description.trim() === tool.title.trim()
+        ? new Set(["description"])
+        : NOTHING;
+    }
+    default:
+      return NOTHING;
+  }
+}
+
+function stringField(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+/** An input's value coloured when it is JSON (an object or a list the call was given). */
+function InputCode({ value }: { readonly value: string }) {
+  const colored = useMemo(() => {
+    const reply = tidyReply(value);
+    if (reply.kind !== "json") return null;
+    const html = highlightCode(reply.text, "json");
+    return html === null ? null : highlightNodes(html);
+  }, [value]);
+  return (
+    <pre className={colored ? "ui-pre hljs chat-tool-input-code" : "ui-pre chat-tool-input-code"}>
+      {colored ?? value}
+    </pre>
+  );
+}
+
 /**
  * What the call was given, each input by its name; long values set on their own lines. A call that
  * runs a command shows it as a prompt line (`command`): the line itself, after a `$`, as it
- * would stand in a terminal, with its name kept for screen readers.
+ * would stand in a terminal, with its name kept for screen readers, and what it is for under it
+ * (`description`) as a quiet caption.
  */
 function ToolInput({
   fields,
@@ -335,16 +464,20 @@ function ToolInput({
     <dl className="chat-tool-input" data-testid="tool-input">
       {fields.map((field) => {
         const prompt = command && COMMAND_KEYS.has(field.key);
+        const caption = command && field.key === "description";
         return (
           <div
             key={field.key}
             data-block={field.block || prompt ? "" : undefined}
             data-prompt={prompt ? "" : undefined}
+            data-caption={caption ? "" : undefined}
           >
             <dt>{field.key}</dt>
             <dd>
-              {field.block || prompt ? (
+              {prompt ? (
                 <pre className="ui-pre chat-tool-input-code">{field.value}</pre>
+              ) : field.block && !caption ? (
+                <InputCode value={field.value} />
               ) : (
                 field.value
               )}
@@ -356,35 +489,164 @@ function ToolInput({
   );
 }
 
-/** The pages a web search found, each opening in the browser. */
-function SearchLinks({ links }: { readonly links: readonly SearchLink[] }) {
-  return (
-    <ul className="chat-tool-links" data-testid="tool-links">
-      {links.map((link) => (
-        <li key={link.url}>
-          <a href={link.url} target="_blank" rel="noreferrer noopener" title={link.url}>
-            {link.title}
-          </a>
-          <span>{link.host}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+/** The files a call names, each as a row that opens it (at its line) in the editor. */
 export function Locations({ locations }: { readonly locations: readonly ToolLocation[] }) {
   if (locations.length === 0) return null;
   return (
     <ul className="chat-locations" data-testid="tool-locations">
       {locations.map((location, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: locations are positional.
-        <li key={index}>
-          <FileLink reference={location.path} line={location.line}>
-            {location.line === null ? location.path : `${location.path}:${location.line}`}
+        <li key={index} className="chat-tool-file-row">
+          <FileLink reference={location.path} line={location.line} icon={false}>
+            <FileMark path={location.path} />
+            <PathText path={location.path} line={location.line} />
           </FileLink>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Text no larger than this is drawn as what it is; larger shows as it came, as fast as text can. */
+const VIEW_CHARS = 100_000;
+
+/** A note Claude Code adds for the agent (`<system-reminder>`), which the person need not read. */
+const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+/** Claude Code's word to the agent after a web search's results. */
+const SOURCES_REMINDER = /\n*REMINDER: You MUST include the sources above[^\n]*$/;
+
+/** What Claude Code said about a file it read, besides its lines, without its notes to the agent. */
+function readNote(note: string, alone: boolean): string {
+  const kept = note.replace(REMINDER, "").trim();
+  // A note that is only a reminder ("the file is empty") is all there is to say.
+  return kept === "" && alone ? note.replace(/<\/?system-reminder>/g, "").trim() : kept;
+}
+
+/** A web search's words: its result text without the query it repeats or its reminder. */
+function searchProse(text: string): string {
+  return text
+    .replace(/^Web search results for query: .*\n*/, "")
+    .replace(SOURCES_REMINDER, "")
+    .trim();
+}
+
+/**
+ * One entry of a call's content, drawn by its view: the views that know the text's form take a
+ * whole text no larger than `VIEW_CHARS`; a cut text, a large one, a diff or a terminal output,
+ * and any text a view cannot read, show as `ToolContentView` shows them.
+ */
+function ToolContentFor({
+  tool,
+  view,
+  index,
+  content,
+  line,
+  disclosureKey,
+  running,
+  blobs,
+  onLoadBlob,
+}: {
+  readonly tool: ToolItem;
+  readonly view: ToolView;
+  readonly index: number;
+  readonly content: ToolContent;
+  readonly line: number | null;
+  readonly disclosureKey: string;
+  readonly running: boolean;
+} & BlobProps) {
+  const drawn = useMemo(() => {
+    if (content.type !== "text" || content.truncated !== null) return null;
+    const text = content.text;
+    if (text.length > VIEW_CHARS || text.trim() === "") return null;
+    switch (view) {
+      case "read": {
+        const path = readPath(tool);
+        const offset = callArguments(tool)?.offset;
+        const listing = readListing(text, {
+          from: typeof offset === "number" ? offset : null,
+          numbered: tool.toolName === "Read",
+        });
+        if (listing.lines.length === 0 && path === null) return null;
+        const note = readNote(listing.note, listing.lines.length === 0);
+        return {
+          node: (
+            <>
+              <ListingView path={path} listing={listing} disclosureKey={disclosureKey} />
+              {note ? <p className="chat-tool-caption">{note}</p> : null}
+            </>
+          ),
+          // The file's own lines, without the numbers the tool put before them.
+          copy:
+            listing.lines.length > 0 ? listing.lines.map((entry) => entry.text).join("\n") : text,
+        };
+      }
+      case "search": {
+        const query = searchQuery(tool);
+        const results = searchResults(text, {
+          single: query.single,
+          lenient: tool.toolName === "Grep" || tool.toolName === "Glob",
+        });
+        if (results === null) return null;
+        return {
+          node: (
+            <SearchView
+              query={query}
+              results={results}
+              disclosureKey={disclosureKey}
+              showPattern={query.pattern === null || !tool.title.includes(query.pattern)}
+            />
+          ),
+          copy: text,
+        };
+      }
+      case "web-search": {
+        const prose = searchProse(text);
+        return prose === ""
+          ? { node: null, copy: null }
+          : { node: <Prose text={prose} />, copy: prose };
+      }
+      case "fetch":
+      case "report":
+        return { node: <Prose text={text} />, copy: text };
+      case "mcp":
+        return { node: <ReplyText text={text} envelope />, copy: replyCopy(text, true) };
+      case "patch": {
+        const patch = parsePatch(text, patchKinds(tool)[index] ?? null);
+        return patch === null
+          ? null
+          : { node: <PatchView patch={patch} disclosureKey={disclosureKey} />, copy: text };
+      }
+      default:
+        return null;
+    }
+  }, [content, view, tool, index, disclosureKey]);
+  if (drawn === null)
+    return (
+      <ToolContentView
+        content={content}
+        disclosureKey={disclosureKey}
+        running={running}
+        line={line}
+        blobs={blobs}
+        onLoadBlob={onLoadBlob}
+      />
+    );
+  if (drawn.node === null) return null;
+  return (
+    <div
+      className="chat-command"
+      data-testid="tool-content"
+      data-test-type="text"
+      data-test-truncated="false"
+      data-view={view}
+    >
+      {drawn.node}
+      {drawn.copy !== null ? (
+        <div className="chat-output-actions">
+          <CopyButton text={drawn.copy} label="Copy output" caption="Copy output" />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -436,12 +698,15 @@ export function ToolContentView({
   content,
   disclosureKey = "output",
   running = false,
+  line = null,
   blobs,
   onLoadBlob,
 }: {
   readonly content: ToolContent;
   readonly disclosureKey?: string;
   readonly running?: boolean;
+  /** Where in its file a diff's change is, as the agent said. */
+  readonly line?: number | null;
 } & BlobProps) {
   const blob = content.truncated?.blob ? blobs.get(content.truncated.blob) : undefined;
   switch (content.type) {
@@ -457,9 +722,13 @@ export function ToolContentView({
           data-test-type="text"
           data-test-truncated={String(content.truncated !== null)}
         >
-          <pre className="ui-pre" data-testid="tool-text">
-            {shown}
-          </pre>
+          {shown !== raw && shown.length <= VIEW_CHARS ? (
+            <ReplyText text={shown} />
+          ) : (
+            <pre className="ui-pre" data-testid="tool-text">
+              {shown}
+            </pre>
+          )}
           <OutputImages text={raw} />
           <div className="chat-output-actions">
             <CopyButton text={shown} label="Copy output" caption="Copy output" />
@@ -531,6 +800,7 @@ export function ToolContentView({
             path={content.path}
             oldText={content.old_text}
             newText={content.new_text}
+            line={line}
             blob={blob}
           />
           <FullOutput truncation={content.truncated} blob={blob} onLoadBlob={onLoadBlob} />
@@ -564,18 +834,28 @@ function DiffView({
   path,
   oldText,
   newText,
+  line,
   blob,
 }: {
   readonly disclosureKey: string;
   readonly path: string;
   readonly oldText: string | null;
   readonly newText: string;
+  readonly line: number | null;
   readonly blob: BlobState | undefined;
 }) {
   const loaded = fullDiff(blob);
   const before = loaded ? loaded.old : oldText;
   const after = loaded ? loaded.new : newText;
-  return <DiffBlock path={path} oldText={before} newText={after} disclosureKey={disclosureKey} />;
+  return (
+    <DiffBlock
+      path={path}
+      oldText={before}
+      newText={after}
+      line={line}
+      disclosureKey={disclosureKey}
+    />
+  );
 }
 
 /**

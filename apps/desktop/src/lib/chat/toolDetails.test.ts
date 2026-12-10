@@ -135,3 +135,61 @@ describe("an edit's line counts", () => {
     expect(diffDelta(tool("Write", null, [unloaded]))).toBeNull();
   });
 });
+
+describe("what a call's view already shows", () => {
+  it("is left out of its input rows", () => {
+    const grep = tool("Grep", { pattern: "useState", path: "src", "-C": 2, multiline: true });
+    expect(toolInput(grep, new Set(["pattern", "path", "-C", "multiline"]))).toEqual([]);
+    expect(toolInput(grep, new Set(["pattern"])).map((field) => field.key)).toEqual([
+      "path",
+      "-C",
+      "multiline",
+    ]);
+  });
+  it("counts a Codex item's own arguments, never its bookkeeping or its output", () => {
+    const item = tool("search_issues", {
+      type: "mcpToolCall",
+      id: "m1",
+      status: "completed",
+      server: "github",
+      tool: "search_issues",
+      arguments: { query: "is:open", limit: 5 },
+      result: { content: [{ type: "text", text: "{}" }] },
+    });
+    expect(toolInput(item)).toEqual([
+      { key: "query", value: "is:open", block: false },
+      { key: "limit", value: "5", block: false },
+    ]);
+    const command = tool("Bash", {
+      type: "commandExecution",
+      id: "c1",
+      status: "completed",
+      command: "cargo test",
+      aggregatedOutput: "x".repeat(5000),
+      exitCode: 0,
+    });
+    expect(toolInput(command).map((field) => field.key)).toEqual(["command"]);
+  });
+});
+
+describe("a Codex patch's line counts", () => {
+  it("adds up the patches of its files", () => {
+    const change = tool(
+      "fileChange",
+      {
+        type: "fileChange",
+        id: "f1",
+        status: "completed",
+        changes: [
+          { path: "a.rs", kind: { type: "update" }, diff: "" },
+          { path: "b.rs", kind: { type: "add" }, diff: "" },
+        ],
+      },
+      [
+        { type: "text", text: "a.rs\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n", truncated: null },
+        { type: "text", text: "b.rs\none\ntwo\n", truncated: null },
+      ],
+    );
+    expect(diffDelta(change)).toEqual({ added: 3, removed: 1 });
+  });
+});

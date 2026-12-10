@@ -119,7 +119,9 @@ describe("the permission card", () => {
     expect(permissionCard(permission({ raw_input: { command: ["npm", "test"] } }))).toContain(
       "&quot;command&quot;: [",
     );
-    expect(open).toContain("package.json:3");
+    expect(open).toContain(
+      '<strong>package.json</strong><span class="chat-diff-directory" data-line="">:3</span>',
+    );
     expect(buttons(open)).toEqual([
       { label: "Allow once", disabled: false },
       { label: "Reject", disabled: false },

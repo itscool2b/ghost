@@ -19,7 +19,7 @@ import {
   folderName,
   progressLine,
 } from "../../lib/setup-actions/clone";
-import { DialogClose, dialogClassName, showDialog } from "../chat/Modal";
+import { DialogBody, DialogClose, dialogClassName, showDialog } from "../chat/Modal";
 
 /** One clone form for its lifetime: checked by Rust as it changes, stopped when it closes. */
 export function useClone(api: CloneApi, draft?: CloneDraft) {
@@ -548,18 +548,20 @@ function CloneDialog({
         </h2>
         <DialogClose label="Close clone" onClick={onClose} />
       </header>
-      {view.phase === "form" ? (
-        <p className="setup-dialog-lead">Git copies the repository into a new folder.</p>
-      ) : null}
-      <CloneBody
-        controller={controller}
-        view={view}
-        pickParent={pickParent}
-        layout="dialog"
-        onBack={onClose}
-        onCloned={onFolder}
-        fixedRemote={remote !== undefined}
-      />
+      <DialogBody>
+        {view.phase === "form" ? (
+          <p className="setup-dialog-lead">Git copies the repository into a new folder.</p>
+        ) : null}
+        <CloneBody
+          controller={controller}
+          view={view}
+          pickParent={pickParent}
+          layout="dialog"
+          onBack={onClose}
+          onCloned={onFolder}
+          fixedRemote={remote !== undefined}
+        />
+      </DialogBody>
     </dialog>,
     document.body,
   );

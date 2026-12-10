@@ -686,9 +686,11 @@ function synthetic(mode: string): GhostEvent[] {
       ),
       ev.messageDone("rich-elk"),
     ];
-  // What a call shows besides its output: Claude's to-do list as the turn's plan, a web search's
-  // links, an MCP call's input and JSON reply, an edit's line counts, a long command, and a
-  // compacted conversation (missing features A, owner's plan of 4 November 2026).
+  // What a call shows besides its output: Claude's to-do list as the turn's plan, a read as its
+  // file's lines, a search as its matches and a list of files, a web search's links, a page read
+  // for a question, an MCP call's input and JSON reply, an edit's line counts, a long command, and
+  // a compacted conversation (missing features A, owner's plan of 4 November 2026; each kind drawn
+  // as what it is, owner, 9 December 2026).
   if (mode === "tool-details")
     return [
       ...events,
@@ -701,6 +703,7 @@ function synthetic(mode: string): GhostEvent[] {
       ev.turnStarted("details"),
       ev.user("u-details", "Find the open sidebar bugs and fix the first one."),
       ev.toolCall("todo", {
+        kind: "other",
         title: "Update the to-do list",
         status: "completed",
         tool_name: "TodoWrite",
@@ -724,6 +727,81 @@ function synthetic(mode: string): GhostEvent[] {
           { content: "Run the sidebar tests", status: "pending", priority: null },
         ],
       },
+      // A read as Claude Code returns one: `cat -n` lines from where it started.
+      ev.toolCall("read-sidebar", {
+        kind: "read",
+        title: "Read Sidebar.tsx",
+        status: "completed",
+        tool_name: "Read",
+        locations: [{ path: "src/components/Sidebar.tsx", line: 18 }],
+        raw_input: { file_path: "src/components/Sidebar.tsx", offset: 18, limit: 9 },
+        content: [
+          {
+            type: "text",
+            text: [
+              "    18\texport function Sidebar({ rows, selected }: SidebarProps) {",
+              "    19\t  const list = useRef<HTMLUListElement>(null);",
+              "    20\t  // Keep the open chat in view when the list grows.",
+              "    21\t  useEffect(() => {",
+              "    22\t    const row = list.current?.children[selected];",
+              "    23\t    if (!(row instanceof HTMLElement)) return;",
+              "    24\t    row.focus();",
+              "    25\t  }, [selected]);",
+              '    26\t  return <ul ref={list} aria-label="Chats">{rows}</ul>;',
+            ].join("\n"),
+            truncated: null,
+          },
+        ],
+      }),
+      // A search for a pattern: ripgrep's lines with a line around each match.
+      ev.toolCall("grep-scroll", {
+        kind: "search",
+        title: "Search for scrollIntoView",
+        status: "completed",
+        tool_name: "Grep",
+        raw_input: {
+          pattern: "scrollIntoView",
+          path: "src/components",
+          glob: "*.tsx",
+          output_mode: "content",
+          "-n": true,
+          "-C": 1,
+        },
+        content: [
+          {
+            type: "text",
+            text: [
+              "src/components/ChatList.tsx-309-  if (item === null) return;",
+              'src/components/ChatList.tsx:310:  item.scrollIntoView({ block: "nearest" });',
+              "src/components/ChatList.tsx-311-}",
+              "--",
+              "src/components/ChatList.tsx-511-    const target = rows[index];",
+              'src/components/ChatList.tsx:512:      target?.scrollIntoView({ block: "center" });',
+              "src/components/ChatList.tsx-513-  }",
+              "--",
+              "src/components/Transcript.tsx-87-  const end = bottom.current;",
+              "src/components/Transcript.tsx:88:  end?.scrollIntoView();",
+              "src/components/Transcript.tsx-89-}",
+            ].join("\n"),
+            truncated: null,
+          },
+        ],
+      }),
+      // A search for files: one path a line.
+      ev.toolCall("glob-tests", {
+        kind: "search",
+        title: "Find **/*.test.tsx",
+        status: "completed",
+        tool_name: "Glob",
+        raw_input: { pattern: "**/*.test.tsx", path: "src/components" },
+        content: [
+          {
+            type: "text",
+            text: "src/components/Sidebar.test.tsx\nsrc/components/chat/ChatList.test.tsx\nsrc/components/chat/ToolBlock.test.tsx",
+            truncated: null,
+          },
+        ],
+      }),
       ev.toolCall("search", {
         kind: "fetch",
         title: "Search the web for react sidebar scroll into view",
@@ -738,7 +816,26 @@ function synthetic(mode: string): GhostEvent[] {
           },
         ],
       }),
+      // A page read for one question: its address, the question, and what it said, as prose.
+      ev.toolCall("fetch-mdn", {
+        kind: "fetch",
+        title: "Fetch developer.mozilla.org",
+        status: "completed",
+        tool_name: "WebFetch",
+        raw_input: {
+          url: "https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView",
+          prompt: "What does block: nearest do, and does it move focus?",
+        },
+        content: [
+          {
+            type: "text",
+            text: '**`block: "nearest"`** scrolls only as far as needed: an element already in view does not move, and one outside it is brought to the nearest edge.\n\n- It never moves focus; pair it with `focus({ preventScroll: true })`.\n- `behavior: "smooth"` animates the scroll.',
+            truncated: null,
+          },
+        ],
+      }),
       ev.toolCall("issues", {
+        kind: "other",
         title: "github: search_issues",
         status: "completed",
         tool_name: "mcp__github__search_issues",

@@ -2024,7 +2024,8 @@ details.setup-install-review[open] > summary::before {
 /*
  * Every dialog is the shared .g-dialog, the raised layer at radius 20: sm 440 (the base), .g-dialog-md 560,
  * .g-dialog-lg 760, a 16px viewport margin on every side, the title and close button in
- * .g-dialog-header. Long content scrolls the whole dialog. The rim is an inset hairline, so the
+ * .g-dialog-header. Long content scrolls the body under the title, the action row held at its
+ * foot (graphite.css, .g-dialog-body). The rim is an inset hairline drawn over it all, so the
  * content starts 24px in, on the grid.
  */
 .g-dialog {
@@ -2032,9 +2033,15 @@ details.setup-install-review[open] > summary::before {
   margin: auto;
   overflow: auto;
   border: 0;
-  box-shadow:
-    inset 0 0 0 1px var(--g-glass-rim-strong),
-    var(--g-shadow-pop);
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-line-strong) transparent;
+}
+
+.g-dialog::after {
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
+}
+
+.g-dialog-body {
   scrollbar-width: thin;
   scrollbar-color: var(--g-line-strong) transparent;
 }

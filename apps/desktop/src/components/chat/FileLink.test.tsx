@@ -103,8 +103,18 @@ describe("file names as links", () => {
       </FileLinkContext.Provider>,
     );
     expect(html).toContain('title="Open src/app.ts, line 12, in Cursor"');
-    expect(html).toContain(">C:/repo/src/app.ts:12</button>");
-    expect(html).toContain("<li>C:/elsewhere/b.ts</li>");
+    // Each location a file row: its folder quiet, its name, its line; the link is the whole row.
+    expect(html).toContain(
+      '<span class="chat-diff-directory">C:/repo/src/</span><strong>app.ts</strong><span class="chat-diff-directory" data-line="">:12</span></span></button>',
+    );
+    // A file outside the project is the same row, not a link.
+    expect(html).toContain(
+      '<span class="chat-diff-path" title="C:/elsewhere/b.ts"><span class="chat-diff-directory">C:/elsewhere/</span><strong>b.ts</strong></span></li>',
+    );
+    expect(html.match(/data-file="[^"]*"/g)).toEqual([
+      'data-file="src/app.ts"',
+      'data-file="src/styles.css"',
+    ]);
     expect(html).toContain('data-file="src/styles.css"');
     expect(html).toContain(">styles.css</button>");
   });

@@ -1111,10 +1111,20 @@
   border: 0;
   border-radius: var(--g-radius-20);
   background-color: var(--g-glass-pop);
-  box-shadow:
-    var(--g-shadow-pop),
-    inset 0 0 0 1px var(--g-glass-rim);
+  box-shadow: var(--g-shadow-pop);
   color: var(--g-fg-1);
+}
+
+/* The rim, an inset hairline drawn over everything in the dialog, so a foot that holds its place
+   over the scrolling body never covers it. */
+.g-dialog::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  pointer-events: none;
 }
 
 /* Three widths: sm is the base 440, md 560, lg 760. The viewport margin is always 16px a side. */
@@ -1151,6 +1161,70 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--g-space-8);
+}
+
+/*
+ * A dialog taller than the window keeps its title and its action row in view and scrolls what
+ * is between: the title over the body, the body edge to edge (its scroll bar on the dialog's
+ * edge), the action row held at the body's foot. A hairline marks an edge only while more of the
+ * body is behind it. Focus rings have the body's first 4px to show in.
+ */
+.g-dialog[open]:has(> .g-dialog-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.g-dialog:has(> .g-dialog-body) > .g-dialog-header {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: 0 calc(var(--g-space-24) * -1) var(--g-space-12);
+  padding: 0 var(--g-space-24);
+}
+
+/* The hairline on the body's top edge, over what scrolls under it. */
+.g-dialog:has(> .g-dialog-body) > .g-dialog-header::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--g-space-12) * -1);
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+
+.g-dialog:has(> .g-dialog-body[data-above]) > .g-dialog-header::after {
+  background-color: var(--g-line);
+}
+
+.g-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 calc(var(--g-space-24) * -1) calc(var(--g-space-24) * -1);
+  padding: var(--g-space-4) var(--g-space-24) var(--g-space-24);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--g-space-4);
+}
+
+/* The action row: the body's last row, or its form's. It holds the body's bottom edge (a sticky
+   box stops at its scroller's padding, so the inset takes the padding back). */
+.g-dialog-body > :is(.g-dialog-actions, footer):last-child,
+.g-dialog-body > :last-child > :is(.g-dialog-actions, footer):last-child {
+  position: sticky;
+  bottom: calc(var(--g-space-24) * -1);
+  z-index: 1;
+  margin-inline: calc(var(--g-space-24) * -1);
+  margin-bottom: calc(var(--g-space-24) * -1);
+  padding-inline: var(--g-space-24);
+  padding-bottom: var(--g-space-24);
+  background-color: var(--g-glass-pop);
+}
+
+.g-dialog-body[data-below] > :is(.g-dialog-actions, footer):last-child,
+.g-dialog-body[data-below] > :last-child > :is(.g-dialog-actions, footer):last-child {
+  box-shadow: inset 0 1px 0 var(--g-line);
 }
 
 .g-dialog::backdrop {

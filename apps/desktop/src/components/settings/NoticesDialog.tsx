@@ -29,7 +29,13 @@ export function NoticesDialog({
     };
   }, [load]);
   return (
-    <Modal title="Third-party notices" size="lg" className="settings-notices" onClose={onClose}>
+    <Modal
+      title="Third-party notices"
+      size="lg"
+      className="settings-notices"
+      scroll="own"
+      onClose={onClose}
+    >
       {error ? (
         <p className="settings-error" role="alert">
           {error}

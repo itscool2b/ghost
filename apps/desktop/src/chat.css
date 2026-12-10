@@ -822,7 +822,7 @@ ul.chat-user-memory-changed {
  * A command reads as it would in a terminal: a prompt, then the line. The field's name stays for
  * screen readers; the prompt is drawn, so copying the command never takes it along.
  */
-.chat-tool-input > :where(div[data-prompt]) > dt {
+.chat-tool-input > :where(div[data-prompt], div[data-caption]) > dt {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -846,6 +846,14 @@ ul.chat-user-memory-changed {
   user-select: none;
 }
 
+/* What the command is for, under its line: quiet, and lined up with the command after the "$". */
+.chat-tool-input > :where(div[data-caption]) > dd {
+  padding-left: calc(1ch + var(--g-space-8));
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
 /* What the call was given stands over what came back, one hairline between them. */
 .chat-tool-well > .chat-tool-input + * {
   margin-top: var(--g-space-4);
@@ -853,10 +861,14 @@ ul.chat-user-memory-changed {
   border-top: 1px solid var(--g-glass-rim);
 }
 
-/* A web search's pages: each title opens in the browser, its site beside it. */
+/*
+ * A web search's pages: a row each, the globe, the page's title in ink (underlined under the
+ * pointer, opening in the browser), its site quiet after it.
+ */
 .chat-tool-links {
-  display: grid;
-  gap: var(--g-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -864,9 +876,10 @@ ul.chat-user-memory-changed {
 
 .chat-tool-links li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--g-space-8);
   min-width: 0;
+  min-height: var(--g-control-sm);
 }
 
 .chat-tool-links a {
@@ -876,14 +889,23 @@ ul.chat-user-memory-changed {
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
   text-decoration: underline;
-  text-decoration-color: var(--g-line-strong);
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: text-decoration-color var(--g-dur-fast) var(--g-ease);
+}
+
+@media (hover: hover) {
+  .chat-tool-links a:hover {
+    text-decoration-color: var(--g-fg-1);
+  }
 }
 
 .chat-tool-links span {
   flex: none;
-  color: var(--g-fg-2);
+  color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
@@ -903,6 +925,219 @@ ul.chat-user-memory-changed {
   border: 0;
   border-radius: 0;
   background-color: transparent;
+}
+
+/*
+ * An opened call drawn as what it is (ToolViews.tsx; owner, 9 December 2026: "Every single tool
+ * that we use needs to be looked elite"). One file row wherever a call names a file: the type's
+ * mark, the folder quiet and the name in ink as a diff's head sets them, a count at the end. The
+ * row opens the file, underlining its name only under the pointer.
+ */
+.chat-tool-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+  min-height: var(--g-control-sm);
+  color: var(--g-fg-2);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-code);
+  line-height: var(--g-leading-code);
+}
+
+.chat-app .chat-tool-file-row > .file-link,
+.chat-tool-file-row > .chat-tool-address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .chat-app .chat-tool-file-row > :is(.file-link, .chat-tool-address):hover strong {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+.chat-tool-file-mark {
+  flex: none;
+  color: var(--g-fg-3);
+}
+
+.chat-tool-file-count {
+  flex: none;
+  margin-left: auto;
+  color: var(--g-fg-3);
+  font-family: var(--g-sans);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A path's line stays whole after its name. */
+.chat-diff-path > [data-line] {
+  flex: none;
+}
+
+/* A quiet line beside what a call showed: what its tool said, what a fetch asked of the page. */
+.chat-tool-caption {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
+}
+
+/* A read's lines: one number column, a step wider than a diff's two. */
+.chat-file .chat-diff-number {
+  padding-right: var(--g-space-12);
+}
+
+.chat-file-image {
+  padding: var(--g-space-12);
+}
+
+/* A to-do update's list in its well: the plan's own checklist, at the well's edge. */
+.chat-tool-well > .chat-checklist {
+  padding-left: 0;
+}
+
+/*
+ * A search: what it looked for (the pattern in a hairline pill) and where, how much it found at
+ * the end of that line, then the matches file by file, the matched text marked as find in the
+ * chat marks it.
+ */
+.chat-tool-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.chat-tool-query {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--g-space-4) var(--g-space-8);
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.chat-tool-pattern {
+  max-width: 100%;
+  padding: 0 var(--g-space-6);
+  border-radius: var(--g-radius-6);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  color: var(--g-fg-1);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-code);
+  line-height: var(--g-leading-code);
+  overflow-wrap: anywhere;
+}
+
+.chat-tool-scope {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-tool-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-tool-matches,
+.chat-tool-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-tool-matches {
+  gap: var(--g-space-8);
+}
+
+.chat-tool-lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--g-mono);
+  font-size: var(--g-text-code);
+  line-height: var(--g-leading-code);
+  font-variant-ligatures: none;
+}
+
+.chat-tool-lines td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.chat-tool-lines-number {
+  width: 1%;
+  min-width: 36px;
+  color: var(--g-fg-4);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+
+.chat-tool-lines-text {
+  color: var(--g-fg-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-tool-lines tr[data-context] .chat-tool-lines-text {
+  color: var(--g-fg-3);
+}
+
+.chat-tool-lines-gap td {
+  color: var(--g-fg-4);
+  text-align: right;
+  user-select: none;
+}
+
+.chat-tool-lines td.chat-tool-lines-number,
+.chat-tool-lines-gap td:first-child {
+  padding-right: var(--g-space-12);
+}
+
+.chat-tool-mark {
+  border-radius: var(--g-radius-4);
+  background-color: var(--g-selection);
+  color: var(--g-fg-1);
+}
+
+/* A page a call read: its address as a row that opens it, what was asked of it under that. */
+.chat-tool-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-2);
+  min-width: 0;
+}
+
+/* Words written to be read (a page's summary, a report) as prose, a step quieter than an answer. */
+.chat-tool-prose {
+  min-width: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+/* An MCP reply or other JSON, set out and coloured, scrolled when long. */
+.chat-tool-reply {
+  max-height: 420px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-line-strong) transparent;
 }
 
 /*
@@ -1241,7 +1476,7 @@ ul.chat-user-memory-changed {
   line-height: var(--g-leading-meta);
 }
 
-.chat-app .chat-thought-body > .answer {
+.chat-app :is(.chat-thought-body, .chat-tool-prose) > .answer {
   padding-left: 0;
   color: inherit;
   font-size: inherit;
@@ -1249,22 +1484,23 @@ ul.chat-user-memory-changed {
   letter-spacing: normal;
 }
 
-.chat-app .chat-thought-body .answer :is(p, li, h1, h2, h3, h4) {
+.chat-app :is(.chat-thought-body, .chat-tool-prose) .answer :is(p, li, h1, h2, h3, h4) {
   margin-bottom: 0;
   color: inherit;
   font-size: inherit;
   line-height: inherit;
 }
 
-.chat-app .chat-thought-body .answer :is(h1, h2, h3, h4) {
+.chat-app :is(.chat-thought-body, .chat-tool-prose) .answer :is(h1, h2, h3, h4) {
   margin-top: var(--g-space-8);
 }
 
-.chat-app .chat-thought-body .answer :is(h1, h2, h3, h4, strong) {
+.chat-app :is(.chat-thought-body, .chat-tool-prose) .answer :is(h1, h2, h3, h4, strong) {
   color: var(--g-fg-1);
   font-weight: var(--g-weight-medium);
 }
 
+/* The files a call names, as file rows (ToolBlock.tsx, Locations). */
 .chat-locations {
   display: flex;
   flex-direction: column;
@@ -1272,11 +1508,6 @@ ul.chat-user-memory-changed {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
 }
 
 /* Output first, then one quiet footer row: the exit code at the start, Copy at the end. */

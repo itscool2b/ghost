@@ -122,6 +122,13 @@ export function languageOf(fence: string): Language | null {
   return ALIASES[name] ?? null;
 }
 
+/** The language of a file by its name: its extension, or the name itself (`Dockerfile`). */
+export function languageOfPath(path: string): string {
+  const name = (path.split(/[\\/]/).at(-1) ?? path).toLowerCase();
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1) : name.replace(/^\./, "");
+}
+
 /**
  * `code` coloured as HTML (highlight.js escapes the text itself), or `null` for a language it
  * does not know, an empty block or one too long to colour.
@@ -134,4 +141,30 @@ export function highlightCode(code: string, fence: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * `code` coloured line by line, for a listing with a number before each line: the same HTML as
+ * [`highlightCode`], cut at every line break, with the spans open there (a comment or a string
+ * over several lines) closed at the line's end and opened again on the next. `null` as there.
+ */
+export function highlightLines(code: string, fence: string): string[] | null {
+  const html = highlightCode(code, fence);
+  if (html === null) return null;
+  const lines: string[] = [];
+  const open: string[] = [];
+  let line = "";
+  for (const match of html.matchAll(/<span class="[\w\s-]+">|<\/span>|\n|[^<\n]+|</g)) {
+    const token = match[0];
+    if (token === "\n") {
+      lines.push(line + "</span>".repeat(open.length));
+      line = open.join("");
+    } else {
+      if (token === "</span>") open.pop();
+      else if (token.startsWith("<span")) open.push(token);
+      line += token;
+    }
+  }
+  lines.push(line + "</span>".repeat(open.length));
+  return lines;
 }

@@ -419,7 +419,8 @@ describe("the automation attributes of the chat screens", () => {
       { tag: "div", kind: "tool", "tool-kind": "edit", status: "completed" },
     ]);
     expect(marked(html, "tool-output")).toEqual([{ tag: "details" }]);
-    expect(marked(html, "tool-locations")).toHaveLength(1);
+    // The edited file shows once, in its diff's head (at the line the agent named), not again above it.
+    expect(marked(html, "tool-locations")).toEqual([]);
     expect(marked(html, "tool-content")).toEqual([
       { tag: "div", type: "text", truncated: "true" },
       { tag: "div", type: "diff", truncated: "false" },
