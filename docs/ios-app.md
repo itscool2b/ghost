@@ -128,8 +128,10 @@ set in the serif, and an empty screen is one of the desktop's drawings with a he
 - `node apps/ios/scripts/e2e.mjs`: the Swift client against the relay in the Workers runtime and
   the desktop's real connection task (`demo_host`), through the app path.
 - The app on a simulator: `apps/ios/scripts/project.sh`, then build and run the `Ghost` scheme; the UI
-  tests run against the computer in a box (pairing, answering, sending, queueing and cancelling
-  tonight's work, changes and a diff, renaming, editing a brief, and the accessibility audit).
+  tests run against the computer in a box (pairing, pasting a copied link as text and as an address
+  alone, answering, sending, queueing and cancelling tonight's work, changes and a diff, renaming,
+  editing a brief, and the accessibility audit). The paste tests tap Paste and wait for the app's
+  answer: the system's paste control reports itself on to the tests even when it is drawn off.
 - `.github/workflows/ios-app.yml` (by hand): all of the above on GitHub's Macs. With
   `screenshots=true` it photographs every main screen in each theme, light and dark, at the usual
   and a large text size: the welcome, pairing and its answer, Search and a search that finds nothing,
