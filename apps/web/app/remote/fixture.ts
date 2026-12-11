@@ -1,17 +1,23 @@
 /**
  * A stand-in for a paired computer, so the remote page can be looked at in development without
- * one: `/remote?fixture` on the development server, with `&theme=` (one of the desktop's themes)
- * and `&appearance=light|dark`. Nothing connects anywhere, nothing is stored, and every action
- * that would reach a computer is refused. The page loads this module in development only
- * (pages/remote.tsx), so no build ships it.
+ * one: `/remote?fixture` on the development server, with `&theme=` (one of the desktop's themes),
+ * `&appearance=light|dark`, and `&view=` for a state other than the list: `empty` (no chats yet),
+ * `away`, `unpaired`, `ended`, `pair` (the question a pairing link asks), `chat` (a turn that
+ * waits on a permission, with a question answered and steps run) and `chat-empty`. Nothing
+ * connects anywhere, nothing is stored, and every action that would reach a computer is refused.
+ * The page loads this module in development only (pages/remote.tsx), so no build ships it.
  */
 import type {
   ChatSummary,
+  GhostEvent,
+  ProjectFolder,
   ProjectSummary,
   SessionStatus,
   WorkspaceChat,
 } from "../../../desktop/src/bindings";
-import type { RemoteClient, State } from "./client";
+import { ev, numbered, snapshot } from "../../../desktop/src/lib/chat/testing";
+import { applyEntries, emptyTranscript } from "../../../desktop/src/lib/chat/transcript";
+import type { OpenChat, Phase, RemoteClient, State } from "./client";
 
 const now = Date.now();
 
@@ -45,13 +51,25 @@ const chat = (
   };
 };
 
+const folder = (projectId: string, name: string): ProjectFolder => ({
+  id: `${projectId}-folder`,
+  project_id: projectId,
+  display_name: name,
+  path: `/Users/me/code/${name}`,
+  folder_state: "ok",
+  unavailable_reason: null,
+  kind: "git",
+  git_remote_url: null,
+  git_default_branch: "main",
+});
+
 const project = (id: string, name: string): ProjectSummary => ({
   id,
   name,
   color: null,
   default_agent: null,
   default_model: null,
-  folders: [],
+  folders: [folder(id, name)],
   created_at: 0,
   updated_at: 0,
 });
@@ -60,22 +78,113 @@ const CLAUDE = ["claude", "Claude Code"] as const;
 const CODEX = ["codex", "Codex"] as const;
 const PI = ["pi", "Pi"] as const;
 
+const CHATS = [
+  chat("a", "Ship the frame pacing fix", CLAUDE, "running", 2, true),
+  chat("b", "Tighten the hero spacing", CODEX, "running", 4),
+  chat("c", "Update the changelog", PI, "ready", 180),
+  chat("d", "Find what blocks a frame", CLAUDE, "failed", 1500),
+  chat("docs-a", "Rewrite the queue runbook", CODEX, "stopped", 4000),
+];
+
+/** The first chat, open: a turn that ran its steps, had a question answered, and now waits. */
+function openChat(empty: boolean): OpenChat {
+  const summary = CHATS[0]?.chat as ChatSummary;
+  const events: GhostEvent[] = empty
+    ? []
+    : [
+        ev.turnStarted("t1"),
+        ev.user("u1", "The frame pacing regressed on the settings page. Find why and fix it."),
+        ev.toolCall("read", {
+          kind: "read",
+          title: "Read FramePacer.ts",
+          status: "completed",
+          tool_name: "Read",
+        }),
+        ev.toolCall("grep", {
+          kind: "search",
+          title: "Search requestAnimationFrame",
+          status: "completed",
+          tool_name: "Grep",
+        }),
+        ev.message(
+          "m1",
+          "The settings page schedules **two** animation frames per scroll event, so the pacer drops every other frame. One `requestAnimationFrame` per event fixes it.",
+        ),
+        ev.messageDone("m1"),
+        {
+          type: "ui_request",
+          request_id: "q1",
+          prompt: { type: "confirm", message: "Run the frame tests after the fix?" },
+        },
+        ev.questionResolved("q1", { type: "confirm", yes: true }),
+        ev.toolCall("edit", {
+          kind: "edit",
+          title: "Edit FramePacer.ts",
+          status: "completed",
+          tool_name: "Edit",
+        }),
+        ev.toolCall("test", {
+          kind: "execute",
+          title: "pnpm test -- frame",
+          status: "pending",
+          tool_name: "Bash",
+        }),
+        {
+          type: "permission_requested",
+          request_id: "p1",
+          tool_call_id: "test",
+          title: "pnpm test -- frame",
+          kind: "execute",
+          raw_input: { command: "pnpm test -- frame" },
+          content: [],
+          locations: [],
+          options: [
+            { option_id: "once", kind: "allow_once", label: "Allow once" },
+            { option_id: "always", kind: "allow_always", label: "Always allow" },
+            { option_id: "reject", kind: "reject_once", label: "Reject" },
+          ],
+          truncated: null,
+        },
+      ];
+  const entries = numbered(events.map((event) => [empty ? null : "t1", event] as const));
+  return {
+    id: summary.id,
+    snapshot: snapshot(summary.id, { chat: summary, open_turn_id: empty ? null : "t1" }),
+    transcript: applyEntries(emptyTranscript(null), entries),
+    hasMore: false,
+    loadingEarlier: false,
+  };
+}
+
+function phaseOf(view: string | null): Phase {
+  switch (view) {
+    case "unpaired":
+      return { name: "empty" };
+    case "away":
+      return { name: "away" };
+    case "ended":
+      return {
+        name: "ended",
+        reason: "This link was already used. Pair again from Ghost on your computer.",
+        back: "fixture",
+      };
+    default:
+      return { name: "ready" };
+  }
+}
+
 export function fixtureClient(search: URLSearchParams): RemoteClient {
   const appearance = search.get("appearance");
+  const view = search.get("view");
+  const open = view === "chat" || view === "chat-empty" ? openChat(view === "chat-empty") : null;
   const state: State = {
-    phase: { name: "ready" },
-    hosts: [],
+    phase: phaseOf(view),
+    hosts: [{ hostId: "fixture", hostName: "Studio" } as State["hosts"][number]],
     host: { id: "fixture", name: "Studio" },
     overview: {
       host_name: "Studio",
       projects: [project("orbit", "orbit"), project("docs", "orbit-docs")],
-      chats: [
-        chat("a", "Ship the frame pacing fix", CLAUDE, "ready", 2, true),
-        chat("b", "Tighten the hero spacing", CODEX, "running", 4),
-        chat("c", "Update the changelog", PI, "ready", 180),
-        chat("d", "Find what blocks a frame", CLAUDE, "failed", 1500),
-        chat("docs-a", "Rewrite the queue runbook", CODEX, "stopped", 4000),
-      ],
+      chats: view === "empty" ? [] : CHATS,
       agents: [
         { id: "claude", name: "Claude Code", available: true },
         { id: "codex", name: "Codex", available: true },
@@ -84,8 +193,8 @@ export function fixtureClient(search: URLSearchParams): RemoteClient {
       default_agent: "claude",
     },
     opening: null,
-    chat: null,
-    features: [],
+    chat: open,
+    features: ["pickers"],
     look: {
       theme: search.get("theme") ?? "aura",
       appearance: appearance === "light" || appearance === "dark" ? appearance : "system",
