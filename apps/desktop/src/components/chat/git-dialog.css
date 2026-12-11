@@ -439,6 +439,14 @@ form.git-section > :is(h3, p, fieldset, .ui-field, .git-actions) {
   background-color: var(--g-line);
 }
 
+/* Held at the dialog body's foot, the foot runs edge to edge (graphite.css, .g-dialog-body); its
+   hairline keeps to the width of what is above it. */
+.g-dialog-body > .git-footer:last-child::before,
+.g-dialog-body > :last-child > .git-footer:last-child::before {
+  right: var(--g-space-24);
+  left: var(--g-space-24);
+}
+
 .git-pr-body {
   min-height: 140px;
   resize: vertical;

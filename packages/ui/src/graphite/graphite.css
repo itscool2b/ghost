@@ -411,13 +411,14 @@
  * <fieldset class="g-segmented"><legend class="sr-only">Motion</legend>
  *   <label class="g-segment"><input type="radio" name="motion">Full</label> ...</fieldset>
  */
-fieldset.g-segmented {
+/* Weightless, so the margin a page gives its own segmented control still holds. */
+:where(fieldset.g-segmented) {
   min-inline-size: 0;
   margin: 0;
   border: 0;
 }
 
-label.g-segment {
+:where(label.g-segment) {
   position: relative;
 }
 
@@ -1000,7 +1001,9 @@ label.g-segment {
 }
 
 /* The action row: the body's last row, or its form's. It holds the body's bottom edge (a sticky
-   box stops at its scroller's padding, so the inset takes the padding back). */
+   box stops at its scroller's padding, so the inset takes the padding back). Held, it is a layer
+   of its own; on a ground short of opaque by a hair, Chromium smooths its words as it does the rest
+   of the dialog's, where an opaque one would draw them in subpixel colour, a shade heavier. */
 .g-dialog-body > :is(.g-dialog-actions, footer):last-child,
 .g-dialog-body > :last-child > :is(.g-dialog-actions, footer):last-child {
   position: sticky;
@@ -1010,7 +1013,7 @@ label.g-segment {
   margin-bottom: calc(var(--g-space-24) * -1);
   padding-inline: var(--g-space-24);
   padding-bottom: var(--g-space-24);
-  background-color: var(--g-glass-pop);
+  background-color: color-mix(in srgb, var(--g-glass-pop) 99%, transparent);
 }
 
 .g-dialog-body[data-below] > :is(.g-dialog-actions, footer):last-child,
