@@ -459,13 +459,14 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
             });
         }
     }
-    if let Some(top) = options.iter().map(|option| option.score).max() {
-        let band = match ask.mode {
-            FactoryMode::BestQuality => 0,
-            FactoryMode::Balanced => 1,
-            FactoryMode::LowestCost => 3,
-        };
-        let pick = options
+    let band = match ask.mode {
+        FactoryMode::BestQuality => 0,
+        FactoryMode::Balanced => 1,
+        FactoryMode::LowestCost => 3,
+    };
+    // The top option is always in its own band, so a top score always has a pick.
+    let best = options.iter().map(|option| option.score).max().and_then(|top| {
+        options
             .iter()
             .filter(|option| option.score >= top - band)
             .min_by_key(|option| {
@@ -485,7 +486,9 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
                     option.order,
                 )
             })
-            .expect("the top option is in its own band");
+            .map(|pick| (top, pick))
+    });
+    if let Some((top, pick)) = best {
         let model_value = pick.model.map(|choice| choice.value.as_str());
         let effort = effort_for(levels(pick.candidate, model_value), ask.mode, kind)
             .map(|choice| choice.value.clone());

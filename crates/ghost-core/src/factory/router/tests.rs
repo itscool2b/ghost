@@ -5,7 +5,7 @@ use ghost_protocol::factory::FactoryRoute;
 const NOW: Millis = 1_000_000;
 const LATER: Millis = 2_000_000;
 
-fn pick(value: &str, name: &str) -> ConfigChoice {
+fn listed(value: &str, name: &str) -> ConfigChoice {
     ConfigChoice {
         value: value.into(),
         name: name.into(),
@@ -15,13 +15,13 @@ fn pick(value: &str, name: &str) -> ConfigChoice {
 }
 
 fn levels_of(names: &[&str]) -> Vec<ConfigChoice> {
-    names.iter().map(|name| pick(name, name)).collect()
+    names.iter().map(|name| listed(name, name)).collect()
 }
 
 fn agent(id: &str, name: &str, models: &[(&str, &str)]) -> Candidate {
     let models: Vec<ConfigChoice> = models
         .iter()
-        .map(|(value, name)| pick(value, name))
+        .map(|(value, name)| listed(value, name))
         .collect();
     let efforts = models
         .iter()
@@ -98,8 +98,8 @@ fn window(kind: LimitKind, model: Option<&str>, used: f64) -> LimitWindow {
 }
 
 fn routed(ask: &Ask<'_>, candidates: &[Candidate]) -> (String, Option<String>, Option<String>) {
-    let route = route(ask, candidates).unwrap();
-    (route.agent, route.model, route.effort)
+    let pick = route(ask, candidates).unwrap();
+    (pick.agent, pick.model, pick.effort)
 }
 
 #[test]
@@ -148,15 +148,15 @@ fn each_mode_takes_its_band() {
         .1,
         Some("fable".into())
     );
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Design, FactoryMode::Balanced, &preferences),
         &both,
     )
     .unwrap();
-    assert_eq!(route.source, RouteSource::Auto);
-    assert!(route.note.starts_with("Auto, balanced: "), "{}", route.note);
-    assert_eq!(route.model_name.as_deref(), Some("Fable 5.2"));
-    assert_eq!(route.agent_name, "Claude Code");
+    assert_eq!(pick.source, RouteSource::Auto);
+    assert!(pick.note.starts_with("Auto, balanced: "), "{}", pick.note);
+    assert_eq!(pick.model_name.as_deref(), Some("Fable 5.2"));
+    assert_eq!(pick.agent_name, "Claude Code");
 }
 
 #[test]
@@ -171,22 +171,22 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
         },
     );
     let both = [claude(), codex()];
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
         &both,
     )
     .unwrap();
     assert_eq!(
         (
-            route.agent.as_str(),
-            route.model.as_deref(),
-            route.effort.as_deref()
+            pick.agent.as_str(),
+            pick.model.as_deref(),
+            pick.effort.as_deref()
         ),
         ("codex", Some("gpt-6.3-astra"), Some("high"))
     );
-    assert_eq!(route.source, RouteSource::Rule);
-    assert_eq!(route.note, "Your rule for design.");
-    assert_eq!(route.model_name.as_deref(), Some("GPT-6.3 Astra"));
+    assert_eq!(pick.source, RouteSource::Rule);
+    assert_eq!(pick.note, "Your rule for design.");
+    assert_eq!(pick.model_name.as_deref(), Some("GPT-6.3 Astra"));
     // Other kinds are routed by mode.
     assert_eq!(
         routed(
@@ -201,18 +201,18 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
         Some("fable".into())
     );
     // Codex is not ready: Auto chooses and says why.
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
         &[claude()],
     )
     .unwrap();
-    assert_eq!(route.source, RouteSource::Auto);
+    assert_eq!(pick.source, RouteSource::Auto);
     assert!(
-        route.note.starts_with(
+        pick.note.starts_with(
             "Your rule for design names Codex, which is not ready here. Auto, best quality:"
         ),
         "{}",
-        route.note
+        pick.note
     );
 }
 
@@ -227,16 +227,16 @@ fn the_coordinators_choice_counts_only_when_there_is_no_rule() {
     );
     asked.agent = Some("Codex");
     asked.model = Some("GPT-6.3 Sol");
-    let route = route(&asked, &both).unwrap();
+    let pick = route(&asked, &both).unwrap();
     assert_eq!(
         (
-            route.agent.as_str(),
-            route.model.as_deref(),
-            route.effort.as_deref()
+            pick.agent.as_str(),
+            pick.model.as_deref(),
+            pick.effort.as_deref()
         ),
         ("codex", Some("gpt-6.3-sol"), Some("high"))
     );
-    assert_eq!(route.source, RouteSource::Coordinator);
+    assert_eq!(pick.source, RouteSource::Coordinator);
     // A model alone finds the agent that reports it.
     let mut by_model = ask(FactoryKind::Writing, FactoryMode::Balanced, &preferences);
     by_model.model = Some("gpt-6.3-astra");
@@ -312,14 +312,14 @@ fn an_account_near_its_limit_is_skipped_or_ranked_lower() {
     let mut full = claude();
     full.windows = vec![window(LimitKind::Week, None, 97.0)];
     let both = [full.clone(), codex()];
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
         &both,
     )
     .unwrap();
-    assert_eq!(route.agent, "codex");
-    assert!(route.note.contains("Skipped Claude Code"), "{}", route.note);
-    assert!(route.note.contains("97%"), "{}", route.note);
+    assert_eq!(pick.agent, "codex");
+    assert!(pick.note.contains("Skipped Claude Code"), "{}", pick.note);
+    assert!(pick.note.contains("97%"), "{}", pick.note);
     // Avoiding limits off: not skipped, a point lower (Fable 9 against Astra 9, Astra cheaper
     // or native first, Fable keeps its harness).
     preferences.avoid_near_limit = false;
@@ -405,16 +405,16 @@ fn the_demo_agent_tool_less_and_excluded_agents_are_left_out() {
     // Every agent excluded: the coordinator's own agent, saying so.
     let mut excluded = FactoryPreferences::default();
     excluded.excluded_agents = vec!["claude".into(), "codex".into()];
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Design, FactoryMode::Balanced, &excluded),
         &[claude(), codex()],
     )
     .unwrap();
     assert_eq!(
-        (route.agent.as_str(), route.source),
+        (pick.agent.as_str(), pick.source),
         ("claude", RouteSource::Fallback)
     );
-    assert_eq!(route.model, None);
+    assert_eq!(pick.model, None);
     assert!(
         route(
             &ask(FactoryKind::Design, FactoryMode::Balanced, &excluded),
@@ -461,13 +461,13 @@ fn unknown_models_and_unreported_ones_still_route() {
     );
     // An agent that never reported its models runs on its default.
     let quiet = agent("pi", "Pi", &[]);
-    let route = route(
+    let pick = route(
         &ask(FactoryKind::Writing, FactoryMode::Balanced, &preferences),
         &[quiet],
     )
     .unwrap();
-    assert_eq!((route.agent.as_str(), route.model.as_deref()), ("pi", None));
-    assert!(route.note.contains("Pi's default model"), "{}", route.note);
+    assert_eq!((pick.agent.as_str(), pick.model.as_deref()), ("pi", None));
+    assert!(pick.note.contains("Pi's default model"), "{}", pick.note);
 }
 
 #[test]

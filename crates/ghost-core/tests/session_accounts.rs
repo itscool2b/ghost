@@ -129,6 +129,13 @@ fn done_turn() -> Vec<Step> {
     ]
 }
 
+/// A driver's script: it starts, comes up with `ready`, then plays `turn`.
+fn script(ready: Step, turn: Vec<Step>) -> Vec<Step> {
+    let mut steps = vec![Step::Spawn(launch()), ready];
+    steps.extend(turn);
+    steps
+}
+
 fn options() -> Options {
     let mut options = Options {
         agents: vec![claude()],
@@ -188,8 +195,7 @@ const CONTINUATION: &str = "Your usage limit stopped the last turn";
 #[tokio::test(start_paused = true)]
 async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
     let (first, first_handle) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
-            .concat()
+        script(ready_step("n1"), limit_turn())
             .into_iter()
             .chain([
                 Step::Expect(CommandMatch::Shutdown),
@@ -197,9 +203,7 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
             ])
             .collect(),
     );
-    let (second, second_handle) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
-    );
+    let (second, second_handle) = ScriptedDriver::new(script(resumed_step("n1"), done_turn()));
     let h = Harness::with(vec![first, second], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
@@ -339,8 +343,7 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
 #[tokio::test(start_paused = true)]
 async fn a_new_session_after_the_switch_gets_the_prompt_itself() {
     let (first, _) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
-            .concat()
+        script(ready_step("n1"), limit_turn())
             .into_iter()
             .chain([
                 Step::Expect(CommandMatch::Shutdown),
@@ -348,8 +351,7 @@ async fn a_new_session_after_the_switch_gets_the_prompt_itself() {
             ])
             .collect(),
     );
-    let (second, second_handle) =
-        ScriptedDriver::new([vec![Step::Spawn(launch()), ready_step("n2")], done_turn()].concat());
+    let (second, second_handle) = ScriptedDriver::new(script(ready_step("n2"), done_turn()));
     let h = Harness::with(vec![first, second], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
@@ -400,9 +402,7 @@ async fn a_continue_chosen_mid_turn_waits_for_the_turn_to_end() {
         Step::Expect(CommandMatch::Shutdown),
         Step::Exit(DriverExit::Closed),
     ]);
-    let (second, second_handle) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
-    );
+    let (second, second_handle) = ScriptedDriver::new(script(resumed_step("n1"), done_turn()));
     let h = Harness::with(vec![first, second], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
@@ -474,8 +474,7 @@ async fn a_continue_chosen_mid_turn_waits_for_the_turn_to_end() {
 #[tokio::test(start_paused = true)]
 async fn the_limit_card_comes_back_after_a_restart_and_continues_from_there() {
     let (first, _) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
-            .concat()
+        script(ready_step("n1"), limit_turn())
             .into_iter()
             .chain([
                 Step::Expect(CommandMatch::Shutdown),
@@ -495,9 +494,7 @@ async fn the_limit_card_comes_back_after_a_restart_and_continues_from_there() {
         .expect("send");
     held(&h, &chat.id).await;
 
-    let (second, second_handle) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
-    );
+    let (second, second_handle) = ScriptedDriver::new(script(resumed_step("n1"), done_turn()));
     let h = h.restart(vec![second], options()).await;
     let shared: Arc<dyn TokenVault> = vault.clone();
     h.manager
@@ -538,8 +535,7 @@ async fn the_limit_card_comes_back_after_a_restart_and_continues_from_there() {
 #[tokio::test(start_paused = true)]
 async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
     let (first, _) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
-            .concat()
+        script(ready_step("n1"), limit_turn())
             .into_iter()
             .chain([
                 Step::Expect(CommandMatch::Shutdown),
@@ -547,9 +543,7 @@ async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
             ])
             .collect(),
     );
-    let (second, second_handle) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
-    );
+    let (second, second_handle) = ScriptedDriver::new(script(resumed_step("n1"), done_turn()));
     let h = Harness::with(vec![first, second], options());
     let vault = Arc::new(Vault::default());
     with_work(&h, &vault).await;
@@ -583,8 +577,7 @@ async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
 /// limit is skipped, and the agent's own sign-in is the one that ran out.
 #[tokio::test(start_paused = true)]
 async fn the_limit_waits_for_the_person_when_no_account_has_room() {
-    let (first, _) =
-        ScriptedDriver::new([vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()].concat());
+    let (first, _) = ScriptedDriver::new(script(ready_step("n1"), limit_turn()));
     let h = Harness::with(vec![first], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
