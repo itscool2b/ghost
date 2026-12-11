@@ -522,6 +522,21 @@ async function press(name: string) {
   }
 }
 
+/** Opens an agent on the Agents page, where only the open agent's actions are drawn. */
+async function openAgent(name: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const row = [...document.querySelectorAll(".agent-row")].find(
+      (node) => node.querySelector(".agent-row-name strong")?.textContent?.trim() === name,
+    );
+    const toggle = row?.querySelector<HTMLButtonElement>(".agent-row-toggle");
+    if (toggle) {
+      toggle.click();
+      return;
+    }
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
 export function mountSetupPreview(container: HTMLElement): void {
   createRoot(container).render(
     <StrictMode>
@@ -532,7 +547,9 @@ export function mountSetupPreview(container: HTMLElement): void {
   );
   // The saved project's worktrees are listed once its chats have loaded.
   if (mode === "project-settings") void workspace.refresh();
-  // `?preview=agents-installing`: Grok Build's reviewed install, started, with npm at work.
+  // `?preview=agents-installing`: Grok Build opened, its reviewed install started, npm at work.
   if (mode === "agents-installing")
-    void press("Install Grok Build").then(() => press("Start installation"));
+    void openAgent("Grok Build")
+      .then(() => press("Install Grok Build"))
+      .then(() => press("Start installation"));
 }
