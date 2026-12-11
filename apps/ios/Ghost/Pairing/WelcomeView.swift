@@ -115,8 +115,7 @@ private struct PasteControl: UIViewRepresentable {
 
     /// Takes what the control pastes: the first piece of text, a pairing link or not.
     final class Target: NSObject, UIPasteConfigurationSupporting {
-        var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(
-            typeIdentifiersForAcceptingClass: NSString.self)
+        var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(forAccepting: NSString.self)
         var onPaste: (String) -> Void
 
         init(onPaste: @escaping (String) -> Void) {
@@ -129,9 +128,9 @@ private struct PasteControl: UIViewRepresentable {
             // The text arrives off the main thread, so the handler is held to no actor; the
             // person's paste then goes on on the main one.
             _ = provider.loadObject(ofClass: NSString.self) { @Sendable [weak self] object, _ in
-                guard let text = object as? NSString else { return }
+                guard let self, let text = object as? NSString else { return }
                 let string = text as String
-                Task { @MainActor in self?.onPaste(string) }
+                Task { @MainActor in self.onPaste(string) }
             }
         }
     }
