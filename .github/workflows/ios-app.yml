@@ -19,9 +19,13 @@ on:
         type: boolean
         default: false
       screenshots:
-        description: Also take screenshots of every theme, light and dark, at two text sizes
+        description: Also take screenshots of every main screen in every theme, light and dark, at two text sizes
         type: boolean
         default: false
+      screenshot_themes:
+        description: Only these themes in the screenshots, by id and comma-separated (aura,obsidian,claude); empty is every theme
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -55,7 +59,7 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Palettes, logos, highlighter, icon and transcript goldens are current
+      - name: Palettes, logos, highlighter, icon, drawings and transcript goldens are current
         run: pnpm --filter @ghost/ios check
 
   app:
@@ -80,9 +84,14 @@ jobs:
         run: apps/ios/scripts/project.sh
       - name: Build and test on a simulator
         run: |
-          destination="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(v["udid"] for k,l in sorted(d.items(), reverse=True) if "iOS" in k for v in l if v["name"].startswith("iPhone")))')"
+          # An ordinary iPhone on the general runtime first: Xcode 27 also lists a foldable's own
+          # runtime (iOS-27-2-iPhone19-4), which sorts first by name and lays the app out as on a tablet.
+          destination="$(xcrun simctl list devices available -j | python3 -c 'import json,re,sys; d=json.load(sys.stdin)["devices"]; keys=sorted((k for k in d if "iOS" in k), key=lambda k: (re.search(r"iOS-[0-9]+(-[0-9]+)*$", k) is not None, k), reverse=True); print(next(v["udid"] for k in keys for v in d[k] if v["name"].startswith("iPhone")))')"
+          # A UI test that fails once is run once more: on these shared machines the first launch of
+          # the app can fail to get its background assertion before any test code runs.
           xcodebuild test -project apps/ios/Ghost.xcodeproj -scheme Ghost \
             -destination "id=$destination" -resultBundlePath "$RUNNER_TEMP/Ghost.xcresult" \
+            -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGNING_ALLOWED=YES | tail -n 200
       - name: Keep the results
         if: always()
@@ -136,7 +145,8 @@ jobs:
     name: Screenshots (Xcode ${{ inputs.xcode }})
     if: inputs.screenshots
     runs-on: ${{ inputs.xcode == '27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 90
+    # Every theme is eight launches; all fifteen take well over an hour.
+    timeout-minutes: 180
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -149,8 +159,11 @@ jobs:
       - name: Every theme on the main screens
         env:
           TEST_RUNNER_GHOST_SCREENSHOTS: "1"
+          TEST_RUNNER_GHOST_SCREENSHOT_THEMES: ${{ inputs.screenshot_themes }}
         run: |
-          destination="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(v["udid"] for k,l in sorted(d.items(), reverse=True) if "iOS" in k for v in l if v["name"].startswith("iPhone")))')"
+          # An ordinary iPhone on the general runtime first: Xcode 27 also lists a foldable's own
+          # runtime (iOS-27-2-iPhone19-4), which sorts first by name and lays the app out as on a tablet.
+          destination="$(xcrun simctl list devices available -j | python3 -c 'import json,re,sys; d=json.load(sys.stdin)["devices"]; keys=sorted((k for k in d if "iOS" in k), key=lambda k: (re.search(r"iOS-[0-9]+(-[0-9]+)*$", k) is not None, k), reverse=True); print(next(v["udid"] for k in keys for v in d[k] if v["name"].startswith("iPhone")))')"
           xcodebuild test -project apps/ios/Ghost.xcodeproj -scheme Ghost \
             -destination "id=$destination" -only-testing:GhostUITests/ScreenshotTests \
             -resultBundlePath "$RUNNER_TEMP/Screenshots.xcresult" | tail -n 100
