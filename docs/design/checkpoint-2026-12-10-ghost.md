@@ -96,5 +96,5 @@ Decisions made while building that the owner has not made, for them to keep or c
 
 - **The owner's review.** Nothing here is approved.
 - **A real phone, a real assistant and the relay.** The iPhone app ran on a simulator against the computer in a box; the remote page on its fixture; the sidebar's light on fixtures of the status. The relay and the wire did not change.
-- **The native window.** Nothing here changes it; it was not opened.
-- **An installer.** None was built or run.
+- **The native window by eye.** Nothing here changes native code, and CI built the app on Linux, macOS and Windows and drove it with the chat smoke (34 of 34 and 8 of 8 checks on each), but the surfaces were looked at in Chromium and WebKit, not in the native window.
+- **An installer.** None was built or run here; Publish builds them after the merge.
