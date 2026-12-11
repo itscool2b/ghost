@@ -31,10 +31,9 @@ struct ChangesView: View {
                 }
                 if let changes {
                     if changes.files.isEmpty {
-                        Text(changes.unavailable ?? "Nothing changed.")
-                            .ghostFont(.meta)
-                            .foregroundStyle(style.fg3)
+                        EmptyState(drawing: .notes, title: "Nothing changed", line: changes.unavailable)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                     Section {
                         ForEach(changes.files) { file in

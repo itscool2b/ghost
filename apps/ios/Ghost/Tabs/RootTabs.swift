@@ -133,7 +133,7 @@ struct TabToolbar: ToolbarContent {
             } label: {
                 Image(systemName: "plus")
             }
-            .buttonStyle(.glassProminent)
+            // Glass, as a toolbar's actions are: a card's answer is the filled button on the Inbox.
             .accessibilityLabel("New work")
         }
     }

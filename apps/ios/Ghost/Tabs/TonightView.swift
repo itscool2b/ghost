@@ -48,8 +48,19 @@ struct TonightView: View {
                                 .tint(style.red)
                             }
                         }
-                        Button("Queue a task", systemImage: "moon.stars") { queueing = true }
-                            .ghostFont(.ui(15, weight: .medium))
+                        // An empty queue, once known, is drawn; while it loads, and under a list, the
+                        // action stays a plain row.
+                        if let snapshot, snapshot.queued.isEmpty {
+                            EmptyState(
+                                drawing: .plan, title: "Nothing queued",
+                                line: "Queue a task and \(computer.hostName) starts it tonight.",
+                                actionTitle: "Queue a task", actionImage: "moon.stars"
+                            ) { queueing = true }
+                            .listRowSeparator(.hidden)
+                        } else {
+                            Button("Queue a task", systemImage: "moon.stars") { queueing = true }
+                                .ghostFont(.ui(15, weight: .medium))
+                        }
                     } header: {
                         GroupTitle(title: "Queued", count: snapshot?.queued.isEmpty == false ? snapshot?.queued.count : nil)
                     }

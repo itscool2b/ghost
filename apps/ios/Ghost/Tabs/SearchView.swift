@@ -1,3 +1,4 @@
+import GhostMarks
 import GhostWire
 import SwiftUI
 
@@ -88,11 +89,13 @@ struct SearchView: View {
         .overlay {
             if nothing {
                 if query.isEmpty {
-                    ContentUnavailableView(
-                        scope.empty, systemImage: scope.symbol,
-                        description: Text(scope == .archived ? "Archived chats show here." : ""))
+                    EmptyState(
+                        drawing: scope.drawing, title: scope.empty,
+                        line: scope == .archived ? "Archived chats show here." : nil)
                 } else {
-                    ContentUnavailableView.search(text: query)
+                    EmptyState(
+                        drawing: .notes, title: "No results for \u{201C}\(query)\u{201D}",
+                        line: "Check the spelling or try a new search.")
                 }
             }
         }
@@ -182,12 +185,12 @@ enum SearchScope: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// The desktop's drawing an empty list of this kind is drawn with.
+    var drawing: GhostDrawing {
         switch self {
-        case .all: "bubble.left.and.bubble.right"
-        case .working: "hammer"
-        case .needsYou: "hand.raised"
-        case .archived: "archivebox"
+        case .all, .needsYou: .chat
+        case .working: .agents
+        case .archived: .notes
         }
     }
 }

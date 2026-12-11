@@ -16,7 +16,9 @@ struct ChatScreen: View {
             if let computer = model.computers.first(where: { $0.hostId == route.hostId }) {
                 ChatContent(computer: computer, chatId: route.chatId)
             } else {
-                ContentUnavailableView("This computer is gone", systemImage: "desktopcomputer.trianglebadge.exclamationmark")
+                EmptyState(drawing: .devices, title: "This computer is gone", line: "It is no longer paired with this iPhone.")
+                    .frame(maxHeight: .infinity)
+                    .background(style.window.ignoresSafeArea())
             }
         }
         .navigationTransition(.zoom(sourceID: route.chatId, in: zoom))
@@ -241,11 +243,7 @@ private struct ChatContent: View {
                     Text(reason).ghostFont(.meta).foregroundStyle(style.red)
                 case .open:
                     if chat.segments.isEmpty, chat.sending.isEmpty {
-                        Text("Nothing here yet. Send a message.")
-                            .ghostFont(.meta)
-                            .foregroundStyle(style.fg3)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
+                        EmptyState(drawing: .chat, title: "Nothing here yet", line: "Send a message.")
                     }
                     ForEach(chat.segments) { segment in
                         TurnView(segment: segment, chat: chat)

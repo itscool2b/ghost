@@ -55,7 +55,7 @@ struct ScreenView: View {
                             }
                         }
                     } else if let failure {
-                        ContentUnavailableView(failure, systemImage: kind == .browser ? "safari" : "iphone")
+                        EmptyState(drawing: kind == .browser ? .browser : .phone, title: failure)
                     } else {
                         PixelLoader(size: 18, tempo: .thinking)
                     }

@@ -2,7 +2,8 @@
 // them). Node strips the types itself; these add the rest:
 //   - relative imports without an extension resolve to .ts, .tsx or an index file;
 //   - `?raw` imports load a file's text as the module's default export;
-//   - .tsx files are compiled by esbuild (Node does not read JSX), with React's automatic runtime.
+//   - .tsx files are compiled by esbuild (Node does not read JSX), with React's automatic runtime;
+//   - a .css import (a component's own stylesheet) loads as an empty module.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadEsbuild } from "./lib.mjs";
@@ -45,6 +46,10 @@ export function load(url, context, nextLoad) {
       source: `export default ${JSON.stringify(text)};`,
       shortCircuit: true,
     };
+  }
+  // A stylesheet a component imports for the browser: nothing for these scripts to read.
+  if (url.startsWith("file:") && url.endsWith(".css")) {
+    return { format: "module", source: "export default {};", shortCircuit: true };
   }
   if (url.startsWith("file:") && url.endsWith(".tsx")) {
     const path = fileURLToPath(url);

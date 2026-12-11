@@ -20,7 +20,9 @@ struct RootView: View {
         }
         .modifier(LockGate())
         .ghostLook(style)
-        .tint(style.accent)
+        // What acts is ink, as on the desktop (the button that acts, a switch that is on, the tab
+        // in view); a colorway's colour stays small: a needs-you dot, a link, a choice made.
+        .tint(style.primary)
         .preferredColorScheme(model.settings.appearance == nil && model.look.appearance == "system" ? nil : style.scheme)
         .animation(.smooth(duration: 0.35), value: style)
         .fullScreenCover(isPresented: $model.scanning) {

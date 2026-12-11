@@ -68,14 +68,16 @@ struct Composer: View {
                             .padding(.vertical, 11)
                             .accessibilityLabel("Message")
                         if running {
+                            // As on the desktop: Stop is the filled button while the box is empty;
+                            // once there is a message to queue, Queue is, and Stop is glass.
                             Button(action: onStop) {
                                 Image(systemName: "stop.fill")
                                     .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(empty ? style.onPrimary : style.fg1)
                                     .frame(width: 36, height: 36)
                             }
-                            .buttonStyle(.glassProminent)
+                            .answerStyle(acts: empty)
                             .buttonBorderShape(.circle)
-                            .tint(style.red)
                             .glassEffectID("stop", in: glass)
                             .accessibilityLabel("Stop")
                             .padding(.bottom, 5)
@@ -99,8 +101,10 @@ struct Composer: View {
                         }
                     }
                 }
+                // A bare box: no colour of its own. While something waits on the person it lifts a
+                // little, in ink; the request's dot says what waits.
                 .glassEffect(
-                    .regular.tint(style.accent.opacity(waiting ? 0.22 : 0.08)).interactive(),
+                    waiting ? Glass.regular.tint(style.fg1.opacity(0.08)).interactive() : Glass.regular.interactive(),
                     in: .rect(cornerRadius: 24))
             }
         }

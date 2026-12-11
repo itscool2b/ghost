@@ -230,9 +230,10 @@ struct RequestCard: View {
             }
             .buttonStyle(.plain)
             if let ask {
+                // The row's mark above already draws the needs-you dot: the words are ink.
                 Text(ask.kind == "permission" ? "Waiting on you" : "A question for you")
-                    .ghostFont(.meta)
-                    .foregroundStyle(style.accent)
+                    .ghostFont(.ui(13, weight: .medium))
+                    .foregroundStyle(style.fg1)
                 InlineCode(text: ask.title)
                 if ask.kind == "permission", let options = ask.options, !options.isEmpty {
                     // Side by side at the usual text sizes; one per row once text grows, so no
@@ -257,7 +258,7 @@ struct RequestCard: View {
         }
         .padding(14)
         .background(style.raised, in: .rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.accent.opacity(0.35), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.lineStrong, lineWidth: 1))
         .sensoryFeedback(.impact(weight: .medium), trigger: answering)
     }
 
@@ -277,10 +278,10 @@ struct RequestCard: View {
                 }
                 .ghostFont(.ui(14, weight: .medium))
                 .frame(maxWidth: .infinity)
-                .foregroundStyle(option.kind.allows ? style.onPrimary : style.fg1)
+                .foregroundStyle(option.kind == .allowOnce ? style.onPrimary : style.fg1)
             }
-            .buttonStyle(.glassProminent)
-            .tint(option.kind.allows ? style.primary : style.control)
+            // One filled answer per card, Allow once, as on the desktop.
+            .answerStyle(acts: option.kind == .allowOnce)
             .disabled(answering != nil)
         }
     }
@@ -340,20 +341,11 @@ struct EmptyInbox: View {
     @Environment(\.style) private var style
     @Binding var newWork: Bool
     var body: some View {
-        VStack(spacing: 10) {
-            Text("Nothing needs you")
-                .ghostFont(.heading)
-                .foregroundStyle(style.fg1)
-            Text("No agent is working or waiting. Start one from here.")
-                .ghostFont(.meta)
-                .foregroundStyle(style.fg3)
-                .multilineTextAlignment(.center)
-            Button("New chat", systemImage: "plus") { newWork = true }
-                .buttonStyle(.glass)
-                .padding(.top, 6)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
+        EmptyState(
+            drawing: .chat, title: "Nothing needs you",
+            line: "No agent is working or waiting. Start one from here.",
+            actionTitle: "New chat"
+        ) { newWork = true }
     }
 }
 
