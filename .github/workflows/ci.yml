@@ -301,12 +301,19 @@ jobs:
       # The Settings check took a little over ten minutes in each engine on GitHub's Macs by
       # 8 December 2026. The Ghost theme's pass made it a third to a half longer on a desktop
       # (fifteen themes where ten, Remote access's tabs, opened rows and steps, the Terminal page),
-      # which here would have run past a step's 15: it runs in two parts. The second is the themes,
-      # two fifths of the whole.
+      # which here would have run past a step's 15: it runs in parts. The second is the themes,
+      # two fifths of the whole. On 11 December the first took 14 of its 15 minutes in WebKit on a
+      # runner twice as slow as the one before (7.5 minutes, same checks): Remote access, a fifth of
+      # the whole, is a third part of its own.
       - name: Check settings and explicit update controls in Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 1
+
+      - name: Check Remote access in Chromium
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 3
 
       - name: Check every theme in Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
@@ -317,6 +324,11 @@ jobs:
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 1
+
+      - name: Check Remote access in WebKit
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
+        timeout-minutes: 15
+        run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 3
 
       - name: Check every theme in WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
