@@ -1,6 +1,7 @@
 import GhostMarks
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The first screen, before any computer is paired: what the app is for, and the two ways to pair.
 struct WelcomeView: View {
@@ -86,51 +87,81 @@ struct PasteLinkButton: View {
 /// The system's paste control (`UIPasteControl`) in colours of Ghost's choosing. SwiftUI's
 /// `PasteButton` takes only a tint, fills itself with it and picks its own label colour over it,
 /// so a quiet tint could leave its label unread.
+///
+/// The control's target is the view that holds it. With a plain object as its target the control
+/// drew itself as off and a tap pasted nothing, though it told accessibility it was on (seen on a
+/// simulator with text on the clipboard); with a view, a responder, it pastes. The UI tests tap it.
 private struct PasteControl: UIViewRepresentable {
     let foreground: UIColor
     let background: UIColor
     let onPaste: (String) -> Void
 
-    func makeCoordinator() -> Target { Target(onPaste: onPaste) }
-
-    func makeUIView(context: Context) -> UIPasteControl {
+    func makeUIView(context: Context) -> Holder {
         let configuration = UIPasteControl.Configuration()
         configuration.displayMode = .iconAndLabel
         configuration.cornerStyle = .capsule
         configuration.baseForegroundColor = foreground
         configuration.baseBackgroundColor = background
-        let control = UIPasteControl(configuration: configuration)
-        control.target = context.coordinator
-        return control
+        let holder = Holder(control: UIPasteControl(configuration: configuration))
+        holder.onPaste = onPaste
+        return holder
     }
 
-    func updateUIView(_ control: UIPasteControl, context: Context) {
-        context.coordinator.onPaste = onPaste
+    func updateUIView(_ holder: Holder, context: Context) {
+        holder.onPaste = onPaste
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPasteControl, context: Context) -> CGSize? {
-        let size = uiView.intrinsicContentSize
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Holder, context: Context) -> CGSize? {
+        let size = uiView.control.intrinsicContentSize
         return size.width > 0 && size.height > 0 ? size : nil
     }
 
-    /// Takes what the control pastes: the first piece of text, a pairing link or not.
-    final class Target: NSObject, UIPasteConfigurationSupporting {
-        var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(forAccepting: NSString.self)
-        var onPaste: (String) -> Void
+    /// Holds the control and takes what it pastes: the first piece of text, or a link copied as
+    /// an address alone, a pairing link or not.
+    final class Holder: UIView {
+        let control: UIPasteControl
+        var onPaste: (String) -> Void = { _ in }
 
-        init(onPaste: @escaping (String) -> Void) {
-            self.onPaste = onPaste
-            super.init()
+        init(control: UIPasteControl) {
+            self.control = control
+            super.init(frame: .zero)
+            control.target = self
+            control.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(control)
+            NSLayoutConstraint.activate([
+                control.leadingAnchor.constraint(equalTo: leadingAnchor),
+                control.trailingAnchor.constraint(equalTo: trailingAnchor),
+                control.topAnchor.constraint(equalTo: topAnchor),
+                control.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
         }
 
-        func paste(itemProviders: [NSItemProvider]) {
-            guard let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
-            // The text arrives off the main thread, so the handler is held to no actor; the
-            // person's paste then goes on on the main one.
-            _ = provider.loadObject(ofClass: NSString.self) { @Sendable [weak self] object, _ in
-                guard let self, let text = object as? NSString else { return }
-                let string = text as String
-                Task { @MainActor in self.onPaste(string) }
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("The paste control is made in code")
+        }
+
+        override var pasteConfiguration: UIPasteConfiguration? {
+            get { UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.plainText.identifier, UTType.url.identifier]) }
+            set {}
+        }
+
+        override func paste(itemProviders: [NSItemProvider]) {
+            // What is pasted arrives off the main thread, so each handler is held to no actor;
+            // the person's paste then goes on on the main one.
+            let textType = UTType.plainText.identifier
+            let addressType = UTType.url.identifier
+            if let provider = itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(textType) }) {
+                _ = provider.loadObject(ofClass: NSString.self) { @Sendable [weak self] object, _ in
+                    guard let self, let text = object as? NSString else { return }
+                    let string = text as String
+                    Task { @MainActor in self.onPaste(string) }
+                }
+            } else if let provider = itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(addressType) }) {
+                _ = provider.loadObject(ofClass: NSURL.self) { @Sendable [weak self] object, _ in
+                    guard let self, let url = object as? NSURL, let string = url.absoluteString else { return }
+                    Task { @MainActor in self.onPaste(string) }
+                }
             }
         }
     }

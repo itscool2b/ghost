@@ -35,48 +35,69 @@ struct PairSheet: View {
 
     private var known: ComputerStore? { model.known(link) }
 
-    @ViewBuilder private var question: some View {
-        Text(known == nil ? "Pair with this computer?" : "Pair this iPhone again?")
-            .ghostFont(.statement)
-            .foregroundStyle(style.fg1)
-            .padding(.bottom, 10)
-        Group {
-            if let known {
-                Text("This iPhone is already paired with \(known.hostName). Pairing again gives it a new key there, and the old one stops working.")
-            } else {
-                Text("Whoever pairs can read and steer this computer's chats, and its agents can edit files and run commands.")
+    private var question: some View {
+        SheetStack {
+            Text(known == nil ? "Pair with this computer?" : "Pair this iPhone again?")
+                .ghostFont(.statement)
+                .foregroundStyle(style.fg1)
+                .padding(.bottom, 10)
+            Group {
+                if let known {
+                    Text("This iPhone is already paired with \(known.hostName). Pairing again gives it a new key there, and the old one stops working.")
+                } else {
+                    Text("Whoever pairs can read and steer this computer's chats, and its agents can edit files and run commands.")
+                }
             }
-        }
-        .ghostFont(.prose)
-        .foregroundStyle(style.fg2)
-        Text("Go on only if you opened this code from your own computer just now.")
             .ghostFont(.prose)
             .foregroundStyle(style.fg2)
-            .padding(.top, 8)
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Name on the computer")
-                .ghostFont(.meta)
-                .foregroundStyle(style.fg3)
-            TextField("iPhone", text: $name)
-                .ghostFont(.composer)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.done)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 46)
-                .background(style.control, in: .rect(cornerRadius: 12))
+            Text("Go on only if you opened this code from your own computer just now.")
+                .ghostFont(.prose)
+                .foregroundStyle(style.fg2)
+                .padding(.top, 8)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Name on the computer")
+                    .ghostFont(.meta)
+                    .foregroundStyle(style.fg3)
+                TextField("iPhone", text: $name)
+                    .ghostFont(.composer)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 46)
+                    .background(style.control, in: .rect(cornerRadius: 12))
+            }
+            .padding(.top, 20)
+        } actions: {
+            VStack(spacing: 10) {
+                ProminentButton(title: known == nil ? "Pair" : "Pair again", systemImage: "link") {
+                    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    model.pair(link, deviceName: trimmed.isEmpty ? "iPhone" : trimmed)
+                    store = model.pairing
+                }
+                QuietButton(title: "Not now") {
+                    model.cancelPairing()
+                    dismiss()
+                }
+            }
         }
-        .padding(.top, 20)
-        Spacer(minLength: 24)
-        VStack(spacing: 10) {
-            ProminentButton(title: known == nil ? "Pair" : "Pair again", systemImage: "link") {
-                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                model.pair(link, deviceName: trimmed.isEmpty ? "iPhone" : trimmed)
-                store = model.pairing
+    }
+}
+
+/// Words above, what acts below. When large text makes the words taller than the sheet, they
+/// scroll: a warning is never cut short, and the buttons stay in reach under it.
+private struct SheetStack<Words: View, Actions: View>: View {
+    var spacing: CGFloat = 0
+    @ViewBuilder var words: Words
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: spacing) { words }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            QuietButton(title: "Not now") {
-                model.cancelPairing()
-                dismiss()
-            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(alignment: .leading, spacing: spacing) { actions }
         }
     }
 }
@@ -100,7 +121,7 @@ private struct Progress: View {
     }
 
     private var steps: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        SheetStack(spacing: 18) {
             Text("Pairing")
                 .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
@@ -112,12 +133,13 @@ private struct Progress: View {
                     .ghostFont(.meta)
                     .foregroundStyle(style.amber)
             }
-            Spacer()
+        } actions: {
+            EmptyView()
         }
     }
 
     private var done: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        SheetStack(spacing: 12) {
             AgentMark(agent: "Ghost", state: .done, size: 44, label: "Paired")
             Text("Paired with \(store.hostName)")
                 .ghostFont(.statement)
@@ -132,7 +154,7 @@ private struct Progress: View {
                     model.pastedLink = false
                 }
             }
-            Spacer()
+        } actions: {
             if model.push.status == .notDetermined {
                 // Asked once, here, when it means something: the computer can now say when an
                 // agent waits.
@@ -160,14 +182,14 @@ private struct Progress: View {
     }
 
     private func failed(_ reason: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        SheetStack(spacing: 12) {
             Text("This code did not pair")
                 .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
             Text(reason)
                 .ghostFont(.prose)
                 .foregroundStyle(style.fg2)
-            Spacer()
+        } actions: {
             ProminentButton(title: "Scan a new code", systemImage: "qrcode.viewfinder", action: onScanAgain)
         }
         .sensoryFeedback(.error, trigger: reason)
