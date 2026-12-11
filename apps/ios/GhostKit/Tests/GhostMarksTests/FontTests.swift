@@ -21,17 +21,43 @@ private func lineWidth(_ font: CTFont, _ text: String) -> CGFloat {
 
 @Suite("Fonts")
 struct FontTests {
-    @Test("registers Geist and Geist Mono once, by their family names")
+    @Test("registers Geist, Geist Mono and Source Serif 4 once, by their family names")
     func registers() throws {
         #expect(GhostFonts.register())
         #expect(GhostFonts.register())
-        #expect(GhostFonts.fontURLs.map(\.lastPathComponent) == ["Geist[wght].ttf", "GeistMono[wght].ttf"])
+        #expect(
+            GhostFonts.fontURLs.map(\.lastPathComponent)
+                == ["Geist[wght].ttf", "GeistMono[wght].ttf", "SourceSerif4[opsz,wght].ttf"])
         #expect(family(CTFontCreateWithName(GhostFonts.sansPostScriptName as CFString, 12, nil)) == "Geist")
         #expect(family(CTFontCreateWithName(GhostFonts.monoPostScriptName as CFString, 12, nil)) == "Geist Mono")
-        // The licence travels with the fonts.
+        #expect(family(CTFontCreateWithName(GhostFonts.serifPostScriptName as CFString, 12, nil)) == "Source Serif 4")
+        // The licences travel with the fonts, each with its authors' copyright line.
         let folder = try #require(GhostFonts.fontURLs.first).deletingLastPathComponent()
         let licence = try String(contentsOf: folder.appendingPathComponent("OFL.txt"), encoding: .utf8)
         #expect(licence.contains("SIL OPEN FONT LICENSE Version 1.1"))
+        let serifLicence = try String(contentsOf: folder.appendingPathComponent("OFL-SourceSerif4.txt"), encoding: .utf8)
+        #expect(serifLicence.contains("SIL OPEN FONT LICENSE Version 1.1"))
+        #expect(serifLicence.contains("The Source Serif 4 Project Authors"))
+    }
+
+    @Test("names the serif's instances the statements take, and its weight reaches the outlines")
+    func serif() {
+        #expect(GhostFonts.register())
+        // SwiftUI asks for these by name (GhostFont.dynamic); CoreText finds them in the fvar table.
+        for instance in ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"] {
+            let font = CTFontCreateWithName("SourceSerif4Roman-\(instance)" as CFString, 28, nil)
+            #expect(family(font) == "Source Serif 4", "\(instance)")
+        }
+        let light = GhostFont.ctFont(size: 100, weight: 400, mono: false, serif: true, tabular: false)
+        let heavy = GhostFont.ctFont(size: 100, weight: 600, mono: false, serif: true, tabular: false)
+        #expect(family(light) == "Source Serif 4" && family(heavy) == "Source Serif 4")
+        #expect(glyphWidth(light, "H") < glyphWidth(heavy, "H"))
+        // The statement keeps the desktop's .g-statement: 28/36, regular, tracked in by 0.02 em.
+        let statement = GhostTextStyle.statement
+        #expect(statement.serif && !statement.mono)
+        #expect(statement.size == 28 && statement.lineHeight == 36 && statement.tracking == -0.02)
+        #expect(statement.weight == .regular)
+        #expect([GhostTextStyle.display, .title, .heading, .chat, .code].allSatisfy { !$0.serif })
     }
 
     @Test("sets 420, 510 and 600 on the wght axis, and the axis changes the drawing")

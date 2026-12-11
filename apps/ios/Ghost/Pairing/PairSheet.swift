@@ -37,7 +37,7 @@ struct PairSheet: View {
 
     @ViewBuilder private var question: some View {
         Text(known == nil ? "Pair with this computer?" : "Pair this iPhone again?")
-            .ghostFont(.title)
+            .ghostFont(.statement)
             .foregroundStyle(style.fg1)
             .padding(.bottom, 10)
         Group {
@@ -102,7 +102,7 @@ private struct Progress: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Pairing")
-                .ghostFont(.title)
+                .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
             Step(title: "Reaching the relay", done: store.steps.contains(.relay))
             Step(title: "Proving the code", done: store.steps.contains(.proved))
@@ -120,7 +120,7 @@ private struct Progress: View {
         VStack(alignment: .leading, spacing: 12) {
             AgentMark(agent: "Ghost", state: .done, size: 44, label: "Paired")
             Text("Paired with \(store.hostName)")
-                .ghostFont(.title)
+                .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
             Text("Its chats are on this iPhone now. Nothing more to pair: this iPhone opens them without another code.")
                 .ghostFont(.prose)
@@ -162,7 +162,7 @@ private struct Progress: View {
     private func failed(_ reason: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("This code did not pair")
-                .ghostFont(.title)
+                .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
             Text(reason)
                 .ghostFont(.prose)

@@ -32,19 +32,22 @@ public struct GhostTextStyle: Sendable, Hashable {
     public var tracking: CGFloat
     public var weight: GhostWeight
     public var mono: Bool
+    /// Source Serif 4, the display face: a statement's, never a label's, a control's or a row's.
+    public var serif: Bool
     /// Tabular figures, so times and counts do not jitter.
     public var tabular: Bool
     public var relativeTo: Font.TextStyle
 
     public init(
         size: CGFloat, lineHeight: CGFloat, tracking: CGFloat = 0, weight: GhostWeight = .regular,
-        mono: Bool = false, tabular: Bool = false, relativeTo: Font.TextStyle
+        mono: Bool = false, serif: Bool = false, tabular: Bool = false, relativeTo: Font.TextStyle
     ) {
         self.size = size
         self.lineHeight = lineHeight
         self.tracking = tracking
         self.weight = weight
         self.mono = mono
+        self.serif = serif
         self.tabular = tabular
         self.relativeTo = relativeTo
     }
@@ -73,6 +76,10 @@ public struct GhostTextStyle: Sendable, Hashable {
     public static let code = GhostTextStyle(size: 13, lineHeight: 20, mono: true, relativeTo: .footnote)
     /// 12.5/18 Geist Mono: terminal output.
     public static let terminal = GhostTextStyle(size: 12.5, lineHeight: 18, mono: true, relativeTo: .caption)
+    /// 28/36 Source Serif 4 at its regular weight, tracked in: a statement, as the desktop's
+    /// `.g-statement` (the line that opens the welcome screen, the pairing sheet's). Never a label.
+    public static let statement = GhostTextStyle(
+        size: 28, lineHeight: 36, tracking: -0.02, weight: .regular, serif: true, relativeTo: .title)
 
     // The phone remote's scale (apps/web/app/styles/remote.css).
     /// 15/21 medium: a chat row's title.
@@ -103,12 +110,18 @@ public enum GhostFont {
         dynamic(size: size, weight: weight, mono: true, tabular: false, relativeTo: relativeTo, bold: false)
     }
 
+    /// Source Serif 4 at `size`, scaled by SwiftUI as `relativeTo` scales: a statement only.
+    public static func serif(_ size: CGFloat, weight: GhostWeight = .regular, relativeTo: Font.TextStyle = .title) -> Font {
+        dynamic(size: size, weight: weight, mono: false, serif: true, tabular: false, relativeTo: relativeTo, bold: false)
+    }
+
     /// A face SwiftUI scales itself with Dynamic Type, by its named instance. Text Styles scale fonts
     /// this way, and accessibility checks recognise it; the `wght` axis values the desktop grades
     /// for its own screens (420, 510) round to the instances (400, 500) here. Bold Text takes the
     /// next heavier instance.
     static func dynamic(
-        size: CGFloat, weight: GhostWeight, mono: Bool, tabular: Bool, relativeTo: Font.TextStyle, bold: Bool
+        size: CGFloat, weight: GhostWeight, mono: Bool, serif: Bool = false, tabular: Bool, relativeTo: Font.TextStyle,
+        bold: Bool
     ) -> Font {
         GhostFonts.register()
         let instance =
@@ -120,7 +133,8 @@ public enum GhostFont {
             case (.medium, true): "Bold"
             case (.semibold, true): "ExtraBold"
             }
-        let font = Font.custom("\(mono ? "GeistMono" : "Geist")-\(instance)", size: size, relativeTo: relativeTo)
+        let family = serif ? "SourceSerif4Roman" : mono ? "GeistMono" : "Geist"
+        let font = Font.custom("\(family)-\(instance)", size: size, relativeTo: relativeTo)
         return tabular ? font.monospacedDigit() : font
     }
 
@@ -132,7 +146,7 @@ public enum GhostFont {
     /// A role's font, scaled by SwiftUI with Dynamic Type.
     public static func font(_ style: GhostTextStyle) -> Font {
         dynamic(
-            size: style.size, weight: style.weight, mono: style.mono, tabular: style.tabular,
+            size: style.size, weight: style.weight, mono: style.mono, serif: style.serif, tabular: style.tabular,
             relativeTo: style.relativeTo, bold: false)
     }
 
@@ -140,7 +154,8 @@ public enum GhostFont {
     public static func font(_ style: GhostTextStyle, dynamicTypeSize: DynamicTypeSize, boldText: Bool = false) -> Font {
         font(
             size: scaled(style.size, relativeTo: style.relativeTo, dynamicTypeSize: dynamicTypeSize),
-            weight: boldText ? bolder(style.weight.value) : style.weight.value, mono: style.mono, tabular: style.tabular)
+            weight: boldText ? bolder(style.weight.value) : style.weight.value, mono: style.mono, serif: style.serif,
+            tabular: style.tabular)
     }
 
     public static var caption: Font { font(.caption) }
@@ -153,6 +168,7 @@ public enum GhostFont {
     public static var display: Font { font(.display) }
     public static var code: Font { font(.code) }
     public static var terminal: Font { font(.terminal) }
+    public static var statement: Font { font(.statement) }
     public static var rowTitle: Font { font(.rowTitle) }
     public static var meta: Font { font(.meta) }
     public static var time: Font { font(.time) }
@@ -191,25 +207,28 @@ public enum GhostFont {
         let size: CGFloat
         let weight: CGFloat
         let mono: Bool
+        let serif: Bool
         let tabular: Bool
     }
 
     private static let cache = Mutex<[Key: Font]>([:])
 
     /// A face at any `wght` value, made once per size and weight.
-    static func font(size: CGFloat, weight: CGFloat, mono: Bool, tabular: Bool) -> Font {
-        let key = Key(size: (size * 100).rounded() / 100, weight: weight, mono: mono, tabular: tabular)
+    static func font(size: CGFloat, weight: CGFloat, mono: Bool, serif: Bool = false, tabular: Bool) -> Font {
+        let key = Key(size: (size * 100).rounded() / 100, weight: weight, mono: mono, serif: serif, tabular: tabular)
         if let font = cache.withLock({ $0[key] }) { return font }
-        let font = Font(ctFont(size: key.size, weight: weight, mono: mono, tabular: tabular))
+        let font = Font(ctFont(size: key.size, weight: weight, mono: mono, serif: serif, tabular: tabular))
         cache.withLock { $0[key] = font }
         return font
     }
 
     /// The face as a CoreText font, its weight set on the `wght` axis.
-    static func ctFont(size: CGFloat, weight: CGFloat, mono: Bool, tabular: Bool) -> CTFont {
+    static func ctFont(size: CGFloat, weight: CGFloat, mono: Bool, serif: Bool = false, tabular: Bool) -> CTFont {
         GhostFonts.register()
+        let name =
+            serif ? GhostFonts.serifPostScriptName : mono ? GhostFonts.monoPostScriptName : GhostFonts.sansPostScriptName
         var attributes: [CFString: Any] = [
-            kCTFontNameAttribute: mono ? GhostFonts.monoPostScriptName : GhostFonts.sansPostScriptName,
+            kCTFontNameAttribute: name,
             kCTFontVariationAttribute: [wghtAxis: weight],
         ]
         if tabular {
@@ -263,8 +282,8 @@ private struct GhostFontModifier: ViewModifier {
         content
             .font(
                 GhostFont.dynamic(
-                    size: style.size, weight: style.weight, mono: style.mono, tabular: style.tabular,
-                    relativeTo: style.relativeTo, bold: legibilityWeight == .bold))
+                    size: style.size, weight: style.weight, mono: style.mono, serif: style.serif,
+                    tabular: style.tabular, relativeTo: style.relativeTo, bold: legibilityWeight == .bold))
             .lineHeight(.exact(points: lineHeight))
             .tracking(style.tracking * size)
     }

@@ -21,7 +21,7 @@ struct WelcomeView: View {
                 .accessibilityLabel("Ghost")
                 .padding(.bottom, 36)
             Text("Ghost on your iPhone")
-                .ghostFont(.display)
+                .ghostFont(.statement)
                 .foregroundStyle(style.fg1)
                 .multilineTextAlignment(.center)
             Text("Follow and steer the agents on your computer.")
