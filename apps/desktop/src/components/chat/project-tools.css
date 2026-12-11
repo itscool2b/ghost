@@ -68,10 +68,10 @@
   flex: none;
 }
 
-.project-tools-body .project-tools-empty {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+/* Nothing found: the shared empty slot where its rows would be (graphite.css, .g-empty). */
+.project-tools-body .g-empty.project-tools-empty {
+  margin: 0;
+  padding: var(--g-space-16);
 }
 
 .project-tools-path,

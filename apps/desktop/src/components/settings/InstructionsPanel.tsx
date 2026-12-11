@@ -37,7 +37,7 @@ import {
 import { type SetupApi, setupApi } from "../../lib/setup";
 import { Modal } from "../chat/Modal";
 import { type ReviewChoice, ReviewDialog } from "./InstructionsReview";
-import { Empty, Fold, Row, Section, Switch } from "./SettingsRow";
+import { Empty, Fold, Notice, Row, Section, State, Switch } from "./SettingsRow";
 import "./instructions.css";
 import { Select } from "../Select";
 
@@ -442,16 +442,12 @@ export function InstructionsPanel({
           </p>
         ))}
         {loadError ? (
-          <div className="settings-error" role="alert">
+          <Notice tone="danger" role="alert" className="settings-error">
             <p>{loadError}</p>
-            <button
-              className="g-button g-button-outline g-button-28"
-              type="button"
-              onClick={() => void load()}
-            >
+            <button className="g-button g-button-28" type="button" onClick={() => void load()}>
               Try again
             </button>
-          </div>
+          </Notice>
         ) : null}
       </section>
 
@@ -524,9 +520,7 @@ export function InstructionsPanel({
             )}
             {status ? (
               <p
-                className={
-                  status.error ? "settings-footnote instructions-error" : "settings-footnote"
-                }
+                className={status.error ? "settings-footnote ui-error" : "settings-footnote"}
                 role={status.error ? "alert" : "status"}
               >
                 {status.text}
@@ -656,7 +650,7 @@ export function InstructionsPanel({
           chat's branch. Commit them instead.
         </p>
         {copiesError ? (
-          <p className="settings-footnote instructions-error" role="alert">
+          <p className="settings-footnote ui-error" role="alert">
             {copiesError}
           </p>
         ) : null}
@@ -756,17 +750,16 @@ function AgentRow({
           <strong>{agent.name}</strong>
           <p>{agent.detail}</p>
           {agent.warnings.map((warning) => (
-            <p className="instructions-warning" key={warning}>
-              {warning}
+            <p key={warning}>
+              <State tone="amber">{warning}</State>
             </p>
           ))}
         </div>
       </div>
       <div className="instructions-agent-end">
-        <span className="instructions-status" data-tone={tone}>
-          <span className="instructions-dot" aria-hidden="true" />
+        <State tone={tone === "quiet" ? undefined : tone} className="instructions-status">
           {word}
-        </span>
+        </State>
         {action ? (
           <button
             className="g-button g-button-outline g-button-28"
@@ -815,20 +808,24 @@ function FileEditor({
 }) {
   const gap = worktreeGap(file, copiesIgnored);
   const editable = file.editable;
-  const notes: { text: string; volt: boolean }[] = [];
+  // Each note is a state: volt where it needs the person, amber where something is cut or stale.
+  const notes: { text: string; tone?: "volt" | "amber" }[] = [];
   const note = fileNote(file, copiesIgnored);
-  if (note) notes.push({ text: note, volt: !editable || gap !== null || !!file.disk_name });
+  if (note)
+    notes.push({
+      text: note,
+      tone: !editable || gap !== null || file.disk_name ? "volt" : undefined,
+    });
   if (file.managed)
     notes.push({
       text: file.managed.edited
         ? "This managed copy was edited by hand."
         : `A copy of ${fileByKey(snapshot, file.managed.source)?.path ?? "the shared file"} that Ghost keeps in sync.`,
-      volt: file.managed.edited,
+      tone: file.managed.edited ? "volt" : undefined,
     });
   if (file.import_of)
     notes.push({
       text: `Only imports ${fileByKey(snapshot, file.import_of)?.path ?? "another file"}. Lines below the import are for Claude Code alone.`,
-      volt: false,
     });
   // Size limits of the installed agents that read this file, next to the text they are about.
   for (const warning of new Set(
@@ -840,11 +837,11 @@ function FileEditor({
       )
       .flatMap((agent) => agent.warnings),
   ))
-    notes.push({ text: warning, volt: true });
+    notes.push({ text: warning, tone: "amber" });
   if (changedOutside)
     notes.push({
       text: `${file.path} changed on disk since you started editing. The review compares with the file as it is now.`,
-      volt: true,
+      tone: "amber",
     });
   const body = (
     <>
@@ -858,9 +855,8 @@ function FileEditor({
       {notes.length > 0 ? (
         <ul className="instructions-notes" aria-label={`About ${file.path}`}>
           {notes.map((note) => (
-            <li key={note.text} data-volt={note.volt ? "" : undefined}>
-              <span className="instructions-bullet" aria-hidden="true" />
-              {note.text}
+            <li key={note.text} data-tone={note.tone}>
+              <State tone={note.tone}>{note.text}</State>
             </li>
           ))}
         </ul>

@@ -147,7 +147,7 @@ export function DeleteDataBody({
           </p>
         ) : null}
         {error ? (
-          <p className="settings-alert" role="alert">
+          <p className="ui-error" role="alert">
             {error}
           </p>
         ) : null}
@@ -274,7 +274,7 @@ export function DeleteDataBody({
         />
       </label>
       {error ? (
-        <p className="settings-alert" role="alert">
+        <p className="ui-error" role="alert">
           {error}
         </p>
       ) : null}

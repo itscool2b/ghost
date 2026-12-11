@@ -127,12 +127,12 @@ export default function ModelViewer({
         role="img"
       />
       {state === "loading" ? (
-        <p className="game-note" role="status">
+        <p className="ui-pane-note" role="status">
           Reading the model
         </p>
       ) : null}
       {state === "failed" ? (
-        <p className="game-note" role="status" data-testid="game-asset-model-failed">
+        <p className="ui-pane-note" role="status" data-testid="game-asset-model-failed">
           This model cannot be shown here. It may be packed in a way this viewer does not read
           (Draco, Meshopt or KTX2), or this computer has no 3D drawing for the window.
         </p>

@@ -339,7 +339,7 @@ export function Dashboard({
                     ) : null}
                   </div>
                   {board[lane].length === 0 ? (
-                    <p className="dashboard-lane-empty">{EMPTY[lane]}</p>
+                    <p className="g-empty dashboard-lane-empty">{EMPTY[lane]}</p>
                   ) : null}
                   <ul className="dashboard-cards">
                     <AnimatePresence initial={false} mode="popLayout">

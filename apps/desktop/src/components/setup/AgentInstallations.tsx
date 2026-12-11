@@ -69,7 +69,7 @@ export function AgentInstallations({
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="setup-alert">
+            <p role="alert" className="ui-error setup-alert">
               {error}
             </p>
           ) : null}
@@ -79,7 +79,7 @@ export function AgentInstallations({
             </p>
           ) : null}
           {value?.notice ? (
-            <p role="alert" className="setup-alert">
+            <p role="alert" className="ui-error setup-alert">
               {value.notice}
             </p>
           ) : null}

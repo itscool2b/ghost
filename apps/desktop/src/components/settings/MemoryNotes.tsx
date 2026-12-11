@@ -330,7 +330,7 @@ export function MemoryNotes({
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {error}
         </p>
       ) : null}

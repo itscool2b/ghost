@@ -182,7 +182,7 @@ export function AnnotationComposer({
         }}
       />
       {error ? (
-        <p className="browser-note-error" role="alert">
+        <p className="ui-error browser-note-error" role="alert">
           {error}
         </p>
       ) : images === false ? (

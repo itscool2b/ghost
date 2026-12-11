@@ -214,7 +214,7 @@ export function Header({
         {state.actionError !== null ? (
           <span
             role="alert"
-            className="chat-header-error"
+            className="ui-error chat-header-error"
             title={state.actionError}
             data-testid="chat-action-error"
           >

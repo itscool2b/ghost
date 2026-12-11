@@ -25,9 +25,6 @@
 }
 
 .instructions-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-6);
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -35,47 +32,14 @@
   white-space: nowrap;
 }
 
-/* Status is a circle (owner decision, 2026-10-28): fg-3 when all is well, volt when it needs you. */
-.instructions-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-fg-3);
-}
-
+/* The dot is the shared state's (graphite.css .g-state): quiet when all is well, volt when it
+   needs you. Its words read brighter when it needs you and fainter when it is off. */
 .instructions-status[data-tone="volt"] {
   color: var(--g-fg-1);
 }
 
-.instructions-status[data-tone="volt"] .instructions-dot {
-  background-color: var(--g-volt);
-}
-
 .instructions-status[data-tone="off"] {
   color: var(--g-fg-3);
-}
-
-.instructions-status[data-tone="off"] .instructions-dot {
-  box-sizing: border-box;
-  border: 1px solid var(--g-fg-3);
-  background-color: transparent;
-}
-
-.instructions-warning {
-  position: relative;
-  padding-left: var(--g-space-12);
-}
-
-.instructions-warning::before {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-volt);
 }
 
 /* ----------------------------------------------------------------------- editor */
@@ -144,31 +108,16 @@
   list-style: none;
 }
 
+/* Each note is a shared state; one that asks for a look reads a step brighter. */
 .instructions-notes li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--g-space-8);
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   overflow-wrap: anywhere;
 }
 
-.instructions-bullet {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-fg-3);
-  transform: translateY(-1px);
-}
-
-.instructions-notes li[data-volt] {
+.instructions-notes li[data-tone] {
   color: var(--g-fg-2);
-}
-
-.instructions-notes li[data-volt] .instructions-bullet {
-  background-color: var(--g-volt);
 }
 
 /* The sheet's foot: who reads the file at left, the actions and the one primary at right. */
@@ -183,10 +132,6 @@
 
 .instructions-foot .settings-actions {
   justify-content: flex-end;
-}
-
-.instructions-error {
-  color: var(--g-red);
 }
 
 /* ------------------------------------------------------------------------ review */
@@ -327,7 +272,6 @@
 .instructions-review-error p {
   flex: 1 1 240px;
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }

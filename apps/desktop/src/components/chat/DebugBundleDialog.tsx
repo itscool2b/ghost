@@ -76,7 +76,7 @@ export function DebugBundleDialog({
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="chat-export-error">
+          <p role="alert" className="ui-error chat-export-error">
             {error}
           </p>
         ) : null}

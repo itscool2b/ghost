@@ -565,7 +565,6 @@
 
 .project-env-problem {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DictationModel } from "../../bindings";
 import { type LargerApi, type LargerPhase, largerDetail } from "../../lib/dictation";
 import { errorMessage } from "../../lib/errors";
-import { Row, Switch } from "./SettingsRow";
+import { Notice, Row, Switch } from "./SettingsRow";
 
 /**
  * Settings > Voice > Larger model (docs/local-dictation.md, "The larger model"): Parakeet Ultra,
@@ -108,66 +108,64 @@ export function LargerModel({
   const inUse = ready && model.larger.chosen;
   const busy = phase.state === "downloading" || phase.state === "verifying" || elsewhere;
   return (
-    <>
-      <Row title="Larger model" detail={largerDetail(model, phase)}>
-        <span
-          className="settings-control settings-larger"
-          data-testid="larger-model"
-          data-state={phase.state}
-        >
-          {busy ? (
+    <Row title="Larger model" detail={largerDetail(model, phase)}>
+      <span
+        className="settings-control settings-larger"
+        data-testid="larger-model"
+        data-state={phase.state}
+      >
+        {busy ? (
+          <button
+            type="button"
+            className="g-button g-button-outline g-button-28"
+            // Verifying is past the point of stopping.
+            disabled={phase.state === "verifying"}
+            onClick={() => void cancel()}
+          >
+            Cancel
+          </button>
+        ) : ready ? (
+          <>
             <button
               type="button"
-              className="g-button g-button-outline g-button-28"
-              // Verifying is past the point of stopping.
-              disabled={phase.state === "verifying"}
-              onClick={() => void cancel()}
+              className="g-button g-button-ghost g-button-28"
+              disabled={phase.state === "removing" || choosing}
+              onClick={() => void remove()}
             >
-              Cancel
+              Remove
             </button>
-          ) : ready ? (
-            <>
-              <button
-                type="button"
-                className="g-button g-button-ghost g-button-28"
-                disabled={phase.state === "removing" || choosing}
-                onClick={() => void remove()}
-              >
-                Remove
-              </button>
-              <Switch
-                label={`Use ${model.larger.name}`}
-                checked={inUse}
-                disabled={phase.state === "removing" || choosing}
-                testId="larger-model-use"
-                onChange={(value) => void choose(value)}
-              />
-            </>
-          ) : (
-            <button
-              type="button"
-              className="g-button g-button-outline g-button-28"
-              onClick={() => void download()}
-            >
-              {phase.state === "idle" && phase.kept ? "Continue" : "Download"}
-            </button>
-          )}
-          <span className="sr-only" aria-live="polite">
-            {phase.state === "downloading" && phase.received === 0
-              ? `Downloading ${model.larger.name}`
-              : phase.state === "verifying"
-                ? "Checking the download"
-                : inUse && phase.state === "idle"
-                  ? `${model.larger.name} is in use`
-                  : ""}
-          </span>
+            <Switch
+              label={`Use ${model.larger.name}`}
+              checked={inUse}
+              disabled={phase.state === "removing" || choosing}
+              testId="larger-model-use"
+              onChange={(value) => void choose(value)}
+            />
+          </>
+        ) : (
+          <button
+            type="button"
+            className="g-button g-button-outline g-button-28"
+            onClick={() => void download()}
+          >
+            {phase.state === "idle" && phase.kept ? "Continue" : "Download"}
+          </button>
+        )}
+        <span className="sr-only" aria-live="polite">
+          {phase.state === "downloading" && phase.received === 0
+            ? `Downloading ${model.larger.name}`
+            : phase.state === "verifying"
+              ? "Checking the download"
+              : inUse && phase.state === "idle"
+                ? `${model.larger.name} is in use`
+                : ""}
         </span>
-      </Row>
+      </span>
       {phase.state === "failed" ? (
-        <p className="settings-error" role="alert" data-testid="larger-model-error">
+        <Notice tone="danger" role="alert" className="g-card-span" testId="larger-model-error">
           {phase.message}
-        </p>
+        </Notice>
       ) : null}
-    </>
+    </Row>
   );
 }

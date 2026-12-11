@@ -226,12 +226,12 @@ export function TuneSheet({
           </p>
         ) : null}
         {tunables === null && !problem ? (
-          <p className="game-note" role="status">
+          <p className="ui-pane-note" role="status">
             Reading its values
           </p>
         ) : null}
         {tunables && tunables.values.length === 0 ? (
-          <p className="game-note" data-testid="game-tune-none">
+          <p className="ui-pane-note" data-testid="game-tune-none">
             {tunables.name} has no values to turn. A script offers one with @export, as a number or
             a switch. Point at something else, or ask {agentName} to export what you want to tune.
           </p>
@@ -288,7 +288,7 @@ export function TuneSheet({
       </div>
       {tunables && tunables.values.length > 0 ? (
         <div className="game-tune-foot">
-          <span className="game-note">
+          <span className="ui-pane-note">
             {changes.length === 0
               ? "Turn a value and the game changes as it runs."
               : "Changed in this run only."}

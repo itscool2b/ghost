@@ -3132,7 +3132,6 @@ ul.chat-user-memory-changed {
 
 .chat-queue-error {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
@@ -3411,7 +3410,6 @@ ul.chat-user-memory-changed {
 .chat-action-error {
   flex-basis: 100%;
   padding-left: var(--g-space-8);
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
@@ -4572,10 +4570,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   color: inherit;
 }
 
-.chat-model-notes > p.ui-error {
-  color: var(--g-red);
-}
-
 /* Thinking: its name, then the levels on one segmented row. */
 .chat-picker-thinking {
   display: flex;
@@ -5064,7 +5058,6 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
 
 .chat-picker-roles .ui-error {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }

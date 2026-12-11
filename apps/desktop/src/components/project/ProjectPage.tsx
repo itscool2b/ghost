@@ -408,7 +408,7 @@ function Board({
                 ) : null}
               </div>
               {tasks.length === 0 ? (
-                <p className="dashboard-lane-empty">
+                <p className="g-empty dashboard-lane-empty">
                   {column.status === "todo" ? "Nothing waiting." : "Nothing here."}
                 </p>
               ) : null}

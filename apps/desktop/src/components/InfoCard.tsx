@@ -118,7 +118,7 @@ export function DataPath({
         Show in {fileManagerName(os)}
       </button>
       {problem ? (
-        <span role="alert" className="data-path-problem">
+        <span role="alert" className="ui-error data-path-problem">
           {problem}
         </span>
       ) : null}

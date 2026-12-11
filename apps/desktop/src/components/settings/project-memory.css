@@ -80,10 +80,6 @@
   line-height: var(--g-leading-ui);
 }
 
-.project-memory-error {
-  color: var(--g-red);
-}
-
 /* The notes: a section with New note beside its heading, the list, and the one note that is open. */
 .project-memory-notes > :is(.g-sheet, .project-memory-status, .project-memory-error) {
   margin-top: var(--g-space-12);

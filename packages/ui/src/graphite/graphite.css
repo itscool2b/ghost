@@ -79,6 +79,10 @@
  * edges. A press settles the pill by 3%. Three heights only (tokens.css): 32 by default, 28 in
  * toolbars and the message box, 24 for inline actions.
  */
+.g-button > :where(svg) {
+  flex: none;
+}
+
 .g-button {
   --g-button-h: var(--g-control-lg);
   display: inline-flex;
@@ -1086,6 +1090,12 @@ label.g-segment {
   animation: none;
 }
 
+:root:is([data-motion="reduced"], [data-motion="off"]) :where(progress.g-meter:indeterminate) {
+  background-image: linear-gradient(var(--g-line-strong), var(--g-line-strong));
+  background-size: 100% 100%;
+  animation: none;
+}
+
 /* ------------------------------------------------------------ parts (the Ghost standard) */
 
 /*
@@ -1524,6 +1534,15 @@ label.g-segment {
   color: var(--g-green);
 }
 
+/* A second paragraph keeps a small step; what to do keeps a larger one under what it is about. */
+.g-notice :where(p + p) {
+  margin-top: var(--g-space-4);
+}
+
+.g-notice :where(p) + :where(.g-button, .g-actions) {
+  margin-top: var(--g-space-12);
+}
+
 /* Fine print folded under one line until it is wanted. */
 .g-fold > summary {
   display: inline-flex;
@@ -1696,6 +1715,34 @@ progress.g-meter:where([data-tone="red"])::-webkit-progress-value {
 
 progress.g-meter:where([data-tone="red"])::-moz-progress-bar {
   background-color: var(--g-red);
+}
+
+/*
+ * Before it knows the amount (no value, so :indeterminate) the meter draws the travelling part of
+ * .g-progress along its own track. Still and faint under reduced motion.
+ */
+progress.g-meter:indeterminate {
+  background-image: linear-gradient(var(--g-fg-2), var(--g-fg-2));
+  background-repeat: no-repeat;
+  background-size: 30% 100%;
+  animation: g-meter-wait var(--g-dur-shimmer) var(--g-ease-in-out) infinite;
+}
+
+progress.g-meter:indeterminate::-webkit-progress-value {
+  background-color: transparent;
+}
+
+progress.g-meter:indeterminate::-moz-progress-bar {
+  background-color: transparent;
+}
+
+@keyframes g-meter-wait {
+  from {
+    background-position: -43% 0;
+  }
+  to {
+    background-position: 143% 0;
+  }
 }
 
 /*
@@ -1980,6 +2027,12 @@ progress.g-meter:where([data-tone="red"])::-moz-progress-bar {
   .g-progress::after {
     width: 100%;
     opacity: 0.4;
+    animation: none;
+  }
+
+  progress.g-meter:indeterminate {
+    background-image: linear-gradient(var(--g-line-strong), var(--g-line-strong));
+    background-size: 100% 100%;
     animation: none;
   }
 

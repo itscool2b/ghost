@@ -378,7 +378,7 @@ export function QueueEditor({
         }}
       />
       {error !== null ? (
-        <p id={errorId} className="chat-queue-error" role="alert">
+        <p id={errorId} className="ui-error chat-queue-error" role="alert">
           {error}
         </p>
       ) : null}

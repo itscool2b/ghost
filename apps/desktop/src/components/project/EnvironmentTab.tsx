@@ -381,7 +381,7 @@ export function EnvironmentTab({
             </div>
           </div>
           {shapeProblem ? (
-            <p id={`${ids}-problem`} className="project-env-problem">
+            <p id={`${ids}-problem`} className="ui-error project-env-problem">
               {shapeProblem}
             </p>
           ) : null}

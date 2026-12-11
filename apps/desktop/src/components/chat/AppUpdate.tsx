@@ -74,13 +74,14 @@ export function AppUpdate({
           Installing. Ghost restarts by itself.
         </p>
       ) : null}
-      {status.message ? (
+      {/* A failure comes as the status's message and as the error: it is said once, as the alert. */}
+      {status.message && status.message !== error ? (
         <p className="app-update-note" role="status">
           {status.message}
         </p>
       ) : null}
       {error ? (
-        <p className="app-update-note app-update-error" role="alert">
+        <p className="app-update-note ui-error" role="alert">
           {error}
         </p>
       ) : null}

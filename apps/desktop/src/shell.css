@@ -158,148 +158,39 @@
   }
 
   /*
-   * The browser beside the chat (docs/superpowers/plans/2026-11-09-browser.md) takes the same two
-   * panes, at its share of the width (dragged in the gutter); in Full view it covers the chat's
-   * work area instead (components/browser/browser.css).
+   * A tool's pane (the browser, the device, the game) takes the same two panes, at its own width:
+   * the browser at its share (dragged in the gutter), a phone as wide as a phone needs, a game half
+   * the width (a game is wider than it is tall). On a narrow window, and in the browser's Full
+   * view, it covers the chat's work area instead (Tool panes, below).
    */
-  .chat-main:has(.browser-panel:not([data-full])) {
+  .chat-main:has(.ui-pane:not([data-full])) {
     overflow: visible;
     background-color: transparent;
     box-shadow: none;
   }
 
-  .chat-main:has(.browser-panel:not([data-full]))::before {
+  .chat-main:has(.ui-pane:not([data-full]))::before {
     content: none;
   }
 
-  .chat-main:has(.browser-panel:not([data-full])) > .chat-view {
-    display: grid;
-    grid-template-columns:
-      minmax(360px, 1fr)
-      minmax(360px, calc((100% - var(--ui-pane-inset)) * var(--browser-share, 0.5)));
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: var(--ui-pane-inset);
-  }
-
-  .chat-main:has(.browser-panel:not([data-full])) .chat-header {
-    grid-column: 1;
-    grid-row: 1;
-    border-radius: var(--ui-pane-radius) var(--ui-pane-radius) 0 0;
-    background-color: var(--ui-pane-fill);
-    box-shadow:
-      inset 1px 0 var(--ui-pane-rim),
-      inset -1px 0 var(--ui-pane-rim),
-      inset 0 1px var(--ui-pane-rim-top);
-  }
-
-  .chat-main:has(.browser-panel:not([data-full])) .chat-work-area {
-    display: contents;
-  }
-
-  .chat-main:has(.browser-panel:not([data-full])) .chat-conversation {
-    grid-column: 1;
-    grid-row: 2;
-    overflow: hidden;
-    border-radius: 0 0 var(--ui-pane-radius) var(--ui-pane-radius);
-    background-color: var(--ui-pane-fill);
-    box-shadow:
-      inset 1px 0 var(--ui-pane-rim),
-      inset -1px 0 var(--ui-pane-rim),
-      inset 0 -1px var(--ui-pane-rim),
-      var(--g-shadow-layer);
-  }
-
-  .chat-main:has(.browser-panel:not([data-full])) .browser-panel {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    border-radius: var(--ui-pane-radius);
-    background-color: var(--ui-pane-fill);
-    box-shadow: var(--ui-pane-shadow);
-    outline: var(--ui-pane-outline);
-  }
-
-  /*
-   * The device beside the chat (docs/superpowers/plans/2026-11-21-mobile.md) takes the same two
-   * panes, as wide as a phone needs; on a narrow window it covers the chat's work area instead
-   * (components/mobile/mobile.css).
-   */
-  .chat-main:has(.device-panel:not([data-full])) {
-    overflow: visible;
-    background-color: transparent;
-    box-shadow: none;
-  }
-
-  .chat-main:has(.device-panel:not([data-full]))::before {
-    content: none;
-  }
-
-  .chat-main:has(.device-panel:not([data-full])) > .chat-view {
-    display: grid;
-    grid-template-columns: minmax(360px, 1fr) minmax(320px, 440px);
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: var(--ui-pane-inset);
-  }
-
-  .chat-main:has(.device-panel:not([data-full])) .chat-header {
-    grid-column: 1;
-    grid-row: 1;
-    border-radius: var(--ui-pane-radius) var(--ui-pane-radius) 0 0;
-    background-color: var(--ui-pane-fill);
-    box-shadow:
-      inset 1px 0 var(--ui-pane-rim),
-      inset -1px 0 var(--ui-pane-rim),
-      inset 0 1px var(--ui-pane-rim-top);
-  }
-
-  .chat-main:has(.device-panel:not([data-full])) .chat-work-area {
-    display: contents;
-  }
-
-  .chat-main:has(.device-panel:not([data-full])) .chat-conversation {
-    grid-column: 1;
-    grid-row: 2;
-    overflow: hidden;
-    border-radius: 0 0 var(--ui-pane-radius) var(--ui-pane-radius);
-    background-color: var(--ui-pane-fill);
-    box-shadow:
-      inset 1px 0 var(--ui-pane-rim),
-      inset -1px 0 var(--ui-pane-rim),
-      inset 0 -1px var(--ui-pane-rim),
-      var(--g-shadow-layer);
-  }
-
-  .chat-main:has(.device-panel:not([data-full])) .device-panel {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    border-radius: var(--ui-pane-radius);
-    background-color: var(--ui-pane-fill);
-    box-shadow: var(--ui-pane-shadow);
-    outline: var(--ui-pane-outline);
-  }
-
-  /*
-   * The game beside the chat (docs/game.md) takes the same two panes, half the width each: a game
-   * is wider than it is tall. On a narrow window it covers the chat's work area instead
-   * (components/game/game.css).
-   */
-  .chat-main:has(.game-panel:not([data-full])) {
-    overflow: visible;
-    background-color: transparent;
-    box-shadow: none;
-  }
-
-  .chat-main:has(.game-panel:not([data-full]))::before {
-    content: none;
-  }
-
-  .chat-main:has(.game-panel:not([data-full])) > .chat-view {
+  .chat-main:has(.ui-pane:not([data-full])) > .chat-view {
     display: grid;
     grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: var(--ui-pane-inset);
   }
 
-  .chat-main:has(.game-panel:not([data-full])) .chat-header {
+  .chat-main:has(.browser-panel:not([data-full])) > .chat-view {
+    grid-template-columns:
+      minmax(360px, 1fr)
+      minmax(360px, calc((100% - var(--ui-pane-inset)) * var(--browser-share, 0.5)));
+  }
+
+  .chat-main:has(.device-panel:not([data-full])) > .chat-view {
+    grid-template-columns: minmax(360px, 1fr) minmax(320px, 440px);
+  }
+
+  .chat-main:has(.ui-pane:not([data-full])) .chat-header {
     grid-column: 1;
     grid-row: 1;
     border-radius: var(--ui-pane-radius) var(--ui-pane-radius) 0 0;
@@ -310,11 +201,11 @@
       inset 0 1px var(--ui-pane-rim-top);
   }
 
-  .chat-main:has(.game-panel:not([data-full])) .chat-work-area {
+  .chat-main:has(.ui-pane:not([data-full])) .chat-work-area {
     display: contents;
   }
 
-  .chat-main:has(.game-panel:not([data-full])) .chat-conversation {
+  .chat-main:has(.ui-pane:not([data-full])) .chat-conversation {
     grid-column: 1;
     grid-row: 2;
     overflow: hidden;
@@ -327,7 +218,7 @@
       var(--g-shadow-layer);
   }
 
-  .chat-main:has(.game-panel:not([data-full])) .game-panel {
+  .chat-main:has(.ui-pane:not([data-full])) .ui-pane {
     grid-column: 2;
     grid-row: 1 / span 2;
     border-radius: var(--ui-pane-radius);
@@ -589,6 +480,24 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * What a row ends on, its action or a mark of how it stands: at the right, level with the name,
+ * and beside the row's line when it has one. It comes last, so the name and the line are read
+ * first.
+ */
+.ui-rows-end {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.ui-rows > :has(> .ui-rows-end) > .ui-rows-detail {
+  grid-column: 1;
+}
+
+.ui-rows > :has(> .ui-rows-detail) > .ui-rows-end {
+  grid-row: 1 / span 2;
+}
+
 /* Only what a machine names (a path, a branch, a command) is set in mono. */
 .ui-rows :is(.ui-rows-name, .ui-rows-detail).ui-mono {
   font-family: var(--g-mono);
@@ -612,8 +521,15 @@
   font-weight: var(--g-weight-regular);
 }
 
+/*
+ * The red line that says what failed, in a dialog, a form, a list or a popover. Places colour their
+ * own paragraphs (a popover's, a dialog section's, a page head's) more strongly than one class can,
+ * and every one of them once turned this grey or wrote the red again; an error is never meant to
+ * read in another colour, so its red holds over theirs. Where it stands sets its size and spacing.
+ */
 .ui-error {
-  color: var(--g-red);
+  /* biome-ignore lint/complexity/noImportantStyles: A failure reads in red wherever it stands; the places that colour their own paragraphs would turn it grey. */
+  color: var(--g-red) !important;
   font-weight: var(--g-weight-regular);
   overflow-wrap: anywhere;
 }
@@ -683,6 +599,297 @@ details.setup-install-review > summary::before {
   > summary::before,
 details.setup-install-review[open] > summary::before {
   transform: rotate(90deg);
+}
+
+/* ---------- Tool panes ---------- */
+
+/*
+ * A tool beside the chat (the browser, the device, the game): one pane, drawn once. On a wide
+ * window it is a pane of its own beside the chat's; narrower, it covers the chat's work area under
+ * the header. Its name and actions sit in the header's band, where what the agent is doing takes
+ * the name's place (the browser's tabs stand there instead); a question sits in a bar under them,
+ * notices float over the foot of the stage, and what the tool shows fills the rest. Nothing that
+ * comes and goes moves what it shows (owner, 24 November 2026: it "jitters up and down"). Until it
+ * can show something it says why, in .ui-pane-message, with a drawing when there is nothing yet.
+ * Its lists are .ui-rows; its actions .g-actions.
+ */
+.ui-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* It slides in from its side, whether the person or the agent opened it. */
+  animation: ui-pane-in var(--g-dur-panel) var(--g-ease) both;
+}
+
+@keyframes ui-pane-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* Narrow windows: the pane covers the work area; the chat stays behind it. */
+.ui-pane[data-full] {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background-color: var(--ui-pane-fill);
+}
+
+.chat-work-area:has(> .ui-pane[data-full]) > .chat-conversation {
+  visibility: hidden;
+}
+
+.ui-pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-8);
+  height: var(--g-app-header);
+  padding: 0 var(--g-space-8) 0 var(--g-space-12);
+}
+
+/* The name and what the agent is doing share one cell and cross over each other. */
+.ui-pane-title {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  font-weight: var(--g-weight-medium);
+  line-height: var(--g-leading-ui);
+}
+
+.ui-pane-title-name,
+.ui-pane-title-agent {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+  transition:
+    opacity var(--g-dur-base) var(--g-ease),
+    transform var(--g-dur-base) var(--g-ease);
+}
+
+.ui-pane-title-name > svg {
+  flex: none;
+  color: var(--g-fg-3);
+}
+
+.ui-pane-title-agent {
+  color: var(--g-fg-2);
+  font-weight: var(--g-weight-regular);
+  opacity: 0;
+  transform: translateY(2px);
+  pointer-events: none;
+}
+
+.ui-pane-title[data-agent] .ui-pane-title-name {
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+.ui-pane-title[data-agent] .ui-pane-title-agent {
+  opacity: 1;
+  transform: none;
+}
+
+.ui-pane-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-pane-head-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-2);
+}
+
+/*
+ * A line under the head, or over the foot of the stage: one line in a pill, cut short with an
+ * ellipsis when it runs long (its title holds the rest). A bar to be read in full (a question, an
+ * offer, a hint, a failure) is .ui-pane-bar-wrap: it wraps, in a card's corners.
+ */
+.ui-pane-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-height: var(--g-control-lg);
+  margin: 0 var(--g-space-8) var(--g-space-6);
+  padding: var(--g-space-4) var(--g-space-6) var(--g-space-4) var(--g-space-12);
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-glass-card);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.ui-pane-bar-wrap {
+  border-radius: var(--g-radius-12);
+}
+
+.ui-pane-bar > :where(svg) {
+  flex: none;
+  color: var(--g-fg-3);
+}
+
+.ui-pane-bar[data-tone="warning"] > :where(svg) {
+  color: var(--g-warning);
+}
+
+.ui-pane-bar-mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.ui-pane-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-pane-bar-wrap > .ui-pane-bar-text {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A problem or a notice over the foot of the stage: what the tool shows keeps its place. */
+.ui-pane-notices {
+  position: absolute;
+  inset: auto 0 var(--g-space-8);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-6);
+  pointer-events: none;
+}
+
+.ui-pane-notices > .ui-pane-bar {
+  margin-bottom: 0;
+  background-color: var(--ui-menu-fill);
+  box-shadow:
+    var(--g-shadow-pop),
+    inset 0 0 0 1px var(--g-glass-rim);
+  pointer-events: auto;
+  animation: ui-pane-notice-in var(--g-dur-panel) var(--g-ease) both;
+}
+
+@keyframes ui-pane-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+.ui-pane-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 var(--g-space-12) var(--g-space-8);
+  overflow: auto;
+}
+
+/*
+ * Where the tool's picture would be, until it can show one: a drawing when there is nothing yet, a
+ * title, a line or two, and what to do, left-aligned and centred in the stage.
+ */
+.ui-pane-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--g-space-12);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  padding: var(--g-space-16) var(--g-space-4);
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.ui-pane-message > .boil {
+  width: 112px;
+  margin-bottom: var(--g-space-4);
+}
+
+.ui-pane-message h2 {
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-title);
+  line-height: var(--g-leading-title);
+  font-weight: var(--g-weight-medium);
+}
+
+.ui-pane-message p {
+  margin: 0;
+}
+
+/* Its lists and notices take the message's width. */
+.ui-pane-message > :is(.ui-rows, .g-notice) {
+  align-self: stretch;
+}
+
+/* A quiet line in a pane: what else there is to know. */
+.ui-pane-note {
+  margin: 0;
+  color: var(--g-fg-3);
+}
+
+/* A tool's button in the chat's header while the agent works in its pane, closed. */
+:is(.chat-device-toggle, .chat-game-toggle)[data-agent] {
+  position: relative;
+}
+
+:is(.chat-device-toggle, .chat-game-toggle)[data-agent]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-volt);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pane,
+  .ui-pane-notices > .ui-pane-bar {
+    animation: none;
+  }
+
+  .ui-pane-title-name,
+  .ui-pane-title-agent {
+    transform: none;
+    transition: none;
+  }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"])
+  :is(.ui-pane, .ui-pane-notices > .ui-pane-bar) {
+  animation: none;
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"])
+  :is(.ui-pane-title-name, .ui-pane-title-agent) {
+  transform: none;
+  transition: none;
 }
 
 /* ---------- Sidebar (6.2) ---------- */
@@ -1940,7 +2147,6 @@ details.setup-install-review[open] > summary::before {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   text-overflow: ellipsis;
@@ -2586,10 +2792,6 @@ details.setup-install-review[open] > summary::before {
 .project-folder-list small.project-folder-path {
   font-family: var(--g-mono);
   font-variant-ligatures: none;
-}
-
-.project-folder-list small.ui-error {
-  color: var(--g-red);
 }
 
 /* A new project's folder, once chosen: where it is, as a field that cannot be typed in. */
@@ -3303,10 +3505,6 @@ details.setup-install-review[open] > summary::before {
   color: var(--g-fg-3);
 }
 
-.chat-inbox .ui-error {
-  color: var(--g-red);
-}
-
 /* An update queued or running: the browser's fine line, under what it says. */
 .agent-update-progress {
   position: relative;
@@ -3444,7 +3642,6 @@ details.setup-install-review[open] > summary::before {
 .app-update-meta,
 .app-update-note {
   margin: 0;
-  color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
@@ -3462,10 +3659,6 @@ details.setup-install-review[open] > summary::before {
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   white-space: pre-line;
-}
-
-.app-update-error {
-  color: var(--g-red);
 }
 
 .app-update-progress {

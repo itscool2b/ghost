@@ -374,9 +374,9 @@ export function RemotePanel({
         </p>
       ) : null}
       {error ? (
-        <p className="settings-error" role="alert">
+        <Notice tone="danger" role="alert" className="settings-error">
           {error}
-        </p>
+        </Notice>
       ) : null}
       {signedOut ? accountSection : null}
       {/* The head: how remote access stands, drawn and in words, with its switch; then what keeps

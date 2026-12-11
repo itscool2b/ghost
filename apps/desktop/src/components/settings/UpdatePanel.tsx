@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { UpdateStatus } from "../../bindings";
 import { errorMessage } from "../../lib/errors";
 import { UPDATE_LABEL, type UpdatesApi, updateBusy } from "../../lib/updates";
+import { Notice } from "./SettingsRow";
 
 /**
  * The Updates row of About: the phase as its label, the version under it, and the one next step
@@ -154,10 +155,14 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
           Staging build. Updates are restricted to release qualification builds.
         </p>
       ) : null}
-      {status?.message ? <p className="settings-note g-card-span">{status.message}</p> : null}
+      {/* A failure comes as the status's message and as the error: it is said once, as the alert. */}
+      {status?.message && status.message !== error ? (
+        <p className="settings-note g-card-span">{status.message}</p>
+      ) : null}
       {phase === "downloading" && status ? (
         <div className="settings-download g-card-span">
           <progress
+            className="g-meter"
             aria-label="Update download"
             value={status.total_bytes ? status.downloaded_bytes : undefined}
             max={status.total_bytes ?? undefined}
@@ -171,23 +176,27 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
         </div>
       ) : null}
       {status?.notes ? (
-        <details className="settings-disclosure settings-notes g-card-span">
+        <details className="g-fold settings-notes g-card-span">
           <summary>Release notes</summary>
-          <p>{status.notes}</p>
+          <div className="g-fold-body">
+            <p>{status.notes}</p>
+          </div>
         </details>
       ) : null}
       {confirm ? (
-        <div className="settings-confirm g-card-span">
-          <strong>Install and restart Ghost?</strong>
+        <Notice className="g-card-span">
+          <p>
+            <strong>Install and restart Ghost?</strong>
+          </p>
           <p>
             Installing stops every chat's agent and closes terminals, then restarts. Chats pick up
             where they were, and drafts are saved first. It waits if a Git change is still running,
             and if a newer version came out since the download, Ghost gets that one first.
           </p>
-          <div>
+          <div className="g-actions">
             <button
               type="button"
-              className="g-button g-button-ghost g-button-28"
+              className="g-button g-button-28"
               onClick={() => setConfirm(false)}
             >
               Keep working
@@ -200,10 +209,10 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
               Install and restart
             </button>
           </div>
-        </div>
+        </Notice>
       ) : null}
       {error ? (
-        <div className="settings-error g-card-span" role="alert">
+        <Notice tone="danger" role="alert" className="g-card-span">
           <p>{error}</p>
           <button
             type="button"
@@ -213,7 +222,7 @@ export function UpdatePanel({ api }: { readonly api: UpdatesApi }) {
           >
             Reload update status
           </button>
-        </div>
+        </Notice>
       ) : null}
     </section>
   );

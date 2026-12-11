@@ -249,7 +249,7 @@ export function ReviewDialog({
         ) : null}
         {error ? (
           <div className="instructions-review-error" role="alert">
-            <p>{error}</p>
+            <p className="ui-error">{error}</p>
             {stale || current ? (
               <button
                 className="g-button g-button-outline g-button-28"

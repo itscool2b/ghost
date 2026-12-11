@@ -340,8 +340,6 @@ form.git-section > :is(h3, p, fieldset, .ui-field, .git-actions) {
 
 .git-conflict-error {
   margin: var(--g-space-8) 0 0;
-  color: var(--g-red);
-  overflow-wrap: anywhere;
 }
 
 /*
@@ -507,10 +505,6 @@ form.git-section > :is(h3, p, fieldset, .ui-field, .git-actions) {
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   overflow-wrap: anywhere;
-}
-
-.git-recreate-error {
-  color: var(--g-red);
 }
 
 .git-recreate-actions {

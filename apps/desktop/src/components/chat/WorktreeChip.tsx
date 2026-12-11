@@ -148,7 +148,7 @@ export function WorktreeChip({
   const setup = setupLine(view);
   const error = (field: WorktreeField) =>
     view.error?.field === field ? (
-      <p className="new-chat-worktree-error" role="alert" id={`${id}-${field}-error`}>
+      <p className="ui-error new-chat-worktree-error" role="alert" id={`${id}-${field}-error`}>
         {view.error.message}
       </p>
     ) : null;

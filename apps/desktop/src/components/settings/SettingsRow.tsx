@@ -112,16 +112,26 @@ export function Row({
   );
 }
 
-/** How something stands, as a dot and a few words: green when it works, amber when it waits. */
+/**
+ * How something stands, as a dot and a few words: green when it works, amber when it waits, red
+ * when it failed, volt when it needs the person, off when it is not there. With no tone the dot is
+ * quiet: all is well and nothing asks for a look.
+ */
 export function State({
   tone,
   children,
+  className,
 }: {
-  readonly tone: "green" | "amber" | "red" | "off";
+  readonly tone?: "green" | "amber" | "red" | "off" | "volt";
   readonly children: ReactNode;
+  /** Sets its words' size and colour where it stands; the dot stays the shared one. */
+  readonly className?: string;
 }) {
   return (
-    <span className="g-state settings-state" data-tone={tone}>
+    <span
+      className={className ? `g-state settings-state ${className}` : "g-state settings-state"}
+      data-tone={tone}
+    >
       <span className="g-status-dot" data-tone={tone} aria-hidden="true" />
       {children}
     </span>
@@ -197,15 +207,23 @@ export function Notice({
   children,
   role,
   testId,
+  className,
 }: {
   readonly tone?: "warning" | "danger" | "done";
   readonly icon?: ReactNode;
   readonly children: ReactNode;
   readonly role?: "status" | "alert" | "note";
   readonly testId?: string;
+  /** Places it: a page's spacing, or g-card-span to open under a row. */
+  readonly className?: string;
 }) {
   return (
-    <div className="g-notice" data-tone={tone} role={role} data-testid={testId}>
+    <div
+      className={className ? `g-notice ${className}` : "g-notice"}
+      data-tone={tone}
+      role={role}
+      data-testid={testId}
+    >
       {icon}
       <div>{children}</div>
     </div>

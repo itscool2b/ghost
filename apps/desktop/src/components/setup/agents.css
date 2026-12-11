@@ -264,10 +264,6 @@
   background-color: var(--g-glass-control);
 }
 
-.agent-row-note[data-error] {
-  color: var(--g-red);
-}
-
 /*
  * Settings' heading over the agents this computer lacks. It is a section's heading (graphite.css,
  * .g-section-title) and it parts the list into two cards: what this computer has, then what it

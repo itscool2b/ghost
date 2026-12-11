@@ -693,7 +693,7 @@ export function AgentRow({
       ) : null}
       {told ? (
         <p
-          className="agent-row-note"
+          className={told.failed ? "agent-row-note ui-error" : "agent-row-note"}
           role="status"
           data-error={told.failed ? true : undefined}
           data-testid="agent-update-note"
@@ -718,9 +718,8 @@ export function AgentRow({
       ) : null}
       {said ? (
         <p
-          className="agent-row-note"
+          className={error ? "agent-row-note ui-error" : "agent-row-note"}
           role={error ? "alert" : "status"}
-          data-error={error ? true : undefined}
         >
           {said}
         </p>

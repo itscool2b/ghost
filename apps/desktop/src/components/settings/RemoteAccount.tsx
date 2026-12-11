@@ -11,7 +11,7 @@ import {
   planName,
 } from "../../lib/account";
 import { Modal } from "../chat/Modal";
-import { Row } from "./SettingsRow";
+import { Notice, Row } from "./SettingsRow";
 
 const message = (error: unknown): string =>
   error instanceof Error && error.message ? error.message : "Something went wrong.";
@@ -175,9 +175,9 @@ function SignIn({
         </p>
       ) : null}
       {error ? (
-        <p className="settings-error" role="alert">
+        <Notice tone="danger" role="alert" className="settings-error">
           {error}
-        </p>
+        </Notice>
       ) : null}
     </div>
   );
@@ -305,14 +305,14 @@ function SignedIn({
         ))}
       </div>
       {status.problem ? (
-        <p className="settings-error" role="alert" data-testid="account-problem">
+        <Notice tone="danger" role="alert" className="settings-error" testId="account-problem">
           {status.problem}
-        </p>
+        </Notice>
       ) : null}
       {error ? (
-        <p className="settings-error" role="alert">
+        <Notice tone="danger" role="alert" className="settings-error">
           {error}
-        </p>
+        </Notice>
       ) : null}
       {away ? (
         <p className="settings-lead" role="status">
@@ -394,7 +394,7 @@ export function UpgradeDialog({
           then stays until the time you paid for runs out.
         </p>
         {error ? (
-          <p className="settings-error" role="alert">
+          <p className="ui-error" role="alert">
             {error}
           </p>
         ) : null}
@@ -496,7 +496,7 @@ function DeleteDialog({
           <p className="remote-note">To confirm it is you, Ghost mails a code to that address.</p>
         )}
         {error ? (
-          <p className="settings-error" role="alert">
+          <p className="ui-error" role="alert">
             {error}
           </p>
         ) : null}

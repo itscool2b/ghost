@@ -20,11 +20,6 @@
   overflow-wrap: anywhere;
 }
 
-.chat-export-content .chat-export-error {
-  color: var(--g-red);
-  overflow-wrap: anywhere;
-}
-
 .chat-export-content .g-dialog-actions {
   margin-top: var(--g-space-8);
 }

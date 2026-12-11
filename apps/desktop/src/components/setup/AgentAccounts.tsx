@@ -160,9 +160,8 @@ export function AgentAccounts({
       </div>
       {shown ? (
         <p
-          className="agent-accounts-note"
+          className={error || loadError ? "agent-accounts-note ui-error" : "agent-accounts-note"}
           role={error || loadError ? "alert" : "status"}
-          data-error={error || loadError ? true : undefined}
         >
           {shown}
         </p>

@@ -159,7 +159,7 @@ export function CallbackDialog({
     }
   };
   const failure = error ? (
-    <p className="settings-error" role="alert">
+    <p className="ui-error" role="alert">
       {error}
     </p>
   ) : null;

@@ -385,21 +385,9 @@
   line-height: var(--g-leading-meta);
 }
 
-.context-empty {
-  padding: var(--g-space-48) var(--g-space-16);
-  text-align: center;
-}
-
-.context-empty strong {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
-.context-empty p {
-  margin: var(--g-space-6) 0 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+/* No plan yet: the shared empty slot (graphite.css, .g-empty), clear of the panel's edges. */
+.g-empty.context-empty {
+  margin: var(--g-space-12);
 }
 
 /* A search field: Graphite's input with the icon inside its left padding, as in the Library. */

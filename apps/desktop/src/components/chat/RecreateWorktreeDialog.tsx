@@ -92,7 +92,7 @@ export function RecreateWorktreeDialog({
         </p>
       ))}
       {error ? (
-        <p className="git-recreate-error" role="alert">
+        <p className="ui-error git-recreate-error" role="alert">
           {error}
         </p>
       ) : null}

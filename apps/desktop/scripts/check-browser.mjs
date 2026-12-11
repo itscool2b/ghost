@@ -305,7 +305,7 @@ export async function checkBrowserMedia(browser, url, out, engine) {
           }),
         { tabId: chat, media },
       );
-      const card = page.getByRole("alert").filter({ hasText: "This page stopped working." });
+      const card = page.getByRole("alert").filter({ hasText: "This page stopped working" });
       await card.waitFor();
       return card;
     };
@@ -355,7 +355,7 @@ export async function checkBrowserMedia(browser, url, out, engine) {
           }),
         { tabId, media },
       );
-      const card = page.getByRole("alert").filter({ hasText: "This page stopped working." });
+      const card = page.getByRole("alert").filter({ hasText: "This page stopped working" });
       await card.waitFor();
       const second = card.getByText(
         "It stopped twice in a short time, so it reloads with audio and video off.",

@@ -37,7 +37,7 @@ export function NoticesDialog({
       onClose={onClose}
     >
       {error ? (
-        <p className="settings-error" role="alert">
+        <p className="ui-error" role="alert">
           {error}
         </p>
       ) : text === null ? (

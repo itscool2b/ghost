@@ -83,10 +83,6 @@
   overflow-wrap: anywhere;
 }
 
-.agent-accounts-note[data-error] {
-  color: var(--g-red);
-}
-
 /* Add account: one line on what signs in, the name, Sign in; pasting a token stays one disclosure
    away. */
 .add-account-form {

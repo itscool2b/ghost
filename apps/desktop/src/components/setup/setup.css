@@ -467,28 +467,9 @@
   max-width: 220px;
 }
 
-/* A failed save: a red-tinted well, the reason and what to do (6.8), as Settings shows one. */
+/* A failed save is Graphite's danger notice (Notice, tone "danger"), a step under the form. */
 .setup-error {
-  margin: var(--g-space-20) 0 0;
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-red-tint);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.setup-error p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.setup-error > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--g-space-4);
-  margin: var(--g-space-8) 0 0 calc(var(--g-space-12) * -1);
+  margin-top: var(--g-space-20);
 }
 
 .setup-path {
@@ -500,12 +481,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A field's red line (.ui-error) sits under it at the size of the field's help. */
 .setup-alert {
   margin: var(--g-space-8) 0 0;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
 }
 
 /* ------------------------------------------------------ the first-launch intro */
@@ -702,13 +682,6 @@
   outline: none;
 }
 
-.clone-notice {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
 /* What the form waits for next (a folder to clone into), before anything is wrong. */
 .clone-hint {
   margin: 0;
@@ -719,11 +692,8 @@
 
 .clone-problem {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-regular);
-  overflow-wrap: anywhere;
 }
 
 .clone-git a {
@@ -916,10 +886,6 @@
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   font-variant-numeric: tabular-nums;
-}
-
-.clone-error {
-  margin: 0;
 }
 
 .clone-output {
@@ -1239,7 +1205,7 @@ html[data-motion="off"] * {
   color: var(--g-green);
 }
 
-.setup-phone-fetch .device-message {
+.setup-phone-fetch .ui-pane-message {
   max-width: none;
   margin: 0;
   padding: 0;
@@ -1247,11 +1213,11 @@ html[data-motion="off"] * {
 
 /* Inside setup's card the offer keeps to the window: a shorter licence (it scrolls) and a
    heading the size of the page's own text. */
-.setup-phone-fetch .device-message {
+.setup-phone-fetch .ui-pane-message {
   gap: var(--g-space-8);
 }
 
-.setup-phone-fetch .device-message h2 {
+.setup-phone-fetch .ui-pane-message h2 {
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }

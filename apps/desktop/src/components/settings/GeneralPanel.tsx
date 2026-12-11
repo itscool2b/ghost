@@ -16,7 +16,7 @@ import { DEFAULT_GENERAL, type GeneralApi } from "../../lib/setup";
 import { playNotice } from "../../lib/sounds";
 import { Select } from "../Select";
 import type { Preferences } from "./preferences";
-import { Card, Row, Section, Switch } from "./SettingsRow";
+import { Card, Notice, Row, Section, Switch } from "./SettingsRow";
 import { ThemeGallery } from "./ThemeGallery";
 
 /** One line under Autonomy for the level chosen. */
@@ -612,11 +612,11 @@ export function ChatsPage({
 export function PreferencesError({ prefs }: { readonly prefs: Preferences }) {
   if (!prefs.error) return null;
   return (
-    <div className="settings-error" role="alert">
+    <Notice tone="danger" role="alert" className="settings-error">
       <p>{prefs.error}</p>
       <button className="g-button g-button-28" type="button" onClick={prefs.reload}>
         Reload preferences
       </button>
-    </div>
+    </Notice>
   );
 }

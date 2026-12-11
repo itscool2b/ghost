@@ -86,27 +86,6 @@
   color: var(--g-fg-2);
 }
 
-/* Nothing removed: said once, in the middle, with what the list is for. */
-.workspace-removal-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--g-space-6);
-  padding: var(--g-space-24) var(--g-space-16);
-  text-align: center;
-}
-
-.workspace-removal-empty > strong {
-  font-weight: var(--g-weight-medium);
-}
-
-.workspace-removal-empty > p {
-  max-width: 44ch;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
 .workspace-removal-status {
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -117,11 +96,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--g-space-4);
-}
-
-.workspace-removal-error > p.ui-error {
-  color: var(--g-red);
-  overflow-wrap: anywhere;
 }
 
 .workspace-removal-error > p + p {

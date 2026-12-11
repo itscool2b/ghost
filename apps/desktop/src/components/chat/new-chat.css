@@ -561,10 +561,6 @@
   border-radius: var(--g-radius-pill);
 }
 
-.new-chat-error {
-  color: var(--g-red);
-}
-
 /* A folder with running chats: a calm well, one volt dot, the names, and an explicit consent. */
 .new-chat-busy {
   display: flex;
@@ -978,10 +974,6 @@
 
 .new-chat-worktree-panel .new-chat-worktree-modes + .new-chat-worktree-hint {
   padding-top: var(--g-space-4);
-}
-
-.new-chat-worktree-panel .new-chat-worktree-error {
-  color: var(--g-red);
 }
 
 /*

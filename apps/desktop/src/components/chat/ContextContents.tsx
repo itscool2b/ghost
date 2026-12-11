@@ -14,6 +14,7 @@ import type { ComposerTransport } from "../../lib/composer";
 import { composerDraft } from "../../lib/composerDraft";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion, formatDuration } from "../../lib/format";
+import { PlanDrawing } from "../art/Drawings";
 
 export type ContextTab = "Changes" | "Files" | "Plan" | "Session";
 
@@ -55,8 +56,9 @@ export function ContextContents({
           </ol>
         </>
       ) : (
-        <div className="context-empty">
-          <strong>No plan reported</strong>
+        <div className="g-empty context-empty" data-boil-host="">
+          <PlanDrawing />
+          <strong className="g-empty-title">No plan reported</strong>
           <p>The agent's plan appears here when it shares one.</p>
         </div>
       )}

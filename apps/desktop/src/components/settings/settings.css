@@ -430,33 +430,6 @@
   margin-top: var(--g-space-2);
 }
 
-/* Quiet disclosures inside a row; shell.css draws their turning chevron. */
-.settings-disclosure > summary {
-  min-height: var(--g-control-sm);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-medium);
-  cursor: pointer;
-  transition: color var(--g-dur-micro) var(--g-ease);
-}
-
-@media (hover: hover) {
-  .settings-disclosure > summary:hover {
-    color: var(--g-fg-1);
-  }
-}
-
-.settings-disclosure > summary:focus-visible {
-  border-radius: var(--g-radius-4);
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-}
-
-.settings-disclosure[open] > summary {
-  margin-bottom: var(--g-space-8);
-}
-
 /* ---------------------------------------------------------------------- shortcuts */
 
 .settings-shortcuts {
@@ -500,6 +473,7 @@
 
 /* ------------------------------------------------------------------------ updates */
 
+/* A download under About's update row: Graphite's meter, then how much has come, in mono. */
 .settings-download {
   display: grid;
   gap: var(--g-space-8);
@@ -510,111 +484,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-.settings-download progress {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-surface-4);
-  color: var(--g-fg-1);
-}
-
-.settings-download progress::-webkit-progress-bar {
-  background-color: var(--g-surface-4);
-}
-
-.settings-download progress::-webkit-progress-value {
-  background-color: var(--g-fg-1);
-}
-
-.settings-download progress::-moz-progress-bar {
-  background-color: var(--g-fg-1);
-}
-
+/* A release's notes keep their own line breaks inside the fold. */
 .settings-notes p {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Install and restart: the question, its consequence, and the two answers, right-aligned. */
-.settings-confirm {
-  display: grid;
-  gap: var(--g-space-4);
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-control);
-  color: var(--g-fg-1);
-}
-
-.settings-confirm strong {
-  font-weight: var(--g-weight-medium);
-}
-
-.settings-confirm p {
-  margin: 0;
-  color: var(--g-fg-2);
-}
-
-.settings-confirm > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--g-space-8);
-  margin-top: var(--g-space-8);
+  white-space: pre-line;
 }
 
 /* ------------------------------------------------------------------------ errors */
 
-/* A failed step: a well with a red edge, the reason, and what to do (6.8). */
+/*
+ * What failed is Graphite's. A step that failed, on a page or under the row it is about
+ * (g-card-span), is the danger notice (Notice, tone "danger"); a line in a dialog or a form is the
+ * shell's .ui-error. On a page the notice keeps a step from what comes before it.
+ */
 .settings-error {
-  margin: var(--g-space-16) 0 0;
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-red-tint);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-regular);
-  overflow-wrap: anywhere;
-}
-
-.settings-error p {
-  margin: 0;
-}
-
-.settings-error > .g-button {
-  margin-top: var(--g-space-12);
-}
-
-/* Inside a row the error is one red line, not another well. */
-.settings-row .settings-error,
-.g-dialog .settings-error {
-  margin: 0;
-  padding: 0;
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--g-red);
-}
-
-.settings-row .settings-error > .g-button,
-.g-dialog .settings-error > .g-button {
-  margin-top: var(--g-space-8);
-}
-
-.settings-alert {
-  margin: 0;
-  color: var(--g-red);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  overflow-wrap: anywhere;
+  margin-top: var(--g-space-16);
 }
 
 /* ------------------------------------------------------------------------ notices */
@@ -1256,7 +1139,6 @@
 
 .settings-mic-problem {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }

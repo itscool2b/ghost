@@ -33,6 +33,7 @@ import type { WorkspaceStore } from "../../lib/workspace";
 import { projectName } from "../chat/ChatList";
 import { phoneReady, SetupPhone } from "../mobile/SetupPhone";
 import { type BotChoice, BotDialog } from "../settings/RemoteBotDialog";
+import { Notice } from "../settings/SettingsRow";
 import { AgentRoster } from "./AgentsScreen";
 import { CloneBody, cloneHeading, useClone } from "./CloneProject";
 import { type IntroMode, SetupIntro } from "./SetupIntro";
@@ -694,12 +695,12 @@ export function Onboarding({
                 </p>
               ) : null}
               {error ? (
-                <div className="setup-error" role="alert">
+                <Notice tone="danger" role="alert" className="setup-error">
                   <p>{error}</p>
-                  <div>
+                  <div className="g-actions">
                     <button
                       type="button"
-                      className="g-button g-button-ghost g-button-28"
+                      className="g-button g-button-28"
                       onClick={() =>
                         void run(async () => {
                           const value = await api.snapshot();
@@ -718,7 +719,7 @@ export function Onboarding({
                       Continue without saving setup
                     </button>
                   </div>
-                </div>
+                </Notice>
               ) : null}
               <div className="setup-actions">
                 <button

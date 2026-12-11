@@ -43,38 +43,39 @@ import {
   sizeText,
   soundLength,
 } from "../../lib/gameAssets";
+import { AssetsDrawing } from "../art/Drawings";
 
 const ModelViewer = lazy(() => import("./ModelViewer"));
 
 /** Makers whose own tools an agent can use for art and sound, each by its own guide. */
 function Makers({ agentName }: { readonly agentName: string }) {
   return (
-    <details className="game-makers" data-testid="game-makers">
+    <details className="g-fold game-makers" data-testid="game-makers">
       <summary>Where art and sound can come from</summary>
-      <p className="game-note">
-        Ghost shows what is in the folder; it makes none of it. These makers publish tools{" "}
-        {agentName} can use. Each needs an account of your own with them, and their guide says how
-        to connect it.
-      </p>
-      <ul className="game-makers-list">
-        {MAKERS.map((maker) => (
-          <li key={maker.name} className="game-row">
-            <span className="game-row-text">
-              <span className="game-row-title">{maker.name}</span>
-              <span className="game-row-what">{maker.makes}</span>
-            </span>
-            <a
-              className="g-button g-button-ghost g-button-28"
-              href={maker.guide}
-              target="_blank"
-              rel="noreferrer noopener"
-              aria-label={`${maker.name}'s guide`}
-            >
-              Its guide
-            </a>
-          </li>
-        ))}
-      </ul>
+      <div className="g-fold-body">
+        <p>
+          Ghost shows what is in the folder; it makes none of it. These makers publish tools{" "}
+          {agentName} can use. Each needs an account of your own with them, and their guide says how
+          to connect it.
+        </p>
+        <ul className="ui-rows">
+          {MAKERS.map((maker) => (
+            <li key={maker.name}>
+              <span className="ui-rows-name">{maker.name}</span>
+              <span className="ui-rows-detail">{maker.makes}</span>
+              <a
+                className="g-button g-button-ghost g-button-28 ui-rows-end"
+                href={maker.guide}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={`${maker.name}'s guide`}
+              >
+                Its guide
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </details>
   );
 }
@@ -254,7 +255,7 @@ function PictureDetail({ asset, loaded }: { readonly asset: GameAsset; readonly 
         )}
       </div>
       <div className="game-asset-controls">
-        <span className="game-note" data-testid="game-asset-size">
+        <span className="ui-pane-note" data-testid="game-asset-size">
           {size ? `${size.width}×${size.height}` : "Reading it"}
           {size && cell && count > 1
             ? ` · ${count} frames of ${Math.round(cell.width)}×${Math.round(cell.height)}`
@@ -423,7 +424,7 @@ function SoundDetail({ asset, loaded }: { readonly asset: GameAsset; readonly lo
           {playing ? <Pause size={14} /> : <Play size={14} />}
           {playing ? "Stop" : "Play"}
         </button>
-        <span className="game-note" data-testid="game-asset-length">
+        <span className="ui-pane-note" data-testid="game-asset-length">
           {problem ??
             (sound
               ? `${soundLength(sound.duration)} · ${sound.numberOfChannels === 1 ? "mono" : "stereo"}`
@@ -491,7 +492,7 @@ function Detail({
         </button>
       </div>
       {asset.too_large ? (
-        <p className="game-note game-asset-said" data-testid="game-asset-too-large">
+        <p className="ui-pane-note game-asset-said" data-testid="game-asset-too-large">
           This file is {sizeText(asset.bytes)}, more than Ghost reads to show it. The game uses it
           as it is.
         </p>
@@ -500,7 +501,7 @@ function Detail({
           {problem}
         </p>
       ) : !loaded ? (
-        <p className="game-note game-asset-said" role="status">
+        <p className="ui-pane-note game-asset-said" role="status">
           Reading it
         </p>
       ) : asset.kind === "picture" ? (
@@ -510,7 +511,7 @@ function Detail({
       ) : glb ? (
         <Suspense
           fallback={
-            <p className="game-note game-asset-said" role="status">
+            <p className="ui-pane-note game-asset-said" role="status">
               Opening the viewer
             </p>
           }
@@ -518,13 +519,13 @@ function Detail({
           <ModelViewer bytes={loaded.bytes} name={assetName(asset.path)} />
         </Suspense>
       ) : (
-        <p className="game-note game-asset-said" data-testid="game-asset-gltf">
+        <p className="ui-pane-note game-asset-said" data-testid="game-asset-gltf">
           A .gltf keeps its shapes and pictures in files beside it, which this viewer does not
           gather. A .glb holds them in one file and opens here.
         </p>
       )}
       <div className="game-asset-foot">
-        <span className="game-note" role="status">
+        <span className="ui-pane-note" role="status">
           {said ?? ""}
         </span>
         <button
@@ -675,11 +676,12 @@ export function AssetsView({
           {problem}
         </p>
       ) : list === null ? (
-        <p className="game-note game-asset-said" role="status">
+        <p className="ui-pane-note game-asset-said" role="status">
           Looking through the folder
         </p>
       ) : all.length === 0 ? (
-        <div className="game-message" data-testid="game-assets-none">
+        <div className="ui-pane-message" data-testid="game-assets-none" data-boil-host="">
+          <AssetsDrawing />
           <h2>No art or sound here yet</h2>
           <p>
             Pictures, sounds and 3D models in this chat's folder show here, the newest first. Ask{" "}
@@ -688,7 +690,7 @@ export function AssetsView({
           <Makers agentName={agentName} />
         </div>
       ) : found.length === 0 ? (
-        <p className="game-note game-asset-said" data-testid="game-assets-no-match">
+        <p className="ui-pane-note game-asset-said" data-testid="game-assets-no-match">
           Nothing here has that in its name.
         </p>
       ) : (
@@ -724,7 +726,7 @@ export function AssetsView({
             </button>
           ) : null}
           {list.cut ? (
-            <p className="game-note game-asset-said">
+            <p className="ui-pane-note game-asset-said">
               This folder holds more than Ghost lists. These are its newest.
             </p>
           ) : null}

@@ -270,7 +270,7 @@ export function ProjectMemoryPanel({
         ) : null}
       </div>
       {policyError ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {policyError}
         </p>
       ) : null}
@@ -367,7 +367,7 @@ export function ProjectMemoryPanel({
         </section>
       ) : null}
       {error ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {error}
         </p>
       ) : null}
