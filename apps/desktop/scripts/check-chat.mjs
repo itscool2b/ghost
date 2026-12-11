@@ -1134,10 +1134,13 @@ async function sidebarRail(page, engine, theme) {
     "visible",
     "the rail clips its tips",
   );
-  // The keyboard brings a tip out as the hand does.
+  // The keyboard brings a tip out as the hand does. WebKit on macOS tabs between text fields only,
+  // as Safari does by default; Option+Tab reaches buttons.
   await page.mouse.move(900, 450);
   await marks.first().focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(
+    engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab",
+  );
   await page.waitForFunction(() => {
     const node = document.querySelectorAll("[data-testid=rail-chat]")[1];
     return document.activeElement === node && getComputedStyle(node, "::after").opacity === "1";
