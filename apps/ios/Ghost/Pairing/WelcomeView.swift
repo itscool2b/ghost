@@ -1,5 +1,6 @@
 import GhostMarks
 import SwiftUI
+import UIKit
 
 /// The first screen, before any computer is paired: what the app is for, and the two ways to pair.
 struct WelcomeView: View {
@@ -65,19 +66,73 @@ struct WelcomeView: View {
 }
 
 /// Pastes a pairing link from the clipboard without the system asking first: the person taps the
-/// system's own paste control.
+/// system's own paste control. It is quiet, ink on the raised layer, so the one filled button on
+/// the screen stays the only one, and its label reads in every theme.
 struct PasteLinkButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.style) private var style
 
     var body: some View {
-        PasteButton(payloadType: String.self) { strings in
-            Task { @MainActor in model.propose(strings.first ?? "", pasted: true) }
+        PasteControl(foreground: UIColor(style.fg1), background: UIColor(style.raised)) { text in
+            model.propose(text, pasted: true)
         }
-        .labelStyle(.titleAndIcon)
-        .buttonBorderShape(.capsule)
-        .tint(style.primary)
-        .controlSize(.regular)
+        // The control takes its colours as it is made, so a new look makes a new one.
+        .id("\(style.theme) \(style.dark)")
+        .fixedSize()
         .accessibilityHint("Pastes a pairing link you copied from Ghost on your computer")
+    }
+}
+
+/// The system's paste control (`UIPasteControl`) in colours of Ghost's choosing. SwiftUI's
+/// `PasteButton` takes only a tint, fills itself with it and picks its own label colour over it,
+/// so a quiet tint could leave its label unread.
+private struct PasteControl: UIViewRepresentable {
+    let foreground: UIColor
+    let background: UIColor
+    let onPaste: (String) -> Void
+
+    func makeCoordinator() -> Target { Target(onPaste: onPaste) }
+
+    func makeUIView(context: Context) -> UIPasteControl {
+        let configuration = UIPasteControl.Configuration()
+        configuration.displayMode = .iconAndLabel
+        configuration.cornerStyle = .capsule
+        configuration.baseForegroundColor = foreground
+        configuration.baseBackgroundColor = background
+        let control = UIPasteControl(configuration: configuration)
+        control.target = context.coordinator
+        return control
+    }
+
+    func updateUIView(_ control: UIPasteControl, context: Context) {
+        context.coordinator.onPaste = onPaste
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPasteControl, context: Context) -> CGSize? {
+        let size = uiView.intrinsicContentSize
+        return size.width > 0 && size.height > 0 ? size : nil
+    }
+
+    /// Takes what the control pastes: the first piece of text, a pairing link or not.
+    final class Target: NSObject, UIPasteConfigurationSupporting {
+        var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(
+            typeIdentifiersForAcceptingClass: NSString.self)
+        var onPaste: (String) -> Void
+
+        init(onPaste: @escaping (String) -> Void) {
+            self.onPaste = onPaste
+            super.init()
+        }
+
+        func paste(itemProviders: [NSItemProvider]) {
+            guard let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
+            // The text arrives off the main thread, so the handler is held to no actor; the
+            // person's paste then goes on on the main one.
+            _ = provider.loadObject(ofClass: NSString.self) { @Sendable [weak self] object, _ in
+                guard let text = object as? NSString else { return }
+                let string = text as String
+                Task { @MainActor in self?.onPaste(string) }
+            }
+        }
     }
 }

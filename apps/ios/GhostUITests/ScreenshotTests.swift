@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Every theme, light and dark, at the usual text size and a large one, on every main screen: the
@@ -40,6 +41,9 @@ final class ScreenshotTests: XCTestCase {
     /// Before any computer: the welcome, the pairing sheet's question and its answer; then, with
     /// the demo computer just paired, Search and a search that finds nothing.
     private func firstRun(_ name: String, _ look: [String]) {
+        // Text on the clipboard, so the welcome's Paste is drawn as it is once a link was copied.
+        // A test runs on the main thread.
+        MainActor.assumeIsolated { UIPasteboard.general.string = "https://onghost.dev/pair" }
         let app = XCUIApplication()
         app.launchArguments = ["-GhostBackend", "mock"] + look
         app.launch()
