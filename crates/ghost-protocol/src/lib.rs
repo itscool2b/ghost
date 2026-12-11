@@ -20,6 +20,7 @@ pub mod commands;
 pub mod composer;
 pub mod conversation;
 pub mod coordinator;
+pub mod factory;
 pub mod folder_resolution;
 pub mod forms;
 pub mod git;
@@ -63,6 +64,10 @@ pub enum GhostEvent {
     TurnStarted {
         turn_id: String,
         prompt_id: Option<String>,
+        /// Who sent the prompt. Absent in rows written before December 2026, which the UI still
+        /// reads by their text; present, it is the only thing that marks a prompt as Ghost's own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        origin: Option<PromptOrigin>,
     },
     TurnEnded {
         turn_id: String,
@@ -139,6 +144,9 @@ pub enum GhostEvent {
         /// and older producers.
         #[serde(default)]
         held: Option<bool>,
+        /// Who sent the prompt, sent with `Queued` when Ghost did ([`PromptOrigin`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        origin: Option<PromptOrigin>,
     },
     Notice {
         level: NoticeLevel,
@@ -214,6 +222,29 @@ impl GhostEvent {
             | GhostEvent::Notice { .. }
             | GhostEvent::Error { .. } => true,
         }
+    }
+}
+
+lenient_enum! {
+    /// Who a prompt came from.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Type)]
+    #[serde(rename_all = "snake_case")]
+    pub enum PromptOrigin {
+        /// The person: typed, dictated, or sent in their name from their phone or a bot.
+        #[default]
+        Person = "person",
+        /// Ghost, for the chat's Software Factory: a task, an assignment, a report, a routine.
+        Project = "project",
+        /// Ghost, to carry on the turn a usage limit stopped, on another account.
+        Continuation = "continuation",
+    }
+    fallback = Person;
+}
+
+impl PromptOrigin {
+    /// Whether Ghost, not the person, sent the prompt.
+    pub fn is_ghost(self) -> bool {
+        !matches!(self, PromptOrigin::Person)
     }
 }
 
@@ -610,6 +641,146 @@ pub struct LimitWindow {
     pub label: String,
     pub used_percent: f64,
     pub resets_at: Option<Millis>,
+    /// What the window limits. Windows saved before December 2026 read as `Other`.
+    #[serde(default)]
+    pub kind: LimitKind,
+    /// The model a model-only window limits, as the agent names it ("Fable").
+    #[serde(default)]
+    pub model: Option<String>,
+    /// The agent says this window is the one holding the account back now.
+    #[serde(default)]
+    pub active: bool,
+}
+
+lenient_enum! {
+    /// What a [`LimitWindow`] limits.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Type)]
+    #[serde(rename_all = "snake_case")]
+    pub enum LimitKind {
+        /// The short window every model shares (Claude's five hours, Codex's primary).
+        Session = "session",
+        /// The weekly window every model shares.
+        Week = "week",
+        /// A window of one model's own (Claude's Fable week, a Codex model's allowance): it limits
+        /// only that model.
+        Model = "model",
+        /// A window Ghost cannot place.
+        #[default]
+        Other = "other",
+    }
+    fallback = Other;
+}
+
+impl LimitWindow {
+    /// Whether this window limits a chat on `model` (a model id or name; `None`: unknown).
+    ///
+    /// Windows every model shares always count. A model-only window counts only when the chat is on
+    /// that model: Fable's full week does not stop a chat on Opus.
+    pub fn binds(&self, model: Option<&str>) -> bool {
+        match self.kind {
+            LimitKind::Model => match (self.model.as_deref(), model) {
+                (Some(limited), Some(model)) => model_matches(limited, model),
+                _ => false,
+            },
+            _ => true,
+        }
+    }
+}
+
+/// Whether the model a window names ("Fable", "Opus 5.5", `gpt-6.3-astra`) is the model a chat
+/// runs (`fable`, `claude-fable-5-2`, "Fable 5.2"). Compared by words, ignoring case: every word of
+/// the window's name that holds a letter is a word of the chat's model. Version numbers alone do
+/// not decide it, so "Opus 5.5" still names a chat on `opus`.
+pub fn model_matches(limited: &str, model: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect()
+    };
+    let named: Vec<String> = words(limited)
+        .into_iter()
+        .filter(|word| word.chars().any(|c| c.is_ascii_alphabetic()))
+        .collect();
+    if named.is_empty() {
+        return false;
+    }
+    let model = words(model);
+    named.iter().all(|word| model.contains(word))
+}
+
+/// What a chat's model is called, for [`LimitWindow::binds`]: the Model option's value and the name
+/// of its choice, and for Claude's `default` (an alias) its description too, which names the model
+/// it stands for ("Opus 5.5 · Best for everyday, complex tasks"). Other descriptions are left out:
+/// they may name other models in passing. `None` without a Model option.
+pub fn model_text(options: &[session::ConfigOption]) -> Option<String> {
+    let option = options
+        .iter()
+        .find(|option| option.category == session::ConfigCategory::Model)?;
+    let session::ConfigKind::Select { current, choices } = &option.kind else {
+        return None;
+    };
+    let mut text = current.clone();
+    if let Some(choice) = choices.iter().find(|choice| &choice.value == current) {
+        text.push(' ');
+        text.push_str(&choice.name);
+        if current == "default"
+            && let Some(description) = &choice.description
+        {
+            text.push(' ');
+            text.push_str(description);
+        }
+    }
+    Some(text)
+}
+
+/// Merges a report of an account's limit windows into the windows known for it. A report may name
+/// only some of them (Claude's stream reports its two shared windows; `get_usage` every one): a
+/// window it names replaces the known one of the same kind (and model); a known session, week or
+/// model window it leaves out stays while its reset is still ahead, so a model's own week does not
+/// vanish between full reports. Windows Ghost cannot place last only as long as the report that
+/// named them. Ordered session, week, model, other.
+pub fn merge_limit_windows(
+    known: &[LimitWindow],
+    report: &[LimitWindow],
+    now: Millis,
+) -> Vec<LimitWindow> {
+    let same = |a: &LimitWindow, b: &LimitWindow| {
+        a.kind == b.kind
+            && match a.kind {
+                LimitKind::Model => {
+                    a.model.as_deref().map(str::to_ascii_lowercase)
+                        == b.model.as_deref().map(str::to_ascii_lowercase)
+                }
+                LimitKind::Other => a.label == b.label,
+                LimitKind::Session | LimitKind::Week => true,
+            }
+    };
+    let mut merged = report.to_vec();
+    for window in known {
+        if window.kind != LimitKind::Other
+            && window.resets_at.is_some_and(|at| at > now)
+            && !merged.iter().any(|reported| same(reported, window))
+        {
+            merged.push(window.clone());
+        }
+    }
+    let rank = |window: &LimitWindow| match window.kind {
+        LimitKind::Session => 0,
+        LimitKind::Week => 1,
+        LimitKind::Model => 2,
+        LimitKind::Other => 3,
+    };
+    merged.sort_by_key(rank);
+    merged
+}
+
+/// The window that limits a chat on `model` the most, of those that bind it ([`LimitWindow::binds`]).
+pub fn binding_window<'a>(windows: &'a [LimitWindow], model: Option<&str>) -> Option<&'a LimitWindow> {
+    windows
+        .iter()
+        .filter(|window| window.binds(model))
+        .max_by(|a, b| a.used_percent.total_cmp(&b.used_percent))
 }
 
 /// Live header state of a chat. Never stored; coalesced to at most one per frame.
@@ -646,10 +817,28 @@ pub struct SessionInfo {
     /// `None`: the agent's own sign-in, or no start yet.
     #[serde(default)]
     pub account_id: Option<String>,
-    /// The agent said its usage limit is reached. Cleared when a turn completes or the agent
-    /// starts again, on another account or after the reset.
+    /// The agent said its usage limit is reached. Cleared when a turn completes or the agent is
+    /// ready again on another account.
     #[serde(default)]
     pub usage_limit: Option<UsageLimit>,
+    /// The account the chat chose and its agent does not run on yet (a continue on another account
+    /// on its way): the chip shows it as pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_switch: Option<AccountSwitch>,
+}
+
+/// A continue on another account still to finish: the chat's next start signs in with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct AccountSwitch {
+    /// The added account; `None`: the agent's own sign-in.
+    #[serde(default)]
+    pub account_id: Option<String>,
+    /// Its name, for an added account.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// It waits for the turn under way (or the agent's background work) to end.
+    #[serde(default)]
+    pub waiting: bool,
 }
 
 /// An agent's own report that its account's usage limit is reached.
@@ -658,6 +847,13 @@ pub struct UsageLimit {
     /// The agent's own words ("You've hit your 5-hour limit · resets 5:30pm (America/New_York)").
     pub message: String,
     pub resets_at: Option<Millis>,
+    /// Which window ran out, when the agent says or Ghost can tell.
+    #[serde(default)]
+    pub kind: Option<LimitKind>,
+    /// The model whose own allowance ran out, when only that model's did ("Fable"): another model
+    /// on the same account still works.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// Why queued prompts wait. Prompts go in order: a held prompt waits for the person to send or
@@ -669,8 +865,12 @@ pub enum QueueWait {
         state: worktree_setup::WorktreeSetupState,
         detail: Option<String>,
     },
-    /// The agent is starting or resuming its session.
-    Starting,
+    /// The agent is starting or resuming its session, on the added account named `account` when
+    /// it starts on one.
+    Starting {
+        #[serde(default)]
+        account: Option<String>,
+    },
     /// The agent is working on a turn.
     Working,
     /// The turn ended, but the agent still reports work in progress (its Stop hooks, background
@@ -896,6 +1096,200 @@ impl EventBatch {
 mod tests {
     use super::*;
 
+    fn window(kind: LimitKind, model: Option<&str>, used: f64) -> LimitWindow {
+        LimitWindow {
+            label: "w".into(),
+            used_percent: used,
+            resets_at: None,
+            kind,
+            model: model.map(str::to_owned),
+            active: false,
+        }
+    }
+
+    /// Fable's own week binds a chat on Fable only: a chat on Opus is limited by the windows every
+    /// model shares, so a full Fable week never reads as a full account there.
+    #[test]
+    fn a_model_week_binds_only_its_own_model() {
+        let windows = [
+            window(LimitKind::Session, None, 12.0),
+            window(LimitKind::Week, None, 40.0),
+            window(LimitKind::Model, Some("Fable"), 100.0),
+        ];
+        let on = |model: Option<&str>| binding_window(&windows, model).map(|w| w.used_percent);
+        assert_eq!(on(Some("fable")), Some(100.0));
+        assert_eq!(on(Some("claude-fable-5-2")), Some(100.0));
+        assert_eq!(on(Some("Fable 5.2")), Some(100.0));
+        assert_eq!(on(Some("opus")), Some(40.0));
+        assert_eq!(on(Some("default")), Some(40.0));
+        assert_eq!(on(None), Some(40.0));
+        // "fable" inside another word is not Fable.
+        assert!(!model_matches("Fable", "fabled-1"));
+        assert!(!model_matches("", "fable"));
+        assert!(!model_matches("5.5", "opus 5.5"));
+        // A name with a version still names the family; a Codex slug names its own tier only.
+        assert!(model_matches("Opus 5.5", "opus"));
+        assert!(model_matches("Opus 5.5", "claude-opus-5-5"));
+        assert!(model_matches("gpt-6.3-astra", "gpt-6.3-astra"));
+        assert!(!model_matches("gpt-6.3-astra", "gpt-6.3-sol"));
+        assert_eq!(binding_window(&[], Some("opus")), None);
+    }
+
+    /// Claude's `default` names the model it stands for only in its description.
+    #[test]
+    fn a_chats_model_text_names_what_default_stands_for() {
+        use session::{ConfigCategory, ConfigChoice, ConfigKind, ConfigOption};
+        let choice = |value: &str, name: &str, description: &str| ConfigChoice {
+            value: value.into(),
+            name: name.into(),
+            description: Some(description.into()),
+            group: None,
+        };
+        let options = |current: &str| {
+            vec![ConfigOption {
+                id: "model".into(),
+                name: "Model".into(),
+                description: None,
+                category: ConfigCategory::Model,
+                kind: ConfigKind::Select {
+                    current: current.into(),
+                    choices: vec![
+                        choice(
+                            "default",
+                            "Default (recommended)",
+                            "Opus 5.5 · Best for everyday, complex tasks",
+                        ),
+                        choice("fable", "Fable 5.2", "Most capable, uses limits faster than Opus"),
+                        choice("sonnet", "Sonnet", "Fast and capable"),
+                    ],
+                },
+                pending: None,
+            }]
+        };
+        let fable_week = window(LimitKind::Model, Some("Fable"), 100.0);
+        let opus_week = window(LimitKind::Model, Some("Opus"), 100.0);
+        let on = |current: &str| model_text(&options(current));
+        assert!(opus_week.binds(on("default").as_deref()));
+        assert!(!fable_week.binds(on("default").as_deref()));
+        assert!(fable_week.binds(on("fable").as_deref()));
+        // Another choice's description is not read: Fable's mentions Opus.
+        assert!(!opus_week.binds(on("fable").as_deref()));
+        assert!(!fable_week.binds(on("sonnet").as_deref()));
+        assert_eq!(model_text(&[]), None);
+    }
+
+    /// A partial report keeps the windows it leaves out until they reset; a full one replaces them.
+    #[test]
+    fn a_partial_limit_report_keeps_the_model_week_until_it_resets() {
+        let at = |kind, model: Option<&str>, used, resets| LimitWindow {
+            resets_at: resets,
+            ..window(kind, model, used)
+        };
+        let known = vec![
+            at(LimitKind::Session, None, 10.0, Some(500)),
+            at(LimitKind::Week, None, 30.0, Some(900)),
+            at(LimitKind::Model, Some("Fable"), 100.0, Some(900)),
+            at(LimitKind::Model, Some("Opus"), 20.0, Some(150)),
+            at(LimitKind::Other, None, 5.0, Some(900)),
+        ];
+        let stream = vec![
+            at(LimitKind::Week, None, 35.0, Some(900)),
+            at(LimitKind::Session, None, 12.0, Some(500)),
+        ];
+        let merged = merge_limit_windows(&known, &stream, 200);
+        let summary: Vec<_> = merged
+            .iter()
+            .map(|w| (w.kind, w.model.as_deref(), w.used_percent))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                (LimitKind::Session, None, 12.0),
+                (LimitKind::Week, None, 35.0),
+                // Kept: its reset is ahead. Opus's week reset at 150 and the unplaced one goes.
+                (LimitKind::Model, Some("Fable"), 100.0),
+            ]
+        );
+        // The same model in another case is the same window.
+        let report = vec![at(LimitKind::Model, Some("fable"), 4.0, Some(2_000))];
+        let merged = merge_limit_windows(&known, &report, 200);
+        assert_eq!(
+            merged
+                .iter()
+                .filter(|w| w.kind == LimitKind::Model)
+                .map(|w| w.used_percent)
+                .collect::<Vec<_>>(),
+            vec![4.0]
+        );
+        assert_eq!(merge_limit_windows(&[], &stream, 200).len(), 2);
+    }
+
+    /// Windows and limits saved before kinds existed still read, as `Other` with no model.
+    #[test]
+    fn limit_windows_from_before_kinds_still_read() {
+        let old: LimitWindow = serde_json::from_value(serde_json::json!({
+            "label": "5 hours", "used_percent": 20.0, "resets_at": null
+        }))
+        .unwrap();
+        assert_eq!(old.kind, LimitKind::Other);
+        assert_eq!(old.model, None);
+        assert!(!old.active);
+        assert!(old.binds(Some("fable")));
+        let limit: UsageLimit = serde_json::from_value(serde_json::json!({
+            "message": "limit", "resets_at": null
+        }))
+        .unwrap();
+        assert_eq!((limit.kind, limit.model), (None, None));
+        let unknown: LimitWindow = serde_json::from_value(serde_json::json!({
+            "label": "x", "used_percent": 1.0, "resets_at": null, "kind": "monthly"
+        }))
+        .unwrap();
+        assert_eq!(unknown.kind, LimitKind::Other);
+    }
+
+    /// A turn the person started stores no origin field at all; Ghost's own turns name theirs, and
+    /// a queue wait written before accounts rode on it still reads.
+    #[test]
+    fn prompt_origins_and_the_starting_wait_read_and_write() {
+        let person = GhostEvent::TurnStarted {
+            turn_id: "t".into(),
+            prompt_id: None,
+            origin: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&person).unwrap(),
+            serde_json::json!({"type": "turn_started", "turn_id": "t", "prompt_id": null})
+        );
+        let ghost = GhostEvent::TurnStarted {
+            turn_id: "t".into(),
+            prompt_id: None,
+            origin: Some(PromptOrigin::Continuation),
+        };
+        assert_eq!(serde_json::to_value(&ghost).unwrap()["origin"], "continuation");
+        let newer: GhostEvent = serde_json::from_value(serde_json::json!({
+            "type": "turn_started", "turn_id": "t", "prompt_id": null, "origin": "robot"
+        }))
+        .unwrap();
+        assert_eq!(
+            newer,
+            GhostEvent::TurnStarted {
+                turn_id: "t".into(),
+                prompt_id: None,
+                origin: Some(PromptOrigin::Person),
+            }
+        );
+        assert!(PromptOrigin::Project.is_ghost() && !PromptOrigin::Person.is_ghost());
+        let old: QueueWait = serde_json::from_value(serde_json::json!({"reason": "starting"})).unwrap();
+        assert_eq!(old, QueueWait::Starting { account: None });
+        let on = QueueWait::Starting {
+            account: Some("Work".into()),
+        };
+        assert_eq!(
+            serde_json::to_value(&on).unwrap(),
+            serde_json::json!({"reason": "starting", "account": "Work"})
+        );
+    }
+
     /// An answer is stored and sent as it always was; only a plan accepted with edits adds the
     /// plan, and an answer written before plans could be edited still reads.
     #[test]
@@ -1034,10 +1428,12 @@ mod tests {
             GhostEvent::TurnStarted {
                 turn_id: "t".into(),
                 prompt_id: Some("p".into()),
+                origin: Some(PromptOrigin::Project),
             },
             GhostEvent::TurnStarted {
                 turn_id: "t".into(),
                 prompt_id: None,
+                origin: None,
             },
             GhostEvent::TurnEnded {
                 turn_id: "t".into(),
@@ -1276,6 +1672,9 @@ mod tests {
                     label: "5h".into(),
                     used_percent: 37.5,
                     resets_at: Some(1_761_300_000_000),
+                    kind: LimitKind::Model,
+                    model: Some("Fable".into()),
+                    active: true,
                 }],
             },
             GhostEvent::SessionUpdated(SessionInfo {
@@ -1294,6 +1693,7 @@ mod tests {
                 state: PromptState::Queued,
                 preview: Some("Fix the build".into()),
                 held: Some(false),
+                origin: Some(PromptOrigin::Continuation),
             },
             GhostEvent::Notice {
                 level: NoticeLevel::Error,
@@ -1484,6 +1884,23 @@ mod tests {
     #[test]
     fn every_lenient_enum_reads_unknown_names_as_its_fallback() {
         check_lenient(StopReason::ALL, StopReason::Other, StopReason::as_str);
+        check_lenient(PromptOrigin::ALL, PromptOrigin::Person, PromptOrigin::as_str);
+        check_lenient(LimitKind::ALL, LimitKind::Other, LimitKind::as_str);
+        check_lenient(
+            factory::FactoryKind::ALL,
+            factory::FactoryKind::Implementation,
+            factory::FactoryKind::as_str,
+        );
+        check_lenient(
+            factory::FactoryMode::ALL,
+            factory::FactoryMode::Balanced,
+            factory::FactoryMode::as_str,
+        );
+        check_lenient(
+            factory::RouteSource::ALL,
+            factory::RouteSource::Fallback,
+            factory::RouteSource::as_str,
+        );
         check_lenient(ToolKind::ALL, ToolKind::Other, ToolKind::as_str);
         check_lenient(ToolStatus::ALL, ToolStatus::Pending, ToolStatus::as_str);
         check_lenient(

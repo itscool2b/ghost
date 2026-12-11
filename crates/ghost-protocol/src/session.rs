@@ -342,6 +342,10 @@ pub struct QueuedPrompt {
     /// Queued before a stop, error, crash or restart: sent only after the user says so.
     pub held: bool,
     pub created_at: Millis,
+    /// Who queued it, when Ghost did ([`crate::PromptOrigin`]): a Software Factory event or the
+    /// continuation after a usage limit. Absent: the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<crate::PromptOrigin>,
 }
 
 /// The complete persisted prompt currently saving its checkpoint before dispatch.
@@ -636,6 +640,7 @@ mod tests {
                     preview: "Fix it".into(),
                     held: true,
                     created_at: 5,
+                    origin: Some(crate::PromptOrigin::Project),
                 }],
                 open_turn_id: Some("t".into()),
                 usage: Some(UsageInfo::default()),

@@ -913,6 +913,39 @@ async fn explicit_vendor_auth_failure_offers_native_login_without_reading_creden
     assert!(matches!(h.run.await.unwrap(), DriverExit::Crashed { .. }));
 }
 
+/// Codex's usage limit (`usageLimitExceeded`, built from its documented app-server error) is a
+/// limit, not a failure: Ghost hears the limit with the reset of the full window, then the turn
+/// ends as a usage limit, and Codex keeps running for the next prompt after the reset.
+#[tokio::test(start_paused = true)]
+async fn a_codex_usage_limit_is_reported_with_its_reset_and_ends_the_turn_as_one() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"method":"account/rateLimits/updated","params":{"rateLimitsByLimitId":{"codex":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1800000000},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1800500000},"rateLimitReachedType":"primary"}}}}));
+    h.begin().await;
+    h.send(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"failed","items":[],"error":{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded"}}}}));
+    let mut limit = None;
+    let ended = loop {
+        match h.event().await {
+            DriverEvent::UsageLimit(reported) => limit = Some(reported),
+            DriverEvent::AuthRequired(_) => panic!("a limit is not a sign-in"),
+            DriverEvent::TurnEnded {
+                stop_reason, error, ..
+            } => break (stop_reason, error),
+            _ => {}
+        }
+    };
+    let limit = limit.expect("the limit came before the turn's end");
+    assert_eq!(limit.message, "You've hit your usage limit.");
+    assert_eq!(limit.resets_at, Some(1_800_000_000_000));
+    assert_eq!(limit.kind, Some(ghost_protocol::LimitKind::Session));
+    assert_eq!(ended.0, ghost_protocol::StopReason::Error);
+    assert_eq!(
+        ended.1.expect("the turn failed").kind,
+        ghost_protocol::ErrorKind::UsageLimit
+    );
+    h.stop().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn rejected_permission_mode_never_retries_or_sends_a_hidden_prompt() {
     let mut settings = setup();

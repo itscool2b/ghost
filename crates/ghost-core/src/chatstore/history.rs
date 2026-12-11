@@ -277,6 +277,7 @@ mod tests {
             &GhostEvent::TurnStarted {
                 turn_id: turn_id.clone(),
                 prompt_id: None,
+                origin: None,
             },
         )];
         rows.extend((0..deltas).map(|i| {
@@ -458,6 +459,7 @@ mod tests {
             &GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: None,
+                origin: None,
             },
         );
         let mut future = started.clone();
@@ -549,6 +551,7 @@ mod tests {
             &GhostEvent::TurnStarted {
                 turn_id: "big".into(),
                 prompt_id: None,
+                origin: None,
             },
         )];
         for i in 0..50u32 {
@@ -600,6 +603,7 @@ mod tests {
                 GhostEvent::TurnStarted {
                     turn_id: turn_id.clone(),
                     prompt_id: Some(format!("p{ordinal}")),
+                    origin: None,
                 },
                 GhostEvent::UserMessageDelta {
                     message_id: format!("{turn_id}.u"),

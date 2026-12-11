@@ -624,6 +624,7 @@ mod tests {
             GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: None,
+                origin: None,
             },
             GhostEvent::MessageDelta {
                 message_id: "m".into(),
@@ -664,6 +665,7 @@ mod tests {
             GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: None,
+                origin: None,
             },
             GhostEvent::MessageDelta {
                 message_id: "m".into(),
@@ -683,6 +685,7 @@ mod tests {
             GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: None,
+                origin: None,
             },
             GhostEvent::PermissionRequested(PermissionRequest {
                 request_id: "p1".into(),

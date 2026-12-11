@@ -361,6 +361,9 @@ pub(crate) struct Shared {
     pub(crate) new_chat_defaults: Mutex<NewChatDefaults>,
     /// Read once at dispatch so changing the preference never changes an in-flight capture.
     pub(crate) automatic_checkpoints: AtomicBool,
+    /// A usage limit moves the chat to the account with the most room by itself. Off unless the
+    /// person turns it on: a second account may be a work account.
+    pub(crate) continue_on_another_account: AtomicBool,
     /// Copy the source folder's Git-ignored instruction files into each new worktree. On by
     /// default, as the profile preference is.
     pub(crate) worktree_instruction_copies: AtomicBool,
@@ -578,6 +581,7 @@ impl SessionManager {
                     worktree_chats: Mutex::new(HashMap::new()),
                     new_chat_defaults: Mutex::new(NewChatDefaults::default()),
                     automatic_checkpoints: AtomicBool::new(false),
+                    continue_on_another_account: AtomicBool::new(false),
                     worktree_instruction_copies: AtomicBool::new(true),
                     agent_accounts: Mutex::new(None),
                     project_env: Mutex::new(None),
@@ -1181,12 +1185,26 @@ impl SessionManager {
     }
 
     pub async fn send(&self, chat_id: &str, text: String) -> Result<PromptAck, SessionError> {
+        self.send_from(chat_id, text, ghost_protocol::PromptOrigin::Person)
+            .await
+    }
+
+    /// Sends `text` as a prompt from `origin`: Ghost's own prompts (a Software Factory event, a
+    /// continuation) carry it to the transcript, which shows them as Ghost's and never as the
+    /// person's words. Typed text cannot pass for one.
+    pub async fn send_from(
+        &self,
+        chat_id: &str,
+        text: String,
+        origin: ghost_protocol::PromptOrigin,
+    ) -> Result<PromptAck, SessionError> {
         if self.shared().is_shutting_down() {
             return Err(SessionError::ShuttingDown);
         }
         self.ask(chat_id, |reply| ChatMsg::Send {
             text: text.clone(),
             parts: vec![ghost_protocol::PromptPart::Text { text: text.clone() }],
+            origin,
             reply,
         })
         .await
@@ -1501,6 +1519,20 @@ impl SessionManager {
 
     /// Applies the active profile's opt-in to subsequent prompts, including existing chats.
     /// Existing captures finish with the policy they started under; saved snapshots stay usable.
+    /// "When an account reaches its limit: Continue on another account" (Settings > Agents). Off:
+    /// the chat stops at the limit card and the person chooses.
+    pub fn set_continue_on_another_account(&self, enabled: bool) {
+        self.shared()
+            .continue_on_another_account
+            .store(enabled, Ordering::Release);
+    }
+
+    pub fn continue_on_another_account(&self) -> bool {
+        self.shared()
+            .continue_on_another_account
+            .load(Ordering::Acquire)
+    }
+
     pub fn set_automatic_checkpoints(&self, enabled: bool) {
         self.shared()
             .automatic_checkpoints

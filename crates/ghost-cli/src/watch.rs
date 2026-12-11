@@ -228,6 +228,7 @@ impl WatchState {
             GhostEvent::TurnStarted {
                 turn_id,
                 prompt_id: Some(started),
+                ..
             } if started == prompt_id => Some(turn_id.clone()),
             _ => None,
         })
@@ -480,6 +481,7 @@ mod tests {
                 GhostEvent::TurnStarted {
                     turn_id: "T".into(),
                     prompt_id: Some("P".into()),
+                    origin: None,
                 },
                 GhostEvent::UserMessageDelta {
                     message_id: "T.u".into(),

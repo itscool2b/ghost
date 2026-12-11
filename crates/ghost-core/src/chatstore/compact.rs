@@ -868,6 +868,7 @@ mod tests {
                 &GhostEvent::TurnStarted {
                     turn_id: "t".into(),
                     prompt_id: None,
+                    origin: None,
                 },
             ),
             row(
@@ -1160,6 +1161,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: None,
+                        origin: None,
                     },
                 ),
                 event_row(
@@ -1175,6 +1177,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t2".into(),
                         prompt_id: None,
+                        origin: None,
                     },
                 ),
                 event_row(
@@ -1410,6 +1413,7 @@ mod tests {
                 GhostEvent::TurnStarted {
                     turn_id: turn.clone(),
                     prompt_id: None,
+                    origin: None,
                 },
             );
             // Untagged events only directly after TurnStarted (rule 8: before the driver saw the prompt).

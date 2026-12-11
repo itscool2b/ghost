@@ -45,7 +45,7 @@ use ghost_protocol::session::{
 use ghost_protocol::{
     AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, HoldCause,
     LimitWindow, Millis, NoticeLevel, PermissionDecision, PermissionRequest, PromptPart,
-    PromptState, QueueWait, ResolvedBy, SessionInfo, SessionStatus, SlashCommand, StopReason,
+    PromptOrigin, PromptState, QueueWait, ResolvedBy, SessionInfo, SessionStatus, SlashCommand, StopReason,
     UiAnswer, UiPrompt, UiRequest, UsageInfo,
 };
 use tokio::sync::{mpsc, oneshot, watch};
@@ -186,6 +186,8 @@ pub(crate) enum ChatMsg {
     Send {
         text: String,
         parts: Vec<PromptPart>,
+        /// Who sends it: the person, or Ghost itself (a Software Factory event).
+        origin: PromptOrigin,
         reply: oneshot::Sender<Result<PromptAck, SessionError>>,
     },
     Steer {
@@ -260,10 +262,13 @@ pub(crate) enum ChatMsg {
         even_shown: bool,
         reply: oneshot::Sender<Result<bool, SessionError>>,
     },
-    /// The account switch: the agent of `agent` starts again on the account it starts on now,
-    /// resuming the same session, and the held prompts go once it is ready.
-    RestartOnAccount {
-        agent: String,
+    /// "Continue on ...": this chat signs in with `account` from now on, whatever its agent's
+    /// choice is, and its agent starts again on it, resuming the same session. What a usage limit
+    /// held goes on as a short continuation once it is ready. A turn under way finishes first.
+    /// `name`: the added account's name, so the chat names it at once.
+    ContinueOnAccount {
+        account: crate::agent_accounts::ChatAccount,
+        name: Option<String>,
         reply: oneshot::Sender<Result<(), SessionError>>,
     },
     /// The chat's project's variables now, after they changed or the chat moved to another
@@ -364,7 +369,7 @@ impl ChatMsg {
             | ChatMsg::ForceStop { reply }
             | ChatMsg::Start { reply, .. }
             | ChatMsg::Stop { reply }
-            | ChatMsg::RestartOnAccount { reply, .. }
+            | ChatMsg::ContinueOnAccount { reply, .. }
             | ChatMsg::RespondPermission { reply, .. }
             | ChatMsg::RespondUi { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::Shutdown { reply, .. } => {
@@ -469,6 +474,8 @@ struct OpenTurn {
     prompt_id: String,
     /// The prompt as sent, so a sign-in error can queue it again.
     text: String,
+    /// Who sent the prompt, kept when it goes back in the queue.
+    origin: PromptOrigin,
     prompt_created_at: Millis,
     started: Instant,
     timing: PromptTiming,
@@ -758,6 +765,16 @@ struct Prompt {
     id: String,
     text: String,
     created_at: Millis,
+    origin: PromptOrigin,
+}
+
+/// What Ghost sends for the person when a chat goes on after a usage limit, on another account or
+/// another model: the agent's resumed session still holds the prompt the limit stopped.
+const CONTINUE_TEXT: &str = "Your usage limit stopped the last turn. The session continues now. Carry on with the request above from where you stopped.";
+
+/// The origin a queued-prompt event names: only Ghost's own prompts say who sent them.
+fn ghost_origin(origin: PromptOrigin) -> Option<PromptOrigin> {
+    origin.is_ghost().then_some(origin)
 }
 
 /// Monotonic, process-local latency measurements. These never change the stored turn duration.
@@ -915,8 +932,26 @@ pub(crate) struct ChatActor {
     /// still says which account a refusal or a limit belongs to.
     account: Option<(String, String)>,
     /// The agent's last report that its usage limit is reached, until a turn completes or it
-    /// starts again.
+    /// is ready again on another account. Kept across a restart of Ghost while it applies.
     usage_limit: Option<ghost_protocol::UsageLimit>,
+    /// The account this chat chose for itself (a continue on another account): its starts sign in
+    /// with it whatever its agent's choice is. `None`: it follows its agent's.
+    chosen_account: Option<crate::agent_accounts::ChatAccount>,
+    /// The chosen added account's name, for the chip and the line the transcript shows.
+    chosen_name: Option<String>,
+    /// A continue on another account accepted while a turn ran: the agent starts again on it as
+    /// soon as the turn ends.
+    account_restart: bool,
+    /// The start under way is a continue on another account: once it is ready the usage limit no
+    /// longer applies, and the chat says where it went on.
+    continuing: bool,
+    /// The prompt the usage limit put back in the queue, held, while it is there.
+    limit_held: Option<String>,
+    /// The prompt a continuation stands in for, until the agent says whether it resumed the
+    /// session that holds it. If it did not (a new or fresh session), the prompt goes in its place.
+    continued_from: Option<QueuedRow>,
+    /// What was last saved of the chat's account and limit, so only a change is written.
+    saved_account: crate::chatstore::ChatAccountRecord,
     /// The running agent's own status line (`DriverEvent::AgentStatus`), shown beside the chat's
     /// status when Ghost has nothing of its own to say there. Cleared when the agent stops.
     agent_status: Option<String>,
@@ -1017,7 +1052,27 @@ impl ChatActor {
             recovered_turns,
             replay_check,
             terminal_session,
+            chat_account,
         } = load;
+        let chat_account = chat_account.unwrap_or_default();
+        // A limit whose reset has passed no longer stops the chat; one that applies still holds
+        // the prompt it stopped, and its card comes back with the chat.
+        let loaded_at = now_millis();
+        let usage_limit = chat_account
+            .limit
+            .clone()
+            .filter(|limit| limit.resets_at.is_none_or(|at| at > loaded_at));
+        let limit_held = chat_account
+            .held_prompt
+            .clone()
+            .filter(|id| usage_limit.is_some() && queue.iter().any(|row| &row.id == id));
+        let chosen_account = chat_account.account.clone();
+        let account = match (&chosen_account, &chat_account.name) {
+            (Some(crate::agent_accounts::ChatAccount::Added { id }), Some(name)) => {
+                Some((id.clone(), name.clone()))
+            }
+            _ => None,
+        };
         if recovered_turns > 0 {
             tracing::info!(
                 chat_id,
@@ -1116,8 +1171,24 @@ impl ChatActor {
             limits: None,
             last_error: None,
             auth: None,
-            account: None,
-            usage_limit: None,
+            account,
+            usage_limit,
+            chosen_name: match &chosen_account {
+                Some(crate::agent_accounts::ChatAccount::Added { .. }) => chat_account.name.clone(),
+                _ => None,
+            },
+            chosen_account,
+            account_restart: false,
+            continuing: false,
+            hold_cause: if limit_held.is_some() {
+                HoldCause::UsageLimit
+            } else {
+                // Every queued row of a loaded chat comes back held: Ghost restarted with it.
+                HoldCause::Restart
+            },
+            limit_held,
+            continued_from: None,
+            saved_account: chat_account,
             agent_status: None,
             folder_state: FolderState::Ok,
             replay_check,
@@ -1128,8 +1199,6 @@ impl ChatActor {
             stop_deadline: None,
             idle_deadline: None,
             idle_wait: None,
-            // Every queued row of a loaded chat comes back held: Ghost restarted with it.
-            hold_cause: HoldCause::Restart,
             queue_wait: None,
             worktree_setup,
             setup_reservation: false,
@@ -1521,8 +1590,13 @@ impl ChatActor {
                     ))),
                 );
             }
-            ChatMsg::Send { text, parts, reply } => {
-                let ack = self.send(text, parts);
+            ChatMsg::Send {
+                text,
+                parts,
+                origin,
+                reply,
+            } => {
+                let ack = self.send(text, parts, origin);
                 drop(reply.send(ack));
             }
             ChatMsg::Steer {
@@ -1588,8 +1662,12 @@ impl ChatActor {
             }
             ChatMsg::OpenTerminal { reply } => self.open_terminal(reply),
             ChatMsg::TerminalEnded { generation } => self.terminal_ended(generation),
-            ChatMsg::RestartOnAccount { agent, reply } => {
-                let result = self.restart_on_account(&agent);
+            ChatMsg::ContinueOnAccount {
+                account,
+                name,
+                reply,
+            } => {
+                let result = self.continue_on_account(account, name);
                 drop(reply.send(result));
             }
             ChatMsg::ProjectEnvChanged { env } => self.on_project_env(env),
@@ -1841,7 +1919,9 @@ impl ChatActor {
             || !self.retiring.is_empty()
             || self.checkpointing.is_some()
             || self.turn.is_some()
-            || !self.queue.is_empty()
+            // Going back to an earlier message leaves later prompts out of place; a change of
+            // agent carries them to the next agent, the first one with the handoff.
+            || (!self.queue.is_empty() && apply.source_turn.is_some())
             || self.pending_start.is_some()
             // A start waiting for room is a start: it would go on over the continuation.
             || self.room.is_some()
@@ -1849,9 +1929,12 @@ impl ChatActor {
             || self.quitting
             || self.shared.is_shutting_down()
         {
-            let _ = reply.send(Err(SessionError::Organization(
-                "Stop the chat and clear queued prompts before continuing from history.".into(),
-            )));
+            let message = if !self.queue.is_empty() && apply.source_turn.is_some() {
+                "Send or remove the queued messages before going back to an earlier message."
+            } else {
+                "Stop the chat before continuing from history."
+            };
+            let _ = reply.send(Err(SessionError::Organization(message.into())));
             return;
         }
         if self.store.is_paused() {
@@ -1946,12 +2029,27 @@ impl ChatActor {
             self.last_error = None;
             self.auth = None;
             self.conflict = false;
+            // The earlier agent's account, its limit and its status line stay with it.
+            self.usage_limit = None;
+            self.limit_held = None;
+            self.continued_from = None;
+            self.continuing = false;
+            self.account_restart = false;
+            self.chosen_account = None;
+            self.chosen_name = None;
+            self.account = None;
+            self.agent_status = None;
+            self.hold_cause = HoldCause::Restart;
+            self.save_chat_account();
             // The continuation replaces any start still waiting for room.
             self.end_room_wait();
             self.set_status(SessionStatus::Stopped, Some("Continuation saved. The next prompt includes its visible handoff.".into()));
             self.push(GhostEvent::Notice { level: NoticeLevel::Info, message: format!("Continuing with {}. Earlier messages remain intact; the reviewed context will appear in the next user prompt.",self.agent_label()) }, None);
             self.flush();
-            let ack = prompt.map(|(text,parts)| self.send(text,parts)).transpose()?;
+            // What was queued for the earlier agent goes to this one in order, the first message
+            // with the handoff: the person chose to take it along.
+            self.release_holds();
+            let ack = prompt.map(|(text,parts)| self.send(text,parts,PromptOrigin::Person)).transpose()?;
             Ok(ghost_protocol::conversation::ContinuationResult { chat_id: id, prompt: ack })
         });
         let _ = reply.send(result);
@@ -2081,7 +2179,12 @@ impl ChatActor {
         }
     }
 
-    fn send(&mut self, text: String, parts: Vec<PromptPart>) -> Result<PromptAck, SessionError> {
+    fn send(
+        &mut self,
+        text: String,
+        parts: Vec<PromptPart>,
+        origin: PromptOrigin,
+    ) -> Result<PromptAck, SessionError> {
         self.require_workspace()?;
         self.require_remote_handoff()?;
         if self.status == SessionStatus::Ready && !self.controls_valid() {
@@ -2140,6 +2243,7 @@ impl ChatActor {
                 parts,
                 text,
                 created_at: now,
+                origin,
             });
             return Ok(PromptAck { prompt_id, queued });
         }
@@ -2161,6 +2265,7 @@ impl ChatActor {
                 )
             }),
             created_at: now,
+            origin,
         };
         let preview = cap_chars(row.text.clone(), PREVIEW_CHARS);
         let held = row.held;
@@ -2172,6 +2277,7 @@ impl ChatActor {
                 state: PromptState::Queued,
                 preview: Some(preview),
                 held: Some(held),
+                origin: ghost_origin(origin),
             },
             None,
         );
@@ -2257,6 +2363,7 @@ impl ChatActor {
                 state: PromptState::Cancelled,
                 preview: None,
                 held: None,
+                origin: None,
             },
             None,
         );
@@ -2537,6 +2644,7 @@ impl ChatActor {
                     state: PromptState::Queued,
                     preview: Some(cap_chars(row.text.clone(), PREVIEW_CHARS)),
                     held: Some(true),
+                    origin: ghost_origin(row.origin),
                 })
             })
             .collect();
@@ -2557,6 +2665,14 @@ impl ChatActor {
         if !self.can_dispatch() {
             return;
         }
+        if self.account_restart {
+            // A continue on another account goes before any prompt, which would otherwise go on
+            // the account that ran out.
+            if !self.works_in_background() {
+                self.run_waiting_switch();
+            }
+            return;
+        }
         // The head goes first; a held head waits for the person, and everything behind it with it.
         if !self.queue.first().is_some_and(|row| !row.held) {
             return;
@@ -2567,6 +2683,15 @@ impl ChatActor {
             return;
         }
         let row = self.queue.remove(0);
+        if row.origin == PromptOrigin::Continuation {
+            // The agent is on: whatever it resumed, the continuation is what goes now.
+            self.continued_from = None;
+        }
+        if self.limit_held.as_deref() == Some(row.id.as_str()) {
+            // The person sent the held prompt on as it was.
+            self.limit_held = None;
+            self.save_chat_account();
+        }
         self.dispatch(Prompt {
             id: row.id,
             parts: if row.parts.is_empty() {
@@ -2578,6 +2703,7 @@ impl ChatActor {
             },
             text: row.text,
             created_at: row.created_at,
+            origin: row.origin,
         });
     }
 
@@ -2602,6 +2728,7 @@ impl ChatActor {
                 parts: prompt.parts,
                 held: true,
                 created_at: prompt.created_at,
+                origin: prompt.origin,
             };
             let preview = cap_chars(row.text.clone(), PREVIEW_CHARS);
             let prompt_id = row.id.clone();
@@ -2614,6 +2741,7 @@ impl ChatActor {
                     state: PromptState::Queued,
                     preview: Some(preview),
                     held: Some(true),
+                    origin: ghost_origin(prompt.origin),
                 },
                 None,
             );
@@ -2647,6 +2775,7 @@ impl ChatActor {
             parts: prompt.parts.clone(),
             held: false,
             created_at: prompt.created_at,
+            origin: prompt.origin,
         };
         self.queue.insert(0, row.clone());
         self.queue_op(Op::QueuePut(row));
@@ -2656,6 +2785,7 @@ impl ChatActor {
                 state: PromptState::Sending,
                 preview: Some(cap_chars(prompt.text.clone(), PREVIEW_CHARS)),
                 held: None,
+                origin: ghost_origin(prompt.origin),
             },
             None,
         );
@@ -2728,6 +2858,7 @@ impl ChatActor {
             parts: prompt.parts.clone(),
             held: false,
             created_at: prompt.created_at,
+            origin: prompt.origin,
         };
         if !self.queue.iter().any(|row| row.id == prompt.id) {
             self.queue.insert(0, row.clone());
@@ -2848,6 +2979,7 @@ impl ChatActor {
             tag: Arc::clone(&tag),
             prompt_id: prompt.id.clone(),
             text: prompt.text.clone(),
+            origin: prompt.origin,
             prompt_created_at: prompt.created_at,
             started: Instant::now(),
             timing,
@@ -2860,6 +2992,8 @@ impl ChatActor {
             GhostEvent::TurnStarted {
                 turn_id: turn_id.clone(),
                 prompt_id: Some(prompt.id.clone()),
+                // Only what Ghost sent names its origin: a typed message can never pass for one.
+                origin: Some(prompt.origin),
             },
             tagged.clone(),
         );
@@ -2876,6 +3010,7 @@ impl ChatActor {
                 state: PromptState::Started,
                 preview: None,
                 held: None,
+                origin: None,
             },
             tagged,
         );
@@ -3119,6 +3254,7 @@ impl ChatActor {
                     state: PromptState::Cancelled,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
                 tag.clone(),
             );
@@ -3163,6 +3299,14 @@ impl ChatActor {
         // Every Stop holds what is queued until now, one that repeats a stop in progress included: a
         // prompt typed while the agent stops is not held, and would start it again once it stopped.
         self.hold_queue(HoldCause::Stop);
+        if std::mem::take(&mut self.account_restart) {
+            // A continue on another account waited for the turn the person stopped: the chat keeps
+            // its choice and goes on there at its next start, past the limit, with the
+            // continuation in the stopped prompt's place.
+            self.continuing = self.usage_limit.is_some();
+            self.swap_in_continuation();
+            self.info_dirty = true;
+        }
         // A start waiting for room ends here, whatever the status says (a continuation may have
         // set it Stopped meanwhile), and so does one held back by a quiet change.
         self.end_room_wait();
@@ -3366,6 +3510,7 @@ impl ChatActor {
                     state: PromptState::Queued,
                     preview: Some(cap_chars(row.text.clone(), PREVIEW_CHARS)),
                     held: Some(false),
+                    origin: ghost_origin(row.origin),
                 },
                 None,
             );
@@ -3401,44 +3546,297 @@ impl ChatActor {
         serde_json::from_value(json).unwrap_or(value)
     }
 
-    /// Starts the agent. `explicit` (`chat_start`): a full slot is an error; otherwise a card.
-    /// Starts the agent again so it signs in with the account its agent starts on now, resuming the
-    /// same session, then releases the held prompts: they go once it is ready. A turn in progress
-    /// is never cut short for a switch.
-    fn restart_on_account(&mut self, agent: &str) -> Result<(), SessionError> {
-        if ghost_agents::agent_of(&self.chat.agent_id) != agent {
+    /// "Continue on ...": the chat signs in with `account` from now on and its agent starts again
+    /// on it, resuming the same session. A turn under way is never cut short: the switch waits for
+    /// it to end ([`Self::on_turn_ended`]), for steering on its way and for the agent's background
+    /// work, as a restart for changed variables does.
+    fn continue_on_account(
+        &mut self,
+        account: crate::agent_accounts::ChatAccount,
+        name: Option<String>,
+    ) -> Result<(), SessionError> {
+        let agent = ghost_agents::agent_of(&self.chat.agent_id);
+        if !crate::agent_accounts::SUPPORTED.contains(&agent) {
+            return Err(SessionError::OptionInvalid(format!(
+                "{} does not take added accounts.",
+                self.agent_label()
+            )));
+        }
+        if self.terminal.is_some() {
             return Err(SessionError::OptionInvalid(
-                "This chat runs another agent now.".into(),
+                "This chat is open in the terminal. Close it, or switch to Chat, to continue here."
+                    .into(),
             ));
         }
+        self.require_workspace()?;
+        if self.organizing {
+            return Err(SessionError::Organization(
+                "Wait for the chat change to finish.".into(),
+            ));
+        }
+        if self.quitting || self.shared.is_shutting_down() {
+            return Err(SessionError::ShuttingDown);
+        }
+        // Already running on it, with nothing the limit stopped: nothing to start again.
+        let running_on_it = self.driver.is_some()
+            && self.account.as_ref().map(|(id, _)| id.as_str()) == account.id();
+        let name = match &account {
+            crate::agent_accounts::ChatAccount::Added { .. } => name,
+            crate::agent_accounts::ChatAccount::Own => None,
+        };
+        self.chosen_account = Some(account);
+        self.chosen_name = name;
+        self.info_dirty = true;
+        self.save_chat_account();
+        if running_on_it && self.usage_limit.is_none() {
+            self.account_restart = false;
+            self.schedule_flush();
+            return Ok(());
+        }
         if self.turn.is_some()
+            || self.steering_pending
+            || self.works_in_background()
             || matches!(
                 self.status,
                 SessionStatus::Running | SessionStatus::Cancelling
             )
         {
-            return Err(SessionError::OptionInvalid(format!(
-                "Wait for {} to finish this turn, or stop it, before switching accounts.",
-                self.agent_label()
-            )));
+            // A subagent can meet the limit while the turn goes on: the switch waits for its end.
+            self.account_restart = true;
+            self.schedule_flush();
+            return Ok(());
         }
-        self.usage_limit = None;
-        self.info_dirty = true;
-        if self.status == SessionStatus::Starting {
-            // The start under way may have read the earlier account: begin it again.
-            self.stop();
-            if self.status == SessionStatus::Stopping {
-                self.pending_start = Some(false);
-            } else {
-                self.start(false, true)?;
+        self.restart_on_account(true)
+    }
+
+    /// Starts the agent again on the chat's account, resuming its session. What the usage limit
+    /// held goes on as a continuation once the agent is ready; everything typed since follows it.
+    /// The start comes first: one refused leaves the queue as it was.
+    fn restart_on_account(&mut self, explicit: bool) -> Result<(), SessionError> {
+        self.account_restart = false;
+        let continuing = self.usage_limit.is_some();
+        match self.status {
+            SessionStatus::Starting => {
+                // The start under way may have read the earlier account: begin it again.
+                self.stop();
+                if self.status == SessionStatus::Stopping {
+                    self.pending_start = Some(false);
+                } else {
+                    self.start(false, explicit)?;
+                }
             }
-        } else {
-            self.start(false, true)?;
+            SessionStatus::Stopping => self.pending_start = Some(false),
+            _ => self.start(false, explicit)?,
         }
-        self.resume_queue();
+        self.continuing = continuing;
+        self.swap_in_continuation();
+        // Released only now: a live agent is stopping, so nothing goes on the old account; the
+        // next ready agent sends them.
+        self.release_holds();
+        self.flush();
         Ok(())
     }
 
+    /// A switch that waited for a turn, steering or background work: it goes now, or says why not.
+    fn run_waiting_switch(&mut self) {
+        if let Err(error) = self.restart_on_account(false) {
+            let message = error.to_string();
+            self.last_error = Some(ErrorInfo {
+                kind: ErrorKind::Other,
+                message: message.clone(),
+                detail: None,
+            });
+            self.push(
+                GhostEvent::Error {
+                    kind: ErrorKind::Other,
+                    message,
+                    detail: None,
+                    recoverable: true,
+                },
+                None,
+            );
+            self.flush();
+        }
+    }
+
+    /// Releases every held prompt without sending one: the next ready agent sends them. The
+    /// session's `queue_held` going false tells every view.
+    fn release_holds(&mut self) {
+        if !self.queue.iter().any(|row| row.held) {
+            return;
+        }
+        for row in &mut self.queue {
+            row.held = false;
+        }
+        self.queue_op(Op::QueueReleaseAll {
+            chat_id: self.chat_id.clone(),
+        });
+        self.info_dirty = true;
+        self.schedule_flush();
+    }
+
+    /// The prompt the usage limit stopped is held in the queue; the session the agent resumes
+    /// already holds it (Claude Code keeps the prompt with the limit's reply), so sending it again
+    /// would ask twice. In its place, under the same id and so in the same place in every view,
+    /// goes a short continuation. The prompt is kept until the agent says it resumed.
+    fn swap_in_continuation(&mut self) {
+        let Some(held) = self.limit_held.take() else {
+            return;
+        };
+        self.save_chat_account();
+        let Some(row) = self.queue.iter_mut().find(|row| row.id == held) else {
+            return;
+        };
+        let original = row.clone();
+        row.text = CONTINUE_TEXT.into();
+        row.parts = Vec::new();
+        row.origin = PromptOrigin::Continuation;
+        let row = row.clone();
+        self.queue_op(Op::QueuePut(row.clone()));
+        self.push(
+            GhostEvent::PromptLifecycle {
+                prompt_id: row.id.clone(),
+                state: PromptState::Queued,
+                preview: Some(CONTINUE_TEXT.into()),
+                held: Some(row.held),
+                origin: Some(PromptOrigin::Continuation),
+            },
+            None,
+        );
+        self.continued_from = Some(original);
+        self.info_dirty = true;
+    }
+
+    /// The agent started a new session, which does not hold the stopped prompt: the prompt goes
+    /// again, in the continuation's place.
+    fn restore_continued(&mut self, original: QueuedRow) {
+        let Some(row) = self
+            .queue
+            .iter_mut()
+            .find(|row| row.id == original.id && row.origin == PromptOrigin::Continuation)
+        else {
+            // The person removed the continuation meanwhile: nothing goes in its place.
+            return;
+        };
+        let held = row.held;
+        *row = QueuedRow { held, ..original };
+        let row = row.clone();
+        self.queue_op(Op::QueuePut(row.clone()));
+        self.push(
+            GhostEvent::PromptLifecycle {
+                prompt_id: row.id.clone(),
+                state: PromptState::Queued,
+                preview: Some(cap_chars(row.text.clone(), PREVIEW_CHARS)),
+                held: Some(row.held),
+                origin: ghost_origin(row.origin),
+            },
+            None,
+        );
+        self.info_dirty = true;
+    }
+
+    /// Claude reports the window that ran out as the session's even when only the chat's model's
+    /// own week is full (Fable's). Read against the windows Ghost knows of the account, such a
+    /// limit names the model, so the card offers another model on the same account.
+    fn placed_limit(&self, mut limit: ghost_protocol::UsageLimit) -> ghost_protocol::UsageLimit {
+        if limit.model.is_some() {
+            return limit;
+        }
+        let Some(windows) = self.limits.as_deref() else {
+            return limit;
+        };
+        let now = now_millis();
+        let live = |window: &&LimitWindow| window.resets_at.is_none_or(|at| at > now);
+        let full = |window: &&LimitWindow| window.used_percent >= 100.0;
+        let shared_full = windows
+            .iter()
+            .filter(live)
+            .filter(|window| window.kind != ghost_protocol::LimitKind::Model)
+            .any(|window| full(&window));
+        if shared_full {
+            return limit;
+        }
+        let model = ghost_protocol::model_text(&self.options);
+        if let Some(window) = windows.iter().filter(live).filter(full).find(|window| {
+            window.kind == ghost_protocol::LimitKind::Model && window.binds(model.as_deref())
+        }) {
+            limit.kind = Some(ghost_protocol::LimitKind::Model);
+            limit.model = window.model.clone();
+            if limit.resets_at.is_none() {
+                limit.resets_at = window.resets_at;
+            }
+        }
+        limit
+    }
+
+    /// With "Continue on another account" on (Settings > Agents), a usage limit moves the chat to
+    /// the account with the most room, as the person would, and says so in a quiet line. With no
+    /// account that has room, or a limit of the chat's model alone, the card waits for the person.
+    fn continue_by_itself(&mut self) {
+        if !self
+            .shared
+            .continue_on_another_account
+            .load(Ordering::Acquire)
+            || self
+                .usage_limit
+                .as_ref()
+                .is_some_and(|limit| limit.kind == Some(ghost_protocol::LimitKind::Model))
+        {
+            return;
+        }
+        let agent = ghost_agents::agent_of(&self.chat.agent_id);
+        let Some(store) = self.shared.agent_accounts() else {
+            return;
+        };
+        // A short read of the account list (no token): the start that follows reads the token on a
+        // blocking worker.
+        let Ok(accounts) = store.list(agent) else {
+            return;
+        };
+        let usage = self.shared.agent_usage.usage(agent);
+        let model = ghost_protocol::model_text(&self.options);
+        let current = self.account.as_ref().map(|(id, _)| id.clone());
+        let Some((account, name)) = super::agent_accounts::roomiest_account(
+            &accounts,
+            &usage,
+            current.as_deref(),
+            model.as_deref(),
+            now_millis(),
+        ) else {
+            return;
+        };
+        if self.continue_on_account(account, name).is_ok() {
+            self.push(
+                GhostEvent::Notice {
+                    level: NoticeLevel::Info,
+                    message: "The usage limit was reached: Ghost continues on the account with the most room.".into(),
+                },
+                None,
+            );
+        }
+    }
+
+    /// Writes the chat's account choice, its usage limit and the prompt the limit holds, when they
+    /// changed, so the card comes back with the chat after Ghost restarts.
+    fn save_chat_account(&mut self) {
+        let record = crate::chatstore::ChatAccountRecord {
+            account: self.chosen_account.clone(),
+            name: self.chosen_name.clone(),
+            limit: self.usage_limit.clone(),
+            held_prompt: self.limit_held.clone(),
+        };
+        if record == self.saved_account {
+            return;
+        }
+        let empty = record == crate::chatstore::ChatAccountRecord::default();
+        self.saved_account = record.clone();
+        self.queue_op(Op::SaveChatAccount {
+            chat_id: self.chat_id.clone(),
+            record: (!empty).then_some(record),
+        });
+    }
+
+    /// Starts the agent. `explicit` (`chat_start`): a full slot is an error; otherwise a card.
     fn start(&mut self, fresh: bool, explicit: bool) -> Result<(), SessionError> {
         if self.terminal.is_some() {
             return Err(SessionError::OptionInvalid(
@@ -3627,6 +4025,7 @@ impl ChatActor {
             Arc::clone(&deps.detector),
             Arc::clone(&deps.env),
             self.shared.agent_accounts(),
+            self.chosen_account.clone(),
             self.shared.project_env(),
             self.shared
                 .game_tools
@@ -4294,6 +4693,8 @@ The person continues this conversation here, in your terminal. Reply only that y
                 GhostEvent::TurnStarted {
                     turn_id: turn_id.clone(),
                     prompt_id: Some(prompt_id.clone()),
+                    // Typed in the agent's own terminal.
+                    origin: Some(PromptOrigin::Person),
                 },
                 GhostEvent::UserMessageDelta {
                     message_id: format!("{turn_id}.u"),
@@ -4304,6 +4705,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                     state: PromptState::Started,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
             ];
             for event in events {
@@ -4344,6 +4746,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                     state: PromptState::Completed,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
                 tagged,
             );
@@ -4417,12 +4820,17 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.spec = Some(spec.clone());
         // A new process reports what it loaded as it opens.
         self.loaded = None;
-        // A new process: its own account, and no limit until it reports one.
+        // A new process: its own account, whose last known usage shows until it reports again. A
+        // usage limit stays until the agent is ready ([`Self::on_ready`]): a start that fails
+        // still shows it.
         let account = prepared.account.clone();
         self.account = account
             .as_ref()
             .map(|account| (account.account_id.clone(), account.name.clone()));
-        self.usage_limit = None;
+        self.limits = self.shared.agent_usage.windows(
+            ghost_agents::agent_of(&self.chat.agent_id),
+            self.account.as_ref().map(|(id, _)| id.as_str()),
+        );
         self.agent_status = None;
         let mut native_start = native_start(spec.kind, self.continuation.as_ref());
         let resume = if let Some(source) = self
@@ -4584,7 +4992,16 @@ The person continues this conversation here, in your terminal. Reply only that y
             None
         };
         // A coordinated project's tools (an experiment): for its coordinator and its workers,
-        // under the same conditions as the browser's.
+        // under the same conditions as the browser's. Whether they could reach this connection
+        // is kept, so the Software Factory's router stops offering one they cannot.
+        if prepared.coordinated {
+            self.shared.coordination.tools_seen(
+                spec.id,
+                self.chat.agent_host == ghost_protocol::agents::AgentHost::Native
+                    && prepared.memory_mcp_available
+                    && spec.kind != ghost_protocol::DriverKind::Headless,
+            );
+        }
         self.coordinator_grant = match self.shared.coordination.bridge() {
             Some(bridge)
                 if prepared.coordinated
@@ -5699,6 +6116,14 @@ The person continues this conversation here, in your terminal. Reply only that y
                 if let Some(driver) = &mut self.driver {
                     driver.background = open;
                 }
+                // A continue on another account waited for this work to end.
+                if self.account_restart
+                    && !self.works_in_background()
+                    && self.turn.is_none()
+                    && !self.steering_pending
+                {
+                    self.run_waiting_switch();
+                }
             }
             DriverEvent::Ready(info) => self.on_ready(info),
             DriverEvent::NativeSessionId(native_id) => self.on_native_session_id(native_id),
@@ -5732,6 +6157,22 @@ The person continues this conversation here, in your terminal. Reply only that y
                     );
                 }
                 let tag = self.open_tag(turn.as_deref());
+                let event = match event {
+                    GhostEvent::LimitsUpdated { windows } => {
+                        // The account this process runs on reported them: the book keeps them
+                        // for that account, so its usage shows even after this chat moves on. A
+                        // report of some windows keeps the others it knows (the model's week).
+                        let windows = self.shared.agent_usage.record(
+                            ghost_agents::agent_of(&self.chat.agent_id),
+                            self.account.as_ref().map(|(id, _)| id.as_str()),
+                            &windows,
+                            now_millis(),
+                        );
+                        self.limits = Some(windows.clone());
+                        GhostEvent::LimitsUpdated { windows }
+                    }
+                    event => event,
+                };
                 match &event {
                     GhostEvent::MessageDelta { text, .. } => {
                         if let (Some(open), Some(_)) = (&mut self.turn, &tag) {
@@ -5739,17 +6180,6 @@ The person continues this conversation here, in your terminal. Reply only that y
                         }
                     }
                     GhostEvent::UsageUpdated(usage) => self.usage = Some(usage.clone()),
-                    GhostEvent::LimitsUpdated { windows } => {
-                        // The account this process runs on reported them: the book keeps them
-                        // for that account, so its usage shows even after this chat moves on.
-                        self.shared.agent_usage.record(
-                            ghost_agents::agent_of(&self.chat.agent_id),
-                            self.account.as_ref().map(|(id, _)| id.as_str()),
-                            windows,
-                            now_millis(),
-                        );
-                        self.limits = Some(windows.clone());
-                    }
                     _ => {}
                 }
                 self.push(event, tag.as_deref());
@@ -5816,9 +6246,11 @@ The person continues this conversation here, in your terminal. Reply only that y
                 self.auth = Some(prompt);
             }
             DriverEvent::UsageLimit(limit) => {
+                let limit = self.placed_limit(limit);
                 if self.usage_limit.as_ref() != Some(&limit) {
                     self.usage_limit = Some(limit);
                     self.info_dirty = true;
+                    self.save_chat_account();
                     self.schedule_flush();
                 }
             }
@@ -6188,6 +6620,31 @@ The person continues this conversation here, in your terminal. Reply only that y
             None => self.replay_check = None,
             _ => {}
         }
+        if let Some(original) = self.continued_from.take()
+            && !matches!(info.resumed, ResumeOutcome::Resumed | ResumeOutcome::Loaded)
+        {
+            // The session that holds the stopped prompt did not come back: the prompt goes again.
+            self.restore_continued(original);
+        }
+        if std::mem::take(&mut self.continuing) {
+            self.usage_limit = None;
+            self.info_dirty = true;
+            let message = match &self.account {
+                Some((_, name)) => format!("Continued on {name} after the usage limit."),
+                None => format!(
+                    "Continued on {}'s own sign-in after the usage limit.",
+                    self.agent_label()
+                ),
+            };
+            self.push(
+                GhostEvent::Notice {
+                    level: NoticeLevel::Info,
+                    message,
+                },
+                None,
+            );
+            self.save_chat_account();
+        }
         self.native_session_id = info.native_session_id;
         self.agent_name = info.agent_name;
         self.agent_version = info.agent_version;
@@ -6292,10 +6749,13 @@ The person continues this conversation here, in your terminal. Reply only that y
             .filter(|_| limited && self.usage_limit.is_none())
         {
             // The agent's own limit report usually came first; this covers one that did not.
-            self.usage_limit = Some(ghost_protocol::UsageLimit {
+            let limit = ghost_protocol::UsageLimit {
                 message: self.error_text(&error.message, false),
                 resets_at: None,
-            });
+                kind: None,
+                model: None,
+            };
+            self.usage_limit = Some(self.placed_limit(limit));
             self.info_dirty = true;
         }
         if let Some(error) = &error {
@@ -6348,6 +6808,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                 state,
                 preview: None,
                 held: None,
+                origin: None,
             },
             tag,
         );
@@ -6384,6 +6845,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                 text: turn.text.clone(),
                 held: true,
                 created_at: turn.prompt_created_at,
+                origin: turn.origin,
             };
             let at = self
                 .queue
@@ -6391,6 +6853,18 @@ The person continues this conversation here, in your terminal. Reply only that y
                 .position(|queued| (queued.created_at, &queued.id) > (row.created_at, &row.id))
                 .unwrap_or(self.queue.len());
             self.queue.insert(at, row.clone());
+            // Listed again at once, held: the queue shows what waits, and what is typed meanwhile
+            // goes behind it in plain sight.
+            self.push(
+                GhostEvent::PromptLifecycle {
+                    prompt_id: row.id.clone(),
+                    state: PromptState::Queued,
+                    preview: Some(cap_chars(row.text.clone(), PREVIEW_CHARS)),
+                    held: Some(true),
+                    origin: ghost_origin(row.origin),
+                },
+                None,
+            );
             self.queue_op(Op::QueuePut(row));
             let cause = if auth {
                 HoldCause::SignIn
@@ -6399,6 +6873,12 @@ The person continues this conversation here, in your terminal. Reply only that y
             };
             self.hold_queue(cause);
             self.hold_cause = cause;
+            if limited {
+                // A continue on another account sends a short continuation in its place: the
+                // session the agent resumes already holds this prompt.
+                self.limit_held = Some(turn.prompt_id.clone());
+                self.save_chat_account();
+            }
             if auth {
                 self.graceful_stop(
                     StopPlan {
@@ -6415,6 +6895,15 @@ The person continues this conversation here, in your terminal. Reply only that y
             return;
         }
         if self.status == SessionStatus::Stopping {
+            return;
+        }
+        if limited && !self.account_restart {
+            self.continue_by_itself();
+        }
+        if self.account_restart && !self.works_in_background() && !self.steering_pending {
+            // A continue on another account waited for this turn: it goes now, before anything
+            // queued could go on the account that ran out.
+            self.run_waiting_switch();
             return;
         }
         if stop_reason == StopReason::Error && !turn.interrupt_requested {
@@ -6705,6 +7194,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                     state: PromptState::Cancelled,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
                 tag,
             );
@@ -6793,6 +7283,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                     state: PromptState::Failed,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
                 tag,
             );
@@ -6817,6 +7308,10 @@ The person continues this conversation here, in your terminal. Reply only that y
                 .as_ref()
                 .map_or_else(String::new, |error| error.message.clone()),
         ));
+        if self.account_restart && !self.quitting {
+            // A continue on another account waited for the turn the crash ended: it goes now.
+            self.run_waiting_switch();
+        }
     }
 
     fn start_failed_exit(&mut self, generation: u64, error: DriverError) {
@@ -6852,6 +7347,7 @@ The person continues this conversation here, in your terminal. Reply only that y
                     state: PromptState::Failed,
                     preview: None,
                     held: None,
+                    origin: None,
                 },
                 tag,
             );
@@ -7722,6 +8218,16 @@ The person continues this conversation here, in your terminal. Reply only that y
 
     /// Why the queued prompts wait, while any are queued (see [`QueueWait`]). The first match in
     /// the order a person would have to clear them wins.
+    /// The added account the start under way (or next) signs in with, by name: the chat's own
+    /// choice, else the one the agent last started on. `None`: the agent's own sign-in.
+    fn starting_account(&self) -> Option<String> {
+        match &self.chosen_account {
+            Some(crate::agent_accounts::ChatAccount::Added { .. }) => self.chosen_name.clone(),
+            Some(crate::agent_accounts::ChatAccount::Own) => None,
+            None => self.account.as_ref().map(|(_, name)| name.clone()),
+        }
+    }
+
     fn compute_queue_wait(&self) -> Option<QueueWait> {
         // The prompt on its way does not wait: only the ones after it do.
         let sending = self.sending_id();
@@ -7751,7 +8257,17 @@ The person continues this conversation here, in your terminal. Reply only that y
             return Some(QueueWait::ChatChanging);
         }
         match self.status {
-            SessionStatus::Starting => return Some(QueueWait::Starting),
+            SessionStatus::Starting => {
+                return Some(QueueWait::Starting {
+                    account: self.starting_account(),
+                });
+            }
+            // Stopping to start again (another account, changed variables): it is starting.
+            SessionStatus::Stopping if self.pending_start.is_some() => {
+                return Some(QueueWait::Starting {
+                    account: self.starting_account(),
+                });
+            }
             SessionStatus::Stopping | SessionStatus::Cancelling => {
                 return Some(QueueWait::Stopping);
             }
@@ -7779,7 +8295,9 @@ The person continues this conversation here, in your terminal. Reply only that y
             });
         }
         let Some(driver) = self.driver.as_ref().filter(|driver| driver.ready) else {
-            return Some(QueueWait::Starting);
+            return Some(QueueWait::Starting {
+                account: self.starting_account(),
+            });
         };
         // A turn waits on its open requests; between turns they hold the queue only for a driver
         // that reports its run state (the turn-based contract sends regardless).
@@ -7887,7 +8405,23 @@ The person continues this conversation here, in your terminal. Reply only that y
             sending: self.sending(),
             account_id: self.account.as_ref().map(|(id, _)| id.clone()),
             usage_limit: self.usage_limit.clone(),
+            account_switch: self.account_switch(),
         }
+    }
+
+    /// The account the chat chose and its agent does not run on yet: the next start signs in with
+    /// it. `waiting` while it waits for the turn (or the agent's background work) to end.
+    fn account_switch(&self) -> Option<ghost_protocol::AccountSwitch> {
+        let chosen = self.chosen_account.as_ref()?;
+        let running = self.account.as_ref().map(|(id, _)| id.as_str());
+        if chosen.id() == running && !self.account_restart {
+            return None;
+        }
+        Some(ghost_protocol::AccountSwitch {
+            account_id: chosen.id().map(str::to_owned),
+            name: self.chosen_name.clone(),
+            waiting: self.account_restart,
+        })
     }
 
     fn snapshot(&self) -> ChatSnapshot {
@@ -7919,6 +8453,7 @@ fn shown(row: &QueuedRow) -> QueuedPrompt {
         preview: cap_chars(row.text.clone(), PREVIEW_CHARS),
         held: row.held,
         created_at: row.created_at,
+        origin: ghost_origin(row.origin),
     }
 }
 
@@ -8269,6 +8804,7 @@ async fn prepare(
     detector: Arc<ghost_agents::Detector>,
     env: Arc<ghost_process::EnvResolver>,
     accounts: Option<Arc<crate::agent_accounts::AgentAccountsStore>>,
+    chosen_account: Option<crate::agent_accounts::ChatAccount>,
     project_env: Option<Arc<crate::project_env::ProjectEnv>>,
     games: Option<Arc<dyn crate::game_service::GameBridge>>,
     progress: mpsc::UnboundedSender<String>,
@@ -8377,7 +8913,7 @@ async fn prepare(
         message,
         folder: None,
     })?;
-    let account = start_account(accounts, &spec, &progress).await?;
+    let account = start_account(accounts, &spec, chosen_account, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
     let own_mcp =
         super::launch_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector).await;
@@ -8441,11 +8977,13 @@ async fn prepare(
     })
 }
 
-/// The account a start of `spec` signs in with, read from secure storage on a blocking worker. A
-/// chosen account that cannot be read fails the start: it never quietly runs on another account.
+/// The account a start of `spec` signs in with (the chat's own choice, else its agent's), read
+/// from secure storage on a blocking worker. A chosen account that cannot be read fails the start:
+/// it never quietly runs on another account.
 async fn start_account(
     accounts: Option<Arc<crate::agent_accounts::AgentAccountsStore>>,
     spec: &AgentSpec,
+    chosen: Option<crate::agent_accounts::ChatAccount>,
     progress: &mpsc::UnboundedSender<String>,
 ) -> Result<Option<crate::agent_accounts::AccountLaunch>, StartFailure> {
     let agent = ghost_agents::agent_of(spec.id);
@@ -8455,7 +8993,7 @@ async fn start_account(
     };
     let agent = agent.to_owned();
     let _ = progress.send("Reading the account's sign-in".into());
-    tokio::task::spawn_blocking(move || accounts.launch(&agent))
+    tokio::task::spawn_blocking(move || accounts.launch_with(&agent, chosen.as_ref()))
         .await
         .map_err(|_| StartFailure {
             kind: ErrorKind::Internal,

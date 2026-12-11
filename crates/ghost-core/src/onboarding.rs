@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use ghost_protocol::Autonomy;
+use ghost_protocol::factory::{FactoryKind, FactoryMode, FactoryPreferences, FactoryRoute};
 use ghost_protocol::project_tools::ProjectEditor;
 use serde::{Deserialize, Serialize};
 
@@ -204,6 +205,14 @@ pub struct GeneralPreferences {
     /// routines. Off until the person turns it on in Settings > Experiments; off again stops the
     /// project tools at once and keeps what the projects hold.
     pub coordinated_projects: bool,
+    /// When an agent account reaches its usage limit, the chat continues on the account with the
+    /// most room by itself (Settings > Agents). Off: the chat stops at the limit card and the
+    /// person chooses. Off by default, since a second account may be a work account.
+    pub continue_on_another_account: bool,
+    /// Settings > Software Factory (the coordinated projects experiment): the router's mode, the
+    /// person's rule for each kind of work, and which agents it may pick. A file from before reads
+    /// as the defaults, and a rule this build cannot read is dropped ([`fill_defaults`]).
+    pub factory: FactoryPreferences,
     /// The voice answers are read aloud in (owner, 22 November 2026): one of the voices bundled
     /// with the app, by the id the desktop's speech module gives it. `None`, or a voice a build
     /// no longer has: the voice model's own.
@@ -234,6 +243,8 @@ impl Default for GeneralPreferences {
             terminal_opens: true,
             automatic_updates: true,
             coordinated_projects: false,
+            continue_on_another_account: false,
+            factory: FactoryPreferences::default(),
             speech_voice: None,
         }
     }
@@ -350,6 +361,28 @@ pub enum SetupAction {
     /// Turns the coordinated projects experiment on or off.
     CoordinatedProjects {
         enabled: bool,
+    },
+    /// Turns on or off continuing on another account when one reaches its usage limit.
+    ContinueOnAnotherAccount {
+        enabled: bool,
+    },
+    /// The Software Factory router's mode for projects that have not chosen one.
+    FactoryMode {
+        mode: FactoryMode,
+    },
+    /// The person's rule for a kind of work; `None` gives the kind back to the router.
+    FactoryRoute {
+        kind: FactoryKind,
+        route: Option<FactoryRoute>,
+    },
+    /// Turns on or off skipping accounts near their limit when the router picks.
+    FactoryAvoidNearLimit {
+        enabled: bool,
+    },
+    /// Whether the router and the coordinator may pick an agent.
+    FactoryAgent {
+        agent_id: String,
+        allowed: bool,
     },
     /// Chooses the voice answers are read aloud in; `None` returns to the model's own.
     SpeechVoice {
@@ -619,12 +652,53 @@ impl OnboardingStore {
             SetupAction::CoordinatedProjects { enabled } => {
                 next.preferences.general.coordinated_projects = enabled;
             }
+            SetupAction::ContinueOnAnotherAccount { enabled } => {
+                next.preferences.general.continue_on_another_account = enabled;
+            }
+            SetupAction::FactoryMode { mode } => next.preferences.general.factory.mode = mode,
+            SetupAction::FactoryRoute { kind, route } => {
+                let routes = &mut next.preferences.general.factory.routes;
+                match route {
+                    None => {
+                        routes.remove(kind.as_str());
+                    }
+                    Some(route) => {
+                        let route = factory_route(route)
+                            .ok_or(SetupError::Invalid("The rule names an invalid agent, model or thinking level."))?;
+                        routes.insert(kind.as_str().to_owned(), route);
+                    }
+                }
+            }
+            SetupAction::FactoryAvoidNearLimit { enabled } => {
+                next.preferences.general.factory.avoid_near_limit = enabled;
+            }
+            SetupAction::FactoryAgent { agent_id, allowed } => {
+                identifier(
+                    &agent_id,
+                    ghost_protocol::factory::limits::IDENTIFIER_BYTES,
+                    "The agent identifier is invalid.",
+                )?;
+                let agent = ghost_agents::agent_of(&agent_id).to_owned();
+                let excluded = &mut next.preferences.general.factory.excluded_agents;
+                excluded.retain(|other| other != &agent);
+                if !allowed {
+                    if excluded.len() >= ghost_protocol::factory::limits::EXCLUDED_AGENTS {
+                        return Err(SetupError::Invalid("Too many agents are left out."));
+                    }
+                    excluded.push(agent);
+                }
+            }
             SetupAction::SpeechVoice { voice } => {
                 if let Some(voice) = &voice {
                     identifier(voice, 64, "The voice is invalid.")?;
                 }
                 next.preferences.general.speech_voice = voice;
             }
+        }
+        if serde_json::to_vec(&next.preferences.general.factory)
+            .map_or(true, |bytes| bytes.len() > ghost_protocol::factory::limits::PREFERENCES_BYTES)
+        {
+            return Err(SetupError::Invalid("Software Factory's settings are too large."));
         }
         next.preferences.revision = revision
             .checked_add(1)
@@ -721,8 +795,82 @@ fn fill_defaults(mut value: serde_json::Value) -> serde_json::Value {
             let canonical = ghost_agents::agent_of(agent).to_owned();
             *agent = canonical;
         }
+        // Software Factory's settings: a missing field reads as its default, and a rule for a
+        // kind this build does not know, or one it cannot read, is dropped instead of setting the
+        // whole file aside.
+        if let Some(factory) = general.get_mut("factory") {
+            *factory = factory_preferences(factory.take());
+        }
     }
     value
+}
+
+/// A rule as it is kept: its agent named as the agent, every part a bounded single line.
+fn factory_route(route: FactoryRoute) -> Option<FactoryRoute> {
+    let limit = ghost_protocol::factory::limits::IDENTIFIER_BYTES;
+    let good = |value: &str| identifier(value, limit, "").is_ok();
+    if !good(&route.agent)
+        || !route.model.as_deref().is_none_or(good)
+        || !route.effort.as_deref().is_none_or(good)
+    {
+        return None;
+    }
+    Some(FactoryRoute {
+        agent: ghost_agents::agent_of(&route.agent).to_owned(),
+        model: route.model,
+        effort: route.effort,
+    })
+}
+
+/// Software Factory's saved settings as this build reads them ([`fill_defaults`]).
+fn factory_preferences(value: serde_json::Value) -> serde_json::Value {
+    use ghost_protocol::factory::limits;
+    let defaults = FactoryPreferences::default();
+    let read = match value.as_object() {
+        None => defaults,
+        Some(object) => FactoryPreferences {
+            mode: object
+                .get("mode")
+                .and_then(serde_json::Value::as_str)
+                .map_or(defaults.mode, FactoryMode::from_wire),
+            routes: object
+                .get("routes")
+                .and_then(serde_json::Value::as_object)
+                .map(|routes| {
+                    routes
+                        .iter()
+                        .filter_map(|(kind, route)| {
+                            let kind = FactoryKind::parse(kind)?;
+                            let route = serde_json::from_value::<FactoryRoute>(route.clone()).ok()?;
+                            Some((kind.as_str().to_owned(), factory_route(route)?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            avoid_near_limit: object
+                .get("avoid_near_limit")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(defaults.avoid_near_limit),
+            excluded_agents: {
+                let mut excluded: Vec<String> = Vec::new();
+                for agent in object
+                    .get("excluded_agents")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(serde_json::Value::as_str)
+                    .filter(|agent| identifier(agent, limits::IDENTIFIER_BYTES, "").is_ok())
+                {
+                    let agent = ghost_agents::agent_of(agent).to_owned();
+                    if !excluded.contains(&agent) && excluded.len() < limits::EXCLUDED_AGENTS {
+                        excluded.push(agent);
+                    }
+                }
+                excluded
+            },
+        },
+    };
+    serde_json::to_value(read).unwrap_or_default()
 }
 
 /// A tour stop's name: lowercase letters, digits and dashes, as the interface names its stops.
@@ -1601,6 +1749,8 @@ mod tests {
                 terminal_opens: true,
                 automatic_updates: true,
                 coordinated_projects: false,
+                continue_on_another_account: false,
+                factory: FactoryPreferences::default(),
                 speech_voice: None,
             }
         );
@@ -1720,6 +1870,152 @@ mod tests {
 
     fn model_none() -> SetupAction {
         SetupAction::DefaultModel { model: None }
+    }
+
+    /// Software Factory's settings never cost the file: a missing field reads as its default,
+    /// and a rule this build cannot read is dropped while the rest is kept.
+    #[test]
+    fn software_factory_settings_read_what_they_can() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("onboarding.json"),
+            br#"{"version":1,"boot_seen":true,"preferences":{"revision":3,"step":"project","motion":"full","completed":true,"first_project_id":null,"general":{"factory":{"mode":"cheapest_possible","routes":{"design":{"agent":"codex-acp","model":"gpt-6.3-astra","effort":"high"},"marketing":{"agent":"grok"},"writing":{"agent":7},"review":{"agent":"claude","model":"bad\u0000model"}},"excluded_agents":["mock","mock",3,"claude-acp"]}}}}"#,
+        )
+        .unwrap();
+        let store = OnboardingStore::open(dir.path()).unwrap();
+        let snapshot = store.snapshot().unwrap();
+        assert!(snapshot.notice.is_none(), "the file is kept");
+        let factory = snapshot.preferences.general.factory;
+        assert_eq!(factory.mode, FactoryMode::Balanced);
+        assert!(factory.avoid_near_limit);
+        assert_eq!(factory.routes.len(), 1, "{:?}", factory.routes);
+        assert_eq!(
+            factory.routes.get("design"),
+            Some(&FactoryRoute {
+                agent: "codex".into(),
+                model: Some("gpt-6.3-astra".into()),
+                effort: Some("high".into()),
+            })
+        );
+        assert_eq!(factory.excluded_agents, vec!["mock".to_owned(), "claude".to_owned()]);
+        // A file with no Software Factory settings at all reads as the defaults.
+        let older = tempfile::tempdir().unwrap();
+        std::fs::write(
+            older.path().join("onboarding.json"),
+            br#"{"version":1,"boot_seen":true,"preferences":{"revision":1,"step":"project","motion":"full","completed":true,"first_project_id":null,"general":{"factory":{"mode":"best_quality"}}}}"#,
+        )
+        .unwrap();
+        let general = OnboardingStore::open(older.path())
+            .unwrap()
+            .snapshot()
+            .unwrap()
+            .preferences
+            .general;
+        assert_eq!(general.factory.mode, FactoryMode::BestQuality);
+        assert!(general.factory.avoid_near_limit && general.factory.routes.is_empty());
+    }
+
+    #[test]
+    fn software_factory_rules_are_checked_kept_and_given_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path()).unwrap();
+        let rule = |agent: &str, model: Option<&str>| SetupAction::FactoryRoute {
+            kind: FactoryKind::Writing,
+            route: Some(FactoryRoute {
+                agent: agent.into(),
+                model: model.map(str::to_owned),
+                effort: None,
+            }),
+        };
+        let saved = store.apply(0, rule("claude-acp", Some("opus"))).unwrap();
+        assert_eq!(
+            saved.preferences.general.factory.routes.get("writing").map(|route| route.agent.as_str()),
+            Some("claude")
+        );
+        assert!(matches!(
+            store.apply(1, rule("", None)),
+            Err(SetupError::Invalid(_))
+        ));
+        assert!(matches!(
+            store.apply(1, rule("codex", Some(&"m".repeat(300)))),
+            Err(SetupError::Invalid(_))
+        ));
+        let given_back = store
+            .apply(
+                1,
+                SetupAction::FactoryRoute {
+                    kind: FactoryKind::Writing,
+                    route: None,
+                },
+            )
+            .unwrap();
+        assert!(given_back.preferences.general.factory.routes.is_empty());
+        let left_out = store
+            .apply(
+                2,
+                SetupAction::FactoryAgent {
+                    agent_id: "codex-acp".into(),
+                    allowed: false,
+                },
+            )
+            .unwrap();
+        assert_eq!(left_out.preferences.general.factory.excluded_agents, vec!["codex".to_owned()]);
+        let back = store
+            .apply(
+                3,
+                SetupAction::FactoryAgent {
+                    agent_id: "codex".into(),
+                    allowed: true,
+                },
+            )
+            .unwrap();
+        assert!(back.preferences.general.factory.excluded_agents.is_empty());
+        let mode = store
+            .apply(4, SetupAction::FactoryMode { mode: FactoryMode::LowestCost })
+            .unwrap();
+        assert_eq!(mode.preferences.general.factory.mode, FactoryMode::LowestCost);
+        let avoid = store
+            .apply(5, SetupAction::FactoryAvoidNearLimit { enabled: false })
+            .unwrap();
+        assert!(!avoid.preferences.general.factory.avoid_near_limit);
+        // Every kind with a long rule stays under the cap; past it the change is refused. Quotes
+        // take two bytes each once saved.
+        let long = "\"".repeat(250);
+        let mut revision = 6;
+        for kind in FactoryKind::ALL {
+            store
+                .apply(
+                    revision,
+                    SetupAction::FactoryRoute {
+                        kind: *kind,
+                        route: Some(FactoryRoute {
+                            agent: long.clone(),
+                            model: Some(long.clone()),
+                            effort: Some(long.clone()),
+                        }),
+                    },
+                )
+                .unwrap();
+            revision += 1;
+        }
+        for n in 0..ghost_protocol::factory::limits::EXCLUDED_AGENTS {
+            let applied = store.apply(
+                revision,
+                SetupAction::FactoryAgent {
+                    agent_id: format!("{n:0>3}{}", &long[3..]),
+                    allowed: false,
+                },
+            );
+            match applied {
+                Ok(_) => revision += 1,
+                Err(SetupError::Invalid(message)) => {
+                    assert_eq!(message, "Software Factory's settings are too large.");
+                    return;
+                }
+                Err(other) => panic!("{other:?}"),
+            }
+        }
+        panic!("the size cap was never reached");
     }
 
     /// A default saved as "Claude Code (ACP)" from before agents had one entry each is Claude

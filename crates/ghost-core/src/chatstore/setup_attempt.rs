@@ -186,6 +186,7 @@ mod tests {
                 parts: vec![],
                 held: true,
                 created_at: 0,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .unwrap();
@@ -199,6 +200,7 @@ mod tests {
                 parts: vec![],
                 held: false,
                 created_at: 1,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .unwrap();

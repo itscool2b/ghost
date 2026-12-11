@@ -1080,6 +1080,7 @@ mod tests {
         GhostEvent::TurnStarted {
             turn_id: id.into(),
             prompt_id: None,
+            origin: None,
         }
     }
 

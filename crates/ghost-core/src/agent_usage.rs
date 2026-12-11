@@ -10,6 +10,7 @@ use crate::fsutil::{JsonFile, read_json, write_json_atomic};
 use ghost_protocol::{
     LimitWindow, Millis,
     agents::{AccountUsage, AgentUsage},
+    merge_limit_windows,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -55,28 +56,52 @@ impl UsageBook {
         *state = (Some(path.to_path_buf()), merged);
     }
 
-    /// Records the windows an agent's account reported. An empty report keeps the last one.
+    /// Records the windows an agent's account reported and returns what the book now knows of
+    /// that account. A report of some windows keeps the others ([`merge_limit_windows`]): Claude's
+    /// stream names the two shared windows, never the model's own week. An empty report keeps the
+    /// last one.
     pub fn record(
         &self,
         agent_id: &str,
         account_id: Option<&str>,
         windows: &[LimitWindow],
         at: Millis,
-    ) {
-        if windows.is_empty() {
-            return;
-        }
+    ) -> Vec<LimitWindow> {
         let mut state = self.lock();
+        let known = state
+            .1
+            .iter()
+            .find(|entry| entry.agent_id == agent_id && entry.account_id.as_deref() == account_id);
+        if windows.is_empty() {
+            return known.map(|entry| entry.windows.clone()).unwrap_or_default();
+        }
+        let merged = match known {
+            // A report older than the one kept changes nothing.
+            Some(entry) if entry.observed_at > at => return entry.windows.clone(),
+            Some(entry) => merge_limit_windows(&entry.windows, windows, at),
+            None => windows.to_vec(),
+        };
         upsert(
             &mut state.1,
             Entry {
                 agent_id: agent_id.to_owned(),
                 account_id: account_id.map(str::to_owned),
-                windows: windows.to_vec(),
+                windows: merged.clone(),
                 observed_at: at,
             },
         );
         save(&state);
+        merged
+    }
+
+    /// What the book knows of one account's windows, for a chat that starts on it: its usage shows
+    /// before the account reports again.
+    pub fn windows(&self, agent_id: &str, account_id: Option<&str>) -> Option<Vec<LimitWindow>> {
+        self.lock()
+            .1
+            .iter()
+            .find(|entry| entry.agent_id == agent_id && entry.account_id.as_deref() == account_id)
+            .map(|entry| entry.windows.clone())
     }
 
     /// Forgets a removed account's usage.
@@ -151,7 +176,38 @@ mod tests {
             label: label.into(),
             used_percent: used,
             resets_at: Some(1_000),
+            kind: ghost_protocol::LimitKind::Session,
+            model: None,
+            active: false,
         }
+    }
+
+    /// The stream's two-window reports no longer wipe the model's own week a full report named.
+    #[test]
+    fn a_partial_report_keeps_the_model_week_and_the_book_says_what_it_holds() {
+        use ghost_protocol::LimitKind;
+        let book = UsageBook::default();
+        let fable = LimitWindow {
+            label: "7 days (Fable)".into(),
+            kind: LimitKind::Model,
+            model: Some("Fable".into()),
+            ..window("x", 100.0)
+        };
+        let week = LimitWindow {
+            label: "7 days".into(),
+            kind: LimitKind::Week,
+            ..window("x", 30.0)
+        };
+        book.record("claude", Some("a1"), &[window("5 hours", 10.0), week.clone(), fable.clone()], 10);
+        let held = book.record("claude", Some("a1"), &[window("5 hours", 15.0), week.clone()], 20);
+        assert_eq!(held.len(), 3);
+        assert_eq!(held[0].used_percent, 15.0);
+        assert_eq!(held[2], fable);
+        assert_eq!(book.windows("claude", Some("a1")), Some(held.clone()));
+        assert_eq!(book.windows("claude", None), None);
+        // An empty report, and an older one, change nothing and say what is kept.
+        assert_eq!(book.record("claude", Some("a1"), &[], 30), held);
+        assert_eq!(book.record("claude", Some("a1"), &[window("5 hours", 99.0)], 5), held);
     }
 
     #[test]

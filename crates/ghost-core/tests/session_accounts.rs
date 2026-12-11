@@ -1,5 +1,7 @@
 //! Added agent accounts in the session manager: what a start on one passes to Claude Code, and how
-//! a chat stopped by a usage limit continues on another account.
+//! a chat stopped by a usage limit continues on another account: once, on the account it chose,
+//! with a short continuation where the resumed session holds the prompt and the prompt itself
+//! where it does not, after the turn under way, after Ghost restarts, and by itself when asked.
 
 mod support;
 
@@ -7,10 +9,15 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ghost_core::agent_accounts::{AgentAccountsStore, TokenVault};
-use ghost_drivers::driver::{DriverError, DriverEvent, DriverExit, LoggedCommand};
+use ghost_drivers::driver::{
+    DriverError, DriverEvent, DriverExit, LoggedCommand, ReadyInfo, ResumeOutcome,
+};
 use ghost_drivers::testing::{CommandMatch, ScriptedDriver, Step};
 use ghost_process::EnvKey;
-use ghost_protocol::{ErrorKind, HoldCause, QueueWait, SessionStatus, StopReason, UsageLimit};
+use ghost_protocol::{
+    AccountSwitch, ErrorKind, GhostEvent, HoldCause, LimitKind, LimitWindow, PromptOrigin,
+    QueueWait, SessionStatus, StopReason, UsageLimit,
+};
 use support::*;
 
 const TOKEN: &str =
@@ -66,38 +73,52 @@ fn variable(setup: &ghost_drivers::driver::SessionSetup, name: &str) -> Option<S
         })
 }
 
+/// A reset far ahead, so a limit read back after a restart still applies.
+const RESETS: i64 = 4_102_444_800_000;
+
 fn limit() -> UsageLimit {
     UsageLimit {
         message: "You've hit your 5-hour limit · resets 5:30pm (America/New_York)".into(),
-        resets_at: Some(1_793_572_200_000),
+        resets_at: Some(RESETS),
+        kind: None,
+        model: None,
     }
 }
 
-/// The limit holds the failed prompt and keeps the process; Continue with another account starts
-/// the agent again on that account's token, resuming the same session, and sends the prompt.
-#[tokio::test(start_paused = true)]
-async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
-    let (first, first_handle) = ScriptedDriver::new(vec![
-        Step::Spawn(launch()),
-        ready_step("n1"),
+/// A ready agent that resumed the session it was asked to: it holds the stopped prompt.
+fn resumed_step(native: &str) -> Step {
+    Step::Emit(DriverEvent::Ready(ReadyInfo {
+        resumed: ResumeOutcome::Resumed,
+        ..ready_info(native)
+    }))
+}
+
+/// The limit turn: the prompt, the account's windows full, the agent's limit report, the turn
+/// ended by the limit. The process stays.
+fn limit_turn() -> Vec<Step> {
+    vec![
         Step::Expect(CommandMatch::Prompt),
         Step::Emit(limits(100.0)),
         Step::Emit(DriverEvent::UsageLimit(limit())),
-        Step::EndTurn {
-            stop_reason: StopReason::Error,
-            usage: None,
-            error: Some(DriverError {
-                kind: ErrorKind::UsageLimit,
-                message: limit().message,
-                detail: None,
-            }),
-        },
-        Step::Expect(CommandMatch::Shutdown),
-        Step::Exit(DriverExit::Closed),
-    ]);
-    let (second, second_handle) = ScriptedDriver::new(vec![
-        Step::Spawn(launch()),
-        ready_step("n1"),
+        limit_end(),
+    ]
+}
+
+fn limit_end() -> Step {
+    Step::EndTurn {
+        stop_reason: StopReason::Error,
+        usage: None,
+        error: Some(DriverError {
+            kind: ErrorKind::UsageLimit,
+            message: limit().message,
+            detail: None,
+        }),
+    }
+}
+
+/// A finished turn on the next account, which reports room.
+fn done_turn() -> Vec<Step> {
+    vec![
         Step::Expect(CommandMatch::Prompt),
         Step::Emit(limits(3.0)),
         Step::EndTurn {
@@ -105,7 +126,10 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
             usage: None,
             error: None,
         },
-    ]);
+    ]
+}
+
+fn options() -> Options {
     let mut options = Options {
         agents: vec![claude()],
         ..Options::default()
@@ -113,40 +137,83 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
     options
         .env
         .insert(EnvKey::from("ANTHROPIC_API_KEY"), API_KEY.into());
-    let h = Harness::with(vec![first, second], options);
-    let vault: Arc<dyn TokenVault> = Arc::new(Vault::default());
+    options
+}
+
+/// Gives the harness an accounts store on `vault` and adds Work; returns Work's id.
+async fn with_work(h: &Harness, vault: &Arc<Vault>) -> String {
+    let shared: Arc<dyn TokenVault> = vault.clone();
     h.manager
         .set_agent_accounts(Some(Arc::new(AgentAccountsStore::open(
             &h.profile.dir,
-            Ok(vault),
+            Ok(shared),
         ))));
-    let work = h
-        .manager
+    h.manager
         .add_agent_account("claude", "Work".into(), TOKEN.into())
         .await
         .expect("add")
         .accounts[0]
         .id
-        .clone();
+        .clone()
+}
+
+/// The snapshot once the usage limit holds the prompt.
+async fn held(h: &Harness, chat: &str) -> ghost_protocol::session::ChatSnapshot {
+    loop {
+        let attach = h
+            .manager
+            .attach(chat, Sink::new("held"))
+            .await
+            .expect("attach");
+        if attach.snapshot.queue.iter().any(|row| row.held) {
+            return attach.snapshot;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+fn prompt_text(command: &LoggedCommand) -> String {
+    match command {
+        LoggedCommand::Prompt { parts, .. } => format!("{parts:?}"),
+        other => panic!("not a prompt: {other:?}"),
+    }
+}
+
+const CONTINUATION: &str = "Your usage limit stopped the last turn";
+
+/// The limit holds the failed prompt, lists it and keeps the process. Continue on another account
+/// starts the agent again on that account's token, resuming the same session, and sends a short
+/// continuation in the prompt's place (the resumed session holds the prompt): nothing is typed and
+/// nothing is asked twice. The transcript marks the continuation as Ghost's and says where it went.
+#[tokio::test(start_paused = true)]
+async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
+    let (first, first_handle) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
+            .concat()
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (second, second_handle) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
+    );
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
 
     let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
     h.status(&chat.id, SessionStatus::Ready).await;
     let ack = h
         .manager
         .send(&chat.id, "hello".into())
         .await
         .expect("send");
-    let snapshot = loop {
-        let attach = h
-            .manager
-            .attach(&chat.id, Sink::new("main"))
-            .await
-            .expect("attach");
-        if attach.snapshot.queue.iter().any(|row| row.held) {
-            break attach.snapshot;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    };
+    let snapshot = held(&h, &chat.id).await;
     // The agent's own sign-in ran first, with the person's environment as it is.
     let started = &h.factory.setups()[0];
     assert_eq!(variable(started, "CLAUDE_CODE_OAUTH_TOKEN"), None);
@@ -156,6 +223,7 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
     );
     assert_eq!(snapshot.session.usage_limit, Some(limit()));
     assert_eq!(snapshot.session.account_id, None);
+    assert_eq!(snapshot.session.account_switch, None);
     assert_eq!(
         snapshot.session.queue_wait,
         Some(QueueWait::Held {
@@ -166,6 +234,11 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
         snapshot.queue[0].prompt_id, ack.prompt_id,
         "the same prompt"
     );
+    // The live view listed it again, held, the moment the limit put it back.
+    sink.wait_for("the held prompt listed", |event| {
+        matches!(event, GhostEvent::PromptLifecycle { prompt_id, held: Some(true), .. } if *prompt_id == ack.prompt_id)
+    })
+    .await;
     assert_eq!(
         snapshot.session.status,
         SessionStatus::Ready,
@@ -183,12 +256,15 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
         .switch_chat_account(&chat.id, "claude", Some(work.clone()))
         .await
         .expect("switch");
-    assert_eq!(accounts.active.as_deref(), Some(work.as_str()));
-    let resent = command(&second_handle, CommandMatch::Prompt).await;
-    assert!(
-        matches!(&resent, LoggedCommand::Prompt { parts, .. } if format!("{parts:?}").contains("hello")),
-        "{resent:?}"
+    assert_eq!(
+        accounts.active.as_deref(),
+        Some(work.as_str()),
+        "new chats start on it too, once this chat accepted"
     );
+    let resent = command(&second_handle, CommandMatch::Prompt).await;
+    let text = prompt_text(&resent);
+    assert!(text.contains(CONTINUATION), "{text}");
+    assert!(!text.contains("hello"), "the prompt is not asked twice: {text}");
     let resumed = &h.factory.setups()[1];
     assert_eq!(resumed.resume.as_deref(), Some("n1"), "the same session");
     assert_eq!(
@@ -206,6 +282,26 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
             .contains(TOKEN),
         "logs never keep the token"
     );
+    // The continuation is Ghost's, never the person's words.
+    let started = sink
+        .wait_for("the continuation's turn", |event| {
+            matches!(event, GhostEvent::TurnStarted { prompt_id: Some(id), .. } if *id == ack.prompt_id)
+        })
+        .await;
+    assert!(
+        matches!(
+            started,
+            GhostEvent::TurnStarted {
+                origin: Some(PromptOrigin::Continuation),
+                ..
+            }
+        ),
+        "{started:?}"
+    );
+    sink.wait_for("where it went on", |event| {
+        matches!(event, GhostEvent::Notice { message, .. } if message == "Continued on Work after the usage limit.")
+    })
+    .await;
     h.status(&chat.id, SessionStatus::Ready).await;
     let attach = h
         .manager
@@ -217,6 +313,7 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
         Some(work.as_str())
     );
     assert_eq!(attach.snapshot.session.usage_limit, None);
+    assert_eq!(attach.snapshot.session.account_switch, None);
     assert!(attach.snapshot.queue.is_empty());
     // Each account keeps the usage it reported: the main account at its limit, Work fresh.
     let usage = h.manager.agent_usage("claude");
@@ -231,14 +328,359 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
     assert_eq!(used(Some(work.as_str())), Some(3.0));
 }
 
+/// When the next start cannot resume the session, the new session does not hold the prompt: the
+/// prompt itself goes, once.
+#[tokio::test(start_paused = true)]
+async fn a_new_session_after_the_switch_gets_the_prompt_itself() {
+    let (first, _) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
+            .concat()
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (second, second_handle) =
+        ScriptedDriver::new([vec![Step::Spawn(launch()), ready_step("n2")], done_turn()].concat());
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    held(&h, &chat.id).await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work))
+        .await
+        .expect("switch");
+    let text = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(text.contains("hello"), "{text}");
+    assert!(!text.contains(CONTINUATION), "{text}");
+    assert_eq!(
+        second_handle
+            .commands()
+            .iter()
+            .filter(|command| matches!(command, LoggedCommand::Prompt { .. }))
+            .count(),
+        1,
+        "sent once"
+    );
+}
+
+/// A subagent can meet the limit while the turn goes on. A continue chosen then waits for the turn
+/// to end (it is never cut short), the chip says where it is going, and the chat moves as soon as
+/// the turn ends at the limit, before anything queued goes on the account that ran out.
+#[tokio::test(start_paused = true)]
+async fn a_continue_chosen_mid_turn_waits_for_the_turn_to_end() {
+    let (first, first_handle) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        ready_step("n1"),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Emit(limits(100.0)),
+        Step::Emit(DriverEvent::UsageLimit(limit())),
+        Step::EmitInTurn(DriverEvent::Permission {
+            turn: None,
+            request: permission("p1", None),
+        }),
+        Step::Expect(CommandMatch::RespondPermission {
+            request_id: Some("p1".into()),
+        }),
+        limit_end(),
+        Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
+    ]);
+    let (second, second_handle) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
+    );
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    sink.wait_for("the card", |event| {
+        matches!(event, GhostEvent::PermissionRequested(_))
+    })
+    .await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("accepted mid-turn");
+    let attach = h
+        .manager
+        .attach(&chat.id, Sink::new("mid"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        attach.snapshot.session.account_switch,
+        Some(AccountSwitch {
+            account_id: Some(work.clone()),
+            name: Some("Work".into()),
+            waiting: true,
+        })
+    );
+    assert_eq!(
+        attach.snapshot.session.account_id, None,
+        "the running process is still on the agent's own sign-in"
+    );
+    assert!(
+        !first_handle
+            .commands()
+            .iter()
+            .any(|command| matches!(command, LoggedCommand::Shutdown)),
+        "the turn goes on"
+    );
+    h.manager
+        .respond_permission(&chat.id, "p1", Some("once".into()))
+        .await
+        .expect("answer");
+    let text = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(text.contains(CONTINUATION), "{text}");
+    assert_eq!(
+        variable(&h.factory.setups()[1], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN)
+    );
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let attach = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(attach.snapshot.session.account_switch, None);
+    assert_eq!(attach.snapshot.session.usage_limit, None);
+}
+
+/// The limit card and the prompt it holds come back after Ghost restarts, and the continue works
+/// from there, still with a continuation in the prompt's place.
+#[tokio::test(start_paused = true)]
+async fn the_limit_card_comes_back_after_a_restart_and_continues_from_there() {
+    let (first, _) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
+            .concat()
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let h = Harness::with(vec![first], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let ack = h
+        .manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    held(&h, &chat.id).await;
+
+    let (second, second_handle) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
+    );
+    let h = h.restart(vec![second], options()).await;
+    let shared: Arc<dyn TokenVault> = vault.clone();
+    h.manager
+        .set_agent_accounts(Some(Arc::new(AgentAccountsStore::open(
+            &h.profile.dir,
+            Ok(shared),
+        ))));
+    let attach = h
+        .manager
+        .attach(&chat.id, Sink::new("back"))
+        .await
+        .expect("attach");
+    assert_eq!(attach.snapshot.session.usage_limit, Some(limit()));
+    assert_eq!(attach.snapshot.queue[0].prompt_id, ack.prompt_id);
+    assert_eq!(
+        attach.snapshot.session.queue_wait,
+        Some(QueueWait::Held {
+            after: HoldCause::UsageLimit
+        })
+    );
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work))
+        .await
+        .expect("switch");
+    let text = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(text.contains(CONTINUATION), "{text}");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let attach = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(attach.snapshot.session.usage_limit, None);
+}
+
+/// With "Continue on another account" on, the limit moves the chat to the account with room by
+/// itself and says so; the agent's account for new chats stays as it was.
+#[tokio::test(start_paused = true)]
+async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
+    let (first, _) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()]
+            .concat()
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (second, second_handle) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), resumed_step("n1")], done_turn()].concat(),
+    );
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    with_work(&h, &vault).await;
+    h.manager.set_continue_on_another_account(true);
+    let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let text = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(text.contains(CONTINUATION), "{text}");
+    assert_eq!(
+        variable(&h.factory.setups()[1], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN)
+    );
+    sink.wait_for("it says so", |event| {
+        matches!(event, GhostEvent::Notice { message, .. } if message.contains("account with the most room"))
+    })
+    .await;
+    let accounts = h.manager.agent_accounts("claude").await.expect("list");
+    assert_eq!(accounts.active, None, "only this chat moved");
+}
+
+/// With no other account that has room, the card waits for the person: an added account at its
+/// limit is skipped, and the agent's own sign-in is the one that ran out.
+#[tokio::test(start_paused = true)]
+async fn the_limit_waits_for_the_person_when_no_account_has_room() {
+    let (first, _) = ScriptedDriver::new(
+        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()].concat(),
+    );
+    let h = Harness::with(vec![first], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    // Work last reported its session full (the book a local profile keeps).
+    let book = h.profile.dir.join("agent-usage.json");
+    std::fs::write(
+        &book,
+        serde_json::json!({
+            "version": 1,
+            "entries": [{
+                "agent_id": "claude",
+                "account_id": work,
+                "windows": [{
+                    "label": "5 hours", "used_percent": 100.0, "resets_at": RESETS,
+                    "kind": "session", "model": null, "active": true
+                }],
+                "observed_at": 1
+            }]
+        })
+        .to_string(),
+    )
+    .expect("book");
+    h.manager.persist_agent_usage(&book);
+    h.manager.set_continue_on_another_account(true);
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let snapshot = held(&h, &chat.id).await;
+    assert_eq!(snapshot.session.usage_limit, Some(limit()));
+    assert_eq!(snapshot.session.account_switch, None);
+    assert_eq!(h.factory.setups().len(), 1, "nothing started again");
+}
+
+/// Claude names the session window even when only the chat's model's own week is full: the limit
+/// is read against the windows Ghost knows and names the model, so the card can offer another
+/// model on the same account.
+#[tokio::test(start_paused = true)]
+async fn a_limit_of_the_models_own_week_names_the_model() {
+    let window = |kind, model: Option<&str>, used| LimitWindow {
+        label: "w".into(),
+        used_percent: used,
+        resets_at: Some(RESETS),
+        kind,
+        model: model.map(str::to_owned),
+        active: false,
+    };
+    let model = ghost_protocol::session::ConfigOption {
+        id: "model".into(),
+        name: "Model".into(),
+        description: None,
+        category: ghost_protocol::session::ConfigCategory::Model,
+        kind: ghost_protocol::session::ConfigKind::Select {
+            current: "fable".into(),
+            choices: vec![ghost_protocol::session::ConfigChoice {
+                value: "fable".into(),
+                name: "Fable 5.2".into(),
+                description: None,
+                group: None,
+            }],
+        },
+        pending: None,
+    };
+    let (first, _) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        ready_step("n1"),
+        Step::Emit(DriverEvent::Options(vec![model])),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Emit(DriverEvent::Event {
+            turn: None,
+            event: GhostEvent::LimitsUpdated {
+                windows: vec![
+                    window(LimitKind::Session, None, 10.0),
+                    window(LimitKind::Week, None, 20.0),
+                    window(LimitKind::Model, Some("Fable"), 100.0),
+                ],
+            },
+        }),
+        Step::Emit(DriverEvent::UsageLimit(limit())),
+        limit_end(),
+    ]);
+    let h = Harness::with(vec![first], options());
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let snapshot = held(&h, &chat.id).await;
+    let limit = snapshot.session.usage_limit.expect("the limit");
+    assert_eq!(limit.kind, Some(LimitKind::Model));
+    assert_eq!(limit.model.as_deref(), Some("Fable"));
+}
+
 fn limits(used: f64) -> DriverEvent {
     DriverEvent::Event {
         turn: None,
         event: ghost_protocol::GhostEvent::LimitsUpdated {
-            windows: vec![ghost_protocol::LimitWindow {
+            windows: vec![LimitWindow {
                 label: "5 hours".into(),
                 used_percent: used,
-                resets_at: Some(1_793_572_200_000),
+                resets_at: Some(RESETS),
+                kind: LimitKind::Session,
+                model: None,
+                active: used >= 100.0,
             }],
         },
     }

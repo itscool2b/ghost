@@ -1198,6 +1198,7 @@ mod tests {
         let started = |id: &str| GhostEvent::TurnStarted {
             turn_id: id.into(),
             prompt_id: None,
+            origin: None,
         };
         let ended = |id: &str| GhostEvent::TurnEnded {
             turn_id: id.into(),

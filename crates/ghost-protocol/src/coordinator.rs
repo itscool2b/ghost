@@ -1,10 +1,13 @@
-//! Coordinated projects (an experiment): a project's coordinator chat, the worker chats it
-//! starts, the Context files they share, the task board, the decision log and routines.
+//! Software Factory (an experiment; stored as "coordinated projects"): a project's coordinator
+//! chat, the worker chats it starts, the Context files they share, the task board, the decision
+//! log and routines. Who runs on what is `factory.rs`.
 //!
 //! A project is the sidebar's project. Coordination adds to it; nothing here replaces a chat, and
 //! a coordinator or a worker is an ordinary chat with a few more tools.
 use serde::{Deserialize, Serialize};
 use specta::Type;
+
+use crate::factory::{FactoryMode, RouteChoice};
 
 /// What a chat is in its project's coordination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -81,6 +84,10 @@ pub struct CoordinatorWorker {
     pub created_at: i64,
     #[specta(type = Option<specta_typescript::Number>)]
     pub reported_at: Option<i64>,
+    /// The kind of work it was given and what it runs on, and why. `None` for a worker started
+    /// before Software Factory routed them.
+    #[serde(default)]
+    pub route: Option<RouteChoice>,
 }
 
 /// One Context file, without its text.
@@ -146,14 +153,23 @@ pub struct CoordinatorRoutine {
     pub last_at: Option<i64>,
 }
 
-/// Everything the project page shows.
+/// Everything the Software Factory shows of a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct CoordinatorSnapshot {
     pub project_id: String,
     /// The coordinator's chat, while it exists and is not archived.
     pub coordinator_chat_id: Option<String>,
-    /// What the project is for, as the person wrote it.
+    /// What the project is for, as the person wrote it. May be empty: a task is enough.
     pub brief: String,
+    /// The router's mode for this project. `None`: the one in Settings.
+    #[serde(default)]
+    pub mode: Option<FactoryMode>,
+    /// The last task the person gave the factory, and when.
+    #[serde(default)]
+    pub last_task: Option<String>,
+    #[serde(default)]
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub last_task_at: Option<i64>,
     /// No worker starts, no routine fires and no report is passed on while this is set.
     pub paused: bool,
     /// Why Ghost paused it by itself, if it did.
@@ -164,6 +180,32 @@ pub struct CoordinatorSnapshot {
     /// Newest first.
     pub decisions: Vec<CoordinatorDecision>,
     pub routines: Vec<CoordinatorRoutine>,
+    /// What the person may write, for the page's meters.
+    pub limits: CoordinatorLimits,
+}
+
+/// The limits the page shows against what is typed ([`limits`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct CoordinatorLimits {
+    pub file_bytes: u32,
+    pub decision_bytes: u32,
+    pub brief_bytes: u32,
+    pub task_bytes: u32,
+    pub routine_min_minutes: u32,
+    pub routine_max_minutes: u32,
+}
+
+impl Default for CoordinatorLimits {
+    fn default() -> Self {
+        Self {
+            file_bytes: limits::FILE_BYTES as u32,
+            decision_bytes: limits::DECISION_BYTES as u32,
+            brief_bytes: limits::BRIEF_BYTES as u32,
+            task_bytes: crate::factory::limits::TASK_BYTES as u32,
+            routine_min_minutes: limits::ROUTINE_MIN_MINUTES,
+            routine_max_minutes: limits::ROUTINE_MAX_MINUTES,
+        }
+    }
 }
 
 /// A chat's place in a coordinated project, for the sidebar and the chat's header.
@@ -176,17 +218,6 @@ pub struct CoordinationMember {
     pub name: String,
 }
 
-/// Starting a project's coordinator.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct CoordinatorStart {
-    pub project_id: String,
-    /// The project folder the coordinator works from.
-    pub folder_id: String,
-    /// The agent to coordinate with. `None` takes the project's default agent, else the first ready.
-    pub agent_id: Option<String>,
-    pub brief: String,
-}
-
 /// One change to a project's coordination, from the project page or an agent's tool.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -196,6 +227,10 @@ pub enum CoordinatorAction {
     },
     Brief {
         text: String,
+    },
+    /// The router's mode for this project; `None` returns to the one in Settings.
+    Mode {
+        mode: Option<FactoryMode>,
     },
     /// Adds a task (`number: None`) or changes one. Absent fields keep their value.
     TaskSave {
