@@ -98,7 +98,7 @@ Decisions made while building that the plan did not make, for the owner to keep 
 - **The colorways' tour stop stands on the Settings button**, the third stop there, since nothing else in the window shows a theme.
 - **Where a check raced the page and the page was right, the check was changed**: the onboarding check waits for the model list, the theme check for the drawn window's name, and the Remote access check for a found row's control to hold the focus before it types the next search, as the Settings navigation check already did.
 
-Seen and left alone:
+Seen and left alone on 9 December. The owner then asked for all of it ("do everything"), and the next day each line was built or, for the Dashboard's focus line, kept on purpose with its reason; [checkpoint-2026-12-10-ghost.md](checkpoint-2026-12-10-ghost.md) takes them line by line:
 
 - The sidebar keeps its layout. Its rows were one height (30px) on one rhythm already, and its states (working, needs you, unread) one set of marks, so what the plan asked of it held before this pass. It takes the theme: the ground, the ink, the hairlines, and in a colorway the needs-you dot's colour. Before and after, in Ghost, it is nearly the same picture.
 - The Git dialog's row for a worktree still offers five buttons of one weight.
@@ -114,6 +114,6 @@ Seen and left alone:
 - **CI.** It is started by hand on the finished branch, on macOS and Linux as well as Windows, and what it shows is written in the pull request.
 - **The window with its material on.** On Windows 11 and on macOS the window is glass: its title bar is the system's and the ground is the material, so a theme shows in the page alone, as before. Only the opaque window was read natively, and only on Windows. The native window was not opened on macOS or Linux.
 - **The other themes on every surface.** Every theme is audited on five surfaces by the theme check and was looked at on the surfaces the table names. The rest of the 145 were looked at in Ghost alone.
-- **The iPhone app.** Its palettes are generated again and its screens keep their layout. It was not built or run here. Its check of generated sources fails before this branch and after it, on something this branch does not touch: ten of the transcript port's fuzz goldens are stale, because the desktop's reducer gained a field on 1 December (`memoryRepeat`, a memory revision an earlier message already showed) that the Swift port does not have. That is left for a change of its own.
+- **The iPhone app.** Its palettes are generated again and its screens keep their layout. It was not built or run here. Its check of generated sources fails before this branch and after it, on something this branch does not touch: ten of the transcript port's fuzz goldens are stale, because the desktop's reducer gained a field on 1 December (`memoryRepeat`, a memory revision an earlier message already showed) that the Swift port does not have. That is left for a change of its own. (It came on 10 December: the port gained the field and the check passes; [checkpoint-2026-12-10-ghost.md](checkpoint-2026-12-10-ghost.md).)
 - **Anything real on the far side of Remote access**: a phone, a linked assistant, the relay. The page and its dialogs were checked on fixtures. The relay and the wire did not change.
 - **An installer.** None was built or run.
