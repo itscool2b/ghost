@@ -1910,18 +1910,6 @@ progress.g-meter:indeterminate::-moz-progress-bar {
   top: var(--g-space-2);
 }
 
-/*
- * A choice that cannot be picked keeps its words readable, since its line is often the reason: the
- * name steps down to the line's ink, and the card stops answering the hand. Nothing fades.
- */
-.g-choice:where(:has(> input:disabled)) {
-  cursor: default;
-}
-
-.g-choice:where(:has(> input:disabled)) .g-choice-name {
-  color: var(--g-fg-3);
-}
-
 .g-choice-text {
   display: grid;
   gap: var(--g-space-2);
@@ -1944,6 +1932,18 @@ progress.g-meter:indeterminate::-moz-progress-bar {
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
+}
+
+/*
+ * A choice that cannot be picked keeps its words readable, since its line is often the reason: the
+ * name steps down to the line's ink, and the card stops answering the hand. Nothing fades.
+ */
+.g-choice:where(:has(> input:disabled)) {
+  cursor: default;
+}
+
+.g-choice:where(:has(> input:disabled)) .g-choice-name {
+  color: var(--g-fg-3);
 }
 
 /* Where a stepped dialog stands: a dot a step, the present one a short bar. In a dialog's foot. */
