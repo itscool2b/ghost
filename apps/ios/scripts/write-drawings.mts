@@ -360,7 +360,8 @@ function noise2(channel: number, x: number, y: number): number {
   const ry1 = ry0 - 1;
   const i = lattice[bx0] as number;
   const j = lattice[bx1] as number;
-  const at = (index: number) => (gradient[channel] as [number, number][])[index] as [number, number];
+  const at = (index: number) =>
+    (gradient[channel] as [number, number][])[index] as [number, number];
   const b00 = at(lattice[i + by0] as number);
   const b10 = at(lattice[j + by0] as number);
   const b01 = at(lattice[i + by1] as number);
@@ -454,7 +455,8 @@ function docs(): Map<string, string> {
 
 function attributes(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const match of text.matchAll(/([\w:-]+)="([^"]*)"/g)) out[match[1] as string] = match[2] as string;
+  for (const match of text.matchAll(/([\w:-]+)="([^"]*)"/g))
+    out[match[1] as string] = match[2] as string;
   return out;
 }
 
@@ -465,7 +467,8 @@ function read(name: string, component: string, words: Map<string, string>): Draw
   const take = /<svg class="boil-take" viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/svg>/.exec(html);
   if (!take) throw new Error(`${component}: no take`);
   const [minX, minY, width, height] = (take[1] as string).split(/\s+/).map(Number);
-  if (minX !== 0 || minY !== 0 || !(width && height)) throw new Error(`${component}: viewBox ${take[1]}`);
+  if (minX !== 0 || minY !== 0 || !(width && height))
+    throw new Error(`${component}: viewBox ${take[1]}`);
   const group = /<g filter="[^"]*">([\s\S]*)<\/g>/.exec(take[2] as string);
   if (!group) throw new Error(`${component}: no filtered group`);
   const body = group[1] as string;
@@ -484,7 +487,10 @@ function read(name: string, component: string, words: Map<string, string>): Draw
       const points = parse(d).flatMap(walk);
       const xs = points.map((p) => p.x);
       const ys = points.map((p) => p.y);
-      const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+      const centre = {
+        x: (Math.min(...xs) + Math.max(...xs)) / 2,
+        y: (Math.min(...ys) + Math.max(...ys)) / 2,
+      };
       const at = moved(centre);
       spots.push({
         x: Number(round(at.x)),
@@ -522,7 +528,8 @@ const swift = [
   "    public var viewBox: CGSize {",
   "        switch self {",
   ...all.map(
-    (drawing) => `        case .${drawing.name}: CGSize(width: ${drawing.width}, height: ${drawing.height})`,
+    (drawing) =>
+      `        case .${drawing.name}: CGSize(width: ${drawing.width}, height: ${drawing.height})`,
   ),
   "        }",
   "    }",
@@ -552,7 +559,10 @@ const swift = [
   ...all.map(
     (drawing) =>
       `        case .${drawing.name}: [${drawing.spots
-        .map((spot) => `DrawingSpot(x: ${spot.x}, y: ${spot.y}, radius: ${spot.radius}, live: ${spot.live})`)
+        .map(
+          (spot) =>
+            `DrawingSpot(x: ${spot.x}, y: ${spot.y}, radius: ${spot.radius}, live: ${spot.live})`,
+        )
         .join(", ")}]`,
   ),
   "        }",
