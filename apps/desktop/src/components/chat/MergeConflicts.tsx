@@ -171,7 +171,7 @@ export function MergeConflicts({
             </p>
           ) : null}
           {error ? (
-            <p className="git-conflict-error" role="alert">
+            <p className="ui-error git-conflict-error" role="alert">
               {error}
             </p>
           ) : null}

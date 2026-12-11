@@ -31,10 +31,9 @@ struct ProjectsView: View {
                     .listRowSeparatorTint(style.line)
                 }
                 if overview.projects.isEmpty {
-                    Text("No projects yet. Add one in Ghost on your computer.")
-                        .ghostFont(.meta)
-                        .foregroundStyle(style.fg3)
+                    EmptyState(drawing: .folder, title: "No projects yet", line: "Add one in Ghost on your computer.")
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             } else {
                 ForEach(0..<4, id: \.self) { _ in SkeletonRow() }.listRowBackground(Color.clear)
@@ -86,7 +85,8 @@ struct ProjectRow: View {
                 }
                 Text(counts(waiting: waiting, working: working, total: chats.count))
                     .ghostFont(.meta)
-                    .foregroundStyle(waiting > 0 ? style.accent : style.fg3)
+                    // The marks beside it draw the needs-you dots; the count is ink.
+                    .foregroundStyle(waiting > 0 ? style.fg1 : style.fg3)
             }
         }
         .padding(.vertical, 8)
@@ -153,10 +153,12 @@ struct ProjectView: View {
                     }
                 }
                 if chats.isEmpty {
-                    Text(showArchived ? "Nothing archived here." : "No chats here yet.")
-                        .ghostFont(.meta)
-                        .foregroundStyle(style.fg3)
+                    EmptyState(
+                        drawing: showArchived ? .notes : .chat,
+                        title: showArchived ? "Nothing archived here" : "No chats here yet",
+                        line: showArchived ? nil : "Start one with New chat.")
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -172,8 +174,8 @@ struct ProjectView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                // A toolbar's actions are glass: the filled button belongs to what the screen asks.
                 Button("New chat", systemImage: "plus") { newChat = true }
-                    .buttonStyle(.glassProminent)
             }
         }
         .task(id: showArchived) {

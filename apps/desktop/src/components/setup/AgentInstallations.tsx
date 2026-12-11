@@ -69,7 +69,7 @@ export function AgentInstallations({
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="setup-alert">
+            <p role="alert" className="ui-error setup-alert">
               {error}
             </p>
           ) : null}
@@ -79,7 +79,7 @@ export function AgentInstallations({
             </p>
           ) : null}
           {value?.notice ? (
-            <p role="alert" className="setup-alert">
+            <p role="alert" className="ui-error setup-alert">
               {value.notice}
             </p>
           ) : null}
@@ -95,7 +95,7 @@ export function AgentInstallations({
               {value.candidates.map((candidate) => (
                 <label
                   key={candidate.path}
-                  className="setup-executable"
+                  className="g-choice setup-executable"
                   data-unavailable={candidate.availability.state !== "ready" || undefined}
                 >
                   <input
@@ -106,20 +106,20 @@ export function AgentInstallations({
                     disabled={candidate.availability.state !== "ready"}
                     onChange={() => setChoice(candidate.path)}
                   />
-                  <span>
-                    <code>{candidate.path}</code>
-                    <small>
+                  <span className="g-choice-text">
+                    <span className="g-choice-name">
+                      <code>{candidate.path}</code>
+                      {candidate.selected ? <span className="g-chip">In use</span> : null}
+                    </span>
+                    <span className="g-choice-line">
                       {candidate.source} ·{" "}
                       {candidate.availability.state === "ready"
                         ? (candidate.availability.version ?? "Version checked")
                         : candidate.availability.state === "checking"
                           ? "Checking"
                           : candidate.availability.reason}
-                    </small>
+                    </span>
                   </span>
-                  {candidate.selected ? (
-                    <span className="setup-executable-used">In use</span>
-                  ) : null}
                 </label>
               ))}
               {value.truncated ? (

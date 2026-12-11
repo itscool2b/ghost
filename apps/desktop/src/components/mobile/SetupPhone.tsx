@@ -70,22 +70,20 @@ export function SetupPhone({ store }: { readonly store: MobileStore | null }) {
       : "Ready.";
   return (
     <>
-      <ul className="device-list setup-phone" aria-label="Phones" data-testid="setup-phone">
-        <li className="device-row">
-          <span className="device-row-text">
-            <span className="device-row-title">Android phone</span>
-            <span className="device-row-state" data-testid="setup-phone-android">
-              {android}
-            </span>
+      <ul className="ui-rows setup-phone" aria-label="Phones" data-testid="setup-phone">
+        <li>
+          <span className="ui-rows-name">Android phone</span>
+          <span className="ui-rows-detail" data-testid="setup-phone-android">
+            {android}
           </span>
           {setup.emulator ? (
             slow ? null : (
-              <Check className="setup-phone-ready" size={16} aria-label="Ready" />
+              <Check className="setup-phone-ready ui-rows-end" size={16} aria-label="Ready" />
             )
           ) : (
             <button
               type="button"
-              className="g-button g-button-outline g-button-28"
+              className="g-button g-button-outline g-button-28 ui-rows-end"
               data-testid="setup-phone-setup"
               onClick={() => {
                 setProblem(null);
@@ -97,15 +95,13 @@ export function SetupPhone({ store }: { readonly store: MobileStore | null }) {
           )}
         </li>
         {setup.ios.possible ? (
-          <li className="device-row">
-            <span className="device-row-text">
-              <span className="device-row-title">iPhone</span>
-              <span className="device-row-state" data-testid="setup-phone-iphone">
-                {setup.ios.ready ? setup.ios.detail : (setup.ios.missing ?? "Looking for Xcode.")}
-              </span>
+          <li>
+            <span className="ui-rows-name">iPhone</span>
+            <span className="ui-rows-detail" data-testid="setup-phone-iphone">
+              {setup.ios.ready ? setup.ios.detail : (setup.ios.missing ?? "Looking for Xcode.")}
             </span>
             {setup.ios.ready ? (
-              <Check className="setup-phone-ready" size={16} aria-label="Ready" />
+              <Check className="setup-phone-ready ui-rows-end" size={16} aria-label="Ready" />
             ) : null}
           </li>
         ) : null}

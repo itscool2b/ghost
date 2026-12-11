@@ -16,7 +16,7 @@ import { DEFAULT_GENERAL, type GeneralApi } from "../../lib/setup";
 import { playNotice } from "../../lib/sounds";
 import { Select } from "../Select";
 import type { Preferences } from "./preferences";
-import { Card, Row, Section, Switch } from "./SettingsRow";
+import { Card, Notice, Row, Section, Switch } from "./SettingsRow";
 import { ThemeGallery } from "./ThemeGallery";
 
 /** One line under Autonomy for the level chosen. */
@@ -259,10 +259,10 @@ export function GeneralPage({
             </Row>
           ) : null}
           <Row title="Autonomy" detail={autonomyDetail(general.default_autonomy)}>
-            <fieldset className="settings-segmented settings-control" disabled={disabled}>
+            <fieldset className="g-segmented settings-control" disabled={disabled}>
               <legend className="sr-only">Autonomy</legend>
               {[...AUTONOMIES].reverse().map((value) => (
-                <label key={value}>
+                <label key={value} className="g-segment">
                   <input
                     type="radio"
                     name="settings-autonomy"
@@ -270,7 +270,7 @@ export function GeneralPage({
                     checked={general.default_autonomy === value}
                     onChange={() => prefs.change({ type: "default_autonomy", value })}
                   />
-                  <span>{autonomyLabel(value)}</span>
+                  {autonomyLabel(value)}
                 </label>
               ))}
             </fieldset>
@@ -384,10 +384,10 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
       <Section title="Colours">
         <Card>
           <Row title="Appearance" detail="System follows your device's light or dark appearance.">
-            <fieldset className="settings-segmented settings-control" disabled={disabled}>
+            <fieldset className="g-segmented settings-control" disabled={disabled}>
               <legend className="sr-only">Appearance</legend>
               {(["system", "light", "dark"] as const).map((value) => (
-                <label key={value}>
+                <label key={value} className="g-segment">
                   <input
                     type="radio"
                     name="settings-appearance"
@@ -395,9 +395,7 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
                     checked={(shown?.appearance ?? "system") === value}
                     onChange={() => prefs.change({ type: "appearance", value })}
                   />
-                  <span>
-                    {value === "system" ? "System" : value === "light" ? "Light" : "Dark"}
-                  </span>
+                  {value === "system" ? "System" : value === "light" ? "Light" : "Dark"}
                 </label>
               ))}
             </fieldset>
@@ -417,10 +415,10 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
       <Section title="Motion and text">
         <Card>
           <Row title="Motion" detail="Full still follows your system's reduced motion setting.">
-            <fieldset className="settings-segmented settings-control" disabled={disabled}>
+            <fieldset className="g-segmented settings-control" disabled={disabled}>
               <legend className="sr-only">Motion</legend>
               {(["full", "reduced", "off"] as const).map((value) => (
-                <label key={value}>
+                <label key={value} className="g-segment">
                   <input
                     type="radio"
                     name="settings-motion"
@@ -428,7 +426,7 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
                     checked={shown?.motion === value}
                     onChange={() => prefs.change({ type: "motion", value })}
                   />
-                  <span>{value === "full" ? "Full" : value === "reduced" ? "Reduced" : "Off"}</span>
+                  {value === "full" ? "Full" : value === "reduced" ? "Reduced" : "Off"}
                 </label>
               ))}
             </fieldset>
@@ -438,13 +436,13 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
             detail="Compact fits more of a chat on screen. Comfortable sets its text larger."
           >
             <fieldset
-              className="settings-segmented settings-control"
+              className="g-segmented settings-control"
               disabled={disabled}
               data-testid="settings-text-size"
             >
               <legend className="sr-only">Text size</legend>
               {(["compact", "comfortable"] as const).map((value) => (
-                <label key={value}>
+                <label key={value} className="g-segment">
                   <input
                     type="radio"
                     name="settings-text-size"
@@ -452,7 +450,7 @@ export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
                     checked={(shown?.text_size ?? "compact") === value}
                     onChange={() => prefs.change({ type: "text_size", value })}
                   />
-                  <span>{value === "compact" ? "Compact" : "Comfortable"}</span>
+                  {value === "compact" ? "Compact" : "Comfortable"}
                 </label>
               ))}
             </fieldset>
@@ -614,11 +612,11 @@ export function ChatsPage({
 export function PreferencesError({ prefs }: { readonly prefs: Preferences }) {
   if (!prefs.error) return null;
   return (
-    <div className="settings-error" role="alert">
+    <Notice tone="danger" role="alert" className="settings-error">
       <p>{prefs.error}</p>
       <button className="g-button g-button-28" type="button" onClick={prefs.reload}>
         Reload preferences
       </button>
-    </div>
+    </Notice>
   );
 }

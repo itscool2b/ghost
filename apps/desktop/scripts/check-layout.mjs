@@ -260,12 +260,23 @@ async function queueTwo(page) {
   await page.getByTestId("queued-prompt").nth(1).waitFor();
 }
 
-/** Opens an agent's details on the Agents page, as a person does, and brings them into view. */
+/**
+ * Opens an agent's details as a person does and returns where they stand: on the Agents page the
+ * row is a tab and the agent opens in the pane beside the list; setup's roster opens it under the
+ * row.
+ */
 async function openAgent(page, name) {
   const row = page.locator(".agent-row", {
     has: page.locator(".agent-row-name strong", { hasText: new RegExp(`^${name}$`) }),
   });
-  await row.locator(".agent-row-toggle").click();
+  const toggle = row.locator(".agent-row-toggle");
+  await toggle.click();
+  if ((await toggle.getAttribute("role")) === "tab") {
+    const pane = page.locator(".agent-pane");
+    await pane.getByRole("heading", { name, exact: true }).waitFor();
+    await pane.locator(".agent-detail").waitFor();
+    return pane;
+  }
   await row.locator(".agent-detail").waitFor();
   return row;
 }

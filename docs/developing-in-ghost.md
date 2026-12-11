@@ -220,7 +220,9 @@ Before a change that people can see is merged:
    (`packages/ui/src/graphite/tokens.css`, `apps/desktop/src/ui-tokens.css`). A page is built
    from the shared parts (`graphite.css`, "parts (the Ghost standard)"; in Settings,
    `SettingsRow.tsx` and `ToolPage.tsx`): a section, a card of rows, a state, a notice, an empty
-   state, a fold, tabs, a meter, a choice card, steps. A part that is missing is added there,
+   state, a fold, tabs, a meter, a progress line, a choice card, steps, an editing sheet; in the
+   desktop also a failure's red line (`.ui-error`), a tool pane (`.ui-pane`) and a row's menu
+   (`RowMenu.tsx`). A part that is missing is added there,
    once; it is never drawn beside the page that needs it. `pnpm lint` refuses raw colours,
    spacing, radii, type sizes, weights and durations in the desktop's stylesheets, and a raw
    height from 24 to 68px, where every height is one of the scale's.
@@ -243,8 +245,12 @@ Before a change that people can see is merged:
    `target/shots/after` (`--themes dark,light`, `--palette obsidian` or any theme's id, `--only`
    for a few), and `node apps/desktop/scripts/diff-shots.mjs before after` sets two runs against
    each other, so a surface nobody meant to touch shows up. Take the second set twice first: live
-   states and clocks differ between any two runs. A change that was never seen drawn is not
-   finished, whatever its tests say.
+   states and clocks differ between any two runs. The phone's remote page has its own fixture on
+   the website's development server, `/remote?fixture&view=` with a state (`empty`, `away`,
+   `unpaired`, `ended`, `pair`, `chat`, `chat-empty`) and `&theme=` and `&appearance=`. The
+   iPhone app is pictured on GitHub's Macs: `ios-app.yml` with `screenshots=true`, and
+   `screenshot_themes` for a few themes ([ios-app.md](ios-app.md), "Checking it"). A change that
+   was never seen drawn is not finished, whatever its tests say.
 9. **On the website**: dark, complete without JavaScript, still under reduced motion, no sideways
    scroll.
 

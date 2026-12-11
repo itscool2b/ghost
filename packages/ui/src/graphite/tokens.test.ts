@@ -325,7 +325,8 @@ describe("Graphite stylesheet rules", () => {
     // Flat layers, as the Grok Bot app draws them (owner, 17 November 2026): no surface blurs
     // what is behind it.
     expect(rest).not.toMatch(/backdrop-filter/);
-    const part = /^(var\(--g-shadow(-[\w-]+)?\)|inset 0 0 0 1px [^,]+|inset 0 1px 0 [^,]+|none)$/;
+    // Token shadows, a ring, or a hairline along one edge (a sheet's head draws its lower one).
+    const part = /^(var\(--g-shadow(-[\w-]+)?\)|inset 0 0 0 1px [^,]+|inset 0 -?1px 0 [^,]+|none)$/;
     for (const match of rest.matchAll(/box-shadow:([^;]+);/g)) {
       for (const layer of (match[1] ?? "").split(/,(?![^(]*\))/)) {
         expect(layer.replace(/\s+/g, " ").trim(), match[1]).toMatch(part);

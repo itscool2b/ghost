@@ -115,6 +115,16 @@ try {
       assert.equal(await page.getByRole("button", { name: "Try again" }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Start installation" }).count(), 0);
       const done = page.getByRole("button", { name: "Done", exact: true });
+      // The answer takes the keyboard in an effect once the sheet settles: a loaded WebKit can be
+      // a frame behind the words, so wait for the focus (up to 5 s) before holding it to it.
+      await done.evaluate(
+        (button) =>
+          new Promise((resolve) => {
+            if (button === document.activeElement) return resolve();
+            button.addEventListener("focus", () => resolve(), { once: true });
+            setTimeout(resolve, 5000);
+          }),
+      );
       assert.equal(await done.evaluate((button) => button === document.activeElement), true);
       assert.deepEqual(
         (await new AxeBuilder({ page }).analyze()).violations,

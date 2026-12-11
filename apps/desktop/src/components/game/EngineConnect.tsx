@@ -149,7 +149,7 @@ export function EngineConnect({
   if (!guide) return null;
   return (
     <div
-      className="game-message game-connect"
+      className="ui-pane-message game-connect"
       data-testid="game-connect"
       data-engine={project.engine}
     >
@@ -175,10 +175,18 @@ export function EngineConnect({
           </li>
         ))}
       </ol>
-      {guide.caution ? <p className="game-note">{guide.caution}</p> : null}
-      <p className="game-probe" data-testid="game-probe" data-ready={probe?.ready ? "" : undefined}>
-        <span className="game-probe-dot" aria-hidden="true" />
-        <span className="game-probe-text" role="status">
+      {guide.caution ? <p className="ui-pane-note">{guide.caution}</p> : null}
+      <p
+        className="ui-pane-bar ui-pane-bar-wrap game-probe"
+        data-testid="game-probe"
+        data-ready={probe?.ready ? "" : undefined}
+      >
+        <span
+          className="g-status-dot game-probe-dot"
+          data-tone={probe?.ready ? "green" : "off"}
+          aria-hidden="true"
+        />
+        <span className="ui-pane-bar-text" role="status">
           {probe === null
             ? looking
               ? "Looking on this computer."
@@ -195,7 +203,7 @@ export function EngineConnect({
           Check again
         </button>
       </p>
-      <div className="game-actions">
+      <div className="g-actions">
         {guide.links.map(([label, href]) => (
           <a
             key={href}

@@ -151,7 +151,7 @@ export function ProjectToolsDialog({
                   ))}
                 </div>
               ) : (
-                <p className="project-tools-empty">No supported native shell was found.</p>
+                <p className="g-empty project-tools-empty">No supported native shell was found.</p>
               )}
             </section>
             <section aria-labelledby="project-tools-editors">
@@ -178,7 +178,7 @@ export function ProjectToolsDialog({
                   ))}
                 </div>
               ) : (
-                <p className="project-tools-empty">
+                <p className="g-empty project-tools-empty">
                   No editor was found where editors are usually installed. Open the folder from
                   yours.
                 </p>

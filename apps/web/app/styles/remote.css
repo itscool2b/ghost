@@ -7,6 +7,12 @@
  * edge, and Send as a disc. Only Graphite tokens (--g-*) set colour, type, space and motion, so
  * every theme reads right in both appearances. Nothing glows.
  *
+ * It keeps the Ghost standard (docs/design/visual-language.md) with the desktop's shared parts:
+ * a screen's one statement in the display face (.g-statement), notices (.g-notice), empty lists
+ * and chats as the empty state with the desktop's drawings (.g-empty), the buttons (.g-button).
+ * What acts is ink and there is one filled button in view; a colorway's colour stays small: the
+ * needs-you dot, the focus ring. How a chat stands reads as a dot and ink words.
+ *
  * Sizes are a phone's: rows and buttons at least 44px, and the words people type at 16px so the
  * phone does not zoom into the field. On a wide screen the column stays at a reading width.
  */
@@ -46,7 +52,7 @@
 }
 
 /* The page's own buttons (rows and icons) start from nothing: no bevel, the page's face. */
-.remote :is(.remote-icon, .remote-chat-row, .remote-send, .remote-stop, .remote-latest) {
+.remote :is(.remote-icon, .remote-chat-row, .remote-latest) {
   appearance: none;
   margin: 0;
   border: 0;
@@ -56,8 +62,7 @@
   cursor: pointer;
 }
 
-.remote
-  :is(.remote-icon, .remote-chat-row, .remote-send, .remote-stop, .remote-latest):focus-visible {
+.remote :is(.remote-icon, .remote-chat-row, .remote-latest):focus-visible {
   outline: 2px solid var(--g-focus);
   outline-offset: 2px;
 }
@@ -95,13 +100,10 @@
   margin-bottom: 8px;
 }
 
-.remote-centered h1 {
-  margin: 0;
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
-  text-wrap: balance;
+/* A drawing of what the screen is about, in the desktop's hand, where the wing would stand. */
+.remote-art {
+  width: 200px;
+  margin-bottom: 8px;
 }
 
 .remote-centered p {
@@ -189,8 +191,9 @@
   background-color: var(--g-warning);
 }
 
+/* Needs you reads in ink: the mark beside it draws the dot in the theme's colour. */
 .remote-link[data-tone="attention"] {
-  color: var(--g-volt);
+  color: var(--g-fg-1);
 }
 
 .remote-link[data-tone="failed"] {
@@ -304,7 +307,7 @@
 }
 
 .remote-chat-row[data-tone="attention"] .remote-chat-text span {
-  color: var(--g-volt);
+  color: var(--g-fg-1);
 }
 
 .remote-chat-row[data-tone="failed"] .remote-chat-text span {
@@ -468,29 +471,26 @@
   justify-self: start;
 }
 
+/* A failure reads in red, said once on its line, as the desktop's (.ui-error). */
 .remote-error {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--g-radius-14);
-  background-color: color-mix(in srgb, var(--g-red) 10%, transparent);
   color: var(--g-red);
   font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
 
-.remote-list > .remote-error {
-  margin: 4px 4px 8px;
+/* What stands over the whole list: why a chat did not open, or the computer is away. */
+.remote-list > .g-notice {
+  margin: 4px 4px 12px;
 }
 
-.remote-banner {
-  margin: 4px 4px 12px;
-  padding: 12px 14px;
-  border-radius: var(--g-radius-14);
-  background-color: var(--g-warning-tint);
-  color: var(--g-fg-2);
-  font-size: 14px;
-  line-height: 20px;
+.remote-list > .g-empty {
+  margin: 8px 4px;
+}
+
+.remote-column > .g-empty {
+  margin-top: 24px;
 }
 
 .remote-opening {
@@ -638,12 +638,13 @@
   animation: remote-rise var(--g-dur-panel) var(--g-ease) both;
 }
 
+/* Waiting on you: the dot in the theme's colour, the words in ink. */
 .remote-card-head {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--g-volt);
+  color: var(--g-fg-1);
   font-size: 13px;
   line-height: 18px;
   font-weight: var(--g-weight-medium);
@@ -804,46 +805,22 @@
   gap: 6px;
 }
 
-.remote-send {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: var(--g-primary);
-  color: var(--g-on-light);
-  transition:
-    background-color var(--g-dur-fast) var(--g-ease),
-    transform var(--g-dur-micro) var(--g-ease);
+/*
+ * Send is the shared button as a disc, Stop the shared pill, both the message box's size. One
+ * is filled: Stop while the box is empty and a turn runs, else Send (pages/remote.tsx).
+ */
+.remote .remote-send {
+  --g-button-h: 36px;
 }
 
-.remote-send:active:not(:disabled) {
-  transform: scale(0.94);
-}
-
-.remote-send[data-quiet],
-.remote-send:disabled {
-  background-color: var(--g-fill-primary-disabled);
-  color: var(--g-fg-3);
+.remote .remote-send:disabled {
   cursor: default;
 }
 
-.remote-stop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
+.remote .remote-stop {
+  --g-button-h: 36px;
   padding: 0 14px;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control-hover);
-  color: var(--g-fg-1);
   font-size: 14px;
-  font-weight: var(--g-weight-medium);
-}
-
-.remote-stop:active {
-  background-color: var(--g-glass-control-active);
 }
 
 /* ------------------------------------------------------------------------------- sheets */

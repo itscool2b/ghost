@@ -40,6 +40,8 @@ export function AccountUsageMeters({
         >
           <span className="account-usage-label">{window.label}</span>
           <progress
+            className="g-meter"
+            data-tone={(window.used_percent ?? 0) >= 100 ? "amber" : undefined}
             max={100}
             value={Math.max(0, Math.min(100, window.used_percent ?? 0))}
             aria-label={`${window.label} used`}

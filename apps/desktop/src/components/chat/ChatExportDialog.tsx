@@ -79,7 +79,7 @@ export function ChatExportDialog({
           </p>
         ) : null}
         {error ? (
-          <p className="chat-export-error" role="alert">
+          <p className="ui-error chat-export-error" role="alert">
             {error}
           </p>
         ) : null}

@@ -317,7 +317,7 @@ export function DictationBar({ dictation }: { readonly dictation: DictationView 
         >
           <X size={16} />
         </button>
-        <p role="alert" className="dictation-problem">
+        <p role="alert" className="ui-error dictation-problem">
           {state.message}
           {state.state === "failed" && state.kept ? ` ${KEPT_MESSAGE}` : ""}
         </p>

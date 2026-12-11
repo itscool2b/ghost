@@ -1,12 +1,21 @@
 import { ArrowLeft, ChevronDown, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { AgentEntry } from "../../bindings";
 import { workingChats } from "../../lib/agentUpdates";
 import { realAgents } from "../../lib/chat/agentLineup";
 import type { AppStore } from "../../lib/chat/appStore";
 import type { Transport } from "../../lib/chat/transport";
+import { PAGE_LEADS } from "../settings/settingsIndex";
 import { AgentConnect, type ConnectAgent, connectState } from "./AgentConnect";
 import { type AgentPhase, AgentRow } from "./AgentRow";
+import "../settings/settings.css";
 import "./agents.css";
 import "./setup.css";
 
@@ -76,7 +85,6 @@ export function AgentRoster({
             agent={agent}
             transport={transport}
             onRefresh={onRefresh}
-            compact
             index={index}
             onPhase={onPhase}
           />
@@ -98,7 +106,38 @@ export function AgentRoster({
   );
 }
 
-/** Agents (Vercel's project list): one row per harness, one action each, a menu for the rest. */
+/**
+ * Up, Down, Home and End move along the list of agents and open the one they reach, as tabs do:
+ * the list is one stop for Tab, and the next Tab goes into the agent beside it.
+ */
+function moveAmongAgents(event: KeyboardEvent<HTMLUListElement>, open: (agentId: string) => void) {
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const active = document.activeElement;
+  const at = active instanceof HTMLButtonElement ? tabs.indexOf(active) : -1;
+  if (at < 0) return;
+  const to =
+    event.key === "ArrowDown"
+      ? (at + 1) % tabs.length
+      : event.key === "ArrowUp"
+        ? (at - 1 + tabs.length) % tabs.length
+        : event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? tabs.length - 1
+            : null;
+  if (to === null) return;
+  event.preventDefault();
+  const tab = tabs[to];
+  tab?.focus();
+  if (tab?.dataset.agent) open(tab.dataset.agent);
+}
+
+/**
+ * Agents: the list of every harness beside the one that is open (owner's plan, 9 December 2026:
+ * "one agent open beside the list"). A row is the agent's mark, its name and one line of how it
+ * stands, its account among it; the open one's details, its one action and a menu for the rest
+ * stand in the pane beside the list, or under it where the page is too narrow for two.
+ */
 export function AgentsScreen({
   app,
   transport,
@@ -141,7 +180,7 @@ export function AgentsScreen({
   const refreshButton = (
     <button
       type="button"
-      className={embedded ? "g-button g-button-outline g-button-28" : "g-button g-button-outline"}
+      className="g-button g-button-outline g-button-28"
       disabled={state.agentsRefreshing}
       onClick={() => void refresh()}
     >
@@ -155,6 +194,21 @@ export function AgentsScreen({
       {state.agentsRefreshing ? "Refreshing…" : "Refresh"}
     </button>
   );
+  // What this computer has comes first and the agents it lacks under their own line, in catalog
+  // order, once detection has settled. One list, so a row that is installed from here moves up
+  // with its state instead of being drawn again.
+  const missing =
+    agents !== null && looking === 0
+      ? agents.filter((agent) => agent.availability.state === "missing")
+      : [];
+  const here = agents?.filter((agent) => !missing.includes(agent)) ?? [];
+  // The agent open beside the list: the one chosen, else the first this computer has.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  const paneId = useId();
+  const openId = agents?.some((agent) => agent.id === chosen)
+    ? chosen
+    : ((here[0] ?? agents?.[0])?.id ?? null);
   const row = (agent: AgentEntry, index: number) => (
     <AgentRow
       key={agent.id}
@@ -165,23 +219,22 @@ export function AgentsScreen({
       onConnection={(agentId, connection) => app.setAgentConnection(agentId, connection)}
       index={index}
       onPhase={onPhase}
+      pane={{
+        id: paneId,
+        element: pane,
+        open: agent.id === openId,
+        onOpen: () => setChosen(agent.id),
+      }}
     />
   );
-  // Settings puts what this computer has first and the agents it lacks under their own line, in
-  // catalog order, once detection has settled. One list, so a row that is installed from here
-  // moves up with its state instead of being drawn again.
-  const missing =
-    embedded && agents !== null && looking === 0
-      ? agents.filter((agent) => agent.availability.state === "missing")
-      : [];
-  const here = agents?.filter((agent) => !missing.includes(agent)) ?? [];
-  // One keyed array, so React moves a row between the parts instead of mounting it again.
+  // One keyed array, so React moves a row between the parts instead of mounting it again. The
+  // line over the agents this computer lacks is drawn for the eye: each of their rows says so.
   const items =
     missing.length > 0 && here.length > 0
       ? [
           ...here.map(row),
-          <li className="agent-list-label" key="agent-list-label">
-            <h2>Not installed</h2>
+          <li className="agent-list-label" key="agent-list-label" aria-hidden="true">
+            Not installed
           </li>,
           ...missing.map((agent, index) => row(agent, here.length + index)),
         ]
@@ -193,24 +246,45 @@ export function AgentsScreen({
         <p>Looking for agents…</p>
       </div>
     ) : (
-      <ul className="agent-list">{items}</ul>
+      <div className="agents-split">
+        <ul
+          className="agent-list"
+          // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: ARIA in HTML lets a list be a tablist; each row is a tab.
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Agents"
+          onKeyDown={(event) => moveAmongAgents(event, setChosen)}
+        >
+          {items}
+        </ul>
+        <section
+          className="agent-pane"
+          id={paneId}
+          ref={setPane}
+          role="tabpanel"
+          aria-labelledby={openId === null ? undefined : `${paneId}-${openId}`}
+        />
+      </div>
     );
-  // In Settings the page is a section like any other: its heading with the one action, the count
-  // as its line, then the list.
+  // The page is a section like any other: its heading with the one action, the count as its line,
+  // then the list beside the agent open.
+  const section = (
+    <section className="g-section settings-section" aria-labelledby="settings-your-agents">
+      <div className="g-section-head">
+        <h2 className="g-section-title" id="settings-your-agents">
+          Your agents
+        </h2>
+        {refreshButton}
+      </div>
+      <div className="g-section-note agents-count">{summary}</div>
+      {list}
+    </section>
+  );
   if (embedded)
     return (
       <div className="agents-page" data-embedded="" data-setting="Agents">
         {connect.length > 0 ? <AgentConnect agents={connect} /> : null}
-        <section className="g-section settings-section" aria-labelledby="settings-your-agents">
-          <div className="g-section-head">
-            <h2 className="g-section-title" id="settings-your-agents">
-              Your agents
-            </h2>
-            {refreshButton}
-          </div>
-          <div className="g-section-note agents-count">{summary}</div>
-          {list}
-        </section>
+        {section}
       </div>
     );
   return (
@@ -225,15 +299,13 @@ export function AgentsScreen({
             Run setup again
           </button>
         </header>
-        <div className="agents-head">
-          <div>
-            <h1>Agents</h1>
-            {summary}
-          </div>
-          {refreshButton}
-        </div>
+        {/* Settings' own head: the page is the same page, opened from setup. */}
+        <header className="settings-head agents-head">
+          <h1 className="g-statement">Agents</h1>
+          <p className="settings-head-lead">{PAGE_LEADS.agents}</p>
+        </header>
         {connect.length > 0 ? <AgentConnect agents={connect} /> : null}
-        {list}
+        {section}
       </div>
     </main>
   );

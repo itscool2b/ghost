@@ -1,6 +1,8 @@
 import { Boil, boxPath, ringPath } from "@ghost/ui/art";
 import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import { type CSSProperties, type ReactNode, useId } from "react";
+// The drawings carry their own rules, so a page that draws one without the app's entry still boils.
+import "../../art.css";
 
 /*
  * The desktop's drawings, in the art kit's boiling line (owner, 9 December 2026: the app takes
@@ -155,6 +157,89 @@ export function NotesDrawing() {
       <Line d={boxPath(30, 14, 44, 52, 6)} i={1} />
       <Line d="M40 28h24M40 38h16M40 48h20" i={2} className="faded" />
       <path d={ringPath(64, 56, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** No device chosen yet: a phone, and beside it the chat it sits next to. */
+export function PhoneDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d="M12 24h28M12 34h20M12 44h24" i={0} className="faded" />
+      <Line d={boxPath(56, 4, 36, 64, 8)} i={1} />
+      <Line d="M68 11h12" i={2} />
+      <Line d="M64 26h20M64 36h14" i={3} className="faded" />
+      <path d={ringPath(74, 58, 2.4)} className="dot" style={turn(4)} />
+    </Drawing>
+  );
+}
+
+/** No game here yet: a controller, waiting to be picked up. */
+export function GameDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line
+        d="M34 13h52c12 0 18 10 20 24 2 14-4 22-12 22-6 0-10-6-14-12H40c-4 6-8 12-14 12-8 0-14-8-12-22 2-14 8-24 20-24Z"
+        i={0}
+      />
+      <Line d="M38 24v12M32 30h12" i={1} className="ink" />
+      <Line d={ringPath(92, 34, 3.2)} i={2} className="faded" />
+      <path d={ringPath(82, 26, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** No art or sound yet: a picture in its frame, and a sound beside it. */
+export function AssetsDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(14, 10, 60, 50, 6)} i={0} />
+      <Line d="M20 52l16-18 12 12 8-8 12 14" i={1} className="faded" />
+      <Line d="M88 30v12M96 24v24M104 32v8" i={2} />
+      <path d={ringPath(58, 24, 3)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** The browser with no page to show: its window, the address bar, and lines where a page would be. */
+export function BrowserDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(14, 8, 92, 56, 8)} i={0} />
+      <Line d="M14 22h92" i={1} />
+      <Line d="M24 15h44" i={2} className="faded" />
+      <Line d="M26 34h44M26 44h30M26 54h36" i={3} className="faded" />
+      <path d={ringPath(94, 15, 2.4)} className="dot" style={turn(4)} />
+    </Drawing>
+  );
+}
+
+/** No plan yet: a list of steps, the first one ticked. */
+export function PlanDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(28, 12, 10, 10, 3)} i={0} />
+      <Line d="M30.5 17l2.5 2.5 4.5-5" i={1} className="ink" />
+      <Line d="M46 17h40" i={2} />
+      <Line d={boxPath(28, 31, 10, 10, 3)} i={3} className="faded" />
+      <Line d="M46 36h30" i={4} className="faded" />
+      <Line d={boxPath(28, 50, 10, 10, 3)} i={5} className="faded" />
+      <Line d="M46 55h36" i={6} className="faded" />
+      <path d={ringPath(84, 36, 2.4)} className="dot" style={turn(7)} />
+    </Drawing>
+  );
+}
+
+/** Nothing removed: a folder, kept. */
+export function FolderDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line
+        d="M26 18a6 6 0 0 1 6-6h16l6 7h34a6 6 0 0 1 6 6v29a6 6 0 0 1-6 6H32a6 6 0 0 1-6-6Z"
+        i={0}
+      />
+      <Line d="M26 28h68" i={1} className="faded" />
+      <path d={ringPath(84, 48, 2.4)} className="dot" style={turn(2)} />
     </Drawing>
   );
 }

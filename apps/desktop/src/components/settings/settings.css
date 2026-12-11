@@ -213,12 +213,7 @@
   margin-top: var(--g-space-12);
 }
 
-/* Under a row led by a 16px icon or a 32px badge, what opens lines up with the label. */
-.settings-row > .settings-span {
-  grid-column: 1 / -1;
-  padding-left: var(--g-card-indent, 0);
-}
-
+/* Under a row led by a 16px icon or a 32px badge, what opens (.g-card-span) lines up with the label. */
 .settings-row:has(> .settings-row-text > svg:first-child) {
   --g-card-indent: calc(var(--g-space-16) + var(--g-space-12));
 }
@@ -342,7 +337,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ------------------------------------------------------- marks, states and sheets */
+/* ------------------------------------------------------------- marks and states */
 
 /* A label with a chip or how it stands beside it: a bot link's level, a tool that is on. */
 .settings-row-title {
@@ -399,179 +394,6 @@
   line-height: var(--g-leading-meta);
 }
 
-/*
- * A sheet: text edited inside a card. The card is the page being written on, so the box has no
- * frame of its own; its head names what is edited, its foot holds what happened and the actions.
- * Focus lights the card's rim, as the composer's does, in place of a ring around the text.
- */
-.settings-sheet {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin-top: var(--g-space-12);
-  overflow: hidden;
-  border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
-  transition: box-shadow var(--g-dur-fast) var(--g-ease);
-}
-
-.settings-sheet:has(.settings-sheet-text:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
-}
-
-.settings-sheet-head,
-.settings-sheet-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--g-space-8) var(--g-space-12);
-  min-height: var(--g-band);
-  box-sizing: border-box;
-  padding: var(--g-space-8) var(--g-space-16);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.settings-sheet-head {
-  justify-content: space-between;
-  box-shadow: inset 0 -1px 0 var(--g-line);
-}
-
-.settings-sheet-head > strong {
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-}
-
-.settings-sheet-foot {
-  min-height: var(--g-band-window);
-  box-shadow: inset 0 1px 0 var(--g-line);
-}
-
-.settings-sheet-text,
-.settings-sheet-text:focus,
-.settings-sheet-text:focus-visible {
-  border: 0;
-  border-radius: 0;
-  outline: none;
-  background-color: transparent;
-  box-shadow: none;
-}
-
-.settings-sheet-text {
-  display: block;
-  padding: var(--g-space-16);
-}
-
-/* How full a sheet is: a 4px track that fills toward its limit, red once over it. */
-.settings-meter {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-8);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-meter > i {
-  position: relative;
-  width: 64px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control-active);
-}
-
-.settings-meter > i::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: var(--settings-fill, 0%);
-  border-radius: inherit;
-  background-color: var(--g-fg-2);
-}
-
-.settings-meter[data-over] {
-  color: var(--g-red);
-}
-
-.settings-meter[data-over] > i::after {
-  background-color: var(--g-red);
-}
-
-/*
- * A segmented control on native radios, drawn as the shared one (4.3): a pill outlined by one
- * hairline, the choice a flat step of ink inside it. 32px outside with 28px choices 2px in, so it
- * shares a height with the row's fields and buttons.
- */
-.settings-segmented {
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--g-space-2);
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--g-space-2);
-  border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-}
-
-.settings-segmented label {
-  position: relative;
-  display: inline-flex;
-  cursor: pointer;
-}
-
-.settings-segmented input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.settings-segmented:disabled input {
-  cursor: default;
-}
-
-.settings-segmented span {
-  display: inline-flex;
-  align-items: center;
-  height: var(--g-control);
-  padding: 0 var(--g-space-12);
-  border-radius: var(--g-radius-pill);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-regular);
-  pointer-events: none;
-  transition:
-    background-color var(--g-dur-fast) var(--g-ease),
-    box-shadow var(--g-dur-fast) var(--g-ease),
-    color var(--g-dur-fast) var(--g-ease);
-}
-
-@media (hover: hover) {
-  .settings-segmented label:hover input:not(:checked) + span {
-    color: var(--g-fg-1);
-  }
-}
-
-/* The chosen segment is a flat step of ink, like the shared segmented control. */
-.settings-segmented input:checked + span {
-  background-color: var(--g-glass-control-hover);
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
-.settings-segmented input:focus-visible + span {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-}
-
 /* ------------------------------------------------------------------------ fields */
 
 /* A field: the label above in 14/20 500, help under the input in 12/16 (4.2). */
@@ -606,33 +428,6 @@
 /* The shell draws dialog checkboxes with no margin; keep the box on the sentence's first line. */
 .g-dialog .settings-check > input[type="checkbox"]:not([role="switch"]) {
   margin-top: var(--g-space-2);
-}
-
-/* Quiet disclosures inside a row; shell.css draws their turning chevron. */
-.settings-disclosure > summary {
-  min-height: var(--g-control-sm);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-medium);
-  cursor: pointer;
-  transition: color var(--g-dur-micro) var(--g-ease);
-}
-
-@media (hover: hover) {
-  .settings-disclosure > summary:hover {
-    color: var(--g-fg-1);
-  }
-}
-
-.settings-disclosure > summary:focus-visible {
-  border-radius: var(--g-radius-4);
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
-}
-
-.settings-disclosure[open] > summary {
-  margin-bottom: var(--g-space-8);
 }
 
 /* ---------------------------------------------------------------------- shortcuts */
@@ -678,6 +473,7 @@
 
 /* ------------------------------------------------------------------------ updates */
 
+/* A download under About's update row: Graphite's meter, then how much has come, in mono. */
 .settings-download {
   display: grid;
   gap: var(--g-space-8);
@@ -688,111 +484,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-.settings-download progress {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-surface-4);
-  color: var(--g-fg-1);
-}
-
-.settings-download progress::-webkit-progress-bar {
-  background-color: var(--g-surface-4);
-}
-
-.settings-download progress::-webkit-progress-value {
-  background-color: var(--g-fg-1);
-}
-
-.settings-download progress::-moz-progress-bar {
-  background-color: var(--g-fg-1);
-}
-
+/* A release's notes keep their own line breaks inside the fold. */
 .settings-notes p {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Install and restart: the question, its consequence, and the two answers, right-aligned. */
-.settings-confirm {
-  display: grid;
-  gap: var(--g-space-4);
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-control);
-  color: var(--g-fg-1);
-}
-
-.settings-confirm strong {
-  font-weight: var(--g-weight-medium);
-}
-
-.settings-confirm p {
-  margin: 0;
-  color: var(--g-fg-2);
-}
-
-.settings-confirm > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--g-space-8);
-  margin-top: var(--g-space-8);
+  white-space: pre-line;
 }
 
 /* ------------------------------------------------------------------------ errors */
 
-/* A failed step: a well with a red edge, the reason, and what to do (6.8). */
+/*
+ * What failed is Graphite's. A step that failed, on a page or under the row it is about
+ * (g-card-span), is the danger notice (Notice, tone "danger"); a line in a dialog or a form is the
+ * shell's .ui-error. On a page the notice keeps a step from what comes before it.
+ */
 .settings-error {
-  margin: var(--g-space-16) 0 0;
-  padding: var(--g-space-12) var(--g-space-16);
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-red-tint);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-regular);
-  overflow-wrap: anywhere;
-}
-
-.settings-error p {
-  margin: 0;
-}
-
-.settings-error > .g-button {
-  margin-top: var(--g-space-12);
-}
-
-/* Inside a row the error is one red line, not another well. */
-.settings-row .settings-error,
-.g-dialog .settings-error {
-  margin: 0;
-  padding: 0;
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--g-red);
-}
-
-.settings-row .settings-error > .g-button,
-.g-dialog .settings-error > .g-button {
-  margin-top: var(--g-space-8);
-}
-
-.settings-alert {
-  margin: 0;
-  color: var(--g-red);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  overflow-wrap: anywhere;
+  margin-top: var(--g-space-16);
 }
 
 /* ------------------------------------------------------------------------ notices */
@@ -1434,7 +1139,6 @@
 
 .settings-mic-problem {
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }

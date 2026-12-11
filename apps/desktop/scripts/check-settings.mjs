@@ -33,16 +33,18 @@ const settled = (page) =>
   );
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-// `[server URL] [--engines chromium,webkit] [--part 1|2]`: CI runs each engine in a job of its
-// own and each part as a step of its own, so that no step nears its deadline. Part 2 is the
-// themes, two fifths of the whole and longer with every theme added; part 1 is everything else.
-// Without `--part`, both run.
+// `[server URL] [--engines chromium,webkit] [--part 1|2|3]`: CI runs each engine in a job of its
+// own and each part as a step of its own, so that no step nears its deadline, even on a runner
+// twice as slow as another (GitHub's Intel Macs differ that much). Part 2 is the themes, two
+// fifths of the whole and longer with every theme added; part 3 is Remote access, a fifth; part 1
+// is everything else. Without `--part`, all three run.
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { engines: { type: "string", default: "chromium,webkit" }, part: { type: "string" } },
 });
-if (values.part !== undefined && values.part !== "1" && values.part !== "2")
-  throw new Error(`--part is 1 or 2, not ${values.part}`);
+if (values.part !== undefined && !["1", "2", "3"].includes(values.part))
+  throw new Error(`--part is 1, 2 or 3, not ${values.part}`);
+const runs = (part) => values.part === undefined || values.part === part;
 const launchers = Object.entries({ chromium, webkit }).filter(([engine]) =>
   values.engines.split(",").includes(engine),
 );
@@ -362,7 +364,7 @@ try {
         seconds.push(`${name} ${Math.round((Date.now() - began) / 1000)}`);
         return result;
       };
-      if (values.part !== "2") {
+      if (runs("1")) {
         const { page, errors } = await timed("pages", () => checkPages(browser, engine));
         await timed("notices", () => checkNotices(page, out, engine));
         await timed("Git review", () => checkGitReview(page, url, out, engine));
@@ -374,13 +376,16 @@ try {
         await timed("questions", () => checkQuestions(browser, url, out, engine));
         await timed("session fallback", () => checkSessionFallback(browser, url, out, engine));
         await timed("Terminal", () => checkTerminalSettings(browser, url, engine));
-        await timed("Remote access", () => checkRemote(browser, url, out, engine));
         assert.deepEqual(errors, []);
         console.log(
           `${engine}: settings persistence failures, focus, accessibility and explicit updater actions passed`,
         );
       }
-      if (values.part !== "1") {
+      if (runs("3")) {
+        await timed("Remote access", () => checkRemote(browser, url, out, engine));
+        console.log(`${engine}: Remote access passed`);
+      }
+      if (runs("2")) {
         await timed("themes", () => checkThemes(browser, url, out, engine));
         console.log(`${engine}: every theme in both appearances passed`);
       }

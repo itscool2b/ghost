@@ -97,7 +97,7 @@ export function DemoPanel({
       </button>
 
       {(problem ?? snapshot.error) ? (
-        <p role="alert" className="diagnostics-alert">
+        <p role="alert" className="ui-error diagnostics-alert">
           {problem ?? snapshot.error}
         </p>
       ) : null}

@@ -16,6 +16,7 @@
 }
 
 .agents-page {
+  container: agents / inline-size;
   box-sizing: border-box;
   max-width: 880px;
   margin: 0 auto;
@@ -31,34 +32,9 @@
   margin: 0 calc(var(--g-space-12) * -1);
 }
 
-.agents-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-24);
-  margin: var(--g-space-40) 0 var(--g-space-24);
-}
-
-.agents-head h1 {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
-}
-
-/* Title and count stack to 48px, so Refresh centres 8px down on the grid. */
-.agents-head p {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.agents-head .g-button {
-  flex: none;
+/* The head is Settings' (settings.css), 40px under the bar. */
+.agents-screen .agents-head {
+  margin-top: var(--g-space-40);
 }
 
 /* Refreshing: the detection pulse in the icon's 14px place. */
@@ -198,7 +174,6 @@
   flex: none;
   align-items: center;
   gap: var(--g-space-8);
-  width: 120px;
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -241,21 +216,6 @@
   box-shadow: inset 0 0 0 1px var(--g-fg-4);
 }
 
-/* The catalog's evidence is a version or a sentence, not only a date: one line, cut short, with
-   the whole text in the row's tooltip and details. */
-.agent-row-verified {
-  flex: none;
-  width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
 .agent-row-actions {
   display: flex;
   flex: none;
@@ -265,23 +225,12 @@
   width: 120px;
 }
 
-.agent-menu-spacer {
-  width: var(--g-control);
-  height: var(--g-control);
-}
-
 .agent-guide {
   text-decoration: none;
 }
 
 .agent-guide svg {
   color: var(--g-fg-3);
-}
-
-/* The open menu's trigger stays pressed in, as the chat header's does. */
-.agent-menu-trigger[aria-expanded="true"] {
-  background-color: var(--g-glass-control-active);
-  color: var(--g-fg-1);
 }
 
 /* What an action said, under its row, in the row's text column. */
@@ -315,10 +264,6 @@
   background-color: var(--g-glass-control);
 }
 
-.agent-row-note[data-error] {
-  color: var(--g-red);
-}
-
 /*
  * Settings' heading over the agents this computer lacks. It is a section's heading (graphite.css,
  * .g-section-title) and it parts the list into two cards: what this computer has, then what it
@@ -348,15 +293,12 @@
   border-bottom-left-radius: var(--g-radius-16);
 }
 
+/* The line over the agents this computer lacks, set as the section's headings are. */
 .agent-list-label {
   display: flex;
   align-items: center;
   min-height: var(--g-control);
-  padding: var(--g-space-40) 0 var(--g-space-12);
-}
-
-.agent-list-label h2 {
-  margin: 0;
+  padding: var(--g-space-24) 0 var(--g-space-8);
   color: var(--g-fg-1);
   font-size: var(--g-text-prose);
   line-height: var(--g-leading-prose);
@@ -368,10 +310,6 @@
 .agents-count > p {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-
-.agents-page[data-embedded] .agent-row-verified {
-  display: none;
 }
 
 .agent-list-empty {
@@ -393,9 +331,148 @@
   margin: 0;
 }
 
-.agents-page[data-embedded] .agent-list,
 .agents-page[data-embedded] .agent-list-empty {
   margin-top: var(--g-space-12);
+}
+
+/* ------------------------------------------------------------ the list and the pane */
+
+/*
+ * The list beside the one agent open (owner's plan, 9 December 2026): a column of rows on the
+ * shared card's fill, each a tab, and the open agent in a card beside it, its head, what its
+ * actions said and its details. Where the page is too narrow for both, the agent follows the list.
+ */
+.agents-split {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--g-space-16);
+  margin-top: var(--g-space-12);
+}
+
+@container agents (width < 600px) {
+  .agents-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A row: its 24px mark, the name over one line of how it stands, and the mark of that at its end. */
+.agents-split .agent-row-toggle {
+  width: 100%;
+  gap: var(--g-space-12);
+  min-height: calc(var(--g-control) + var(--g-space-24));
+  padding: 0 var(--g-space-16);
+  transition: background-color var(--g-dur-micro) var(--g-ease);
+}
+
+@media (hover: hover) {
+  .agents-split .agent-row-toggle:hover {
+    background-color: var(--g-glass-control);
+  }
+}
+
+/* The open one takes the selected fill Settings' own list does. */
+.agents-split .agent-row-toggle[aria-selected="true"] {
+  background-color: var(--g-glass-control-hover);
+}
+
+.agents-split .agent-row-toggle:focus-visible {
+  background-color: var(--g-glass-control-hover);
+  box-shadow: inset 2px 0 0 var(--g-fg-1);
+}
+
+.agents-split .agent-row-toggle:active {
+  background-color: var(--g-glass-control-active);
+  transition-duration: 0ms;
+}
+
+.agent-row-line {
+  overflow: hidden;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: agent-settle var(--g-dur-row) var(--g-ease-reveal) both;
+}
+
+.agent-row-line[data-tone="volt"] {
+  color: var(--g-volt);
+}
+
+/* Small type: red-hover is the red that holds 4.5:1 on the row in both appearances. */
+.agent-row-line[data-tone="red"] {
+  color: var(--g-red-hover);
+}
+
+/* On a row's fill (open, focused or under the pointer) its grey line steps up a tone to keep 4.5:1. */
+.agents-split
+  .agent-row-toggle:is([aria-selected="true"], :focus-visible, :hover)
+  .agent-row-line:not([data-tone="volt"], [data-tone="red"]) {
+  color: var(--g-fg-2);
+}
+
+.agent-pane {
+  min-width: 0;
+  border-radius: var(--g-radius-16);
+  background-color: var(--ui-card-flat);
+}
+
+.agent-pane:empty {
+  display: none;
+}
+
+.agent-pane-body {
+  padding: var(--g-space-16);
+  animation: agent-open var(--g-dur-panel) var(--g-ease-quint) both;
+}
+
+/* The head: its 32px mark, the name over how it stands, then its one action and the menu. */
+.agent-pane-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--g-space-12);
+}
+
+.agent-pane-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--g-space-2);
+  min-width: 0;
+}
+
+.agent-pane-title h3 {
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-prose);
+  line-height: var(--g-leading-prose);
+  font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-heading);
+  overflow-wrap: anywhere;
+}
+
+.agent-pane-title p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-4) var(--g-space-12);
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.agent-pane-head > .agent-row-actions {
+  width: auto;
+}
+
+/* What its actions said and the details continue under the head, on the pane's own column. */
+.agent-pane-body > :is(.agent-row-note, .agent-row-update, .agent-row-output) {
+  margin-top: var(--g-space-12);
+  padding: 0;
+  background-color: transparent;
 }
 
 /* ---------------------------------------------------------------------- details */
@@ -413,6 +490,14 @@
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
   animation: agent-open var(--g-dur-panel) var(--g-ease-quint) both;
+}
+
+/* In the pane the details are its column under the head; the pane itself fades in. */
+.agent-pane-body > .agent-detail {
+  margin-top: var(--g-space-16);
+  padding: 0;
+  background-color: transparent;
+  animation: none;
 }
 
 .agent-detail-lead,
@@ -505,26 +590,6 @@
   margin-left: var(--g-space-12);
 }
 
-/* --------------------------------------------------------------------- the menu */
-
-.agent-menu {
-  position: fixed;
-  z-index: 50;
-  transform-origin: top right;
-  animation: agent-menu-in var(--g-dur-base) var(--g-ease-quint) both;
-}
-
-.agent-menu .g-menu-item {
-  text-decoration: none;
-  transition: background-color var(--g-dur-micro) var(--g-ease);
-}
-
-.agent-menu-out {
-  flex: none;
-  margin-left: auto;
-  color: var(--g-fg-3);
-}
-
 /* --------------------------------------------------------- setup's compact roster */
 
 /* Open at the sides on setup's card: no card of its own, only the top and bottom hairlines, drawn
@@ -553,10 +618,6 @@
   gap: var(--g-space-12);
   min-height: calc(var(--g-control) + var(--g-space-24));
   padding-left: var(--g-space-8);
-}
-
-.agent-list[data-compact] .agent-row-status {
-  width: auto;
 }
 
 .agent-list[data-compact] .agent-row[data-open] .agent-row-main {
@@ -732,17 +793,6 @@
   }
 }
 
-@keyframes agent-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Reduced motion: every state shows at once; the pulse holds a still dot (4.5). */
 @media (prefers-reduced-motion: reduce) {
   .agent-row-status,
@@ -750,8 +800,9 @@
   .agent-row-status .g-status-dot,
   .agent-row-found,
   .agent-row-check,
+  .agent-row-line,
   .agent-detail,
-  .agent-menu {
+  .agent-pane-body {
     animation: none;
   }
 
@@ -767,33 +818,18 @@
     .agent-row-status .g-status-dot,
     .agent-row-found,
     .agent-row-check,
+    .agent-row-line,
     .agent-detail,
-    .agent-menu
+    .agent-pane-body
   ) {
   animation: none;
 }
 
 /* ----------------------------------------------------------------------- narrow */
 
-@media (max-width: 860px) {
-  .agent-row-verified {
-    display: none;
-  }
-}
-
 @media (max-width: 760px) {
   .agents-page {
     padding-inline: var(--g-space-16);
-  }
-
-  .agents-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--g-space-16);
-  }
-
-  .agent-row-status {
-    width: auto;
   }
 
   .agent-row-actions {

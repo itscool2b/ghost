@@ -33,9 +33,10 @@ struct NewChatSheet: View {
             if let computer = model.selected, let overview = computer.overview {
                 form(computer, overview)
             } else {
-                ContentUnavailableView(
-                    "Waiting for your computer", systemImage: "desktopcomputer",
-                    description: Text("New work starts once it is connected."))
+                EmptyState(
+                    drawing: .devices, title: "Waiting for your computer",
+                    line: "New work starts once it is connected.")
+                    .frame(maxHeight: .infinity)
             }
         }
         .onAppear {
@@ -117,12 +118,17 @@ struct NewChatSheet: View {
                                         Text(choice.name + (choice.id == usual ? " (usual)" : ""))
                                             .ghostFont(.ui(14, weight: .medium))
                                     }
-                                    .foregroundStyle(chosen ? style.onPrimary : style.fg1)
+                                    .foregroundStyle(chosen ? style.fg1 : style.fg2)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                 }
                                 .buttonStyle(.glassProminent)
-                                .tint(chosen ? style.primary : style.control)
+                                // The agent chosen is a selection, not the action (Start is): the
+                                // ink's selected strength and a ring in the colorway's colour.
+                                .tint(chosen ? style.selected : style.control)
+                                .overlay {
+                                    if chosen { Capsule().strokeBorder(style.accent, lineWidth: 1.5) }
+                                }
                                 .accessibilityAddTraits(chosen ? .isSelected : [])
                             }
                         }
@@ -213,12 +219,13 @@ struct NewChatSheet: View {
                     }
                 } label: {
                     if busy {
-                        ProgressView()
+                        ProgressView().tint(style.onPrimary)
                     } else {
-                        Text(asTask && later ? "Queue" : "Start")
+                        Text(asTask && later ? "Queue" : "Start").foregroundStyle(style.onPrimary)
                     }
                 }
                 .buttonStyle(.glassProminent)
+                .tint(style.primary)
                 .disabled(busy || chosenFolder == nil || empty)
                 .accessibilityLabel(asTask && later ? "Queue for tonight" : "Start")
             }

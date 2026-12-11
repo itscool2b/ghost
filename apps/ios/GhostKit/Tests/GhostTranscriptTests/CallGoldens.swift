@@ -81,6 +81,7 @@ func call(_ fn: String, _ a: [JSONValue]) throws -> JSONValue {
 
     // chat/memoryContext.ts
     case "splitMemoryContext": return try .golden(splitMemoryContext(try a[0].text))
+    case "withoutMemory": return .string(String(units: withoutMemory(units: try a[0].text.units)))
 
     // chat/tasks.ts
     case "newestTurnKey": return .golden(newestTurnKey(try a[0].arg([Segment].self)))

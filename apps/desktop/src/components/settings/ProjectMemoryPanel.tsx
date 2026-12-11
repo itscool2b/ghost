@@ -1,5 +1,6 @@
+import { Meter } from "@ghost/ui/graphite";
 import { BookOpen } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ProjectMemory, SetupSnapshot } from "../../bindings";
 import { errorMessage } from "../../lib/errors";
 import {
@@ -269,7 +270,7 @@ export function ProjectMemoryPanel({
         ) : null}
       </div>
       {policyError ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {policyError}
         </p>
       ) : null}
@@ -306,27 +307,25 @@ export function ProjectMemoryPanel({
               </button>
             </div>
           ) : null}
-          <div className="settings-sheet">
-            <div className="settings-sheet-head">
+          <div className="g-sheet">
+            <div className="g-sheet-head">
               <strong>Sent to every chat</strong>
               <span
                 id={size}
-                className="settings-meter"
+                className="g-sheet-size"
                 data-over={bytes > MAX_MEMORY_BYTES ? "" : undefined}
-                style={
-                  {
-                    "--settings-fill": `${Math.min(100, Math.round((bytes / MAX_MEMORY_BYTES) * 100))}%`,
-                  } as CSSProperties
-                }
               >
                 {bytes > MAX_MEMORY_BYTES
                   ? `${(bytes - MAX_MEMORY_BYTES).toLocaleString()} bytes over the 4 KB limit. Move part of it into a note.`
                   : `${bytes.toLocaleString()} of ${MAX_MEMORY_BYTES.toLocaleString()} bytes`}
-                <i aria-hidden="true" />
+                <Meter
+                  share={bytes / MAX_MEMORY_BYTES}
+                  tone={bytes > MAX_MEMORY_BYTES ? "red" : undefined}
+                />
               </span>
             </div>
             <textarea
-              className="g-textarea project-memory-text settings-sheet-text"
+              className="g-textarea project-memory-text g-sheet-text"
               aria-label="Markdown"
               aria-describedby={size}
               spellCheck={false}
@@ -339,7 +338,7 @@ export function ProjectMemoryPanel({
                 setNotice(null);
               }}
             />
-            <div className="settings-sheet-foot">
+            <div className="g-sheet-foot">
               <span className="project-memory-status" role="status">
                 {notice ?? (dirty ? "Not saved yet." : "")}
               </span>
@@ -368,7 +367,7 @@ export function ProjectMemoryPanel({
         </section>
       ) : null}
       {error ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {error}
         </p>
       ) : null}

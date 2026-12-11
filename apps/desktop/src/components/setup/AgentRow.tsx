@@ -1,7 +1,9 @@
 import { AgentMark, StatusDot } from "@ghost/ui/graphite";
-import { ArrowUpRight, Check, Ellipsis } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import {
   type CSSProperties,
+  type FocusEvent,
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -24,10 +26,16 @@ import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion } from "../../lib/format";
 import { harnessText } from "../../lib/plugins/format";
+import { RowMenu, type RowMenuItem } from "../RowMenu";
 import { Row } from "../settings/SettingsRow";
 import { TerminalSheet } from "../TerminalSheet";
 import "../settings/settings.css";
-import { type AgentAccountsApi, takesAccounts } from "../../lib/agentAccounts";
+import {
+  type AgentAccountsApi,
+  accountName,
+  takesAccounts,
+  useAgentAccounts,
+} from "../../lib/agentAccounts";
 import { installsHere } from "../../lib/agentInstall";
 import { Select } from "../Select";
 import { AgentAccounts, AgentUsage } from "./AgentAccounts";
@@ -191,20 +199,6 @@ export function verifiedDate(value: string): string {
   });
 }
 
-/**
- * The row's short word on how far Ghost has tested this integration: the catalog's note is a
- * sentence ("Codex 0.162.1 free controls and fixtures (Windows); ..."), which the details show in
- * full. The row says "Tested on 0.162.1" (the last version the note names), "Untested" for an
- * unverified integration, and nothing for a note without a version (the built-in demo).
- */
-export function verifiedSummary(note: string): string {
-  if (/^unverified\b/i.test(note.trim())) return "Untested";
-  const date = verifiedDate(note);
-  if (date !== note) return `Tested ${date}`;
-  const versions = note.match(/\b\d+\.\d+(?:\.\d+)?\b/g);
-  return versions ? `Tested on ${versions[versions.length - 1]}` : "";
-}
-
 /** When Rust last changed the agent's update: queued, started or ended. */
 function changedAt(run: AgentUpdateState | null): number | null {
   if (run === null) return null;
@@ -254,150 +248,98 @@ function newerRelease(agent: AgentEntry): string | null {
   return installed.includes(latest) ? null : latest;
 }
 
-interface MenuItem {
-  readonly label: string;
-  readonly href?: string;
-  readonly onSelect?: () => void;
-  readonly separator?: boolean;
-}
+/** The mark at the end of a row in the list: how the agent stands, at a glance. */
+export type RowMark = "pulse" | "check" | "volt" | "red" | "ring";
 
 /**
- * The row's kebab: plain rows and at most one divider (Vercel's project menu). It owns the
- * keyboard while open: arrows move, Home and End jump, Escape and Tab close and return focus.
+ * What a row in the Agents list says under the agent's name, and the mark beside it. What needs
+ * the person wins: an update under way or failed, then detection's word, then a newer release; an
+ * agent that is simply here shows its version and the account it signs in with, its check mark
+ * saying it is installed.
  */
-function RowMenu({
-  label,
-  items,
+export function rowState({
+  phase,
+  version,
+  account,
+  update,
+  failed,
+  newer,
 }: {
-  readonly label: string;
-  readonly items: readonly MenuItem[];
-}) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<CSSProperties>({});
-  const close = (focus = true) => {
-    setOpen(false);
-    if (focus) trigger.current?.focus();
-  };
-  useLayoutEffect(() => {
-    if (!open) return;
-    const box = trigger.current?.getBoundingClientRect();
-    if (!box) return;
-    const height = menu.current?.offsetHeight ?? 0;
-    const below = box.bottom + 4 + height <= window.innerHeight - 8;
-    setPlace({
-      top: below ? box.bottom + 4 : Math.max(8, box.top - 4 - height),
-      right: Math.max(8, window.innerWidth - box.right),
-    });
-    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!menu.current?.contains(target) && !trigger.current?.contains(target)) close(false);
-    };
-    const dismiss = () => close(false);
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", dismiss);
-    window.addEventListener("scroll", dismiss, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", dismiss);
-      window.removeEventListener("scroll", dismiss, true);
-    };
-  });
-  const move = (event: React.KeyboardEvent) => {
-    const entries = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
-    const at = entries.indexOf(document.activeElement as HTMLElement);
-    const go = (index: number) => entries[(index + entries.length) % entries.length]?.focus();
-    if (event.key === "ArrowDown") go(at + 1);
-    else if (event.key === "ArrowUp") go(at - 1);
-    else if (event.key === "Home") go(0);
-    else if (event.key === "End") go(entries.length - 1);
-    else if (event.key === "Escape") close();
-    // Tab leaves from the trigger, so focus continues to the next row instead of the page's end.
-    else if (event.key === "Tab") close();
-    else return;
-    if (event.key !== "Tab") event.preventDefault();
-    event.stopPropagation();
-  };
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        className="g-button g-button-ghost g-button-icon g-button-28 agent-menu-trigger"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" && !open) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        <Ellipsis size={16} aria-hidden="true" />
-      </button>
-      {open
-        ? createPortal(
-            <div
-              ref={menu}
-              role="menu"
-              aria-label={label}
-              className="g-root g-menu agent-menu"
-              style={place}
-              onKeyDown={move}
-            >
-              {items.map((item) =>
-                item.separator ? (
-                  <hr key={`${item.label}-separator`} className="g-menu-separator" />
-                ) : item.href ? (
-                  <a
-                    key={item.label}
-                    role="menuitem"
-                    tabIndex={-1}
-                    className="g-menu-item"
-                    href={item.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => close()}
-                  >
-                    {item.label}
-                    <ArrowUpRight className="agent-menu-out" size={14} aria-hidden="true" />
-                  </a>
-                ) : (
-                  <button
-                    key={item.label}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    className="g-menu-item"
-                    onClick={() => {
-                      close();
-                      item.onSelect?.();
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ),
-              )}
-            </div>,
-            // Into the page's landmark, so the menu belongs to it; fixed, so the list cannot clip it.
-            trigger.current?.closest("main") ?? document.body,
-          )
-        : null}
-    </>
-  );
+  readonly phase: AgentPhase;
+  readonly version: string | null;
+  readonly account: string | null;
+  readonly update: AgentUpdateState | null;
+  readonly failed: boolean;
+  readonly newer: boolean;
+}): { readonly parts: readonly string[]; readonly mark: RowMark } {
+  const said = (line: string, mark: RowMark) => ({ parts: [line], mark });
+  if (update?.state === "queued") return said("Waiting to update", "pulse");
+  if (update?.state === "updating") return said("Updating…", "pulse");
+  if (failed) return said("Update failed", "red");
+  if (phase !== "ready") return said(STATUS[phase], ROW_MARK[phase]);
+  if (newer) return said("Update available", "volt");
+  const parts = [version, account].filter((part): part is string => Boolean(part));
+  return { parts: parts.length ? parts : [STATUS.ready], mark: "check" };
 }
 
 /**
- * One agent as a row (Vercel's project list): its mark, name and version, what detection found,
- * the date Ghost last verified the integration, one action and a menu for the rest. Choosing the
- * row opens its details: what it is, where it runs from and which executable it uses.
+ * A row's name as read aloud: the agent, its line, and "Installed" where only a check mark says
+ * so ("Codex, 0.162.1, Installed"). Commas, not the line's dots, and none of the stray spaces its
+ * stacked name and line would put before them.
+ */
+export function rowName(agent: string, row: ReturnType<typeof rowState>): string {
+  const spoken =
+    row.mark === "check" && row.parts[0] !== STATUS.ready
+      ? [...row.parts, STATUS.ready]
+      : row.parts;
+  return [agent, ...spoken].join(", ");
+}
+
+const ROW_MARK: Record<AgentPhase, RowMark> = {
+  checking: "pulse",
+  ready: "check",
+  signin: "volt",
+  missing: "ring",
+  broken: "red",
+};
+
+/** The 16px slot's drawing for a mark: one slot, so the words beside it never move. */
+function markDrawing(mark: RowMark): ReactNode {
+  switch (mark) {
+    case "pulse":
+      return <span className="ui-pulse" />;
+    case "check":
+      return (
+        <span className="agent-row-found">
+          <Check className="agent-row-check" size={10} strokeWidth={2.5} />
+        </span>
+      );
+    case "volt":
+      return <StatusDot tone="volt" />;
+    case "red":
+      return <StatusDot tone="red" />;
+    case "ring":
+      return <span className="agent-row-hollow" />;
+  }
+}
+
+/**
+ * Where the Agents page shows an agent that is open: the pane beside the list (its element and
+ * id), whether this agent is the one open, and how to open it.
+ */
+export interface AgentPane {
+  readonly id: string;
+  readonly element: HTMLElement | null;
+  readonly open: boolean;
+  readonly onOpen: () => void;
+}
+
+/**
+ * One agent. On the Agents page (with a `pane`) it is a row in the list, a tab: its mark, its name
+ * and one line of how it stands, the account it signs in with among it; while it is the one open,
+ * its head (one action and a menu for the rest), what its actions said and its details stand in
+ * the pane beside the list. Without a pane (setup's roster) it is a row that opens under itself.
+ * The details say what it is, its accounts, where it runs from and which executable it uses.
  *
  * Actions are offered only when Rust verifies the exact detected installation supports them, and
  * nothing runs until it is chosen: sign-in status is checked only when asked.
@@ -407,10 +349,10 @@ export function AgentRow({
   transport,
   onRefresh,
   onConnection,
-  compact = false,
   index = 0,
   working = 0,
   onPhase,
+  pane,
 }: {
   readonly agent: AgentEntry;
   readonly transport: Transport;
@@ -420,11 +362,11 @@ export function AgentRow({
   readonly onRefresh: () => unknown;
   /** The Agents page: the details offer the Connection setting of an agent with several. */
   readonly onConnection?: (agentId: string, connection: string | null) => Promise<void>;
-  /** Setup's roster: no date or menu on the row; the actions sit in the details. */
-  readonly compact?: boolean;
   readonly index?: number;
   /** Tells the page what this row shows, and whether an action is under way, for its picture. */
   readonly onPhase?: (agentId: string, phase: AgentPhase, busy: boolean) => void;
+  /** The Agents page: the row is a tab in its list and opens into this pane beside it. */
+  readonly pane?: AgentPane;
 }) {
   const ready = agent.availability.state === "ready";
   const installKey = `${agent.installation?.launch_path ?? ""}:${agent.installation?.version ?? ""}`;
@@ -557,7 +499,8 @@ export function AgentRow({
   const installable = installsHere(agent);
   // One action at most, and never none for an agent that cannot run: a missing agent Ghost
   // cannot install opens its guide, and a broken one opens the reason and the executable choice.
-  // Both were rows with nothing to press (owner, 1 December 2026).
+  // Both were rows with nothing to press (owner, 1 December 2026). Beside the list the reason
+  // and the choice are already in view, under the action's own place.
   const primary: "install" | "guide" | "why" | "update" | "signin" | null =
     phase === "missing"
       ? installable
@@ -566,7 +509,9 @@ export function AgentRow({
           ? "guide"
           : null
       : phase === "broken"
-        ? "why"
+        ? pane
+          ? null
+          : "why"
         : phase === "checking"
           ? null
           : updating || (canUpdate && newer)
@@ -642,7 +587,7 @@ export function AgentRow({
       </button>
     ) : null;
   // The rest of what the agent can do, in the order people reach for it.
-  const actions: MenuItem[] = [];
+  const actions: RowMenuItem[] = [];
   if (canSignIn && primary !== "signin")
     actions.push({ label: "Sign in…", onSelect: () => setSignIn(true) });
   if (maintenance?.auth_status)
@@ -652,7 +597,7 @@ export function AgentRow({
     });
   if (canUpdate && primary !== "update" && waits === null && !updating)
     actions.push({ label: "Update", onSelect: update });
-  const links: MenuItem[] = [];
+  const links: RowMenuItem[] = [];
   if (guide && primary !== "guide") links.push({ label: "Installation guide", href: guide });
   if (agent.installation) {
     const path = agent.installation.launch_path;
@@ -691,102 +636,45 @@ export function AgentRow({
   const said =
     error ??
     (busy === "auth" ? "Checking sign-in…" : busy === "update" && !told ? "Updating…" : message);
-  // The Agents page says a newer release under the row; its details do not repeat the line.
-  const updateLine = !compact && agent.harness?.state === "update_available";
+  // The Agents page says a newer release at the head of the agent; its details do not repeat it.
+  const updateLine = pane !== undefined && agent.harness?.state === "update_available";
+  // The account it signs in with, in the list (owner's plan, 9 December 2026: "its accounts in
+  // view"): the account new chats start on for an agent that takes added ones, else whether the
+  // agent's own sign-in holds.
+  const { accounts } = useAgentAccounts(
+    agent.id,
+    pane && takesAccounts(agent.id) ? transport.accounts : undefined,
+  );
   const style = { "--g-row-index": index } as CSSProperties;
-  return (
-    <li
-      className="agent-row g-enter"
-      data-phase={phase}
-      data-open={open || undefined}
-      style={style}
-      onFocus={(event) => {
-        focused.current = event.target;
-      }}
-      onBlur={(event) => {
-        // Focus that moved on; a button taken away moves it nowhere and is caught above.
-        if (
-          event.relatedTarget instanceof Node &&
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          focused.current = null;
-      }}
-    >
-      <div className="agent-row-main">
-        <button
-          type="button"
-          className="agent-row-toggle"
-          ref={toggle}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {/* The name and status beside the mark say what it shows. */}
-          <span className="agent-row-mark" aria-hidden="true">
-            <AgentMark
-              agent={agent.id}
-              size={compact ? 24 : 32}
-              ghost={phase === "missing" || phase === "broken"}
-            />
-          </span>
-          <span className="agent-row-name">
-            <strong>{agent.name}</strong>
-            {version ? (
-              <small className="agent-row-version" key={version}>
-                {version}
-              </small>
-            ) : null}
-          </span>
-          <span className="agent-row-status" data-phase={phase} key={phase}>
-            {/*
-              Detection in one slot (agents.css): a soft circular pulse while it looks, an eased
-              check once found, a dot for what needs you or failed, a ring for what is missing.
-            */}
-            <span className="agent-row-dot" aria-hidden="true">
-              {phase === "checking" ? (
-                <span className="ui-pulse" />
-              ) : phase === "ready" ? (
-                <span className="agent-row-found">
-                  <Check className="agent-row-check" size={10} strokeWidth={2.5} />
-                </span>
-              ) : phase === "signin" ? (
-                <StatusDot tone="volt" />
-              ) : phase === "broken" ? (
-                <StatusDot tone="red" />
-              ) : phase === "missing" ? (
-                <span className="agent-row-hollow" />
-              ) : null}
-            </span>
-            <span>{STATUS[phase]}</span>
-          </span>
-          {compact ? null : phase === "missing" ? (
-            // An agent that is not here has nothing to test yet: the column keeps its width, so
-            // the rows' words stay aligned, and the details still say when Ghost verified it.
-            <span className="agent-row-verified" />
-          ) : (
-            <span
-              className="agent-row-verified"
-              title={`Last verified: ${verifiedDate(agent.last_verified)}`}
-            >
-              {verifiedSummary(agent.last_verified)}
-            </span>
-          )}
-        </button>
-        {compact ? (
-          // Setup's rows keep their one action in reach: Install or Sign in without opening them.
-          primaryButton ? (
-            <div className="agent-row-actions">{primaryButton}</div>
-          ) : null
-        ) : (
-          <div className="agent-row-actions">
-            {primaryButton}
-            {items.length ? (
-              <RowMenu label={`${agent.name} actions`} items={items} />
-            ) : (
-              <span className="agent-menu-spacer" aria-hidden="true" />
-            )}
-          </div>
-        )}
-      </div>
+  // Where the keyboard is in this row, its details included wherever they stand.
+  const tracking = {
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      focused.current = event.target;
+    },
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      // Focus that moved on; a button taken away moves it nowhere and is caught above. Focus that
+      // moved within the pane beside the list stays this row's.
+      const next = event.relatedTarget;
+      if (
+        next instanceof Node &&
+        !event.currentTarget.contains(next) &&
+        !(pane?.element?.contains(next) ?? false)
+      )
+        focused.current = null;
+    },
+  };
+  // Detection in one slot (agents.css): a soft circular pulse while it looks, an eased check once
+  // found, a dot for what needs you or failed, a ring for what is missing.
+  const status = (
+    <span className="agent-row-status" data-phase={phase} key={phase}>
+      <span className="agent-row-dot" aria-hidden="true">
+        {markDrawing(ROW_MARK[phase])}
+      </span>
+      <span>{STATUS[phase]}</span>
+    </span>
+  );
+  const notes = (
+    <>
       {updateLine && agent.harness ? (
         <p className="agent-row-update" role="status">
           <StatusDot tone="volt" />
@@ -805,7 +693,7 @@ export function AgentRow({
       ) : null}
       {told ? (
         <p
-          className="agent-row-note"
+          className={told.failed ? "agent-row-note ui-error" : "agent-row-note"}
           role="status"
           data-error={told.failed ? true : undefined}
           data-testid="agent-update-note"
@@ -830,9 +718,8 @@ export function AgentRow({
       ) : null}
       {said ? (
         <p
-          className="agent-row-note"
+          className={error ? "agent-row-note ui-error" : "agent-row-note"}
           role={error ? "alert" : "status"}
-          data-error={error ? true : undefined}
         >
           {said}
         </p>
@@ -844,47 +731,10 @@ export function AgentRow({
           <pre>{printed}</pre>
         </details>
       ) : null}
-      {open ? (
-        <AgentDetail
-          agent={agent}
-          maintenance={maintenance}
-          updateLine={updateLine}
-          accounts={transport.accounts}
-          onRefresh={onRefresh}
-          onConnection={onConnection}
-          onError={setError}
-        >
-          {compact && items.length ? (
-            <div className="agent-detail-actions">
-              {items
-                .filter((item) => !item.separator)
-                .map((item) =>
-                  item.href ? (
-                    <a
-                      key={item.label}
-                      className="g-button g-button-ghost g-button-28 agent-guide"
-                      href={item.href}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {item.label} <ArrowUpRight size={14} aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className="g-button g-button-ghost g-button-28"
-                      disabled={disabled}
-                      onClick={item.onSelect}
-                    >
-                      {item.label}
-                    </button>
-                  ),
-                )}
-            </div>
-          ) : null}
-        </AgentDetail>
-      ) : null}
+    </>
+  );
+  const sheets = (
+    <>
       {updateTerminal && transport.updateTerminal ? (
         <TerminalSheet
           agentId={agent.id}
@@ -932,6 +782,201 @@ export function AgentRow({
           onFinished={() => setMessage("Sign-in finished.")}
         />
       ) : null}
+    </>
+  );
+  const detail = (actions?: ReactNode) => (
+    <AgentDetail
+      agent={agent}
+      maintenance={maintenance}
+      updateLine={updateLine}
+      accounts={transport.accounts}
+      level={pane ? 4 : 2}
+      onRefresh={onRefresh}
+      onConnection={onConnection}
+      onError={setError}
+    >
+      {actions}
+    </AgentDetail>
+  );
+  if (pane) {
+    const signedIn = auth?.state === "credentials_present" ? "Signed in" : null;
+    const account =
+      takesAccounts(agent.id) && accounts ? accountName(accounts, accounts.active) : signedIn;
+    const row = rowState({
+      phase,
+      version,
+      account,
+      update: updateState,
+      failed: told?.failed === true,
+      newer: agent.harness?.state === "update_available",
+    });
+    return (
+      <li
+        className="agent-row g-enter"
+        role="presentation"
+        data-phase={phase}
+        data-open={pane.open || undefined}
+        style={style}
+        {...tracking}
+      >
+        <button
+          type="button"
+          role="tab"
+          id={`${pane.id}-${agent.id}`}
+          className="agent-row-toggle"
+          ref={toggle}
+          aria-label={rowName(agent.name, row)}
+          aria-selected={pane.open}
+          aria-controls={pane.id}
+          tabIndex={pane.open ? 0 : -1}
+          data-agent={agent.id}
+          onClick={pane.onOpen}
+        >
+          <span className="agent-row-mark" aria-hidden="true">
+            <AgentMark
+              agent={agent.id}
+              size={24}
+              ghost={phase === "missing" || phase === "broken"}
+            />
+          </span>
+          {/* Read by its label; the space keeps the name and line two words for tools that read
+              the text (the flex column draws none of it). */}
+          <span className="agent-row-name">
+            <strong>{agent.name}</strong>{" "}
+            <small className="agent-row-line" data-tone={row.mark} key={row.parts.join(" · ")}>
+              {row.parts.map((part, at) => (
+                <Fragment key={part}>
+                  {at > 0 ? (
+                    <>
+                      {" "}
+                      <span aria-hidden="true">·</span>{" "}
+                    </>
+                  ) : null}
+                  {part}
+                </Fragment>
+              ))}
+            </small>
+          </span>
+          <span className="agent-row-dot" aria-hidden="true" key={row.mark}>
+            {markDrawing(row.mark)}
+          </span>
+        </button>
+        {pane.open && pane.element
+          ? createPortal(
+              // Keyed by the agent, so each opens fresh: its own fade, its own scroll.
+              <div className="agent-pane-body" key={agent.id}>
+                <header className="agent-pane-head">
+                  <span className="agent-row-mark" aria-hidden="true">
+                    <AgentMark
+                      agent={agent.id}
+                      size={32}
+                      ghost={phase === "missing" || phase === "broken"}
+                    />
+                  </span>
+                  <div className="agent-pane-title">
+                    <h3>{agent.name}</h3>
+                    <p>
+                      {status}
+                      {version ? (
+                        <span className="agent-row-version" key={version}>
+                          {version}
+                        </span>
+                      ) : null}
+                      {account ? <span>{account}</span> : null}
+                    </p>
+                  </div>
+                  {primaryButton || items.length ? (
+                    <div className="agent-row-actions">
+                      {primaryButton}
+                      {items.length ? (
+                        <RowMenu label={`${agent.name} actions`} items={items} />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </header>
+                {notes}
+                {detail()}
+              </div>,
+              pane.element,
+            )
+          : null}
+        {sheets}
+      </li>
+    );
+  }
+  // Setup's roster: the row keeps its one action in reach (Install or Sign in without opening
+  // it) and opens under itself, its other actions in its details.
+  return (
+    <li
+      className="agent-row g-enter"
+      data-phase={phase}
+      data-open={open || undefined}
+      style={style}
+      {...tracking}
+    >
+      <div className="agent-row-main">
+        <button
+          type="button"
+          className="agent-row-toggle"
+          ref={toggle}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {/* The name and status beside the mark say what it shows. */}
+          <span className="agent-row-mark" aria-hidden="true">
+            <AgentMark
+              agent={agent.id}
+              size={24}
+              ghost={phase === "missing" || phase === "broken"}
+            />
+          </span>
+          <span className="agent-row-name">
+            <strong>{agent.name}</strong>
+            {version ? (
+              <small className="agent-row-version" key={version}>
+                {version}
+              </small>
+            ) : null}
+          </span>
+          {status}
+        </button>
+        {primaryButton ? <div className="agent-row-actions">{primaryButton}</div> : null}
+      </div>
+      {notes}
+      {open
+        ? detail(
+            items.length ? (
+              <div className="agent-detail-actions">
+                {items
+                  .filter((item) => !item.separator)
+                  .map((item) =>
+                    item.href ? (
+                      <a
+                        key={item.label}
+                        className="g-button g-button-ghost g-button-28 agent-guide"
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {item.label} <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="g-button g-button-ghost g-button-28"
+                        disabled={disabled}
+                        onClick={item.onSelect}
+                      >
+                        {item.label}
+                      </button>
+                    ),
+                  )}
+              </div>
+            ) : null,
+          )
+        : null}
+      {sheets}
     </li>
   );
 }
@@ -951,6 +996,7 @@ function AgentDetail({
   maintenance,
   updateLine,
   accounts,
+  level,
   onRefresh,
   onConnection,
   onError,
@@ -959,6 +1005,8 @@ function AgentDetail({
   readonly agent: AgentEntry;
   readonly maintenance: AgentMaintenance | null;
   readonly accounts?: AgentAccountsApi;
+  /** Its headings' level: under the agent's heading in the Agents page's pane, else the page's. */
+  readonly level: 2 | 4;
   /** The row already says a newer release is available, so Updates keeps only the rest. */
   readonly updateLine: boolean;
   readonly onRefresh: () => void;
@@ -983,6 +1031,12 @@ function AgentDetail({
     <div className="agent-detail">
       <p className="agent-detail-lead">{agent.description}</p>
       {reason ? <p className="agent-detail-reason">{reason}</p> : null}
+      {/* Its accounts first, where they are in view (owner's plan, 9 December 2026). */}
+      {accounts && takesAccounts(agent.id) ? (
+        <AgentAccounts agentId={agent.id} agentName={agent.name} api={accounts} level={level} />
+      ) : accounts ? (
+        <AgentUsage agentId={agent.id} agentName={agent.name} api={accounts} level={level} />
+      ) : null}
       <dl className="agent-facts">
         {installation ? (
           <>
@@ -1021,11 +1075,6 @@ function AgentDetail({
           onConnection={onConnection}
           onError={onError}
         />
-      ) : null}
-      {accounts && takesAccounts(agent.id) ? (
-        <AgentAccounts agentId={agent.id} agentName={agent.name} api={accounts} />
-      ) : accounts ? (
-        <AgentUsage agentId={agent.id} agentName={agent.name} api={accounts} />
       ) : null}
       {children}
       {agent.id !== "demo" ? <AgentInstallations agentId={agent.id} onChanged={onRefresh} /> : null}

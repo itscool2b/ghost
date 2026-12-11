@@ -124,6 +124,7 @@ describe("Desktop themes", () => {
         "glass-control",
         "glass-control-hover",
         "glass-control-active",
+        "switch-off",
         "glass-selected",
         "glass-rim",
         "glass-rim-strong",

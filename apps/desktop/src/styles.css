@@ -907,10 +907,8 @@
 
   .data-path-problem,
   .notice-problem {
-    color: var(--g-red);
     font-size: var(--g-text-meta);
     line-height: var(--g-leading-meta);
-    overflow-wrap: anywhere;
   }
 
   .notices {

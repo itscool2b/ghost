@@ -30,6 +30,8 @@ import {
   screenProbe,
   videoPoint,
 } from "../../lib/mobile";
+import { PhoneDrawing } from "../art/Drawings";
+import { Notice } from "../settings/SettingsRow";
 
 /** How long what the agent did stays in the header after its call, so a run of calls reads as one. */
 export const AGENT_LINGER_MS = 1200;
@@ -127,37 +129,37 @@ export function DevicePanel({
 
   return (
     <aside
-      className="device-panel"
+      className="ui-pane device-panel"
       aria-label="Device"
       data-testid="device-panel"
       data-full={narrow ? "" : undefined}
     >
-      <div className="device-head">
+      <div className="ui-pane-head">
         {/* The device's name, and in its place while the agent works, what it is doing: the
             header keeps its height, so the screen under it never moves. */}
         <span
-          className="device-title"
+          className="ui-pane-title"
           data-testid="device-title"
           data-agent={doing.shown ? "" : undefined}
         >
-          <span className="device-title-name" aria-hidden={doing.shown ? true : undefined}>
+          <span className="ui-pane-title-name" aria-hidden={doing.shown ? true : undefined}>
             <Smartphone size={15} aria-hidden="true" />
-            <span className="device-title-text">{held ? held.title : "Device"}</span>
+            <span className="ui-pane-title-text">{held ? held.title : "Device"}</span>
           </span>
           <output
-            className="device-title-agent"
+            className="ui-pane-title-agent"
             data-testid={doing.shown ? "device-agent" : undefined}
             aria-hidden={doing.shown ? undefined : true}
           >
-            <span className="device-bar-mark" aria-hidden="true">
+            <span className="ui-pane-bar-mark" aria-hidden="true">
               <AgentMark agent={agentId} state="tool" size={14} />
             </span>
-            <span className="device-title-text">
+            <span className="ui-pane-title-text">
               {doing.last ? `${agentName} · ${doing.last}` : ""}
             </span>
           </output>
         </span>
-        <span className="device-head-end">
+        <span className="ui-pane-head-end">
           {live ? (
             <>
               {iphone ? null : (
@@ -216,8 +218,8 @@ export function DevicePanel({
         </span>
       </div>
       {held?.kind === "phone" && live ? (
-        <label className="device-bar device-consent" data-testid="device-consent">
-          <span className="device-bar-text">
+        <label className="ui-pane-bar ui-pane-bar-wrap device-consent" data-testid="device-consent">
+          <span className="ui-pane-bar-text">
             Let the agent use this phone. It can then see and use everything on it.
           </span>
           <input
@@ -230,7 +232,7 @@ export function DevicePanel({
           />
         </label>
       ) : null}
-      <div className="device-stage">
+      <div className="ui-pane-stage device-stage">
         {status === null ? null : held ? (
           <HeldDevice
             chatId={chatId}
@@ -245,10 +247,14 @@ export function DevicePanel({
         )}
         {/* Notices float over the foot of the stage, so the screen does not move for them. */}
         {problem || saved ? (
-          <div className="device-notices">
+          <div className="ui-pane-notices">
             {problem ? (
-              <p className="device-bar ui-error" role="alert" data-testid="device-problem">
-                <span className="device-bar-text">{problem}</span>
+              <p
+                className="ui-pane-bar ui-pane-bar-wrap ui-error"
+                role="alert"
+                data-testid="device-problem"
+              >
+                <span className="ui-pane-bar-text">{problem}</span>
                 <button
                   type="button"
                   className="g-button g-button-ghost g-button-icon g-button-28"
@@ -260,8 +266,12 @@ export function DevicePanel({
               </p>
             ) : null}
             {saved ? (
-              <output className="device-bar" data-testid="device-saved">
-                <span className="device-bar-text">Saved to {saved}</span>
+              <output
+                className="ui-pane-bar"
+                data-testid="device-saved"
+                title={`Saved to ${saved}`}
+              >
+                <span className="ui-pane-bar-text">Saved to {saved}</span>
               </output>
             ) : null}
           </div>
@@ -325,8 +335,8 @@ function HeldDevice({
   if (held.live) return <Screen chatId={chatId} api={api} onError={onError} />;
   if (held.starting)
     return (
-      <div className="device-message" role="status" data-testid="device-starting">
-        <span className="device-progress" aria-hidden="true" />
+      <div className="ui-pane-message" role="status" data-testid="device-starting">
+        <span className="g-progress" aria-hidden="true" />
         <h2>Starting {held.title}</h2>
         <p>
           {held.kind === "emulator"
@@ -338,7 +348,7 @@ function HeldDevice({
         {held.kind === "simulator" && tool.state === "downloading" ? (
           <>
             <progress
-              className="device-meter"
+              className="g-meter"
               value={
                 (tool.total_mb ?? 0) > 0
                   ? Math.min(1, (tool.received_mb ?? 0) / (tool.total_mb ?? 1))
@@ -356,7 +366,7 @@ function HeldDevice({
       </div>
     );
   return (
-    <div className="device-message" data-testid="device-stopped">
+    <div className="ui-pane-message" data-testid="device-stopped">
       <h2>{held.title} is not running</h2>
       {held.error ? <p className="ui-error">{held.error}</p> : null}
       <button type="button" className="g-button g-button-primary g-button-28" onClick={onRetry}>
@@ -458,7 +468,7 @@ function Screen({
   return (
     <div className="device-screen" data-state={state.kind}>
       {state.kind === "unsupported" ? (
-        <div className="device-message" role="status">
+        <div className="ui-pane-message" role="status">
           <h2>The screen cannot be shown here</h2>
           <p>
             This system's web view cannot play the device's video. The device still runs, and your
@@ -467,7 +477,7 @@ function Screen({
         </div>
       ) : null}
       {state.kind === "waiting" ? (
-        <span className="device-progress device-progress-over" aria-hidden="true" />
+        <span className="g-progress g-progress-over" aria-hidden="true" />
       ) : null}
       {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: the screen is video that takes the pointer and the keyboard as the device would (role application) */}
       <canvas
@@ -570,7 +580,8 @@ function Chooser({
         ? !setup.ios.ready
         : false;
   return (
-    <div className="device-message device-chooser" data-testid="device-chooser">
+    <div className="ui-pane-message device-chooser" data-testid="device-chooser" data-boil-host="">
+      <PhoneDrawing />
       {setup.ios.possible ? (
         <MacChoices
           setup={setup}
@@ -586,13 +597,14 @@ function Chooser({
             chats never install over each other.
           </p>
           {slow ? (
-            <p className="device-warning" role="alert">
-              <TriangleAlert size={15} aria-hidden="true" />
-              <span>
-                This computer cannot run the emulator fast yet.{" "}
-                {setup.acceleration?.fix ?? setup.acceleration?.detail}
-              </span>
-            </p>
+            <Notice
+              tone="warning"
+              role="alert"
+              icon={<TriangleAlert size={15} aria-hidden="true" />}
+            >
+              This computer cannot run the emulator fast yet.{" "}
+              {setup.acceleration?.fix ?? setup.acceleration?.detail}
+            </Notice>
           ) : (
             <button
               type="button"
@@ -623,7 +635,7 @@ function Chooser({
         </>
       )}
       {listed.length > 0 ? (
-        <ul className="device-list" aria-label="Devices">
+        <ul className="ui-rows" aria-label="Devices">
           {listed.map((device) => (
             <DeviceRow
               key={device.id}
@@ -636,7 +648,7 @@ function Chooser({
         </ul>
       ) : null}
       {setup.adb && phones.length === 0 ? (
-        <p className="device-note">
+        <p className="ui-pane-note">
           To use your own Android phone, turn on USB debugging in its developer options and plug it
           in.
         </p>
@@ -673,16 +685,14 @@ function MacChoices({
         Start an Android phone or an iPhone that you and your agent both use. Each chat gets its
         own, so two chats never install over each other.
       </p>
-      <ul className="device-list" aria-label="Phones to start" data-testid="device-kinds">
-        <li className="device-row">
-          <span className="device-row-text">
-            <span className="device-row-title">Android phone</span>
-            <span className="device-row-state">{android}</span>
-          </span>
+      <ul className="ui-rows" aria-label="Phones to start" data-testid="device-kinds">
+        <li>
+          <span className="ui-rows-name">Android phone</span>
+          <span className="ui-rows-detail">{android}</span>
           {setup.emulator ? (
             <button
               type="button"
-              className="g-button g-button-outline g-button-28"
+              className="g-button g-button-outline g-button-28 ui-rows-end"
               data-testid="device-start"
               disabled={slow}
               onClick={() => onAttach("android")}
@@ -692,7 +702,7 @@ function MacChoices({
           ) : (
             <button
               type="button"
-              className="g-button g-button-outline g-button-28"
+              className="g-button g-button-outline g-button-28 ui-rows-end"
               data-testid="device-setup"
               onClick={onSetUp}
             >
@@ -700,17 +710,15 @@ function MacChoices({
             </button>
           )}
         </li>
-        <li className="device-row">
-          <span className="device-row-text">
-            <span className="device-row-title">iPhone</span>
-            <span className="device-row-state" data-testid="device-iphone-state">
-              {ios.ready ? ios.detail : (ios.missing ?? "Looking for Xcode")}
-            </span>
+        <li>
+          <span className="ui-rows-name">iPhone</span>
+          <span className="ui-rows-detail" data-testid="device-iphone-state">
+            {ios.ready ? ios.detail : (ios.missing ?? "Looking for Xcode")}
           </span>
           {ios.ready ? (
             <button
               type="button"
-              className="g-button g-button-outline g-button-28"
+              className="g-button g-button-outline g-button-28 ui-rows-end"
               data-testid="device-start-iphone"
               onClick={() => onAttach("ios")}
             >
@@ -758,24 +766,24 @@ function DeviceRow({
     device.chat_id === null &&
     (own ? device.state === "stopped" || device.state === "ready" : device.state === "ready");
   return (
-    <li className="device-row" data-testid="device-row">
-      <span className="device-row-text">
-        <span className="device-row-title">{device.title}</span>
-        <span className="device-row-state">{device.error ?? stateWords(device)}</span>
-      </span>
-      {own && device.state === "ready" && device.chat_id === null ? (
-        <button type="button" className="g-button g-button-ghost g-button-28" onClick={onStop}>
-          Stop
+    <li data-testid="device-row">
+      <span className="ui-rows-name">{device.title}</span>
+      <span className="ui-rows-detail">{device.error ?? stateWords(device)}</span>
+      <span className="g-actions ui-rows-end">
+        {own && device.state === "ready" && device.chat_id === null ? (
+          <button type="button" className="g-button g-button-ghost g-button-28" onClick={onStop}>
+            Stop
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-28"
+          disabled={!usable}
+          onClick={onUse}
+        >
+          Use
         </button>
-      ) : null}
-      <button
-        type="button"
-        className="g-button g-button-outline g-button-28"
-        disabled={!usable}
-        onClick={onUse}
-      >
-        Use
-      </button>
+      </span>
     </li>
   );
 }
@@ -794,22 +802,20 @@ export function FetchView({
 }) {
   if (fetch.state === "planning")
     return (
-      <div className="device-message" role="status">
-        <span className="device-progress" aria-hidden="true" />
+      <div className="ui-pane-message" role="status">
+        <span className="g-progress" aria-hidden="true" />
         <h2>Reading Google's package list</h2>
       </div>
     );
   if (fetch.state === "offer")
     return (
-      <div className="device-message device-offer" data-testid="device-offer">
+      <div className="ui-pane-message device-offer" data-testid="device-offer">
         <h2>Download from Google</h2>
-        <ul className="device-list" aria-label="What is downloaded">
+        <ul className="ui-rows" aria-label="What is downloaded">
           {fetch.items.map((item) => (
-            <li className="device-row" key={item.name}>
-              <span className="device-row-text">
-                <span className="device-row-title">{item.name}</span>
-              </span>
-              <span className="device-row-state">{megabytes(item.size_mb)}</span>
+            <li key={item.name}>
+              <span className="ui-rows-name">{item.name}</span>
+              <span className="ui-rows-aside">{megabytes(item.size_mb)}</span>
             </li>
           ))}
         </ul>
@@ -826,7 +832,7 @@ export function FetchView({
         >
           {fetch.license}
         </section>
-        <div className="device-actions">
+        <div className="g-actions">
           <button
             type="button"
             className="g-button g-button-primary g-button-28"
@@ -849,9 +855,9 @@ export function FetchView({
     const total = fetch.total_mb ?? 0;
     const share = total > 0 ? Math.min(1, (fetch.received_mb ?? 0) / total) : 0;
     return (
-      <div className="device-message" data-testid="device-fetching">
+      <div className="ui-pane-message" data-testid="device-fetching">
         <h2>Downloading Android</h2>
-        <progress className="device-meter" value={share} max={1} aria-label="Download progress" />
+        <progress className="g-meter" value={share} max={1} aria-label="Download progress" />
         <p role="status">
           {PHASES[fetch.phase]} {fetch.name}. {megabytes(fetch.received_mb)} of{" "}
           {megabytes(fetch.total_mb)}.
@@ -868,12 +874,12 @@ export function FetchView({
   }
   if (fetch.state === "failed")
     return (
-      <div className="device-message" data-testid="device-fetch-failed">
+      <div className="ui-pane-message" data-testid="device-fetch-failed">
         <h2>Android was not downloaded</h2>
         <p className="ui-error" role="alert">
           {fetch.message}
         </p>
-        <div className="device-actions">
+        <div className="g-actions">
           <button
             type="button"
             className="g-button g-button-primary g-button-28"

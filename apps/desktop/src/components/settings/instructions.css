@@ -1,7 +1,7 @@
 /*
  * Instructions in Settings (visual-language 6.16a), on Vercel's settings cards: the scope and mode
- * rows, the agents as rows with a status word led by a circle, and the text in a card whose footer
- * holds who reads it and the one primary. Volt marks only what needs the person: an edited copy,
+ * rows, the agents as rows with a status word led by a circle, and the text on the shared sheet
+ * whose foot holds who reads it and the one primary. Volt marks only what needs the person: an edited copy,
  * an agent that reads nothing, an override in the way. Only --g-* tokens.
  */
 
@@ -25,9 +25,6 @@
 }
 
 .instructions-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-6);
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -35,133 +32,33 @@
   white-space: nowrap;
 }
 
-/* Status is a circle (owner decision, 2026-10-28): fg-3 when all is well, volt when it needs you. */
-.instructions-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-fg-3);
-}
-
+/* The dot is the shared state's (graphite.css .g-state): quiet when all is well, volt when it
+   needs you. Its words read brighter when it needs you and fainter when it is off. */
 .instructions-status[data-tone="volt"] {
   color: var(--g-fg-1);
-}
-
-.instructions-status[data-tone="volt"] .instructions-dot {
-  background-color: var(--g-volt);
 }
 
 .instructions-status[data-tone="off"] {
   color: var(--g-fg-3);
 }
 
-.instructions-status[data-tone="off"] .instructions-dot {
-  box-sizing: border-box;
-  border: 1px solid var(--g-fg-3);
-  background-color: transparent;
-}
-
-.instructions-warning {
-  position: relative;
-  padding-left: var(--g-space-12);
-}
-
-.instructions-warning::before {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-volt);
-}
-
 /* ----------------------------------------------------------------------- editor */
 
-/* The text is on a sheet (settings.css): the card is the page, and focus lights its rim. */
-.instructions-editor {
-  transition: box-shadow var(--g-dur-fast) var(--g-ease);
-}
-
-.instructions-editor:has(.settings-sheet-text:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
-}
-
-.instructions-files {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-12);
-  padding: var(--g-space-8) var(--g-space-16);
-  box-shadow: inset 0 -1px 0 var(--g-line);
-}
-
-.instructions-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--g-space-4);
-  min-width: 0;
-}
-
-.instructions-file-tab {
+/*
+ * The text is on the shared sheet (graphite.css .g-sheet), its files on the shared tabs in the
+ * sheet's head: each a file's path, in mono at the head's size so the band stays 44px.
+ */
+.instructions-tabs > .g-segment {
   height: var(--g-control);
-  padding: 0 var(--g-space-12);
-  border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: transparent;
-  color: var(--g-fg-2);
   font-family: var(--g-mono);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   font-variant-ligatures: none;
-  cursor: pointer;
-  transition:
-    background-color var(--g-dur-fast) var(--g-ease),
-    box-shadow var(--g-dur-fast) var(--g-ease),
-    color var(--g-dur-fast) var(--g-ease);
-}
-
-@media (hover: hover) {
-  .instructions-file-tab:hover {
-    background-color: var(--g-glass-control-hover);
-    color: var(--g-fg-1);
-  }
-}
-
-/* The open file: a raised, lit tab, as a chosen segment is. */
-.instructions-file-tab[aria-selected="true"] {
-  background-color: var(--g-glass-raised);
-  box-shadow:
-    var(--g-shadow-control),
-    inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-1);
-}
-
-.instructions-file-tab[data-missing] {
-  color: var(--g-fg-3);
-}
-
-.instructions-file-tab:focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
 }
 
 .instructions-file {
   display: grid;
-}
-
-.instructions-file-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-12);
   min-width: 0;
-  min-height: var(--g-band);
-  padding: 0 var(--g-space-16);
-  box-shadow: inset 0 -1px 0 var(--g-line);
 }
 
 .instructions-path {
@@ -211,45 +108,19 @@
   list-style: none;
 }
 
+/* Each note is a shared state; one that asks for a look reads a step brighter. */
 .instructions-notes li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--g-space-8);
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   overflow-wrap: anywhere;
 }
 
-.instructions-bullet {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--g-fg-3);
-  transform: translateY(-1px);
-}
-
-.instructions-notes li[data-volt] {
+.instructions-notes li[data-tone] {
   color: var(--g-fg-2);
 }
 
-.instructions-notes li[data-volt] .instructions-bullet {
-  background-color: var(--g-volt);
-}
-
-/* Vercel's card footer: who reads the file at left, the actions and the one primary at right. */
-.instructions-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-12);
-  padding: var(--g-space-12) var(--g-space-16);
-  /* The hairline is an inset shadow, so the footer stays on the 4px grid. */
-  box-shadow: inset 0 1px 0 var(--g-line);
-}
-
+/* The sheet's foot: who reads the file at left, the actions and the one primary at right. */
 .instructions-foot > p {
   flex: 1 1 200px;
   min-width: 0;
@@ -261,32 +132,6 @@
 
 .instructions-foot .settings-actions {
   justify-content: flex-end;
-}
-
-.instructions-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--g-space-4);
-  padding: var(--g-space-40) var(--g-space-16);
-  text-align: center;
-}
-
-.instructions-empty strong {
-  color: var(--g-fg-1);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-medium);
-}
-
-.instructions-empty p {
-  margin: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.instructions-error {
-  color: var(--g-red);
 }
 
 /* ------------------------------------------------------------------------ review */
@@ -427,7 +272,6 @@
 .instructions-review-error p {
   flex: 1 1 240px;
   margin: 0;
-  color: var(--g-red);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }

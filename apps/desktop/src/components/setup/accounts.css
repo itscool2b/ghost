@@ -83,10 +83,6 @@
   overflow-wrap: anywhere;
 }
 
-.agent-accounts-note[data-error] {
-  color: var(--g-red);
-}
-
 /* Add account: one line on what signs in, the name, Sign in; pasting a token stays one disclosure
    away. */
 .add-account-form {
@@ -166,40 +162,6 @@
   color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
-}
-
-.account-usage progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-surface-4);
-  appearance: none;
-}
-
-.account-usage progress::-webkit-progress-bar {
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-surface-4);
-}
-
-.account-usage progress::-webkit-progress-value {
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-fg-2);
-}
-
-.account-usage progress::-moz-progress-bar {
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-fg-2);
-}
-
-.account-usage-window[data-full] progress::-webkit-progress-value {
-  background-color: var(--g-warning);
-}
-
-.account-usage-window[data-full] progress::-moz-progress-bar {
-  background-color: var(--g-warning);
 }
 
 .account-usage-value,

@@ -19,7 +19,8 @@ import {
   folderName,
   progressLine,
 } from "../../lib/setup-actions/clone";
-import { DialogClose, dialogClassName, showDialog } from "../chat/Modal";
+import { DialogBody, DialogClose, dialogClassName, showDialog } from "../chat/Modal";
+import { Notice } from "../settings/SettingsRow";
 
 /** One clone form for its lifetime: checked by Rust as it changes, stopped when it closes. */
 export function useClone(api: CloneApi, draft?: CloneDraft) {
@@ -183,12 +184,12 @@ export function CloneBody({
   if (view.phase === "failed") {
     return (
       <section ref={status} tabIndex={-1} className="clone-failed" aria-label="Clone stopped">
-        <div className="setup-error clone-error" role="alert">
+        <Notice tone="danger" role="alert">
           <p>{record?.detail ?? view.error}</p>
           {record?.output.length ? (
             <pre className="clone-output">{record.output.join("\n")}</pre>
           ) : null}
-        </div>
+        </Notice>
         {review ? <CommandWell command={review.command} dim /> : null}
         <Actions dialog={dialog}>
           <button
@@ -250,9 +251,9 @@ export function CloneBody({
       }}
     >
       {view.notice ? (
-        <p role="status" className="clone-notice">
-          {view.notice}
-        </p>
+        <Notice role="status">
+          <p>{view.notice}</p>
+        </Notice>
       ) : null}
       <CloneRecoveryNotices controller={controller} view={view} fixedRemote={fixedRemote} />
       <div className="setup-field">
@@ -276,7 +277,7 @@ export function CloneBody({
           onChange={(event) => controller.setRemote(event.currentTarget.value)}
         />
         {remoteProblem ? (
-          <p id={`${ids}-remote-problem`} className="clone-problem">
+          <p id={`${ids}-remote-problem`} className="ui-error clone-problem">
             {remoteProblem}
           </p>
         ) : null}
@@ -314,7 +315,7 @@ export function CloneBody({
           />
         </div>
         {placeProblem ? (
-          <p id={`${ids}-place-problem`} className="clone-problem">
+          <p id={`${ids}-place-problem`} className="ui-error clone-problem">
             {placeProblem}
           </p>
         ) : awaitingParent ? (
@@ -332,7 +333,7 @@ export function CloneBody({
           </p>
         </div>
       ) : gitProblem ? (
-        <p className="clone-problem clone-git">
+        <p className="ui-error clone-problem clone-git">
           {gitProblem}{" "}
           <a href={GIT_DOWNLOAD} target="_blank" rel="noreferrer">
             Get Git <ArrowUpRight size={12} aria-hidden="true" />
@@ -340,7 +341,7 @@ export function CloneBody({
         </p>
       ) : null}
       {view.error ? (
-        <p role="alert" className="setup-alert">
+        <p role="alert" className="ui-error setup-alert">
           {view.error}
         </p>
       ) : null}
@@ -376,7 +377,7 @@ function CloneRecoveryNotices({
   return (
     <>
       {view.recoveryError ? (
-        <p role="alert" className="setup-alert">
+        <p role="alert" className="ui-error setup-alert">
           {view.recoveryError}
         </p>
       ) : null}
@@ -548,18 +549,20 @@ function CloneDialog({
         </h2>
         <DialogClose label="Close clone" onClick={onClose} />
       </header>
-      {view.phase === "form" ? (
-        <p className="setup-dialog-lead">Git copies the repository into a new folder.</p>
-      ) : null}
-      <CloneBody
-        controller={controller}
-        view={view}
-        pickParent={pickParent}
-        layout="dialog"
-        onBack={onClose}
-        onCloned={onFolder}
-        fixedRemote={remote !== undefined}
-      />
+      <DialogBody>
+        {view.phase === "form" ? (
+          <p className="setup-dialog-lead">Git copies the repository into a new folder.</p>
+        ) : null}
+        <CloneBody
+          controller={controller}
+          view={view}
+          pickParent={pickParent}
+          layout="dialog"
+          onBack={onClose}
+          onCloned={onFolder}
+          fixedRemote={remote !== undefined}
+        />
+      </DialogBody>
     </dialog>,
     document.body,
   );

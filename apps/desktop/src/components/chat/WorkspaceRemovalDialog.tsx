@@ -9,6 +9,7 @@ import type {
 import { errorMessage } from "../../lib/errors";
 import { busyFolder, type FolderBusyApi } from "../../lib/folderBusy";
 import { type WorkspaceRemovalApi, workspaceRemovalApi } from "../../lib/workspaceRemoval";
+import { FolderDrawing } from "../art/Drawings";
 import { FolderBusy } from "./FolderBusy";
 import { Modal } from "./Modal";
 
@@ -154,8 +155,9 @@ export function WorkspaceRemovalDialog({
           </>
         ) : !target && loaded && !error ? (
           items.length === 0 ? (
-            <div className="workspace-removal-empty" data-testid="removed-empty">
-              <strong>Nothing has been removed</strong>
+            <div className="g-empty" data-testid="removed-empty" data-boil-host="">
+              <FolderDrawing />
+              <strong className="g-empty-title">Nothing has been removed</strong>
               <p>
                 A project or folder you remove from Ghost is kept here with its chats, until you
                 restore it. Its files stay on your disk either way.

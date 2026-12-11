@@ -159,11 +159,7 @@ export async function checkDevice(browser, url, out, engine) {
       await panel.getByTestId("device-setup").click();
       await panel.getByTestId("device-offer").waitFor();
       await called(page, "fetchOffer", label);
-      assert.equal(
-        await panel.locator(".device-offer .device-row").count(),
-        3,
-        `${label}: three packages`,
-      );
+      assert.equal(await panel.locator(".device-offer li").count(), 3, `${label}: three packages`);
       assert.match(await panel.getByTestId("device-license").textContent(), /License Agreement/);
       assert.match(
         await panel.locator(".device-offer").textContent(),
@@ -421,7 +417,7 @@ export async function checkDevice(browser, url, out, engine) {
       await open("mac");
       const kinds = panel.getByTestId("device-kinds");
       await kinds.waitFor();
-      assert.equal(await kinds.locator(".device-row").count(), 2, `${label}: two kinds of phone`);
+      assert.equal(await kinds.locator("li").count(), 2, `${label}: two kinds of phone`);
       assert.match(
         await panel.getByTestId("device-iphone-state").textContent(),
         /Xcode 26\.1, iPhone 17 Pro, iOS 26\.1/,

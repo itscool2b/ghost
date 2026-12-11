@@ -43,6 +43,7 @@ import {
 } from "../../lib/browser";
 import { covered } from "../../lib/browserOcclusion";
 import { errorMessage } from "../../lib/errors";
+import { BrowserDrawing } from "../art/Drawings";
 import { closePopover, Popover } from "../chat/Popover";
 import { AddressBar, type AddressBarHandle } from "./AddressBar";
 import { AnnotationComposer } from "./AnnotationComposer";
@@ -563,7 +564,7 @@ export function BrowserPanel({
   return (
     <aside
       ref={panel}
-      className="browser-panel"
+      className="ui-pane browser-panel"
       aria-label="Browser"
       data-testid="browser-panel"
       data-full={full ? "" : undefined}
@@ -817,20 +818,24 @@ export function BrowserPanel({
           </div>
         </Popover>
       </div>
-      {tab?.loading ? <div className="browser-progress" aria-hidden="true" /> : null}
+      {tab?.loading ? <div className="g-progress browser-progress" aria-hidden="true" /> : null}
       {agent ? (
-        <output className="browser-agent" data-testid="browser-agent">
-          <span className="browser-agent-mark" aria-hidden="true">
+        <output className="ui-pane-bar" data-testid="browser-agent">
+          <span className="ui-pane-bar-mark" aria-hidden="true">
             <AgentMark agent={agentId} state="tool" size={14} />
           </span>
-          <span className="browser-agent-text">
+          <span className="ui-pane-bar-text">
             {agentName} · {agent.label}
           </span>
         </output>
       ) : null}
       {mediaShown ? (
-        <p className="browser-hint" role="status" data-testid="browser-media-notice">
-          <span>{mediaShown}</span>
+        <p
+          className="ui-pane-bar ui-pane-bar-wrap"
+          role="status"
+          data-testid="browser-media-notice"
+        >
+          <span className="ui-pane-bar-text">{mediaShown}</span>
           <button
             type="button"
             className="g-button g-button-ghost g-button-icon g-button-24"
@@ -844,18 +849,20 @@ export function BrowserPanel({
       {/* The hint stays while a note is open, so the page never moves under it. */}
       {annotating || note ? (
         <p
-          className="browser-hint"
+          className="ui-pane-bar ui-pane-bar-wrap"
           data-testid={note ? "browser-note-hint" : "browser-annotate-hint"}
         >
-          {note
-            ? "Shift-click the page to add another element. Esc closes the note."
-            : "Click part of the page, or drag over an area. Arrow Up and Down pick the parent or child; Esc stops."}
+          <span className="ui-pane-bar-text">
+            {note
+              ? "Shift-click the page to add another element. Esc closes the note."
+              : "Click part of the page, or drag over an area. Arrow Up and Down pick the parent or child; Esc stops."}
+          </span>
         </p>
       ) : null}
       {tab?.error && !tab.loading && view === "page" ? (
-        <div className="browser-bar" role="alert">
+        <div className="ui-pane-bar ui-pane-bar-wrap" role="alert" data-tone="warning">
           <TriangleAlert size={14} aria-hidden="true" />
-          <span className="browser-bar-text">{tab.error}</span>
+          <span className="ui-pane-bar-text">{tab.error}</span>
           <button
             type="button"
             className="g-button g-button-24"
@@ -866,8 +873,8 @@ export function BrowserPanel({
         </div>
       ) : null}
       {failure ? (
-        <p className="browser-bar ui-error" role="alert">
-          {failure}
+        <p className="ui-pane-bar ui-pane-bar-wrap ui-error" role="alert">
+          <span className="ui-pane-bar-text">{failure}</span>
         </p>
       ) : null}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: Shift-click adds the element under the pointer to an open note; keyboard users keep the note's own controls. */}
@@ -904,29 +911,30 @@ export function BrowserPanel({
             }
           />
         ) : !status?.enabled || status.unavailable ? (
-          <div className="browser-empty" role="status">
-            <Globe size={22} aria-hidden="true" />
-            <p>
-              {status?.unavailable ??
-                "Browser use is turned off. Turn it on in Settings > Browser."}
-            </p>
+          <div className="browser-empty">
+            <div className="ui-pane-message" role="status" data-boil-host="">
+              <BrowserDrawing />
+              <h2>{status?.unavailable ? "The browser cannot run here" : "The browser is off"}</h2>
+              <p>{status?.unavailable ?? "Turn it on in Settings > Browser."}</p>
+            </div>
           </div>
         ) : !tab ? null : !tab.url ? (
           <StartPage store={store} runUrl={runUrl} onOpen={openInput} />
         ) : tab.crashed ? (
-          <div className="browser-empty" role="alert">
-            <TriangleAlert size={22} aria-hidden="true" />
-            <p>This page stopped working.</p>
-            {!tab.media && !status?.media_notice ? (
-              <p>It stopped twice in a short time, so it reloads with audio and video off.</p>
-            ) : null}
-            <button
-              type="button"
-              className="g-button g-button-primary g-button-28"
-              onClick={() => store.api.go(tab.id, "reload").catch(fail)}
-            >
-              Reload
-            </button>
+          <div className="browser-empty">
+            <div className="ui-pane-message" role="alert">
+              <h2>This page stopped working</h2>
+              {!tab.media && !status?.media_notice ? (
+                <p>It stopped twice in a short time, so it reloads with audio and video off.</p>
+              ) : null}
+              <button
+                type="button"
+                className="g-button g-button-primary g-button-28"
+                onClick={() => store.api.go(tab.id, "reload").catch(fail)}
+              >
+                Reload
+              </button>
+            </div>
           </div>
         ) : picture !== null || frozen ? (
           <div className="browser-picture" aria-hidden={note ? undefined : true}>
@@ -967,8 +975,11 @@ export function BrowserPanel({
             ) : null}
           </div>
         ) : tab.asleep ? (
-          <div className="browser-empty" role="status">
-            <p>Loading {shownAddress(tab.url)}…</p>
+          <div className="browser-empty">
+            <div className="ui-pane-message" role="status">
+              <span className="g-progress" aria-hidden="true" />
+              <p>Loading {shownAddress(tab.url)}…</p>
+            </div>
           </div>
         ) : null}
         {note && anchor && target ? (
@@ -995,7 +1006,7 @@ export function BrowserPanel({
         ) : null}
       </div>
       {notice ? (
-        <div className="browser-notice" role="status" key={notice.key}>
+        <div className="ui-pane-bar browser-notice" role="status" key={notice.key}>
           {notice.action === "outside" ? (
             <ExternalLink size={14} aria-hidden="true" />
           ) : notice.action === "popup" ? (
@@ -1003,7 +1014,7 @@ export function BrowserPanel({
           ) : (
             <Download size={14} aria-hidden="true" />
           )}
-          <span className="browser-notice-text" title={notice.text}>
+          <span className="ui-pane-bar-text" title={notice.text}>
             {notice.text}
           </span>
           {notice.action === "outside" && notice.url ? (

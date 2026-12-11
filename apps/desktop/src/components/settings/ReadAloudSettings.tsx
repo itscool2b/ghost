@@ -12,7 +12,7 @@ import {
 } from "../../lib/speech";
 import { Select } from "../Select";
 import type { Preferences } from "./preferences";
-import { Card, Row } from "./SettingsRow";
+import { Card, Notice, Row } from "./SettingsRow";
 
 /** The key the Voice page's sample plays under, so no answer's button shows as speaking. */
 const SAMPLE = "settings:voice-sample";
@@ -103,12 +103,12 @@ export function ReadAloudSettings({
               {sampling ? "Stop" : "Hear it"}
             </button>
           </span>
+          {playing.failedKey === SAMPLE && playing.error ? (
+            <Notice tone="danger" role="alert" className="g-card-span">
+              {playing.error}
+            </Notice>
+          ) : null}
         </Row>
-      ) : null}
-      {playing.failedKey === SAMPLE && playing.error ? (
-        <p className="settings-error" role="alert">
-          {playing.error}
-        </p>
       ) : null}
     </Card>
   );

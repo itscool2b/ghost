@@ -50,7 +50,7 @@ export function ReadAloud({
         </span>
       </button>
       {snapshot.failedKey === id && snapshot.error ? (
-        <span role="alert" className="chat-action-error" data-testid="read-aloud-error">
+        <span role="alert" className="ui-error chat-action-error" data-testid="read-aloud-error">
           {snapshot.error}
         </span>
       ) : null}

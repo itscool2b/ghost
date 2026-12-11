@@ -38,6 +38,13 @@ including in the tray.
 4. **Remove a device** in Settings, or "Forget this computer" on the page. Either ends every
    session of that device at once.
 
+While remote access is on, a light stands beside the bell at the sidebar's foot: green while this
+computer can be reached, amber while it connects or tries again, the glyph in ink while a device
+is connected, and its tip names that device ("Remote access is on, iPhone connected") or counts
+several. A press opens Settings > Remote access. It reads only what this computer already knows
+(the status Settings reads, and its change event), so it adds no request to the relay; with remote
+access off it is not drawn at all.
+
 For a bot: **Settings > Remote access** names four assistants (Grok Bot, Muse, Hermes and
 OpenClaw) where its list of bots is empty, and **Link a bot** asks which one, what it can do and
 its name, then shows one MCP address, once, the way that assistant takes it:

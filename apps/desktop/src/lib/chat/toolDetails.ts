@@ -1,6 +1,6 @@
-import type { Value } from "../../bindings";
 import { diffLines } from "../diff";
 import { safeHref } from "../markdown";
+import { callArguments, parsePatch, patchKinds } from "./toolViews";
 import type { ToolItem } from "./transcript";
 
 /**
@@ -28,22 +28,26 @@ const IN_THE_DIFF = new Set([
   "edits",
 ]);
 
+const NOTHING: ReadonlySet<string> = new Set();
+
 /**
  * The call's input worth showing: everything it was given, except what the call already shows
- * (an edit's texts in its diff; Claude's to-do list in the turn's plan), and nothing when the
- * title already says the one thing it was given.
+ * (an edit's texts in its diff; Claude's to-do list in the turn's plan; what its view draws in
+ * its own way, `omit`), and nothing when the title already says the one thing it was given. A
+ * Codex item counts only its call's own arguments.
  */
-export function toolInput(tool: ToolItem): InputField[] {
-  const input = tool.rawInput;
-  if (tool.toolName === "TodoWrite" || input === null || typeof input !== "object") return [];
-  if (Array.isArray(input)) return [];
+export function toolInput(tool: ToolItem, omit: ReadonlySet<string> = NOTHING): InputField[] {
+  if (tool.toolName === "TodoWrite") return [];
+  const input = callArguments(tool);
+  if (input === null) return [];
   const diffs = tool.content.some((content) => content.type === "diff");
   // A path the call names in its locations line shows there already.
   const located = new Set(tool.locations.map((location) => location.path));
   const fields: InputField[] = [];
-  for (const [key, value] of Object.entries(input as Record<string, Value>)) {
+  for (const [key, value] of Object.entries(input)) {
     if (fields.length >= MAX_FIELDS) break;
-    if (value === null || value === "" || (diffs && IN_THE_DIFF.has(key))) continue;
+    if (value === null || value === "" || omit.has(key) || (diffs && IN_THE_DIFF.has(key)))
+      continue;
     if (typeof value === "string" && located.has(value)) continue;
     const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
     const clipped = text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text;
@@ -163,5 +167,16 @@ export function diffDelta(tool: ToolItem): { added: number; removed: number } | 
     removed += diff.removed;
     counted = true;
   }
+  // Codex reports its file changes as a path and a patch each.
+  const kinds = patchKinds(tool);
+  if (kinds.length > 0)
+    tool.content.forEach((content, index) => {
+      if (content.type !== "text" || content.truncated !== null) return;
+      const patch = parsePatch(content.text, kinds[index] ?? null);
+      if (patch === null) return;
+      added += patch.added;
+      removed += patch.removed;
+      counted = true;
+    });
   return counted ? { added, removed } : null;
 }

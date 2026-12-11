@@ -97,6 +97,30 @@
   min-height: 0;
 }
 
+/*
+ * The sheet lays out its own height. The well takes the room the window leaves between the rows
+ * above it and the held action row, from its 180px floor up to its full height, so the action row
+ * never covers the newest lines at its foot; only a window too short even for the floor scrolls the
+ * body. Everything else keeps its height.
+ */
+.terminal-sheet > .g-dialog-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-sheet > .g-dialog-body > * {
+  flex: none;
+}
+
+.terminal-sheet > .g-dialog-body > .terminal-sheet__viewport {
+  flex: 0 1 auto;
+}
+
+/* The small well before Start keeps its size. */
+.terminal-sheet[data-state="idle"] > .g-dialog-body > .terminal-sheet__viewport {
+  flex-shrink: 0;
+}
+
 .terminal-sheet__link {
   max-width: 100%;
   margin: var(--g-space-12) 0 0;

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ProfileMeta } from "../../bindings";
 import { errorMessage } from "../../lib/errors";
 import { type ProfileApi, profileApi, switchProfile } from "../../lib/profiles";
+import { Notice } from "./SettingsRow";
 import "./settings.css";
 
 /**
@@ -88,7 +89,7 @@ export function ProfilePicker({
         })}
       </ul>
       {error ? (
-        <div className="settings-error" role="alert">
+        <Notice tone="danger" role="alert" className="settings-error">
           <p>{error}</p>
           {!profiles ? (
             <button
@@ -99,7 +100,7 @@ export function ProfilePicker({
               Try again
             </button>
           ) : null}
-        </div>
+        </Notice>
       ) : null}
     </section>
   );

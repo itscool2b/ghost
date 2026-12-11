@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AgentConnections, AgentEntry } from "../../bindings";
-import { automaticChoice, ConnectionSetting, connectionDetail, verifiedSummary } from "./AgentRow";
+import {
+  automaticChoice,
+  ConnectionSetting,
+  connectionDetail,
+  rowName,
+  rowState,
+} from "./AgentRow";
 
 const ready = { state: "ready", version: "Claude Code 2.1.310", path: "/bin/claude" } as const;
 const missing = {
@@ -110,22 +116,42 @@ describe("the Connection setting", () => {
   });
 });
 
-describe("the row's verification word", () => {
-  it("names the last version the catalog note tested, never a cut-off sentence", () => {
-    expect(verifiedSummary("Claude Code 2.1.310 (macOS)")).toBe("Tested on 2.1.310");
-    expect(
-      verifiedSummary(
-        "Codex 0.162.1 free controls and fixtures (Windows); prompted verification pending",
-      ),
-    ).toBe("Tested on 0.162.1");
-    expect(verifiedSummary("adapter 0.95.0 with Claude Code 2.1.310")).toBe("Tested on 2.1.310");
+describe("a row on the Agents page", () => {
+  const state = (over: Partial<Parameters<typeof rowState>[0]> = {}) =>
+    rowState({
+      phase: "ready",
+      version: "0.162.1",
+      account: null,
+      update: null,
+      failed: false,
+      newer: false,
+      ...over,
+    });
+
+  it("says its version and account, and reads as installed", () => {
+    const row = state({ account: "Work" });
+    expect(row).toEqual({ parts: ["0.162.1", "Work"], mark: "check" });
+    expect(rowName("Codex", row)).toBe("Codex, 0.162.1, Work, Installed");
+    expect(rowName("Codex", state({ version: null }))).toBe("Codex, Installed");
   });
 
-  it("says untested for unverified integrations, a date as a date, and nothing otherwise", () => {
-    expect(verifiedSummary("Unverified: documentation and synthetic protocol tests only")).toBe(
-      "Untested",
+  it("puts what is under way or wrong before the version", () => {
+    expect(state({ newer: true })).toEqual({ parts: ["Update available"], mark: "volt" });
+    expect(state({ newer: true, failed: true })).toEqual({ parts: ["Update failed"], mark: "red" });
+    expect(state({ failed: true, update: { state: "updating", since: 0 } }).parts).toEqual([
+      "Updating…",
+    ]);
+    expect(state({ update: { state: "queued", behind: "Codex", since: 0 } })).toEqual({
+      parts: ["Waiting to update"],
+      mark: "pulse",
+    });
+    expect(rowName("Claude Code", state({ newer: true }))).toBe("Claude Code, Update available");
+  });
+
+  it("says what an agent that cannot run needs", () => {
+    expect(rowName("Hermes", state({ phase: "missing", version: null }))).toBe(
+      "Hermes, Not installed",
     );
-    expect(verifiedSummary("2026-10-24")).toBe("Tested Oct 24, 2026");
-    expect(verifiedSummary("auracode")).toBe("");
+    expect(state({ phase: "broken" }).mark).toBe("red");
   });
 });

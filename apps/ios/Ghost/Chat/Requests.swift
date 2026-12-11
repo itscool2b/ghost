@@ -3,6 +3,20 @@ import GhostTranscript
 import GhostWire
 import SwiftUI
 
+/// "Waiting on you": the needs-you dot in the colorway's colour, the words in ink.
+struct WaitingLine: View {
+    @Environment(\.style) private var style
+    var words = "Waiting on you"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(style.accent).frame(width: 7, height: 7)
+            Text(words).ghostFont(.ui(13, weight: .medium)).foregroundStyle(style.fg1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// What an agent asks before a tool runs. Waiting: one raised card, "Waiting on you", the command or
 /// file in mono, and the agent's own choices. Answered: one line.
 struct PermissionCard: View {
@@ -20,24 +34,22 @@ struct PermissionCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Circle().fill(style.accent).frame(width: 8, height: 8)
-                    Text("Waiting on you").ghostFont(.ui(13, weight: .medium)).foregroundStyle(style.accent)
-                }
+                WaitingLine()
                 InlineCode(text: card.request.title)
                 if card.request.options.isEmpty {
                     choice(nil, label: "Decline", prominent: false)
                 } else {
                     VStack(spacing: 8) {
                         ForEach(card.request.options) { option in
-                            choice(option.optionId, label: option.label, prominent: option.kind.allows)
+                            // Allow once acts, as on the desktop; Always allow and the refusals are glass.
+                            choice(option.optionId, label: option.label, prominent: option.kind == .allowOnce)
                         }
                     }
                 }
             }
             .padding(14)
             .background(style.raised, in: .rect(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.accent.opacity(0.35), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.lineStrong, lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("The agent asks for permission")
         }
@@ -63,8 +75,7 @@ struct PermissionCard: View {
             .foregroundStyle(prominent ? style.onPrimary : style.fg1)
             .frame(maxWidth: .infinity, minHeight: 28)
         }
-        .buttonStyle(.glassProminent)
-        .tint(prominent ? style.primary : style.control)
+        .answerStyle(acts: prominent)
         .disabled(answering != nil)
         .sensoryFeedback(.impact(weight: .medium), trigger: answering)
     }
@@ -96,10 +107,7 @@ struct QuestionCard: View {
             Text("\(prompt.message): answered").ghostFont(.meta).foregroundStyle(style.fg3)
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Circle().fill(style.accent).frame(width: 8, height: 8)
-                    Text("Waiting on you").ghostFont(.ui(13, weight: .medium)).foregroundStyle(style.accent)
-                }
+                WaitingLine()
                 Text(prompt.message).ghostFont(.prose).foregroundStyle(style.fg1)
                 controls(prompt)
                 Button("Dismiss") { send(nil) }
@@ -110,7 +118,7 @@ struct QuestionCard: View {
             }
             .padding(14)
             .background(style.raised, in: .rect(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.accent.opacity(0.35), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style.lineStrong, lineWidth: 1))
         }
     }
 
@@ -189,8 +197,7 @@ struct QuestionCard: View {
                 .foregroundStyle(prominent ? style.onPrimary : style.fg1)
                 .frame(maxWidth: .infinity, minHeight: 28)
         }
-        .buttonStyle(.glassProminent)
-        .tint(prominent ? style.primary : style.control)
+        .answerStyle(acts: prominent)
         .disabled(busy)
     }
 

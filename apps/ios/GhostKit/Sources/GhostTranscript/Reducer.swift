@@ -81,16 +81,23 @@ extension Transcript {
             let key = "user:\(messageId)"
             let previous = user(key)
             let sent = (previous.map { ($0.sent ?? $0.text).units } ?? []) + text.units
-            let (words, memory) = splitMemoryContext(units: sent)
             // A message sent after a change of agent starts with the handoff the agent received.
-            let split = splitHandoff(units: words)
+            // The handoff comes off first: one made before December 2026 quotes the memory attached
+            // to earlier prompts, and the memory attached to this message is the block after it.
+            let split = splitHandoff(units: sent)
+            let (words, memory) = splitMemoryContext(units: split.map { $0.text.units } ?? sent)
+            // The same revision is attached again each time the agent's process starts. Once in a
+            // chat is worth a line; again is not, until the memory changes.
+            var repeated = false
+            if let memory, let before = memoryBefore(key) { repeated = before.same(as: memory.revision) }
             place(
                 key, seq: seq,
                 .user(
                     UserItem(
                         key: key,
-                        text: split?.text ?? String(units: words),
+                        text: String(units: words),
                         memory: memory,
+                        memoryRepeat: repeated ? true : nil,
                         handoff: split?.handoff,
                         // Without attached memory or a handoff the message is its own whole text.
                         sent: memory != nil || split != nil ? String(units: sent) : nil,
@@ -206,6 +213,23 @@ extension Transcript {
 
     private func user(_ key: String) -> UserItem? {
         if case .user(let item) = items[key] { return item }
+        return nil
+    }
+
+    /// The memory revision the nearest earlier message carried, among the messages loaded.
+    private func memoryBefore(_ key: String) -> String? {
+        // A message already placed is judged against what came before it, not after.
+        var passed = !items.contains(key)
+        for segment in segments.reversed() {
+            for other in segment.itemKeys.reversed() {
+                if other.same(as: key) {
+                    passed = true
+                    continue
+                }
+                if !passed { continue }
+                if case .user(let item) = items[other], let memory = item.memory { return memory.revision }
+            }
+        }
         return nil
     }
 

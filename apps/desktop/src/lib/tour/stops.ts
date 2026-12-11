@@ -33,7 +33,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Projects and chats",
-    body: "A project is a folder on this computer. Its chats sit under it, and the plus beside a project starts a chat there.",
+    body: "A project is a folder on this computer. Its chats sit under it, and the plus beside a project starts a chat there. Folded to a rail, the sidebar keeps the chats that need you or are working.",
   },
   {
     id: "project-page",
@@ -180,7 +180,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Settings",
-    body: "Themes, agents, voices, a more accurate dictation model, phone access and updates. General has this tour, to take again whenever you like.",
+    body: "Themes, agents, voices, a more accurate dictation model, phone access and updates. While phone access is on, a light beside the bell says who is connected. General has this tour again.",
   },
   {
     id: "colorways",
@@ -206,6 +206,8 @@ export const NOT_TOURED: Readonly<Record<string, string>> = {
   "Collapse sidebar": "Its name and shortcut say all there is to it.",
   "Expand sidebar": "Its name and shortcut say all there is to it.",
   "app-update-start": "Shown only while a newer Ghost is on offer, and it says what it does.",
+  "remote-light":
+    "Shown only while remote access is on; its words say who is connected, and the Settings stop names it.",
 };
 
 /** What the tour's card offers before a flight. */

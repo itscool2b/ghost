@@ -1100,12 +1100,12 @@ export function NewChat({
         ) : null}
         {note !== null ? <p className="new-chat-note">{note}</p> : null}
         {(previewError ?? createError ?? organization.error) ? (
-          <p role="alert" className="new-chat-error">
+          <p role="alert" className="ui-error new-chat-error">
             {previewError ?? createError ?? organization.error}
           </p>
         ) : null}
         {state.error !== null ? (
-          <p role="alert" className="new-chat-error" data-testid="new-chat-error">
+          <p role="alert" className="ui-error new-chat-error" data-testid="new-chat-error">
             {state.error}
           </p>
         ) : null}

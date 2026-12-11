@@ -25,10 +25,12 @@ struct StatusWords {
         }
     }
 
+    /// The words' colour. A chat that needs the person reads in ink: the colour is the dot its
+    /// mark already draws, never the words (the desktop's state, `.g-state`, does the same).
     func color(_ style: GhostStyle) -> Color {
         switch tone {
         case .plain: style.fg3
-        case .attention: style.accent
+        case .attention: style.fg1
         case .failure: style.red
         }
     }
@@ -173,10 +175,50 @@ struct GroupTitle: View {
     }
 }
 
+/// An empty list or screen, as the desktop's `.g-empty`: one of the desktop's drawings, a heading,
+/// at most one line and at most one action (glass: an empty screen asks nothing of the person).
+struct EmptyState: View {
+    @Environment(\.style) private var style
+    let drawing: GhostDrawing
+    let title: String
+    var line: String?
+    var actionTitle: String?
+    var actionImage = "plus"
+    var action: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HandDrawing(drawing)
+                .frame(width: 112)
+                .padding(.bottom, 10)
+            Text(title)
+                .ghostFont(.ui(15, weight: .medium, relativeTo: .subheadline))
+                .foregroundStyle(style.fg1)
+                .multilineTextAlignment(.center)
+            if let line, !line.isEmpty {
+                Text(line)
+                    .ghostFont(.meta)
+                    .foregroundStyle(style.fg3)
+                    .multilineTextAlignment(.center)
+            }
+            if let actionTitle {
+                Button(actionTitle, systemImage: actionImage, action: action)
+                    .ghostFont(.ui(14, weight: .medium))
+                    .buttonStyle(.glass)
+                    .padding(.top, 12)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+        .padding(.horizontal, 24)
+    }
+}
+
 /// A flat card on a solid layer: 16 points round, faint ink, no rim, no shadow.
 struct CardBackground: ViewModifier {
     @Environment(\.style) private var style
     var raised = false
+    @ViewBuilder
     func body(content: Content) -> some View {
         content
             .padding(14)
@@ -213,6 +255,27 @@ struct ProminentButton: View {
         .controlSize(.large)
         .disabled(busy)
     }
+}
+
+/// An answer among several (a request's choices, a question's): the one that acts is filled in
+/// ink, the rest are glass, so a card has one filled button as a view does.
+struct AnswerStyle: ViewModifier {
+    @Environment(\.style) private var style
+    let acts: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if acts {
+            content.buttonStyle(.glassProminent).tint(style.primary)
+        } else {
+            content.buttonStyle(.glass)
+        }
+    }
+}
+
+extension View {
+    /// Draws a choice as `AnswerStyle` does: filled when it is the one that acts, else glass.
+    func answerStyle(acts: Bool) -> some View { modifier(AnswerStyle(acts: acts)) }
 }
 
 /// A quiet action beside a prominent one.

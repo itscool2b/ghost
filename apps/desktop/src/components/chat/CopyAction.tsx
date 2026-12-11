@@ -54,7 +54,7 @@ export function CopyAction({
         </span>
       </button>
       {state === "failed" ? (
-        <span role="alert" className="chat-action-error">
+        <span role="alert" className="ui-error chat-action-error">
           Could not copy. Select the text and copy it instead.
         </span>
       ) : null}

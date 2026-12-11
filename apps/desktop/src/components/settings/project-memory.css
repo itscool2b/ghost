@@ -34,13 +34,13 @@
   margin-top: var(--g-space-4);
 }
 
-/* The notes themselves, on a sheet (settings.css): how full they are in its head, what happened and
-   the two actions in its foot. */
-.project-memory-editor > :is(.settings-sheet, .project-memory-newer) {
+/* The notes themselves, on the shared sheet: how full they are in its head, what happened and the
+   two actions in its foot. */
+.project-memory-editor > :is(.g-sheet, .project-memory-newer) {
   margin-top: var(--g-space-12);
 }
 
-.project-memory-editor > .project-memory-newer + .settings-sheet {
+.project-memory-editor > .project-memory-newer + .g-sheet {
   margin-top: var(--g-space-8);
 }
 
@@ -80,12 +80,8 @@
   line-height: var(--g-leading-ui);
 }
 
-.project-memory-error {
-  color: var(--g-red);
-}
-
 /* The notes: a section with New note beside its heading, the list, and the one note that is open. */
-.project-memory-notes > :is(.settings-sheet, .project-memory-status, .project-memory-error) {
+.project-memory-notes > :is(.g-sheet, .project-memory-status, .project-memory-error) {
   margin-top: var(--g-space-12);
 }
 

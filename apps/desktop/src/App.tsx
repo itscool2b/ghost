@@ -386,6 +386,8 @@ export function App({
             onDiagnostics={() => setView("diagnostics")}
             onAgents={() => openSettings("agents")}
             onAutomations={() => openSettings("remote", { setting: "New automation" })}
+            onRemote={() => openSettings("remote")}
+            onTheme={() => openSettings("appearance", { setting: "Theme" })}
             dashboardOpen={dashboardOpen}
             onDashboard={() => setDashboardOpen((open) => !open)}
             onCustomize={(projectId) => openSettings("plugins", { projectId })}

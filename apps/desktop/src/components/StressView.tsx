@@ -139,7 +139,7 @@ export function StressView({
         </div>
         <ConfigLine config={config} onChange={onConfigChange} />
         {problem ? (
-          <p role="alert" className="diagnostics-alert">
+          <p role="alert" className="ui-error diagnostics-alert">
             {problem}
           </p>
         ) : null}
@@ -255,7 +255,7 @@ function ConfigLine({
           if (event.key === "Enter") commit();
         }}
       />
-      {error ? <span className="diagnostics-alert">{error}</span> : null}
+      {error ? <span className="ui-error diagnostics-alert">{error}</span> : null}
     </div>
   );
 }

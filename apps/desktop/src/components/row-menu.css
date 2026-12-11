@@ -1,0 +1,51 @@
+/* A row's menu (RowMenu.tsx): the kebab on the row, the list fixed beside it. */
+
+/* The open menu's trigger stays pressed in, as the chat header's does. */
+.row-menu-trigger[aria-expanded="true"] {
+  background-color: var(--g-glass-control-active);
+  color: var(--g-fg-1);
+}
+
+.row-menu {
+  position: fixed;
+  z-index: 50;
+  animation: row-menu-in var(--g-dur-base) var(--g-ease-quint) both;
+}
+
+.row-menu .g-menu-item {
+  text-decoration: none;
+  transition: background-color var(--g-dur-micro) var(--g-ease);
+}
+
+/* Not chosen now, red or not. */
+.row-menu .g-menu-item[aria-disabled="true"] {
+  color: var(--g-fg-4);
+  cursor: default;
+}
+
+.row-menu-out {
+  flex: none;
+  margin-left: auto;
+  color: var(--g-fg-3);
+}
+
+@keyframes row-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-menu {
+    animation: none;
+  }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"]) .row-menu {
+  animation: none;
+}

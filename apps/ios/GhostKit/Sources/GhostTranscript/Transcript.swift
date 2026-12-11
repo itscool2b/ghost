@@ -121,6 +121,8 @@ public struct UserItem: Sendable, Hashable, Codable {
     public var text: String
     /// Project memory Ghost attached to this message as reference context, when it attached any.
     public var memory: MemoryContext?
+    /// The revision an earlier message of this chat already showed: nothing new to say here.
+    public var memoryRepeat: Bool?
     /// The handoff this message carried to a new agent, before the person's words.
     public var handoff: String?
     /// With `memory` or `handoff`: the whole saved message, which later pieces are appended to.
@@ -128,12 +130,13 @@ public struct UserItem: Sendable, Hashable, Codable {
     public var steering: Steering?
 
     public init(
-        key: String, text: String, memory: MemoryContext? = nil, handoff: String? = nil,
-        sent: String? = nil, steering: Steering? = nil
+        key: String, text: String, memory: MemoryContext? = nil, memoryRepeat: Bool? = nil,
+        handoff: String? = nil, sent: String? = nil, steering: Steering? = nil
     ) {
         self.key = key
         self.text = text
         self.memory = memory
+        self.memoryRepeat = memoryRepeat
         self.handoff = handoff
         self.sent = sent
         self.steering = steering

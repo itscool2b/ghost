@@ -1,3 +1,5 @@
+import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 /// The app's main flows against the computer in a box (`-GhostBackend mock`): real sealing, a scripted
@@ -28,6 +30,31 @@ final class FlowTests: XCTestCase {
             app.buttons["Open Studio"].tap()
         }
         XCTAssertTrue(app.navigationBars["Studio"].waitForExistence(timeout: 10))
+    }
+
+    /// The welcome's Paste takes a copied link at a tap, without iOS asking first. The text is not a
+    /// pairing link, so the app says so: that it says anything proves the paste arrived. The
+    /// control once reported itself on while it was drawn off and pasted nothing.
+    func testPastesACopiedLinkAtATap() {
+        MainActor.assumeIsolated { UIPasteboard.general.string = "https://onghost.dev/pair" }
+        let app = launch(paired: false)
+        XCTAssertTrue(app.staticTexts["Ghost on your iPhone"].waitForExistence(timeout: 10))
+        let paste = app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertTrue(app.alerts["Not a Ghost code"].waitForExistence(timeout: 10))
+    }
+
+    /// The same with a link copied as an address alone, with no text beside it.
+    func testPastesALinkCopiedAsAnAddress() throws {
+        let address = try XCTUnwrap(URL(string: "https://onghost.dev/pair"))
+        MainActor.assumeIsolated { UIPasteboard.general.setItems([[UTType.url.identifier: address]]) }
+        let app = launch(paired: false)
+        XCTAssertTrue(app.staticTexts["Ghost on your iPhone"].waitForExistence(timeout: 10))
+        let paste = app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertTrue(app.alerts["Not a Ghost code"].waitForExistence(timeout: 10))
     }
 
     func testAnswersAPermissionFromTheInbox() {

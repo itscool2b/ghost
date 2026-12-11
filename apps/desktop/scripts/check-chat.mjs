@@ -302,10 +302,13 @@ async function workingLifecycle(page, engine, theme) {
 }
 
 /**
- * What a call shows besides its output (missing features A): Claude's to-do list as the turn's
- * plan, a web search's links in place of their JSON, an MCP call's input and JSON reply set out
- * over lines, an edit's line counts, a long command on its own lines, a compacted conversation
- * as a notice, and Compact conversation where the agent lists /compact.
+ * What a call shows besides its output (missing features A), each kind drawn as what it is
+ * (owner, 9 December 2026): Claude's to-do list as the turn's plan and as its call's own list, a
+ * read as its file's numbered lines, a search as its matches marked and its files, a web search's
+ * links in place of their JSON, a page as its address, its question and its words, an MCP call's
+ * input and JSON reply set out over lines, an edit's line counts and its file shown once, a long
+ * command on its own lines with what it is for under it, a compacted conversation as a notice,
+ * and Compact conversation where the agent lists /compact.
  */
 async function toolDetails(page, theme) {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -319,7 +322,7 @@ async function toolDetails(page, theme) {
     "Run the sidebar tests",
   ])
     await page.getByText(entry, { exact: true }).first().waitFor();
-  await page.getByText("Read 2 files, browsed 1 page", { exact: false }).click();
+  await page.getByTestId("tool-group").filter({ hasText: "browsed 2 pages" }).click();
   const call = (name) =>
     page.locator(".chat-tool").filter({ has: page.locator(".chat-tool-head", { hasText: name }) });
   await page.evaluate(() => {
@@ -353,6 +356,73 @@ async function toolDetails(page, theme) {
   assert.match(await mcp.getByTestId("tool-text").textContent(), /\{\n {2}"total_count": 2,/);
   assert.equal((await call("Edited").locator(".chat-tool-delta").textContent()).trim(), "+2 −1");
   assert.match(await call("Ran").getByTestId("tool-input").textContent(), /vitest run \\\n/);
+  // What the command is for, under its line (its title here is the command itself).
+  await call("Ran").locator("[data-caption] dd", { hasText: "Run the sidebar tests" }).waitFor();
+  // Each opened call is a row of its own, and the virtual list keeps only the rows near the view:
+  // from the foot of the transcript, climb until the latest call by that name is drawn, then open it.
+  // (The first turn has a "Read Sidebar.tsx" of its own, higher up.)
+  const reveal = async (name) => {
+    await page.evaluate(() => {
+      const transcript = document.querySelector('[data-testid="transcript"]');
+      transcript.scrollTop = transcript.scrollHeight;
+    });
+    await page.waitForFunction((name) => {
+      const head = [...document.querySelectorAll(".chat-tool-head")].findLast((node) =>
+        node.textContent.includes(name),
+      );
+      if (head) {
+        head.scrollIntoView({ block: "start" });
+        if (head.parentElement && !head.parentElement.open) head.click();
+        return head.parentElement?.open === true;
+      }
+      const transcript = document.querySelector('[data-testid="transcript"]');
+      transcript.scrollTop -= transcript.clientHeight / 2;
+      return false;
+    }, name);
+    return call(name).last();
+  };
+  // The to-do update opens onto the list it set, not onto "No output".
+  const todo = await reveal("Updated the to-do list");
+  await todo.getByRole("list", { name: "To-do list" }).waitFor();
+  assert.deepEqual(
+    await todo.getByRole("list", { name: "To-do list" }).getByRole("listitem").allInnerTexts(),
+    ["Search for open sidebar bugs", "Fix the scroll position bug", "Run the sidebar tests"],
+  );
+  assert.equal(await todo.getByText("No output", { exact: false }).count(), 0);
+  // The read: its file once, its range, and its lines by their own numbers.
+  const read = await reveal("Read Sidebar.tsx");
+  const listing = read.getByTestId("file-listing");
+  await listing.getByText("Lines 18–26", { exact: true }).waitFor();
+  assert.deepEqual(
+    (await listing.locator(".chat-diff-number").allInnerTexts()).map(Number),
+    [18, 19, 20, 21, 22, 23, 24, 25, 26],
+  );
+  assert.match(await listing.locator(".chat-diff-code").first().textContent(), /^export function/);
+  assert.equal(await read.getByTestId("tool-locations").count(), 0);
+  // The search: where, how many, its files, the matched text marked.
+  const grep = await reveal("Searched for scrollIntoView");
+  assert.equal(
+    (await grep.locator(".chat-tool-count").textContent()).trim(),
+    "3 matches in 2 files",
+  );
+  assert.match(
+    await grep.locator(".chat-tool-scope").textContent(),
+    /in src\/components · \*\.tsx/,
+  );
+  assert.deepEqual(
+    [...new Set(await grep.locator(".chat-tool-mark").allInnerTexts())],
+    ["scrollIntoView"],
+  );
+  assert.equal(await grep.locator(".chat-tool-mark").count(), 3);
+  assert.equal(await (await reveal("Found")).locator(".chat-tool-files li").count(), 3);
+  // The page: its address opens it, its question and its words under it.
+  const page_ = await reveal("Fetched");
+  assert.equal(
+    await page_.locator("a.chat-tool-address").getAttribute("href"),
+    "https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView",
+  );
+  await page_.getByText("What does block: nearest do, and does it move focus?").waitFor();
+  assert.match(await page_.getByTestId("tool-text").textContent(), /scrolls only as far as needed/);
   await page.locator('summary[aria-label="Chat details and controls"]').click();
   await page.getByTestId("chat-compact").waitFor();
   await page.keyboard.press("Escape");
@@ -714,19 +784,20 @@ async function fileLinks(page, theme) {
     .getByRole("alert")
     .filter({ hasText: "This file is not in the chat's folder." })
     .waitFor();
-  // The changed-files card names the file the turn edited, and its step names it at its line.
+  // The changed-files card names the file the turn edited, and its step's diff opens it at the
+  // line the agent named: the file shows once, in the diff's head, never again above it.
   const card = page.getByTestId("changed-files").last();
   await card.getByTestId("file-link").click();
   await openWork(page);
   // Each step opens: its group, then the call itself. The edited step is in the last turn, at the
   // end, where the virtual list renders it, and a group renders its calls a moment after it
-  // opens, so keep the end in view and open what shows until the step's location is drawn. Then
+  // opens, so keep the end in view and open what shows until the step's diff is drawn. Then
   // stop opening and bring it to the middle: whatever opened after it grows the transcript, and
   // Chromium's scroll anchoring holds the view at the end, which carried the step out of the rows
   // the virtual list keeps (WebKit has no scroll anchoring, so only Chromium failed).
   await page.waitForFunction(() => {
-    const target = [...document.querySelectorAll('[data-testid="tool-locations"] button')].find(
-      (button) => button.textContent === "src/styles.css:4",
+    const target = [...document.querySelectorAll('.chat-tool [data-testid="open-file"]')].find(
+      (button) => button.getAttribute("aria-label") === "Open src/styles.css, line 4, in Cursor",
     );
     if (target && target.getClientRects().length > 0) {
       target.scrollIntoView({ block: "center" });
@@ -743,8 +814,8 @@ async function fileLinks(page, theme) {
     return false;
   });
   const location = page
-    .getByTestId("tool-locations")
-    .getByRole("button", { name: "src/styles.css:4", exact: true });
+    .locator(".chat-tool")
+    .getByRole("button", { name: "Open src/styles.css, line 4, in Cursor", exact: true });
   try {
     await location.waitFor({ timeout: 10000 });
   } catch (failure) {
@@ -752,13 +823,15 @@ async function fileLinks(page, theme) {
     await page.screenshot({ path: resolve(out, `${engine}-file-links-failure-${theme}.png`) });
     throw failure;
   }
+  assert.equal(
+    await page.locator(".chat-tool").getByTestId("tool-locations").count(),
+    0,
+    "the edited file was listed again above its diff",
+  );
   await location.click();
-  // The step's own diff opens the file too, without a line: its numbers are the excerpt's.
-  await page.getByRole("button", { name: "Open src/styles.css in Cursor", exact: true }).click();
   assert.deepEqual((await opens()).slice(5), [
     { reference: "src/styles.css", line: null, column: null },
     { reference: "src/styles.css", line: 4, column: null },
-    { reference: "src/styles.css", line: null, column: null },
   ]);
   // In Changes the line numbers are the file's own, so Open goes to the first change.
   await card.getByRole("button", { name: "Review", exact: true }).click();
@@ -1002,6 +1075,118 @@ async function planAndBuild(page) {
   );
 }
 
+/**
+ * The sidebar with every state a chat shows (`&sidebar=busy`): each row says how it stands, and
+ * folded to its rail the sidebar keeps the chats that ask for something as marks, in their order,
+ * each named and tipped, the open chat last; a short window shows whole rows only.
+ */
+async function sidebarRail(page, engine, theme) {
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${url}/?preview=settled&sidebar=busy`);
+  const rows = page.getByTestId("chat-row");
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 9, "the busy sidebar lists every chat");
+  const row = (title) => rows.filter({ hasText: title });
+  assert.equal(await row("Fix the flaky sign-in test").getAttribute("data-test-attention"), "true");
+  assert.equal(await row("Upgrade the build to Vite 7").locator(".g-loader").count(), 1);
+  for (const title of ["Try the new agent", "Profile the relay's memory"])
+    assert.equal(
+      await row(title).locator('.g-status-dot[data-tone="red"]').count(),
+      1,
+      `${title} shows no red dot`,
+    );
+  assert.equal(await page.locator(".chat-rail").count(), 0, "a rail while the sidebar is open");
+
+  await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+  const rail = page.getByRole("list", { name: "Chats at work" });
+  await rail.waitFor();
+  const marks = rail.getByTestId("rail-chat");
+  assert.deepEqual(
+    await marks.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label"))),
+    [
+      "Fix the flaky sign-in test, Codex, waiting for your answer",
+      "Upgrade the build to Vite 7, Claude Code, working",
+      "Ship the release notes, Claude Code, working",
+      "Try the new agent, Pi, couldn't start",
+      "Profile the relay's memory, Hermes, folder missing",
+      "Make the sidebar easier to scan, Claude Code, ready",
+    ],
+    "the rail keeps what asks for something, in order, and the open chat last",
+  );
+  assert.equal(await marks.last().getAttribute("aria-current"), "true");
+  assert.equal(await page.getByTestId("chat-row").first().isVisible(), false, "rows in the rail");
+  // Its tip is the title, out over the pane: nothing in the rail clips it.
+  const tip = (mark) =>
+    mark.evaluate((node) => {
+      const after = getComputedStyle(node, "::after");
+      return { content: after.content, opacity: after.opacity };
+    });
+  await marks.first().hover();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("[data-testid=rail-chat]"), "::after").opacity ===
+      "1",
+  );
+  assert.equal((await tip(marks.first())).content, '"Fix the flaky sign-in test"');
+  assert.equal(
+    await rail.evaluate((node) => getComputedStyle(node).overflowX),
+    "visible",
+    "the rail clips its tips",
+  );
+  // The keyboard brings a tip out as the hand does. WebKit on macOS tabs between text fields only,
+  // as Safari does by default; Option+Tab reaches buttons.
+  await page.mouse.move(900, 450);
+  await marks.first().focus();
+  await page.keyboard.press(
+    engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab",
+  );
+  await page.waitForFunction(() => {
+    const node = document.querySelectorAll("[data-testid=rail-chat]")[1];
+    return document.activeElement === node && getComputedStyle(node, "::after").opacity === "1";
+  });
+  await settled(page);
+  const scan = await new AxeBuilder({ page })
+    .include(".chat-sidebar")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  assert.deepEqual(scan.violations, [], "the rail's accessibility");
+  await page
+    .locator(".chat-sidebar")
+    .screenshot({ path: resolve(out, `${engine}-${theme}-rail.png`) });
+  // A press opens the chat; the one before leaves the rail, as it asks for nothing.
+  await marks.nth(3).click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[data-testid=rail-chat][aria-current=true]")
+      ?.getAttribute("aria-label")
+      ?.startsWith("Try the new agent"),
+  );
+  assert.equal(await marks.count(), 5, "the chat left open stays in the rail");
+  // A short window shows the rows that fit whole, and none over the foot.
+  await page.setViewportSize({ width: 960, height: 400 });
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".chat-rail > li")].filter(
+        (item) => getComputedStyle(item).display !== "none",
+      ).length === 4,
+  );
+  const fits = await page.evaluate(() => {
+    const shown = [...document.querySelectorAll(".chat-rail > li")].filter(
+      (item) => getComputedStyle(item).display !== "none",
+    );
+    return (
+      shown.at(-1).getBoundingClientRect().bottom <=
+      document.querySelector(".chat-sidebar-footer").getBoundingClientRect().top
+    );
+  });
+  assert.ok(fits, "a rail row runs over the foot");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+  await rail.waitFor({ state: "detached" });
+  await rows.first().waitFor();
+}
+
 async function inspect(engine, launcher) {
   const browser = await launcher.launch({ headless: true });
   const errors = [];
@@ -1041,6 +1226,7 @@ async function inspect(engine, launcher) {
     for (const theme of ["light", "dark"]) await hunkRevert(page, theme);
     for (const theme of ["light", "dark"]) await findInChat(page, theme);
     for (const theme of ["light", "dark"]) await fileLinks(page, theme);
+    for (const theme of ["light", "dark"]) await sidebarRail(page, engine, theme);
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       for (const mode of [

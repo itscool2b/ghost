@@ -229,7 +229,7 @@ export function MicrophoneTest({ api }: { readonly api: DictationApi }) {
         </p>
       ) : null}
       {state.state === "failed" ? (
-        <p className="settings-mic-problem" role="alert">
+        <p className="ui-error settings-mic-problem" role="alert">
           {state.message}
         </p>
       ) : null}

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { WorkspaceSnapshot } from "../../bindings";
 import { chatSummary } from "../../lib/chat/testing";
-import { ChatList } from "./ChatList";
+import { ChatList, railChats } from "./ChatList";
 
 const noop = () => {};
 const workspace = {
@@ -73,5 +73,70 @@ describe("the sidebar while the app opens", () => {
     expect(html).toContain("The disk is full.");
     expect(html).toContain(">Retry<");
     expect(html).not.toContain("aria-busy");
+  });
+});
+
+describe("the collapsed rail", () => {
+  const chats = [
+    chatSummary("idle", { title: "Idle" }),
+    chatSummary("broken", { title: "Broken", status: "failed" }),
+    chatSummary("busy", { title: "Busy", status: "running" }),
+    chatSummary("asking", { title: "Asking", status: "running", needs_attention: true }),
+    chatSummary("starting", { title: "Starting", status: "starting" }),
+    chatSummary("lost", { title: "Lost", folder_state: "missing" }),
+  ];
+  const ids = (list: readonly { id: string }[]) => list.map((chat) => chat.id);
+
+  it("keeps what asks for something: those that need you, then those at work, then those that failed", () => {
+    expect(ids(railChats(chats, null))).toEqual(["asking", "busy", "starting", "broken", "lost"]);
+  });
+
+  it("always keeps the open chat, last when it asks for nothing, even when more ask than it holds", () => {
+    expect(ids(railChats(chats, "idle"))).toEqual([
+      "asking",
+      "busy",
+      "starting",
+      "broken",
+      "lost",
+      "idle",
+    ]);
+    expect(ids(railChats(chats, "busy"))).toEqual(["asking", "busy", "starting", "broken", "lost"]);
+    expect(ids(railChats(chats, "idle", 3))).toEqual(["asking", "busy", "idle"]);
+    expect(ids(railChats(chats, null, 3))).toEqual(["asking", "busy", "starting"]);
+    expect(railChats([chatSummary("calm")], null)).toEqual([]);
+  });
+
+  it("names each chat by its title, its agent and how it stands; its tip is the title", () => {
+    const html = renderToStaticMarkup(
+      <ChatList chats={chats} error={null} selected="idle" onSelect={noop} onNewChat={noop} rail />,
+    );
+    expect(html).toContain('aria-label="Chats at work"');
+    expect(html).toContain('aria-label="Asking, Demo agent, waiting for your answer"');
+    expect(html).toContain('aria-label="Busy, Demo agent, working"');
+    expect(html).toContain('aria-label="Broken, Demo agent, couldn&#x27;t start"');
+    expect(html).toContain('aria-label="Lost, Demo agent, folder missing"');
+    expect(html).toMatch(
+      /aria-current="true" aria-label="Idle, Demo agent, ready" data-tip="Idle"/,
+    );
+    expect(html.match(/data-testid="rail-chat"/g)).toHaveLength(6);
+  });
+
+  it("draws no rail while nothing asks and no chat is open, nor while the sidebar is open", () => {
+    const calm = renderToStaticMarkup(
+      <ChatList
+        chats={[chatSummary("calm", { title: "Calm" })]}
+        error={null}
+        selected={null}
+        onSelect={noop}
+        onNewChat={noop}
+        rail
+      />,
+    );
+    expect(calm).not.toContain("chat-rail");
+    const open = renderToStaticMarkup(
+      <ChatList chats={chats} error={null} selected="idle" onSelect={noop} onNewChat={noop} />,
+    );
+    expect(open).not.toContain("chat-rail");
+    expect(open.match(/aria-current="true"/g)).toHaveLength(1);
   });
 });

@@ -138,6 +138,17 @@ export function remoteFixture(): RemoteApi {
           ],
         }),
       offline: (reason: string) => publish({ ...status, link: { state: "offline", reason } }),
+      /** The relay is being reached again, and then answers. */
+      connecting: () => publish({ ...status, link: { state: "connecting" } }),
+      online: () => publish({ ...status, link: { state: "online" } }),
+      /** A paired device opens a session, or closes the one it had. */
+      connected: (id: string, on: boolean) =>
+        publish({
+          ...status,
+          devices: status.devices.map((device) =>
+            device.id === id ? { ...device, connected: on } : device,
+          ),
+        }),
       /** What the relay says of the plan now. */
       counts: (next: RemotePlan | null) => publish({ ...status, plan: next }),
       /** Whether the relay says it sends notifications. */

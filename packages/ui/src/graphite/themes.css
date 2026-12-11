@@ -58,6 +58,7 @@
   --g-glass-control: rgb(255 255 255 / 0.06);
   --g-glass-control-hover: rgb(255 255 255 / 0.1);
   --g-glass-control-active: rgb(255 255 255 / 0.16);
+  --g-switch-off: rgb(255 255 255 / 0.16);
   --g-glass-selected: rgb(255 255 255 / 0.08);
   --g-glass-rim: rgb(255 255 255 / 0.08);
   --g-glass-rim-strong: rgb(255 255 255 / 0.14);
@@ -113,6 +114,7 @@
   --g-glass-control: rgb(0 0 0 / 0.05);
   --g-glass-control-hover: rgb(0 0 0 / 0.08);
   --g-glass-control-active: rgb(0 0 0 / 0.12);
+  --g-switch-off: rgb(0 0 0 / 0.2);
   --g-glass-selected: rgb(0 0 0 / 0.06);
   --g-glass-rim: rgb(0 0 0 / 0.08);
   --g-glass-rim-strong: rgb(0 0 0 / 0.14);
@@ -170,6 +172,7 @@
   --g-glass-control: rgb(240 220 180 / 0.06);
   --g-glass-control-hover: rgb(240 220 180 / 0.1);
   --g-glass-control-active: rgb(240 220 180 / 0.16);
+  --g-switch-off: rgb(240 220 180 / 0.16);
   --g-glass-selected: rgb(240 220 180 / 0.08);
   --g-glass-rim: rgb(240 220 180 / 0.08);
   --g-glass-rim-strong: rgb(240 220 180 / 0.14);
@@ -225,6 +228,7 @@
   --g-glass-control: rgb(61 47 20 / 0.05);
   --g-glass-control-hover: rgb(61 47 20 / 0.08);
   --g-glass-control-active: rgb(61 47 20 / 0.12);
+  --g-switch-off: rgb(61 47 20 / 0.2);
   --g-glass-selected: rgb(61 47 20 / 0.06);
   --g-glass-rim: rgb(61 47 20 / 0.08);
   --g-glass-rim-strong: rgb(61 47 20 / 0.14);
@@ -282,6 +286,7 @@
   --g-glass-control: rgb(188 205 245 / 0.06);
   --g-glass-control-hover: rgb(188 205 245 / 0.1);
   --g-glass-control-active: rgb(188 205 245 / 0.16);
+  --g-switch-off: rgb(188 205 245 / 0.16);
   --g-glass-selected: rgb(188 205 245 / 0.08);
   --g-glass-rim: rgb(188 205 245 / 0.08);
   --g-glass-rim-strong: rgb(188 205 245 / 0.14);
@@ -337,6 +342,7 @@
   --g-glass-control: rgb(22 38 77 / 0.05);
   --g-glass-control-hover: rgb(22 38 77 / 0.08);
   --g-glass-control-active: rgb(22 38 77 / 0.12);
+  --g-switch-off: rgb(22 38 77 / 0.2);
   --g-glass-selected: rgb(22 38 77 / 0.06);
   --g-glass-rim: rgb(22 38 77 / 0.08);
   --g-glass-rim-strong: rgb(22 38 77 / 0.14);
@@ -394,6 +400,7 @@
   --g-glass-control: rgb(197 220 182 / 0.06);
   --g-glass-control-hover: rgb(197 220 182 / 0.1);
   --g-glass-control-active: rgb(197 220 182 / 0.16);
+  --g-switch-off: rgb(197 220 182 / 0.16);
   --g-glass-selected: rgb(197 220 182 / 0.08);
   --g-glass-rim: rgb(197 220 182 / 0.08);
   --g-glass-rim-strong: rgb(197 220 182 / 0.14);
@@ -449,6 +456,7 @@
   --g-glass-control: rgb(29 52 19 / 0.05);
   --g-glass-control-hover: rgb(29 52 19 / 0.08);
   --g-glass-control-active: rgb(29 52 19 / 0.12);
+  --g-switch-off: rgb(29 52 19 / 0.2);
   --g-glass-selected: rgb(29 52 19 / 0.06);
   --g-glass-rim: rgb(29 52 19 / 0.08);
   --g-glass-rim-strong: rgb(29 52 19 / 0.14);
@@ -506,6 +514,7 @@
   --g-glass-control: rgb(214 195 245 / 0.06);
   --g-glass-control-hover: rgb(214 195 245 / 0.1);
   --g-glass-control-active: rgb(214 195 245 / 0.16);
+  --g-switch-off: rgb(214 195 245 / 0.16);
   --g-glass-selected: rgb(214 195 245 / 0.08);
   --g-glass-rim: rgb(214 195 245 / 0.08);
   --g-glass-rim-strong: rgb(214 195 245 / 0.14);
@@ -561,6 +570,7 @@
   --g-glass-control: rgb(47 26 82 / 0.05);
   --g-glass-control-hover: rgb(47 26 82 / 0.08);
   --g-glass-control-active: rgb(47 26 82 / 0.12);
+  --g-switch-off: rgb(47 26 82 / 0.2);
   --g-glass-selected: rgb(47 26 82 / 0.06);
   --g-glass-rim: rgb(47 26 82 / 0.08);
   --g-glass-rim-strong: rgb(47 26 82 / 0.14);
@@ -618,6 +628,7 @@
   --g-glass-control: rgb(245 241 232 / 0.06);
   --g-glass-control-hover: rgb(245 241 232 / 0.1);
   --g-glass-control-active: rgb(245 241 232 / 0.16);
+  --g-switch-off: rgb(245 241 232 / 0.16);
   --g-glass-selected: rgb(245 241 232 / 0.08);
   --g-glass-rim: rgb(245 241 232 / 0.08);
   --g-glass-rim-strong: rgb(245 241 232 / 0.14);
@@ -673,6 +684,7 @@
   --g-glass-control: rgb(31 29 26 / 0.05);
   --g-glass-control-hover: rgb(31 29 26 / 0.08);
   --g-glass-control-active: rgb(31 29 26 / 0.12);
+  --g-switch-off: rgb(31 29 26 / 0.2);
   --g-glass-selected: rgb(31 29 26 / 0.06);
   --g-glass-rim: rgb(31 29 26 / 0.08);
   --g-glass-rim-strong: rgb(31 29 26 / 0.14);
@@ -730,6 +742,7 @@
   --g-glass-control: rgb(242 246 250 / 0.06);
   --g-glass-control-hover: rgb(242 246 250 / 0.1);
   --g-glass-control-active: rgb(242 246 250 / 0.16);
+  --g-switch-off: rgb(242 246 250 / 0.16);
   --g-glass-selected: rgb(242 246 250 / 0.08);
   --g-glass-rim: rgb(242 246 250 / 0.08);
   --g-glass-rim-strong: rgb(242 246 250 / 0.14);
@@ -785,6 +798,7 @@
   --g-glass-control: rgb(15 23 32 / 0.05);
   --g-glass-control-hover: rgb(15 23 32 / 0.08);
   --g-glass-control-active: rgb(15 23 32 / 0.12);
+  --g-switch-off: rgb(15 23 32 / 0.2);
   --g-glass-selected: rgb(15 23 32 / 0.06);
   --g-glass-rim: rgb(15 23 32 / 0.08);
   --g-glass-rim-strong: rgb(15 23 32 / 0.14);
@@ -842,6 +856,7 @@
   --g-glass-control: rgb(242 242 242 / 0.06);
   --g-glass-control-hover: rgb(242 242 242 / 0.1);
   --g-glass-control-active: rgb(242 242 242 / 0.16);
+  --g-switch-off: rgb(242 242 242 / 0.16);
   --g-glass-selected: rgb(242 242 242 / 0.08);
   --g-glass-rim: rgb(242 242 242 / 0.08);
   --g-glass-rim-strong: rgb(242 242 242 / 0.14);
@@ -897,6 +912,7 @@
   --g-glass-control: rgb(0 0 0 / 0.05);
   --g-glass-control-hover: rgb(0 0 0 / 0.08);
   --g-glass-control-active: rgb(0 0 0 / 0.12);
+  --g-switch-off: rgb(0 0 0 / 0.2);
   --g-glass-selected: rgb(0 0 0 / 0.06);
   --g-glass-rim: rgb(0 0 0 / 0.08);
   --g-glass-rim-strong: rgb(0 0 0 / 0.14);
@@ -954,6 +970,7 @@
   --g-glass-control: rgb(246 242 234 / 0.06);
   --g-glass-control-hover: rgb(246 242 234 / 0.1);
   --g-glass-control-active: rgb(246 242 234 / 0.16);
+  --g-switch-off: rgb(246 242 234 / 0.16);
   --g-glass-selected: rgb(246 242 234 / 0.08);
   --g-glass-rim: rgb(246 242 234 / 0.08);
   --g-glass-rim-strong: rgb(246 242 234 / 0.14);
@@ -1009,6 +1026,7 @@
   --g-glass-control: rgb(28 27 24 / 0.05);
   --g-glass-control-hover: rgb(28 27 24 / 0.08);
   --g-glass-control-active: rgb(28 27 24 / 0.12);
+  --g-switch-off: rgb(28 27 24 / 0.2);
   --g-glass-selected: rgb(28 27 24 / 0.06);
   --g-glass-rim: rgb(28 27 24 / 0.08);
   --g-glass-rim-strong: rgb(28 27 24 / 0.14);
@@ -1066,6 +1084,7 @@
   --g-glass-control: rgb(243 241 255 / 0.06);
   --g-glass-control-hover: rgb(243 241 255 / 0.1);
   --g-glass-control-active: rgb(243 241 255 / 0.16);
+  --g-switch-off: rgb(243 241 255 / 0.16);
   --g-glass-selected: rgb(243 241 255 / 0.08);
   --g-glass-rim: rgb(243 241 255 / 0.08);
   --g-glass-rim-strong: rgb(243 241 255 / 0.14);
@@ -1121,6 +1140,7 @@
   --g-glass-control: rgb(22 19 46 / 0.05);
   --g-glass-control-hover: rgb(22 19 46 / 0.08);
   --g-glass-control-active: rgb(22 19 46 / 0.12);
+  --g-switch-off: rgb(22 19 46 / 0.2);
   --g-glass-selected: rgb(22 19 46 / 0.06);
   --g-glass-rim: rgb(22 19 46 / 0.08);
   --g-glass-rim-strong: rgb(22 19 46 / 0.14);
@@ -1178,6 +1198,7 @@
   --g-glass-control: rgb(241 240 247 / 0.06);
   --g-glass-control-hover: rgb(241 240 247 / 0.1);
   --g-glass-control-active: rgb(241 240 247 / 0.16);
+  --g-switch-off: rgb(241 240 247 / 0.16);
   --g-glass-selected: rgb(241 240 247 / 0.08);
   --g-glass-rim: rgb(241 240 247 / 0.08);
   --g-glass-rim-strong: rgb(241 240 247 / 0.14);
@@ -1233,6 +1254,7 @@
   --g-glass-control: rgb(18 18 24 / 0.05);
   --g-glass-control-hover: rgb(18 18 24 / 0.08);
   --g-glass-control-active: rgb(18 18 24 / 0.12);
+  --g-switch-off: rgb(18 18 24 / 0.2);
   --g-glass-selected: rgb(18 18 24 / 0.06);
   --g-glass-rim: rgb(18 18 24 / 0.08);
   --g-glass-rim-strong: rgb(18 18 24 / 0.14);
@@ -1290,6 +1312,7 @@
   --g-glass-control: rgb(236 255 242 / 0.06);
   --g-glass-control-hover: rgb(236 255 242 / 0.1);
   --g-glass-control-active: rgb(236 255 242 / 0.16);
+  --g-switch-off: rgb(236 255 242 / 0.16);
   --g-glass-selected: rgb(236 255 242 / 0.08);
   --g-glass-rim: rgb(236 255 242 / 0.08);
   --g-glass-rim-strong: rgb(236 255 242 / 0.14);
@@ -1345,6 +1368,7 @@
   --g-glass-control: rgb(12 26 18 / 0.05);
   --g-glass-control-hover: rgb(12 26 18 / 0.08);
   --g-glass-control-active: rgb(12 26 18 / 0.12);
+  --g-switch-off: rgb(12 26 18 / 0.2);
   --g-glass-selected: rgb(12 26 18 / 0.06);
   --g-glass-rim: rgb(12 26 18 / 0.08);
   --g-glass-rim-strong: rgb(12 26 18 / 0.14);
@@ -1402,6 +1426,7 @@
   --g-glass-control: rgb(255 240 248 / 0.06);
   --g-glass-control-hover: rgb(255 240 248 / 0.1);
   --g-glass-control-active: rgb(255 240 248 / 0.16);
+  --g-switch-off: rgb(255 240 248 / 0.16);
   --g-glass-selected: rgb(255 240 248 / 0.08);
   --g-glass-rim: rgb(255 240 248 / 0.08);
   --g-glass-rim-strong: rgb(255 240 248 / 0.14);
@@ -1457,6 +1482,7 @@
   --g-glass-control: rgb(36 16 28 / 0.05);
   --g-glass-control-hover: rgb(36 16 28 / 0.08);
   --g-glass-control-active: rgb(36 16 28 / 0.12);
+  --g-switch-off: rgb(36 16 28 / 0.2);
   --g-glass-selected: rgb(36 16 28 / 0.06);
   --g-glass-rim: rgb(36 16 28 / 0.08);
   --g-glass-rim-strong: rgb(36 16 28 / 0.14);
@@ -1514,6 +1540,7 @@
   --g-glass-control: rgb(251 245 230 / 0.06);
   --g-glass-control-hover: rgb(251 245 230 / 0.1);
   --g-glass-control-active: rgb(251 245 230 / 0.16);
+  --g-switch-off: rgb(251 245 230 / 0.16);
   --g-glass-selected: rgb(251 245 230 / 0.08);
   --g-glass-rim: rgb(251 245 230 / 0.08);
   --g-glass-rim-strong: rgb(251 245 230 / 0.14);
@@ -1569,6 +1596,7 @@
   --g-glass-control: rgb(31 26 14 / 0.05);
   --g-glass-control-hover: rgb(31 26 14 / 0.08);
   --g-glass-control-active: rgb(31 26 14 / 0.12);
+  --g-switch-off: rgb(31 26 14 / 0.2);
   --g-glass-selected: rgb(31 26 14 / 0.06);
   --g-glass-rim: rgb(31 26 14 / 0.08);
   --g-glass-rim-strong: rgb(31 26 14 / 0.14);

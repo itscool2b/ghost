@@ -58,123 +58,6 @@
 
 /* ------------------------------------------------------------------------- type (3.2) */
 
-.g-text-ui {
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.g-text-prose {
-  font-size: var(--g-text-prose);
-  line-height: var(--g-leading-prose);
-}
-
-.g-text-meta {
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.g-text-heading {
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-heading);
-}
-
-.g-text-title {
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
-}
-
-.g-text-display {
-  font-size: var(--g-text-display);
-  line-height: var(--g-leading-display);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-display);
-  text-wrap: balance;
-}
-
-.g-text-code {
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-code);
-}
-
-.g-text-term {
-  font-family: var(--g-mono);
-  font-size: var(--g-text-term);
-  line-height: var(--g-leading-term);
-}
-
-.g-web-hero {
-  font-size: var(--g-web-hero);
-  line-height: var(--g-web-hero-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-hero-tracking);
-  text-wrap: balance;
-}
-
-.g-web-h2 {
-  font-size: var(--g-web-h2);
-  line-height: var(--g-web-h2-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-h2-tracking);
-  text-wrap: balance;
-}
-
-.g-web-h3 {
-  font-size: var(--g-web-h3);
-  line-height: var(--g-web-h3-leading);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-web-h3-tracking);
-}
-
-.g-web-lead {
-  font-size: var(--g-web-lead);
-  line-height: var(--g-web-lead-leading);
-  color: var(--g-fg-2);
-}
-
-.g-web-body {
-  font-size: var(--g-web-body);
-  line-height: var(--g-web-body-leading);
-}
-
-.g-web-small {
-  font-size: var(--g-web-small);
-  line-height: var(--g-web-small-leading);
-}
-
-.g-mono {
-  font-family: var(--g-mono);
-  font-variant-ligatures: none;
-}
-
-.g-tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Two tones at one size and weight: the first clause in ink, the rest in grey (X Money). */
-.g-two-tone {
-  color: var(--g-fg-1);
-}
-
-.g-two-tone > span {
-  display: block;
-  color: var(--g-fg-3);
-}
-
-/* A bold lead sentence and a grey continuation in one paragraph (Aside). */
-.g-lead-in {
-  color: var(--g-fg-3);
-}
-
-.g-lead-in > :where(strong, b) {
-  color: var(--g-fg-1);
-  font-weight: var(--g-weight-medium);
-}
-
 .g-link {
   color: var(--g-fg-1);
   text-decoration-line: underline;
@@ -196,6 +79,10 @@
  * edges. A press settles the pill by 3%. Three heights only (tokens.css): 32 by default, 28 in
  * toolbars and the message box, 24 for inline actions.
  */
+.g-button > :where(svg) {
+  flex: none;
+}
+
 .g-button {
   --g-button-h: var(--g-control-lg);
   display: inline-flex;
@@ -499,7 +386,7 @@
   color: var(--g-fg-1);
 }
 
-.g-segment:where(:focus-visible) {
+.g-segment:where(:focus-visible, :has(> input:focus-visible)) {
   outline: 2px solid var(--g-focus);
   outline-offset: 2px;
 }
@@ -508,12 +395,53 @@
   [aria-pressed="true"],
   [aria-selected="true"],
   [aria-checked="true"],
-  [data-active]
+  [data-active],
+  :has(> input:checked)
 ) {
   background-color: var(--g-segment-on-bg);
   box-shadow: inset 0 0 0 1px var(--g-segment-on-ring);
   color: var(--g-segment-on-fg);
   font-weight: var(--g-weight-medium);
+}
+
+/*
+ * The same control on native radios, for a choice that is kept (Settings' Appearance, Motion): a
+ * fieldset of labels, each holding its radio laid unseen over the whole segment, so the arrow keys
+ * move the choice and a screen reader hears one group.
+ * <fieldset class="g-segmented"><legend class="sr-only">Motion</legend>
+ *   <label class="g-segment"><input type="radio" name="motion">Full</label> ...</fieldset>
+ */
+/* Weightless, so the margin a page gives its own segmented control still holds. */
+:where(fieldset.g-segmented) {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+}
+
+:where(label.g-segment) {
+  position: relative;
+}
+
+.g-segment > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: inherit;
+  appearance: none;
+}
+
+/* Disabled (what it shows is not read yet), nothing lights under the pointer. */
+.g-segmented:where(:disabled) > .g-segment {
+  cursor: default;
+}
+
+.g-segmented:where(:disabled) > .g-segment:where(:not(:has(> input:checked))) {
+  color: var(--g-fg-3);
 }
 
 /* Switch on a native checkbox: <input type="checkbox" role="switch" class="g-switch"> */
@@ -527,7 +455,7 @@
   height: 18px;
   margin: 0;
   border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control-active);
+  background-color: var(--g-switch-off);
   box-shadow: none;
   cursor: pointer;
   transition:
@@ -584,24 +512,6 @@
   background-color: var(--g-glass-control);
   box-shadow: none;
   color: var(--g-fg-2);
-  font-family: var(--g-sans);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-weight: var(--g-weight-medium);
-  white-space: nowrap;
-}
-
-/* "New", live counts and needs-you labels: volt on a volt tint, sentence case. */
-.g-new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-6);
-  box-sizing: border-box;
-  height: 20px;
-  padding: 0 var(--g-space-8);
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-volt-tint);
-  color: var(--g-volt);
   font-family: var(--g-sans);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -674,8 +584,16 @@
   background-color: var(--g-green);
 }
 
+.g-status-dot:where([data-tone="amber"]) {
+  background-color: var(--g-warning);
+}
+
 .g-status-dot:where([data-tone="red"]) {
   background-color: var(--g-red);
+}
+
+.g-status-dot:where([data-tone="off"]) {
+  background-color: var(--g-fg-4);
 }
 
 .g-loader {
@@ -899,124 +817,6 @@
   line-height: var(--g-leading-meta);
 }
 
-/* Live labels (X Money, measured): grey on grey, one sweep per 1.4s, static when reduced. */
-.g-shimmer {
-  color: var(--g-fg-2);
-  background-image: linear-gradient(
-    100deg,
-    var(--g-fg-3) 0%,
-    var(--g-fg-3) 38%,
-    var(--g-fg-1) 50%,
-    var(--g-fg-3) 62%,
-    var(--g-fg-3) 100%
-  );
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: g-shimmer var(--g-dur-shimmer) linear infinite;
-}
-
-@keyframes g-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
-}
-
-/* -------------------------------------------------------------- structure (4.10) */
-
-/* Vercel's frame: cells divided by 1px lines, not cards. Children paint the page colour. */
-.g-hairline-grid {
-  position: relative;
-  display: grid;
-  gap: 1px;
-  border: 1px solid var(--g-line);
-  background-color: var(--g-line);
-}
-
-.g-hairline-grid > * {
-  background-color: var(--g-bg);
-}
-
-/*
- * Vercel's registration mark, measured: a 21px "+" of 1px lines whose centre lands on a 1px rule.
- * The corner classes centre it on the grid's outer border; elsewhere set left and top to the
- * intersection minus 10px.
- */
-.g-crosshair {
-  position: absolute;
-  z-index: 1;
-  width: 21px;
-  height: 21px;
-  pointer-events: none;
-}
-
-.g-crosshair::before,
-.g-crosshair::after {
-  content: "";
-  position: absolute;
-  background-color: var(--g-fg-3);
-}
-
-.g-crosshair::before {
-  top: 0;
-  left: 10px;
-  width: 1px;
-  height: 21px;
-}
-
-.g-crosshair::after {
-  top: 10px;
-  left: 0;
-  width: 21px;
-  height: 1px;
-}
-
-.g-crosshair-tl {
-  top: -11px;
-  left: -11px;
-}
-
-.g-crosshair-tr {
-  top: -11px;
-  right: -11px;
-}
-
-.g-crosshair-bl {
-  bottom: -11px;
-  left: -11px;
-}
-
-.g-crosshair-br {
-  right: -11px;
-  bottom: -11px;
-}
-
-/* A recessed square tile that holds miniature real UI (X Money). */
-.g-tile {
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  border-radius: var(--g-radius-12);
-  background-color: var(--g-glass-card);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-}
-
-/* A row on a hairline. Rows contain their own layout, so a long list never relayouts as one. */
-.g-row {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-12);
-  box-sizing: border-box;
-  min-height: var(--g-row-plain);
-  border-bottom: 1px solid var(--g-line-faint);
-  contain: layout style;
-}
-
 /* ----------------------------------------------------- menus, tooltips, dialogs (4.6) */
 
 /*
@@ -1072,14 +872,6 @@
   color: var(--g-red);
 }
 
-.g-menu-shortcut {
-  margin-left: auto;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
 .g-menu-separator {
   height: 1px;
   margin: var(--g-space-4) var(--g-space-8);
@@ -1111,10 +903,20 @@
   border: 0;
   border-radius: var(--g-radius-20);
   background-color: var(--g-glass-pop);
-  box-shadow:
-    var(--g-shadow-pop),
-    inset 0 0 0 1px var(--g-glass-rim);
+  box-shadow: var(--g-shadow-pop);
   color: var(--g-fg-1);
+}
+
+/* The rim, an inset hairline drawn over everything in the dialog, so a foot that holds its place
+   over the scrolling body never covers it. */
+.g-dialog::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  pointer-events: none;
 }
 
 /* Three widths: sm is the base 440, md 560, lg 760. The viewport margin is always 16px a side. */
@@ -1151,6 +953,72 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--g-space-8);
+}
+
+/*
+ * A dialog taller than the window keeps its title and its action row in view and scrolls what
+ * is between: the title over the body, the body edge to edge (its scroll bar on the dialog's
+ * edge), the action row held at the body's foot. A hairline marks an edge only while more of the
+ * body is behind it. Focus rings have the body's first 4px to show in.
+ */
+.g-dialog[open]:has(> .g-dialog-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.g-dialog:has(> .g-dialog-body) > .g-dialog-header {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: 0 calc(var(--g-space-24) * -1) var(--g-space-12);
+  padding: 0 var(--g-space-24);
+}
+
+/* The hairline on the body's top edge, over what scrolls under it. */
+.g-dialog:has(> .g-dialog-body) > .g-dialog-header::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--g-space-12) * -1);
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+
+.g-dialog:has(> .g-dialog-body[data-above]) > .g-dialog-header::after {
+  background-color: var(--g-line);
+}
+
+.g-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 calc(var(--g-space-24) * -1) calc(var(--g-space-24) * -1);
+  padding: var(--g-space-4) var(--g-space-24) var(--g-space-24);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--g-space-4);
+}
+
+/* The action row: the body's last row, or its form's. It holds the body's bottom edge (a sticky
+   box stops at its scroller's padding, so the inset takes the padding back). Held, it is a layer
+   of its own; on a ground short of opaque by a hair, Chromium smooths its words as it does the rest
+   of the dialog's, where an opaque one would draw them in subpixel colour, a shade heavier. */
+.g-dialog-body > :is(.g-dialog-actions, footer):last-child,
+.g-dialog-body > :last-child > :is(.g-dialog-actions, footer):last-child {
+  position: sticky;
+  bottom: calc(var(--g-space-24) * -1);
+  z-index: 1;
+  margin-inline: calc(var(--g-space-24) * -1);
+  margin-bottom: calc(var(--g-space-24) * -1);
+  padding-inline: var(--g-space-24);
+  padding-bottom: var(--g-space-24);
+  background-color: color-mix(in srgb, var(--g-glass-pop) 99%, transparent);
+}
+
+.g-dialog-body[data-below] > :is(.g-dialog-actions, footer):last-child,
+.g-dialog-body[data-below] > :last-child > :is(.g-dialog-actions, footer):last-child {
+  box-shadow: inset 0 1px 0 var(--g-line);
 }
 
 .g-dialog::backdrop {
@@ -1204,87 +1072,31 @@
   }
 }
 
-/* Lines drawing in from their start (x.ai's underline): 800ms ease-out, delay --g-draw-delay. */
-.g-draw-x,
-.g-draw-y {
-  animation: g-draw-x var(--g-dur-reveal) var(--g-ease-out) both;
-  animation-delay: var(--g-draw-delay, 0ms);
-}
-
-.g-draw-x {
-  transform-origin: 0 50%;
-}
-
-.g-draw-y {
-  transform-origin: 50% 0;
-  animation-name: g-draw-y;
-}
-
-@keyframes g-draw-x {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes g-draw-y {
-  from {
-    opacity: 0;
-    transform: scaleY(0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Hovering one child dims its siblings: tiles to half opacity (X Money), nav text to fg-3 (Harvey). */
-.g-dim-group > * {
-  transition: opacity var(--g-dur-dim) var(--g-ease-smooth);
-}
-
-.g-dim-group:where(:hover) > :where(:not(:hover)) {
-  opacity: 0.5;
-}
-
-.g-dim-text > * {
-  transition: color var(--g-dur-settle) var(--g-ease-soft);
-}
-
-.g-dim-text:where(:hover) > :where(:not(:hover)) {
-  color: var(--g-fg-3);
-}
-
 /* --------------------------------------------------------------- reduced motion (3.8) */
 
 @media (prefers-reduced-motion: reduce) {
-  .g-shimmer,
   .g-enter,
-  .g-draw-x,
-  .g-draw-y,
   .g-agent-mark-check,
   .g-dialog {
     animation: none;
   }
-
-  .g-shimmer {
-    background-image: none;
-    -webkit-text-fill-color: currentColor;
-  }
 }
 
 :root:is([data-motion="reduced"], [data-motion="off"])
-  :where(.g-shimmer, .g-enter, .g-draw-x, .g-draw-y, .g-agent-mark-check, .g-dialog) {
+  :where(.g-enter, .g-agent-mark-check, .g-dialog) {
   animation: none;
 }
 
-:root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-shimmer) {
-  background-image: none;
-  -webkit-text-fill-color: currentColor;
+:root:is([data-motion="reduced"], [data-motion="off"]) :where(.g-progress)::after {
+  width: 100%;
+  opacity: 0.4;
+  animation: none;
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"]) :where(progress.g-meter:indeterminate) {
+  background-image: linear-gradient(var(--g-line-strong), var(--g-line-strong));
+  background-size: 100% 100%;
+  animation: none;
 }
 
 /* ------------------------------------------------------------ parts (the Ghost standard) */
@@ -1308,11 +1120,6 @@
   font-optical-sizing: auto;
   letter-spacing: var(--g-tracking-statement);
   text-wrap: balance;
-}
-
-.g-statement-lg {
-  font-size: var(--g-text-statement-lg);
-  line-height: var(--g-leading-statement-lg);
 }
 
 /* A section: its heading with one optional action, one optional line, then its card. */
@@ -1416,10 +1223,14 @@
   min-height: var(--g-row-tile);
 }
 
-.g-card-span {
+/*
+ * What opens under a row takes the whole width and lines up with the row's name. It moves over
+ * by a margin, so a well that opens there keeps its own padding.
+ */
+.g-card-row > .g-card-span {
   grid-column: 1 / -1;
   min-width: 0;
-  padding-left: var(--g-card-indent, 0);
+  margin-left: var(--g-card-indent, 0);
 }
 
 .g-card-text {
@@ -1592,12 +1403,6 @@
   color: var(--g-fg-1);
 }
 
-.g-tile-mark-sm {
-  width: var(--g-tile-sm);
-  height: var(--g-tile-sm);
-  border-radius: var(--g-radius-8);
-}
-
 /* How something stands: a flat dot and a few words. Green works, amber waits, red failed. */
 .g-state {
   display: inline-flex;
@@ -1610,14 +1415,6 @@
   width: 6px;
   height: 6px;
   transform: translateY(-1px);
-}
-
-.g-state > .g-status-dot:where([data-tone="amber"]) {
-  background-color: var(--g-warning);
-}
-
-.g-state > .g-status-dot:where([data-tone="off"]) {
-  background-color: var(--g-fg-4);
 }
 
 /* A chip that says how something stands, in the colour of what it means. */
@@ -1738,6 +1535,15 @@
 
 .g-notice:where([data-tone="done"]) > :where(svg) {
   color: var(--g-green);
+}
+
+/* A second paragraph keeps a small step; what to do keeps a larger one under what it is about. */
+.g-notice :where(p + p) {
+  margin-top: var(--g-space-4);
+}
+
+.g-notice :where(p) + :where(.g-button, .g-actions) {
+  margin-top: var(--g-space-12);
 }
 
 /* Fine print folded under one line until it is wanted. */
@@ -1871,6 +1677,208 @@
   background-color: var(--g-red);
 }
 
+/*
+ * The same meter on a native progress, where the amount is read aloud (a download, a usage limit):
+ * <progress class="g-meter" value="0.4" max="1" aria-label="Download progress">.
+ */
+progress.g-meter {
+  border: 0;
+  appearance: none;
+}
+
+progress.g-meter::after {
+  content: none;
+}
+
+progress.g-meter::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+progress.g-meter::-webkit-progress-value {
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-fg-1);
+}
+
+progress.g-meter::-moz-progress-bar {
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-fg-1);
+}
+
+progress.g-meter:where([data-tone="amber"])::-webkit-progress-value {
+  background-color: var(--g-warning);
+}
+
+progress.g-meter:where([data-tone="amber"])::-moz-progress-bar {
+  background-color: var(--g-warning);
+}
+
+progress.g-meter:where([data-tone="red"])::-webkit-progress-value {
+  background-color: var(--g-red);
+}
+
+progress.g-meter:where([data-tone="red"])::-moz-progress-bar {
+  background-color: var(--g-red);
+}
+
+/*
+ * Before it knows the amount (no value, so :indeterminate) the meter draws the travelling part of
+ * .g-progress along its own track. Still and faint under reduced motion.
+ */
+progress.g-meter:indeterminate {
+  background-image: linear-gradient(var(--g-fg-2), var(--g-fg-2));
+  background-repeat: no-repeat;
+  background-size: 30% 100%;
+  animation: g-meter-wait var(--g-dur-shimmer) var(--g-ease-in-out) infinite;
+}
+
+progress.g-meter:indeterminate::-webkit-progress-value {
+  background-color: transparent;
+}
+
+progress.g-meter:indeterminate::-moz-progress-bar {
+  background-color: transparent;
+}
+
+@keyframes g-meter-wait {
+  from {
+    background-position: -43% 0;
+  }
+  to {
+    background-position: 143% 0;
+  }
+}
+
+/*
+ * Something on its way whose amount is not known: a fine line with a part that travels along it.
+ * Still, under reduced motion, as a faint full line. g-progress-over lays it over a picture (a
+ * game's stage, a device's screen) while the first frame comes; a press goes through it.
+ */
+.g-progress {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-line);
+}
+
+.g-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: inherit;
+  background-color: var(--g-fg-2);
+  animation: g-progress var(--g-dur-shimmer) var(--g-ease-in-out) infinite;
+}
+
+.g-progress-over {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 120px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+@keyframes g-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/*
+ * A sheet: a text written on a card. Its head names it and says how full it is, the text runs the
+ * card's width with no field of its own, and its foot says what happened and holds what to do. Focus
+ * in the text lights the card's rim. Instructions, Project memory and a project's files edit on it.
+ * <div class="g-sheet"><div class="g-sheet-head"><strong>Name</strong>
+ *   <span class="g-sheet-size">120 of 4,096 bytes <Meter /></span></div>
+ *   <textarea class="g-textarea g-sheet-text"></textarea><div class="g-sheet-foot">…</div></div>
+ */
+.g-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--g-radius-16);
+  background-color: var(--g-glass-card);
+  transition: box-shadow var(--g-dur-fast) var(--g-ease);
+}
+
+.g-sheet:where(:has(.g-sheet-text:focus-visible)) {
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
+}
+
+.g-sheet-head,
+.g-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8) var(--g-space-12);
+  min-width: 0;
+  min-height: var(--g-band);
+  box-sizing: border-box;
+  padding: var(--g-space-8) var(--g-space-16);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.g-sheet-head {
+  justify-content: space-between;
+  box-shadow: inset 0 -1px 0 var(--g-line);
+}
+
+.g-sheet-head > :where(strong) {
+  min-width: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-weight: var(--g-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.g-sheet-foot {
+  min-height: var(--g-band-window);
+  box-shadow: inset 0 1px 0 var(--g-line);
+}
+
+.g-sheet-text,
+.g-sheet-text:focus,
+.g-sheet-text:focus-visible {
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.g-sheet-text {
+  display: block;
+  padding: var(--g-space-16);
+}
+
+/* How full it is: the words, then a 64px meter; red once over its limit. */
+.g-sheet-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-sheet-size > .g-meter {
+  flex: none;
+  width: 64px;
+}
+
+.g-sheet-size:where([data-over]) {
+  color: var(--g-red);
+}
+
 /* A choice among a few, each a card: the name, one line, and what picking it means. */
 .g-choice {
   position: relative;
@@ -1889,7 +1897,7 @@
 }
 
 @media (hover: hover) {
-  .g-choice:where(:hover) {
+  .g-choice:where(:hover:not(:has(> input:disabled))) {
     background-color: var(--g-glass-card);
   }
 }
@@ -1903,14 +1911,6 @@
 .g-choice > :where(input) {
   position: relative;
   top: var(--g-space-2);
-}
-
-.g-choice:where(:has(> input:disabled)) {
-  cursor: default;
-}
-
-.g-choice:where(:has(> input:disabled)) > :where(:not(input)) {
-  opacity: 0.56;
 }
 
 .g-choice-text {
@@ -1935,6 +1935,18 @@
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
+}
+
+/*
+ * A choice that cannot be picked keeps its words readable, since its line is often the reason: the
+ * name steps down to the line's ink, and the card stops answering the hand. Nothing fades.
+ */
+.g-choice:where(:has(> input:disabled)) {
+  cursor: default;
+}
+
+.g-choice:where(:has(> input:disabled)) .g-choice-name {
+  color: var(--g-fg-3);
 }
 
 /* Where a stepped dialog stands: a dot a step, the present one a short bar. In a dialog's foot. */
@@ -2019,7 +2031,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .g-progress::after {
+    width: 100%;
+    opacity: 0.4;
+    animation: none;
+  }
+
+  progress.g-meter:indeterminate {
+    background-image: linear-gradient(var(--g-line-strong), var(--g-line-strong));
+    background-size: 100% 100%;
+    animation: none;
+  }
+
   .g-meter::after,
+  .g-sheet,
   .g-steps > *,
   .g-fold > summary::before,
   .g-card-open-end > :where(svg) {

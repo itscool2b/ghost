@@ -213,7 +213,7 @@ export function RepositoryPublisher({
         </p>
       )}
       {error && (
-        <p role="alert" className="setup-alert">
+        <p role="alert" className="ui-error setup-alert">
           {error}
         </p>
       )}

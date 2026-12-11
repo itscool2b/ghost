@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import { type LoaderTempo, PixelLoader } from "./PixelLoader";
 
-export type StatusTone = "neutral" | "volt" | "green" | "red";
+export type StatusTone = "neutral" | "volt" | "green" | "amber" | "red" | "off";
 
 export interface StatusDotProps {
-  /** neutral (grey), volt (needs you, new), green (passed), red (failed). Default "neutral". */
+  /**
+   * neutral (grey), volt (needs you, new), green (passed, reachable), amber (waits, tries again),
+   * red (failed) or off (faint). Default "neutral". A live loader takes the four it knows and
+   * draws amber and off as neutral.
+   */
   readonly tone?: StatusTone;
   /** Show the walking 2x3 loader instead of a still dot, its head in the tone. */
   readonly live?: boolean;
@@ -30,7 +34,7 @@ export function StatusDot({
     return (
       <PixelLoader
         size={Math.max(12, side * 2)}
-        tone={tone}
+        tone={tone === "amber" || tone === "off" ? "neutral" : tone}
         tempo={tempo}
         label={label}
         className={className ? `g-status-live ${className}` : "g-status-live"}

@@ -49,7 +49,7 @@ export function ExportSheet({
         <p className="game-code" data-testid="game-exported-zip">
           {exported.zip}
         </p>
-        <p className="game-note">To put it on itch.io, where people play it in their browser:</p>
+        <p className="ui-pane-note">To put it on itch.io, where people play it in their browser:</p>
         <ol className="game-steps">
           <li>Create a new project there and pick "HTML Game" from the "Kind Of Game" list.</li>
           <li>Upload this zip. Its index.html is at its top, as itch.io asks.</li>
@@ -60,13 +60,13 @@ export function ExportSheet({
             This zip holds {exported.files} files. itch.io takes at most {ITCH_FILES} in one.
           </p>
         ) : (
-          <p className="game-note">
+          <p className="ui-pane-note">
             itch.io takes up to {ITCH_FILES} files and 500 MB unpacked, with no file over 200 MB.
           </p>
         )}
       </div>
       <div className="game-tune-foot">
-        <span className="game-note">Nothing was uploaded. That part is yours.</span>
+        <span className="ui-pane-note">Nothing was uploaded. That part is yours.</span>
         <button
           type="button"
           className="g-button g-button-ghost g-button-28"

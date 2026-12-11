@@ -21,6 +21,11 @@ import type {
   WorkspaceChat,
 } from "../../../desktop/src/bindings";
 import {
+  ChatDrawing,
+  FolderDrawing,
+  RemoteDrawing,
+} from "../../../desktop/src/components/art/Drawings";
+import {
   type RenderedItem,
   type RenderedSegment,
   renderCache,
@@ -138,8 +143,11 @@ export default function RemotePage() {
     // looked at without one (remote/fixture.ts). A build drops this branch and its module.
     if (import.meta.env.DEV && new URLSearchParams(location.search).has("fixture")) {
       let wanted = true;
+      const search = new URLSearchParams(location.search);
       void import("../remote/fixture").then(({ fixtureClient }) => {
-        if (wanted) setClient(fixtureClient(new URLSearchParams(location.search)));
+        if (!wanted) return;
+        setClient(fixtureClient(search));
+        if (search.get("view") === "pair") setAsking("fixture");
       });
       return () => {
         wanted = false;
@@ -293,7 +301,7 @@ function Remote({ client }: { readonly client: RemoteClient }) {
   const [unopened, setUnopened] = useState("");
   if (state.phase.name === "empty")
     return (
-      <Centered title="Reach your computer from here.">
+      <Centered title="Reach your computer from here." drawing={<RemoteDrawing state="off" />}>
         <p>
           In Ghost on your computer, open Settings, then Remote access, and choose Pair a device.
           Scan the code it shows with this device, or open its link here.
@@ -309,7 +317,7 @@ function Remote({ client }: { readonly client: RemoteClient }) {
     const ended = state.phase;
     const back = ended.back ? state.hosts.find((host) => host.hostId === ended.back) : undefined;
     return (
-      <Centered title="This pairing is over.">
+      <Centered title="This pairing is over." drawing={<RemoteDrawing state="off" />}>
         <p role="status">{ended.reason}</p>
         {ended.refused ? (
           <Refused client={client} hostId={ended.refused} />
@@ -370,13 +378,29 @@ function Refused({ client, hostId }: { readonly client: RemoteClient; readonly h
   );
 }
 
-function Centered({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+/**
+ * A screen with one thing to say: the wing (or a drawing of what the screen is about, which has
+ * the wing in it), a statement in the display face, its words, and at most one filled button.
+ */
+function Centered({
+  title,
+  drawing,
+  children,
+}: {
+  readonly title: string;
+  readonly drawing?: ReactNode;
+  readonly children: ReactNode;
+}) {
   return (
     <div className="remote-centered">
-      <a className="remote-mark" href="/" aria-label="Ghost">
-        <Logo size={64} />
-      </a>
-      <h1>{title}</h1>
+      {drawing ? (
+        <div className="remote-art">{drawing}</div>
+      ) : (
+        <a className="remote-mark" href="/" aria-label="Ghost">
+          <Logo size={64} />
+        </a>
+      )}
+      <h1 className="g-statement">{title}</h1>
       {children}
     </div>
   );
@@ -552,12 +576,12 @@ function ListScreen({
       {menu ? <HostMenu client={client} state={state} onClose={() => setMenu(false)} /> : null}
       <div className="remote-list">
         {error ? (
-          <p className="remote-error" role="alert">
+          <p className="g-notice" data-tone="danger" role="alert">
             {error}
           </p>
         ) : null}
         {state.phase.name === "away" ? (
-          <p className="remote-banner">
+          <p className="g-notice" data-tone="warning">
             {state.held === "signed_out"
               ? "Ghost on your computer is not signed in to its Ghost account. Sign in there, under Settings, Remote access. This page connects by itself once it is."
               : state.held === "paused"
@@ -566,11 +590,19 @@ function ListScreen({
           </p>
         ) : null}
         {overview && groups.length === 0 ? (
-          <p className="remote-hint">
-            {folders.length > 0
-              ? "No chats yet. Start one below."
-              : "No projects yet. Add one in Ghost on your computer."}
-          </p>
+          folders.length > 0 ? (
+            <div className="g-empty" data-boil-host="">
+              <ChatDrawing />
+              <strong className="g-empty-title">No chats yet</strong>
+              <p>Start one with New chat.</p>
+            </div>
+          ) : (
+            <div className="g-empty" data-boil-host="">
+              <FolderDrawing />
+              <strong className="g-empty-title">No projects yet</strong>
+              <p>Add one in Ghost on your computer.</p>
+            </div>
+          )
         ) : null}
         {!overview && state.phase.name !== "away" ? <ListSkeleton /> : null}
         {waiting.length > 0 ? (
@@ -1068,7 +1100,11 @@ function ChatBody({
             </button>
           ) : null}
           {segments.length === 0 && sending.length === 0 ? (
-            <p className="remote-hint">Nothing here yet. Send a message.</p>
+            <div className="g-empty" data-boil-host="">
+              <ChatDrawing />
+              <strong className="g-empty-title">Nothing here yet</strong>
+              <p>Send a message.</p>
+            </div>
           ) : null}
           {segments.map((segment) => (
             <Turn
@@ -1294,8 +1330,9 @@ function PermissionCard({
           <button
             key={option.option_id}
             type="button"
+            // Allow once is the one filled answer, as on the desktop; the rest are quiet.
             className={
-              option.kind === "allow_once" || option.kind === "allow_always"
+              option.kind === "allow_once"
                 ? "g-button g-button-primary remote-button"
                 : "g-button remote-button remote-quiet"
             }
@@ -1565,17 +1602,21 @@ function Composer({
         />
         <div className="remote-composer-controls">
           {working ? (
-            <button type="button" className="remote-stop" aria-label="Stop" onClick={onStop}>
+            <button
+              type="button"
+              className={empty ? "g-button g-button-primary remote-stop" : "g-button remote-stop"}
+              aria-label="Stop"
+              onClick={onStop}
+            >
               <Square />
               <span>Stop</span>
             </button>
           ) : null}
           <button
             type="submit"
-            className="remote-send"
+            className="g-button g-button-primary g-button-icon remote-send"
             aria-label="Send"
             disabled={disabled || empty}
-            data-quiet={empty ? "" : undefined}
           >
             <Up />
           </button>

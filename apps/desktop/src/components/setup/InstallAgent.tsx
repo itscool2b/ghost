@@ -142,7 +142,7 @@ export function InstallAgent({
         {pending ? "Preparing…" : label}
       </button>
       {error ? (
-        <p role="alert" className="setup-alert">
+        <p role="alert" className="ui-error setup-alert">
           {error}
         </p>
       ) : null}

@@ -97,9 +97,9 @@ phone once.
 | Session | `GhostKit/Sources/GhostClient` | One actor per computer: the relay's frames, the handshake (exactly one welcome per hello), sealing in send order through one writer, the first request held alone until the computer accepts the socket, keep-alive, waking a quiet socket, backing off. |
 | Transcript | `GhostKit/Sources/GhostTranscript` | The desktop's reducer (`apps/desktop/src/lib/chat/transcript.ts` and its helpers) ported line by line, held to goldens the real TypeScript writes (`apps/ios/scripts/write-goldens.mts`). |
 | Keys | `GhostKit/Sources/GhostStore` | Device keys in the Keychain, on this device only, readable after the first unlock; the list of computers beside them. A fresh install starts with none. |
-| Look | `GhostKit/Sources/GhostTheme`, `GhostMarks` | The desktop's themes (Ghost's six colorways and one per agent), generated from `packages/ui/src/graphite/themes.ts`, the agent marks, the pixel loader, the logos, Geist and Geist Mono. |
+| Look | `GhostKit/Sources/GhostTheme`, `GhostMarks` | The desktop's themes (Ghost's six colorways and one per agent), generated from `packages/ui/src/graphite/themes.ts`, the agent marks, the pixel loader, the logos, Geist and Geist Mono, Source Serif 4 for the few statements, and the desktop's drawings for empty screens, traced out of `apps/desktop/src/components/art/Drawings.tsx` by `apps/ios/scripts/write-drawings.mts`. |
 | Words | `GhostMarkdown`, `GhostHighlight` | Markdown from Foundation's parser; code coloured by the desktop's own highlight.js, run in JavaScriptCore. |
-| A computer in a box | `GhostKit/Sources/GhostMockHost` | The desktop's half of the protocol with a scripted agent, for tests, previews, screenshots and the app's mock mode (`-GhostBackend mock`). |
+| A computer in a box | `GhostKit/Sources/GhostMockHost` | The desktop's half of the protocol with a scripted agent, for tests, previews, screenshots and the app's mock mode (`-GhostBackend mock`). Its chats are timed from the moment it starts, so their ages read as a real computer's would. |
 | The app | `apps/ios/Ghost` | SwiftUI: pairing, the tabs, chats, settings. |
 
 The relay gives the app a path of its own, `/api/remote/v1/app/<computer>`, which refuses any request
@@ -110,11 +110,16 @@ connection, and records the device as Ghost for iPhone with its version.
 ## Look
 
 Liquid Glass for the navigation layer (the tab bar, toolbars, the composer, the strip above the
-tabs) and Ghost's own solid layers, type and marks for everything inside, in the computer's theme. See
+tabs) and Ghost's own solid layers, type and marks for everything inside, in the computer's theme.
+What acts is ink, with one filled button to a view; a colorway's colour is small; a statement is
+set in the serif, and an empty screen is one of the desktop's drawings with a heading and a line. See
 "iPhone app composition" in [design/visual-language.md](design/visual-language.md).
 
 ## Checking it
 
+- `pnpm --filter @ghost/ios check`: everything generated from the desktop is current: the palettes,
+  the pixel goldens, the agents' logos, the highlighter, the icon, the drawings and the transcript
+  goldens. It runs anywhere Node does; the Swift below needs a Mac.
 - `swift test --package-path apps/ios/GhostKit`: the channel against the desktop's vectors, the
   session against the computer in a box (pairing, a spent link, a refused key, a computer that goes
   away and comes back, a live turn answered, a quiet socket replaced, an operation not offered, a
@@ -123,12 +128,24 @@ tabs) and Ghost's own solid layers, type and marks for everything inside, in the
 - `node apps/ios/scripts/e2e.mjs`: the Swift client against the relay in the Workers runtime and
   the desktop's real connection task (`demo_host`), through the app path.
 - The app on a simulator: `apps/ios/scripts/project.sh`, then build and run the `Ghost` scheme; the UI
-  tests run against the computer in a box (pairing, answering, sending, queueing and cancelling
-  tonight's work, changes and a diff, renaming, editing a brief, and the accessibility audit).
-- `.github/workflows/ios-app.yml` (by hand): all of the above on GitHub's Macs.
+  tests run against the computer in a box (pairing, pasting a copied link as text and as an address
+  alone, answering, sending, queueing and cancelling tonight's work, changes and a diff, renaming,
+  editing a brief, and the accessibility audit). The paste tests tap Paste and wait for the app's
+  answer: the system's paste control reports itself on to the tests even when it is drawn off.
+- `.github/workflows/ios-app.yml` (by hand): all of the above on GitHub's Macs. With
+  `screenshots=true` it photographs every main screen in each theme, light and dark, at the usual
+  and a large text size: the welcome, pairing and its answer, Search and a search that finds nothing,
+  then with the demo computer paired the Inbox, New work, Settings, Projects, a project, Tonight, a
+  chat and its changes. `screenshot_themes` narrows the themes (`aura,obsidian,claude` is Ghost, one
+  colorway and one agent's theme); empty takes all fifteen. The pictures are the artifact
+  `ios-screenshot-pictures-xcode-27`, with a `manifest.json` naming each one's theme, appearance
+  and text size.
 
-On 26 November 2026 the UI tests do not all pass there. Four fail on the simulator (opening a chat
-and sending, changes and a diff, renaming, and the accessibility audit), and a fifth (answering a
-permission from the Inbox) fails on some runs. They failed before that day too, unseen: the step
-piped `xcodebuild` into `tail` under a shell without `pipefail`, so it passed whatever the tests
-did. The step fails now when they do. GhostKit's tests and the app's build pass.
+From 26 November to 10 December 2026 the UI tests did not all pass there: four failed on every run
+(opening a chat and sending, changes and a diff, renaming, and the accessibility audit) and a fifth
+on some. Before 26 November they failed unseen, because the step piped `xcodebuild` into `tail`
+under a shell without `pipefail`; it fails now when they do. On 10 December 2026, with the
+transcript port's memory repeats, the demo computer's clock from now and an ordinary iPhone on the
+general runtime chosen for the simulator, all eight passed on their first try (Xcode 27). A UI test
+that fails once runs once more (`-retry-tests-on-failure -test-iterations 2`), so a slow simulator
+does not fail the job, and a test that fails twice still does.

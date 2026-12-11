@@ -199,7 +199,7 @@ const SURFACES = [
     // Every call of the turn opened, so each kind (a read, a search, a fetch, an edit, a command,
     // an MCP call) is seen as it reads when someone looks inside.
     steps: async (page) => {
-      await page.getByText("Read 2 files, browsed 1 page", { exact: false }).click();
+      await page.getByTestId("tool-group").filter({ hasText: "browsed 2 pages" }).click();
       await page.evaluate(() => {
         for (const summary of document.querySelectorAll(".chat-tool-head")) {
           const details = summary.parentElement;

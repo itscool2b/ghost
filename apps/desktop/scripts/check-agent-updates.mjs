@@ -240,8 +240,9 @@ export async function checkAgentUpdates(browser, url, out, engine) {
 }
 
 /**
- * The same update from the Agents page's row (`?preview=agents`): it waits for the agent's working
- * chats, says what the version did, and keeps what the updater printed one line away.
+ * The same update from the Agents page (`?preview=agents`), where Claude Code, first in the list,
+ * stands open beside it: Update waits for the agent's working chats, says what the version did,
+ * and keeps what the updater printed one line away.
  */
 export async function checkAgentRows(browser, url, out, engine) {
   for (const theme of ["light", "dark"]) {
@@ -254,7 +255,8 @@ export async function checkAgentRows(browser, url, out, engine) {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      const row = page.locator(".agent-row", { hasText: "Claude Code" });
+      // The agent open beside the list: its head, what its actions said and its details.
+      const row = page.getByRole("tabpanel", { name: /^Claude Code,/ });
       const update = row.getByRole("button", { name: "Update Claude Code" });
       const printed = row.locator("details.agent-row-output");
 
@@ -282,7 +284,7 @@ export async function checkAgentRows(browser, url, out, engine) {
       assert.match(text, /^npm error code EBUSY\n/);
       assert.match(text, /resource busy or locked$/);
       assert.deepEqual(
-        (await new AxeBuilder({ page }).include(".agent-list").analyze()).violations,
+        (await new AxeBuilder({ page }).include(".agents-split").analyze()).violations,
         [],
       );
       await page.screenshot({ path: resolve(out, `${engine}-${theme}-row-failed.png`) });

@@ -7,6 +7,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         @Bindable var model = model
@@ -20,7 +21,9 @@ struct RootView: View {
         }
         .modifier(LockGate())
         .ghostLook(style)
-        .tint(style.accent)
+        // What acts is ink, as on the desktop (the button that acts, a switch that is on, the tab
+        // in view); a colorway's colour stays small: a needs-you dot, a link, a choice made.
+        .tint(style.primary)
         .preferredColorScheme(model.settings.appearance == nil && model.look.appearance == "system" ? nil : style.scheme)
         .animation(.smooth(duration: 0.35), value: style)
         .fullScreenCover(isPresented: $model.scanning) {
@@ -29,7 +32,9 @@ struct RootView: View {
         .sheet(item: $model.proposed, onDismiss: { model.cancelPairing() }) { link in
             PairSheet(link: link)
                 .ghostLook(style)
-                .presentationDetents([.medium, .large])
+                // At the accessibility sizes half a screen holds little more than the question's
+                // title, so the sheet opens whole.
+                .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                 .presentationBackground(style.raised)
                 .interactiveDismissDisabled(model.pairing != nil && model.pairing?.isPaired == false)
         }

@@ -1,6 +1,14 @@
 import { AgentMark } from "@ghost/ui/graphite";
 import { FolderOpen } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   InstructionsAgent,
   InstructionsChange,
@@ -29,7 +37,7 @@ import {
 import { type SetupApi, setupApi } from "../../lib/setup";
 import { Modal } from "../chat/Modal";
 import { type ReviewChoice, ReviewDialog } from "./InstructionsReview";
-import { Fold, Row, Section, Switch } from "./SettingsRow";
+import { Empty, Fold, Notice, Row, Section, State, Switch } from "./SettingsRow";
 import "./instructions.css";
 import { Select } from "../Select";
 
@@ -180,6 +188,8 @@ export function InstructionsPanel({
     (snapshot && fileByKey(snapshot, selected)) ??
     files[0] ??
     (snapshot ? fileByKey(snapshot, snapshot.default_source) : undefined);
+  // The file tabs' ids, for the keyboard and for the editor their panel.
+  const tabsId = useId();
   const draftKey = file ? `${key}|${file.key}` : "";
   const draft = drafts.current.get(draftKey);
   const text = draft?.text ?? file?.text ?? "";
@@ -340,6 +350,27 @@ export function InstructionsPanel({
   ];
   const universal =
     snapshot?.mode === "universal" || (snapshot?.mode === "none" && view === "universal");
+  // The file tabs: the open one is the one stop for Tab, and the arrow keys move among them.
+  const tabbed = !universal && files.length > 1;
+  const current = files.findIndex((option) => option.key === file?.key);
+  const moveAmongFiles = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = Math.max(0, current);
+    const to =
+      event.key === "ArrowRight"
+        ? (at + 1) % files.length
+        : event.key === "ArrowLeft"
+          ? (at - 1 + files.length) % files.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? files.length - 1
+              : null;
+    const next = to === null ? undefined : files[to];
+    if (!next || to === null) return;
+    event.preventDefault();
+    setSelected(next.key);
+    document.getElementById(`${tabsId}-${to}`)?.focus();
+  };
   const agents = snapshot?.agents ?? [];
   // Installed agents lead; the rest fold away, as on the Agents page.
   const shown = agents.filter((agent) => agent.installed);
@@ -411,16 +442,12 @@ export function InstructionsPanel({
           </p>
         ))}
         {loadError ? (
-          <div className="settings-error" role="alert">
+          <Notice tone="danger" role="alert" className="settings-error">
             <p>{loadError}</p>
-            <button
-              className="g-button g-button-outline g-button-28"
-              type="button"
-              onClick={() => void load()}
-            >
+            <button className="g-button g-button-28" type="button" onClick={() => void load()}>
               Try again
             </button>
-          </div>
+          </Notice>
         ) : null}
       </section>
 
@@ -431,30 +458,41 @@ export function InstructionsPanel({
             id="instructions-text"
             note="Agents read it when a session starts. Running chats keep what they started with."
           >
-            <div className="g-card settings-group instructions-editor">
-              {!universal && files.length > 1 ? (
-                <div className="instructions-files">
-                  <div className="instructions-tabs" role="tablist" aria-label="Files">
-                    {files.map((option) => (
-                      <button
-                        key={option.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={option.key === file?.key}
-                        className="instructions-file-tab"
-                        data-missing={option.kind === "missing" ? "" : undefined}
-                        onClick={() => setSelected(option.key)}
-                      >
-                        {option.path}
-                      </button>
-                    ))}
+            {file ? (
+              <div className="g-sheet settings-group instructions-editor">
+                {tabbed ? (
+                  <div className="g-sheet-head">
+                    <div
+                      className="g-tabs instructions-tabs"
+                      role="tablist"
+                      aria-label="Files"
+                      onKeyDown={moveAmongFiles}
+                    >
+                      {files.map((option, index) => (
+                        <button
+                          key={option.key}
+                          type="button"
+                          role="tab"
+                          id={`${tabsId}-${index}`}
+                          aria-selected={index === current}
+                          aria-controls={`${tabsId}-file`}
+                          tabIndex={index === Math.max(0, current) ? 0 : -1}
+                          className="g-segment"
+                          onClick={() => setSelected(option.key)}
+                        >
+                          {option.path}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="instructions-meta">{fileMeta(file)}</span>
                   </div>
-                  {file ? <span className="instructions-meta">{fileMeta(file)}</span> : null}
-                </div>
-              ) : null}
-              {file ? (
+                ) : null}
                 <FileEditor
-                  tabs={!universal && files.length > 1}
+                  panel={
+                    tabbed
+                      ? { id: `${tabsId}-file`, labelledBy: `${tabsId}-${Math.max(0, current)}` }
+                      : undefined
+                  }
                   file={file}
                   copiesIgnored={copiesIgnored}
                   snapshot={snapshot}
@@ -474,18 +512,15 @@ export function InstructionsPanel({
                       : undefined
                   }
                 />
-              ) : (
-                <div className="instructions-empty">
-                  <strong>No file to edit here</strong>
-                  <p>None of the agents has an instructions file at this scope.</p>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <Empty className="instructions-empty" title="No file to edit here">
+                None of the agents has an instructions file at this scope.
+              </Empty>
+            )}
             {status ? (
               <p
-                className={
-                  status.error ? "settings-footnote instructions-error" : "settings-footnote"
-                }
+                className={status.error ? "settings-footnote ui-error" : "settings-footnote"}
                 role={status.error ? "alert" : "status"}
               >
                 {status.text}
@@ -615,7 +650,7 @@ export function InstructionsPanel({
           chat's branch. Commit them instead.
         </p>
         {copiesError ? (
-          <p className="settings-footnote instructions-error" role="alert">
+          <p className="settings-footnote ui-error" role="alert">
             {copiesError}
           </p>
         ) : null}
@@ -715,17 +750,16 @@ function AgentRow({
           <strong>{agent.name}</strong>
           <p>{agent.detail}</p>
           {agent.warnings.map((warning) => (
-            <p className="instructions-warning" key={warning}>
-              {warning}
+            <p key={warning}>
+              <State tone="amber">{warning}</State>
             </p>
           ))}
         </div>
       </div>
       <div className="instructions-agent-end">
-        <span className="instructions-status" data-tone={tone}>
-          <span className="instructions-dot" aria-hidden="true" />
+        <State tone={tone === "quiet" ? undefined : tone} className="instructions-status">
           {word}
-        </span>
+        </State>
         {action ? (
           <button
             className="g-button g-button-outline g-button-28"
@@ -753,7 +787,7 @@ function FileEditor({
   onRename,
   onInclude,
   onCommit,
-  tabs,
+  panel,
   copiesIgnored,
 }: {
   readonly file: InstructionsFile;
@@ -769,25 +803,29 @@ function FileEditor({
   readonly onRename: () => void;
   readonly onInclude: () => void;
   readonly onCommit?: () => void;
-  /** The file tabs above already name the file. */
-  readonly tabs: boolean;
+  /** With file tabs above, which name the file, the editor is their panel. */
+  readonly panel?: { readonly id: string; readonly labelledBy: string };
 }) {
   const gap = worktreeGap(file, copiesIgnored);
   const editable = file.editable;
-  const notes: { text: string; volt: boolean }[] = [];
+  // Each note is a state: volt where it needs the person, amber where something is cut or stale.
+  const notes: { text: string; tone?: "volt" | "amber" }[] = [];
   const note = fileNote(file, copiesIgnored);
-  if (note) notes.push({ text: note, volt: !editable || gap !== null || !!file.disk_name });
+  if (note)
+    notes.push({
+      text: note,
+      tone: !editable || gap !== null || file.disk_name ? "volt" : undefined,
+    });
   if (file.managed)
     notes.push({
       text: file.managed.edited
         ? "This managed copy was edited by hand."
         : `A copy of ${fileByKey(snapshot, file.managed.source)?.path ?? "the shared file"} that Ghost keeps in sync.`,
-      volt: file.managed.edited,
+      tone: file.managed.edited ? "volt" : undefined,
     });
   if (file.import_of)
     notes.push({
       text: `Only imports ${fileByKey(snapshot, file.import_of)?.path ?? "another file"}. Lines below the import are for Claude Code alone.`,
-      volt: false,
     });
   // Size limits of the installed agents that read this file, next to the text they are about.
   for (const warning of new Set(
@@ -799,17 +837,17 @@ function FileEditor({
       )
       .flatMap((agent) => agent.warnings),
   ))
-    notes.push({ text: warning, volt: true });
+    notes.push({ text: warning, tone: "amber" });
   if (changedOutside)
     notes.push({
       text: `${file.path} changed on disk since you started editing. The review compares with the file as it is now.`,
-      volt: true,
+      tone: "amber",
     });
-  return (
-    <div className="instructions-file">
+  const body = (
+    <>
       {/* With file tabs the tab row names the file and carries its size. */}
-      {tabs ? null : (
-        <div className="instructions-file-head">
+      {panel ? null : (
+        <div className="g-sheet-head">
           <span className="instructions-path settings-mono">{file.path}</span>
           <span className="instructions-meta">{fileMeta(file)}</span>
         </div>
@@ -817,15 +855,14 @@ function FileEditor({
       {notes.length > 0 ? (
         <ul className="instructions-notes" aria-label={`About ${file.path}`}>
           {notes.map((note) => (
-            <li key={note.text} data-volt={note.volt ? "" : undefined}>
-              <span className="instructions-bullet" aria-hidden="true" />
-              {note.text}
+            <li key={note.text} data-tone={note.tone}>
+              <State tone={note.tone}>{note.text}</State>
             </li>
           ))}
         </ul>
       ) : null}
       <textarea
-        className="g-textarea instructions-textarea settings-sheet-text"
+        className="g-textarea instructions-textarea g-sheet-text"
         aria-label={`Text of ${file.path}`}
         spellCheck={false}
         readOnly={!editable}
@@ -839,7 +876,7 @@ function FileEditor({
         }
         onChange={(event) => onChange(event.currentTarget.value)}
       />
-      <div className="instructions-foot">
+      <div className="g-sheet-foot instructions-foot">
         <p>{readersSentence(snapshot, file)}</p>
         <div className="settings-actions">
           {file.disk_name && editable ? (
@@ -888,7 +925,19 @@ function FileEditor({
           </button>
         </div>
       </div>
+    </>
+  );
+  return panel ? (
+    <div
+      className="instructions-file"
+      id={panel.id}
+      role="tabpanel"
+      aria-labelledby={panel.labelledBy}
+    >
+      {body}
     </div>
+  ) : (
+    <div className="instructions-file">{body}</div>
   );
 }
 

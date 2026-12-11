@@ -25,6 +25,7 @@ export {
   type LogoSvgOptions,
   logoSvg,
 } from "./logoPaths";
+export { Meter, type MeterProps } from "./Meter";
 export { ModelMark, type ModelMarkProps } from "./ModelMark";
 export { MODEL_MAKERS, type ModelMaker, type ModelMakerId, modelMaker } from "./modelMakers";
 export {

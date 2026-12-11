@@ -51,10 +51,9 @@ struct BriefEditor: View {
                         // Someone changed it on the computer meanwhile: nothing of either is lost
                         // until the person chooses.
                         HStack(spacing: 8) {
+                            // Two answers of equal weight: Save stays the one filled button.
                             Button("Save mine over it") { Task { await overwrite() } }
-                                .buttonStyle(.glassProminent)
-                                .tint(style.primary)
-                                .foregroundStyle(style.onPrimary)
+                                .buttonStyle(.glass)
                             Button("Take the computer's") { Task { await load() } }
                                 .buttonStyle(.glass)
                         }
@@ -79,9 +78,14 @@ struct BriefEditor: View {
                     Button {
                         Task { await save() }
                     } label: {
-                        if saving { ProgressView() } else { Text("Save") }
+                        if saving {
+                            ProgressView().tint(style.onPrimary)
+                        } else {
+                            Text("Save").foregroundStyle(style.onPrimary)
+                        }
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(style.primary)
                     .disabled(!loaded || saving || bytes > 4096 || text == saved)
                 }
             }

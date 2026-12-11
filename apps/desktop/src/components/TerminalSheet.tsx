@@ -9,7 +9,7 @@ import {
   type TerminalTransport,
   terminalTransport,
 } from "../lib/terminal";
-import { DialogClose, dialogClassName } from "./chat/Modal";
+import { DialogBody, DialogClose, dialogClassName } from "./chat/Modal";
 import { openXterm } from "./xterm";
 import "@xterm/xterm/css/xterm.css";
 import "./TerminalSheet.css";
@@ -424,115 +424,118 @@ export function TerminalSheet({
         </div>
         <DialogClose label={`Close ${purpose} terminal`} onClick={close} />
       </header>
-      {review}
-      <div className="terminal-sheet__status" role="status">
-        {status}
-      </div>
-      {purpose === "sign-in" && state.state === "running" ? (
-        <p className="terminal-sheet__note">
-          If the page gives you a code, paste it below and press Enter.
-        </p>
-      ) : null}
-      {state.state === "finished" && state.truncated ? (
-        <p role="status" className="terminal-sheet__note">
-          Some output could not be drained before the terminal closed.
-        </p>
-      ) : null}
-      <section
-        ref={container}
-        className="terminal-sheet__viewport"
-        aria-label={`${agentName} ${purpose} terminal`}
-      />
-      {link ? (
-        <p className="terminal-sheet__link">
-          <a href={link} target="_blank" rel="noreferrer noopener">
-            {purpose === "sign-in" || purpose === "token" ? "Open the sign-in page" : "Open link"}:{" "}
-            {link}
-          </a>
-        </p>
-      ) : null}
-      <footer className="g-dialog-actions terminal-sheet__footer">
-        <span className="terminal-sheet__copied" role="status">
-          {copyMessage}
-        </span>
-        <button
-          type="button"
-          className="g-button"
-          disabled={!ready}
-          onClick={() => {
-            const selected = terminal.current?.getSelection();
-            if (!selected) {
-              setCopyMessage("Select terminal text to copy.");
-              return;
-            }
-            void navigator.clipboard.writeText(selected).then(
-              () => setCopyMessage("Copied selection."),
-              () => setCopyMessage("Could not copy the selection."),
-            );
-          }}
-        >
-          Copy selection
-        </button>
-        {purpose === "token" && state.state === "running" ? (
-          // The browser's code is pasted into the terminal; Continue is its Enter.
+      <DialogBody>
+        {review}
+        <div className="terminal-sheet__status" role="status">
+          {status}
+        </div>
+        {purpose === "sign-in" && state.state === "running" ? (
+          <p className="terminal-sheet__note">
+            If the page gives you a code, paste it below and press Enter.
+          </p>
+        ) : null}
+        {state.state === "finished" && state.truncated ? (
+          <p role="status" className="terminal-sheet__note">
+            Some output could not be drained before the terminal closed.
+          </p>
+        ) : null}
+        <section
+          ref={container}
+          className="terminal-sheet__viewport"
+          aria-label={`${agentName} ${purpose} terminal`}
+        />
+        {link ? (
+          <p className="terminal-sheet__link">
+            <a href={link} target="_blank" rel="noreferrer noopener">
+              {purpose === "sign-in" || purpose === "token" ? "Open the sign-in page" : "Open link"}
+              : {link}
+            </a>
+          </p>
+        ) : null}
+        <footer className="g-dialog-actions terminal-sheet__footer">
+          <span className="terminal-sheet__copied" role="status">
+            {copyMessage}
+          </span>
           <button
             type="button"
-            className="g-button g-button-primary terminal-sheet__button--primary"
+            className="g-button"
+            disabled={!ready}
             onClick={() => {
-              void session.current?.write(new TextEncoder().encode("\r"));
-              terminal.current?.focus();
+              const selected = terminal.current?.getSelection();
+              if (!selected) {
+                setCopyMessage("Select terminal text to copy.");
+                return;
+              }
+              void navigator.clipboard.writeText(selected).then(
+                () => setCopyMessage("Copied selection."),
+                () => setCopyMessage("Could not copy the selection."),
+              );
             }}
           >
-            Continue
+            Copy selection
           </button>
-        ) : ended ? (
-          // The command is over: nothing is left to start, so the filled answer closes the sheet.
-          // After a failure that can be retried, trying again is the answer and Close steps back.
-          retry && outcome === "failed" ? (
-            <>
-              <button type="button" className="g-button" onClick={close}>
-                Close
-              </button>
+          {purpose === "token" && state.state === "running" ? (
+            // The browser's code is pasted into the terminal; Continue is its Enter.
+            <button
+              type="button"
+              className="g-button g-button-primary terminal-sheet__button--primary"
+              onClick={() => {
+                void session.current?.write(new TextEncoder().encode("\r"));
+                terminal.current?.focus();
+              }}
+            >
+              Continue
+            </button>
+          ) : ended ? (
+            // The command is over: nothing is left to start, so the filled answer closes the sheet.
+            // After a failure that can be retried, trying again is the answer and Close steps back.
+            retry && outcome === "failed" ? (
+              <>
+                <button type="button" className="g-button" onClick={close}>
+                  Close
+                </button>
+                <button
+                  ref={answer}
+                  type="button"
+                  className="g-button g-button-primary terminal-sheet__button--primary"
+                  onClick={retry}
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
               <button
                 ref={answer}
                 type="button"
                 className="g-button g-button-primary terminal-sheet__button--primary"
-                onClick={retry}
+                disabled={verdict === "checking"}
+                onClick={close}
               >
-                Try again
+                {outcome === "failed" ? "Close" : "Done"}
               </button>
-            </>
+            )
+          ) : state.state !== "idle" ? (
+            // Under way: nothing is left to start, and the one thing to do here is stop it.
+            <button type="button" className="g-button" onClick={close}>
+              {purpose === "customize" ? "Close" : "Cancel"}
+            </button>
           ) : (
             <button
-              ref={answer}
               type="button"
               className="g-button g-button-primary terminal-sheet__button--primary"
-              disabled={verdict === "checking"}
-              onClick={close}
+              disabled={!ready}
+              onClick={() => {
+                const term = terminal.current;
+                started.current = true;
+                if (term)
+                  void session.current?.start(agentId, { rows: term.rows, cols: term.cols });
+              }}
             >
-              {outcome === "failed" ? "Close" : "Done"}
+              {START[purpose]}
             </button>
-          )
-        ) : state.state !== "idle" ? (
-          // Under way: nothing is left to start, and the one thing to do here is stop it.
-          <button type="button" className="g-button" onClick={close}>
-            {purpose === "customize" ? "Close" : "Cancel"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="g-button g-button-primary terminal-sheet__button--primary"
-            disabled={!ready}
-            onClick={() => {
-              const term = terminal.current;
-              started.current = true;
-              if (term) void session.current?.start(agentId, { rows: term.rows, cols: term.cols });
-            }}
-          >
-            {START[purpose]}
-          </button>
-        )}
-      </footer>
+          )}
+        </footer>
+      </DialogBody>
     </dialog>
   );
   return typeof document === "undefined" ? content : createPortal(content, document.body);

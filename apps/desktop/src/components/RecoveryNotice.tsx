@@ -67,7 +67,7 @@ export function RecoveryNoticeView({
           {busy ? "Dismissing…" : "Dismiss"}
         </button>
         {state.status === "shown" && state.problem !== null ? (
-          <span role="alert" className="notice-problem">
+          <span role="alert" className="ui-error notice-problem">
             {state.problem}
           </span>
         ) : null}

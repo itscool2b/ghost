@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { Meter } from "@ghost/ui/graphite";
+import { useEffect, useId, useRef, useState } from "react";
 import type { MemoryNote, MemoryNoteSummary } from "../../bindings";
 import { errorMessage } from "../../lib/errors";
 import {
@@ -227,23 +228,21 @@ export function MemoryNotes({
         </Empty>
       ) : null}
       {open !== null ? (
-        <div className="settings-sheet project-memory-note" data-testid="memory-note-editor">
-          <div className="settings-sheet-head">
+        <div className="g-sheet project-memory-note" data-testid="memory-note-editor">
+          <div className="g-sheet-head">
             <strong>{existing ? existing.name : "New note"}</strong>
             <span
               id={size}
-              className="settings-meter"
+              className="g-sheet-size"
               data-over={bytes > MAX_NOTE_BYTES ? "" : undefined}
-              style={
-                {
-                  "--settings-fill": `${Math.min(100, Math.round((bytes / MAX_NOTE_BYTES) * 100))}%`,
-                } as CSSProperties
-              }
             >
               {bytes > MAX_NOTE_BYTES
                 ? `${(bytes - MAX_NOTE_BYTES).toLocaleString()} bytes over the 16 KB limit`
                 : `${bytes.toLocaleString()} of ${MAX_NOTE_BYTES.toLocaleString()} bytes`}
-              <i aria-hidden="true" />
+              <Meter
+                share={bytes / MAX_NOTE_BYTES}
+                tone={bytes > MAX_NOTE_BYTES ? "red" : undefined}
+              />
             </span>
           </div>
           <div className="project-memory-note-fields">
@@ -282,7 +281,7 @@ export function MemoryNotes({
             </label>
           </div>
           <textarea
-            className="g-textarea project-memory-text settings-sheet-text"
+            className="g-textarea project-memory-text g-sheet-text"
             aria-label={existing ? `${existing.name} Markdown` : "Note Markdown"}
             aria-describedby={size}
             spellCheck={false}
@@ -292,7 +291,7 @@ export function MemoryNotes({
             placeholder="What should a chat working on this know?"
             onChange={(event) => setMarkdown(event.currentTarget.value)}
           />
-          <div className="settings-sheet-foot">
+          <div className="g-sheet-foot">
             <span className="project-memory-status" role="status">
               {dirty ? "Not saved yet." : (status ?? "")}
             </span>
@@ -331,7 +330,7 @@ export function MemoryNotes({
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="project-memory-error">
+        <p role="alert" className="ui-error project-memory-error">
           {error}
         </p>
       ) : null}

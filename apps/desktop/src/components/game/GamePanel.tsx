@@ -68,6 +68,7 @@ import {
   type turned,
 } from "../../lib/gameTell";
 import { ScreenPlayer, type ScreenState, videoPoint } from "../../lib/screen";
+import { GameDrawing } from "../art/Drawings";
 import { AnnotationComposer } from "../browser/AnnotationComposer";
 import type { AnnotationTarget } from "../browser/BrowserPanel";
 import { commandKey } from "../chat/Keys";
@@ -386,7 +387,7 @@ export function GamePanel({
 
   return (
     <aside
-      className="game-panel"
+      className="ui-pane game-panel"
       aria-label="Game"
       data-testid="game-panel"
       data-full={narrow ? "" : undefined}
@@ -400,32 +401,32 @@ export function GamePanel({
         }
       }}
     >
-      <div className="game-head">
+      <div className="ui-pane-head">
         {/* The game's name, and in its place while the agent works, what it is doing: the
             header keeps its height, so the picture under it never moves. */}
         <span
-          className="game-title"
+          className="ui-pane-title"
           data-testid="game-title"
           data-agent={doing.shown ? "" : undefined}
         >
-          <span className="game-title-name" aria-hidden={doing.shown ? true : undefined}>
+          <span className="ui-pane-title-name" aria-hidden={doing.shown ? true : undefined}>
             <Gamepad2 size={15} aria-hidden="true" />
-            <span className="game-title-text">{title}</span>
+            <span className="ui-pane-title-text">{title}</span>
           </span>
           <output
-            className="game-title-agent"
+            className="ui-pane-title-agent"
             data-testid={doing.shown ? "game-agent" : undefined}
             aria-hidden={doing.shown ? undefined : true}
           >
-            <span className="game-mark" aria-hidden="true">
+            <span className="ui-pane-bar-mark" aria-hidden="true">
               <AgentMark agent={agentId} state="tool" size={14} />
             </span>
-            <span className="game-title-text">
+            <span className="ui-pane-title-text">
               {doing.last ? `${agentName} · ${doing.last}` : ""}
             </span>
           </output>
         </span>
-        <span className="game-head-end">
+        <span className="ui-pane-head-end">
           {game?.project ? (
             <fieldset className="game-views">
               <legend className="sr-only">What the pane shows</legend>
@@ -484,8 +485,8 @@ export function GamePanel({
         </span>
       </div>
       {game?.project && !game.tools && toolsPossible && game.project.engine === "godot" ? (
-        <p className="game-bar" data-testid="game-tools-offer">
-          <span className="game-bar-text">
+        <p className="ui-pane-bar ui-pane-bar-wrap" data-testid="game-tools-offer">
+          <span className="ui-pane-bar-text">
             {agentName} started before this was a game, so it does not have the game tools.
           </span>
           <button
@@ -508,7 +509,11 @@ export function GamePanel({
           onAdd={annotation ? (text) => annotation.add(text, null) : undefined}
         />
       ) : null}
-      <div className="game-stage" ref={stage} hidden={view === "assets" && Boolean(game?.project)}>
+      <div
+        className="ui-pane-stage game-stage"
+        ref={stage}
+        hidden={view === "assets" && Boolean(game?.project)}
+      >
         {status === null || game === null ? null : (
           <Stage
             chatId={chatId}
@@ -532,9 +537,12 @@ export function GamePanel({
           />
         )}
         {exporting ? (
-          <output className="game-bar game-exporting" data-testid="game-exporting">
-            <span className="game-progress" aria-hidden="true" />
-            <span className="game-bar-text">
+          <output
+            className="ui-pane-bar ui-pane-bar-wrap game-exporting"
+            data-testid="game-exporting"
+          >
+            <span className="g-progress" aria-hidden="true" />
+            <span className="ui-pane-bar-text">
               Packing the game for the web. A project's first export takes longer: Godot's web part
               is fetched once (10 MB) and the project is imported.
             </span>
@@ -587,10 +595,14 @@ export function GamePanel({
         ) : null}
         {/* Notices float over the foot of the stage, so the picture does not move for them. */}
         {problem || notice ? (
-          <div className="game-notices">
+          <div className="ui-pane-notices">
             {problem ? (
-              <p className="game-bar ui-error" role="alert" data-testid="game-problem">
-                <span className="game-bar-text">{problem}</span>
+              <p
+                className="ui-pane-bar ui-pane-bar-wrap ui-error"
+                role="alert"
+                data-testid="game-problem"
+              >
+                <span className="ui-pane-bar-text">{problem}</span>
                 <button
                   type="button"
                   className="g-button g-button-ghost g-button-icon g-button-28"
@@ -602,8 +614,8 @@ export function GamePanel({
               </p>
             ) : null}
             {notice ? (
-              <output className="game-bar" data-testid="game-notice">
-                <span className="game-bar-text">{notice}</span>
+              <output className="ui-pane-bar" data-testid="game-notice" title={notice}>
+                <span className="ui-pane-bar-text">{notice}</span>
               </output>
             ) : null}
           </div>
@@ -693,31 +705,30 @@ function Stage({
     );
   if (game.state === "starting")
     return (
-      <div className="game-message" role="status" data-testid="game-starting">
-        <span className="game-progress" aria-hidden="true" />
+      <div className="ui-pane-message" role="status" data-testid="game-starting">
+        <span className="g-progress" aria-hidden="true" />
         <h2>Starting {project?.name ?? "the game"}</h2>
         <p>A project's first start takes longer: Godot imports its pictures and sounds once.</p>
       </div>
     );
   if (project === null)
     return (
-      <div className="game-message" data-testid="game-none">
+      <div className="ui-pane-message" data-testid="game-none" data-boil-host="">
+        <GameDrawing />
         <h2>No game here yet</h2>
         <p>
           {game.tools
             ? `Game is on for this chat. Ask ${agentName} to make a game, or start from one of these, and it shows up here to play.`
             : "This chat's folder holds no game Ghost knows. Start one here, and tell the agent what it should become."}
         </p>
-        <ul className="game-list" aria-label="Start a game">
+        <ul className="ui-rows" aria-label="Start a game">
           {STARTERS.map((starter) => (
-            <li key={starter.id} className="game-row" data-testid="game-starter">
-              <span className="game-row-text">
-                <span className="game-row-title">{starter.name}</span>
-                <span className="game-row-what">{starter.what}</span>
-              </span>
+            <li key={starter.id} data-testid="game-starter">
+              <span className="ui-rows-name">{starter.name}</span>
+              <span className="ui-rows-detail">{starter.what}</span>
               <button
                 type="button"
-                className="g-button g-button-ghost g-button-28"
+                className="g-button g-button-ghost g-button-28 ui-rows-end"
                 aria-label={`Start a ${starter.name} game`}
                 data-testid={`game-start-${starter.id}`}
                 onClick={() => onStartProject(starter.id)}
@@ -727,7 +738,7 @@ function Stage({
             </li>
           ))}
         </ul>
-        <p className="game-note">
+        <p className="ui-pane-note">
           Ghost writes a few small files into this chat's folder and writes over nothing.
           {toolsPossible
             ? ` ${agentName} gets the tools to run, see and play the game; its session starts again to take them.`
@@ -750,7 +761,7 @@ function Stage({
     return <EngineConnect chatId={chatId} api={api} project={project} agentName={agentName} />;
   if (project.engine !== "godot")
     return (
-      <div className="game-message" data-testid="game-other-engine">
+      <div className="ui-pane-message" data-testid="game-other-engine">
         <h2>
           {project.name ?? "This project"} is made with {engineName(project.engine)}
           {project.framework ? ` (${project.framework})` : ""}
@@ -762,7 +773,7 @@ function Stage({
               starts its dev server and opens it there, plays it with time frozen while it thinks,
               and you play it in the same place.
             </p>
-            <div className="game-actions">
+            <div className="g-actions">
               {onOpenBrowser ? (
                 <button
                   type="button"
@@ -795,15 +806,15 @@ function Stage({
     );
   if (project.unsupported)
     return (
-      <div className="game-message" data-testid="game-unsupported">
+      <div className="ui-pane-message" data-testid="game-unsupported">
         <h2>Ghost cannot run {project.name ?? "this project"} yet</h2>
         <p>{project.unsupported}</p>
       </div>
     );
   if (!godot.looked)
     return (
-      <div className="game-message" role="status" data-testid="game-looking">
-        <span className="game-progress" aria-hidden="true" />
+      <div className="ui-pane-message" role="status" data-testid="game-looking">
+        <span className="g-progress" aria-hidden="true" />
         <p>Looking for Godot.</p>
       </div>
     );
@@ -811,7 +822,7 @@ function Stage({
     return <GetGodot api={api} godot={godot} why={game.godot_missing} onError={onError} />;
   return (
     <div
-      className="game-message"
+      className="ui-pane-message"
       data-testid={game.state === "ended" ? "game-ended" : "game-ready"}
     >
       <h2>{project.name ?? "Your game"}</h2>
@@ -826,12 +837,12 @@ function Stage({
         </p>
       )}
       {game.last_error && game.state === "ended" ? (
-        <p className="game-note" data-testid="game-last-error">
+        <p className="ui-pane-note" data-testid="game-last-error">
           {game.last_error.text}
           {game.last_error.file ? ` (${game.last_error.file}:${game.last_error.line})` : ""}
         </p>
       ) : null}
-      <div className="game-actions">
+      <div className="g-actions">
         <button
           type="button"
           className="g-button g-button-primary g-button-28"
@@ -882,10 +893,10 @@ function GetGodot({
     const part =
       fetch.state === "running" && fetch.total > 0 ? Math.min(1, fetch.received / fetch.total) : 0;
     return (
-      <div className="game-message" role="status" data-testid="game-fetching">
+      <div className="ui-pane-message" role="status" data-testid="game-fetching">
         <h2>Getting Godot {godot.pinned}</h2>
         <progress
-          className="game-meter"
+          className="g-meter"
           value={fetch.state === "unpacking" ? 1 : part}
           max={1}
           aria-label="Godot download progress"
@@ -911,7 +922,7 @@ function GetGodot({
   // so the reason is said as it is.
   const none = !godot.fetched && godot.found.length === 0;
   return (
-    <div className="game-message" data-testid="game-get-godot">
+    <div className="ui-pane-message" data-testid="game-get-godot">
       <h2>{none ? "This game needs Godot" : "This game needs another Godot"}</h2>
       {none ? (
         <p>
@@ -940,7 +951,7 @@ function GetGodot({
         </button>
       ) : null}
       {godot.size === 0 ? (
-        <p className="game-note">
+        <p className="ui-pane-note">
           Godot publishes no build Ghost can fetch for this computer. Install Godot yourself and
           Ghost uses it.
         </p>
@@ -1172,7 +1183,7 @@ function Screen({
         style={{ "--game-w": shape.width, "--game-h": shape.height } as CSSProperties}
       >
         {state.kind === "waiting" ? (
-          <span className="game-progress game-progress-over" aria-hidden="true" />
+          <span className="g-progress g-progress-over" aria-hidden="true" />
         ) : null}
         {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: the picture is a game that takes the pointer and the keyboard as its own window would (role application) */}
         <canvas
@@ -1530,7 +1541,7 @@ function LogSheet({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a long log scrolls, and a keyboard reaches it to scroll
         <div className="game-log-body" tabIndex={0}>
           {log.errors.length === 0 ? (
-            <p className="game-note">No errors or warnings in this run.</p>
+            <p className="ui-pane-note">No errors or warnings in this run.</p>
           ) : (
             <ul className="game-log-errors">
               {log.errors.map((error) => {
@@ -1568,7 +1579,7 @@ function LogSheet({
               {log.lines.join("\n")}
             </pre>
           ) : (
-            <p className="game-note">The game has printed nothing.</p>
+            <p className="ui-pane-note">The game has printed nothing.</p>
           )}
         </div>
       )}

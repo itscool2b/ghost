@@ -238,14 +238,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard-lane-empty {
+/* An empty lane: the shared slot where its cards will be (graphite.css, .g-empty), as tight as a lane. */
+.g-empty.dashboard-lane-empty {
   margin: 0;
   padding: var(--g-space-16);
-  border-radius: var(--g-radius-14);
-  box-shadow: inset 0 0 0 1px var(--g-line-faint);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
 }
 
 /* A card leaving the lane fades where it was, out of the flow, while the cards below close up. */

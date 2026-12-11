@@ -1,4 +1,3 @@
-import { CopyButton } from "@ghost/ui/graphite";
 import { MessageSquarePlus, RotateCcw, UnfoldVertical } from "lucide-react";
 import { Fragment, type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { LineHunk } from "../../bindings";
@@ -11,7 +10,7 @@ import {
   numberLines,
 } from "../../lib/diff";
 import { useDisclosure } from "./DisclosureMemory";
-import { OpenFileButton } from "./FileLink";
+import { FileHead } from "./FileHead";
 
 const COLLAPSED_ROWS = 14;
 
@@ -149,6 +148,7 @@ export function DiffBlock({
   disclosureKey,
   wholeFile = false,
   copyPath = true,
+  line = null,
   review,
   context,
   onRevertHunk,
@@ -160,6 +160,11 @@ export function DiffBlock({
   readonly wholeFile?: boolean;
   /** Off when `path` names a document rather than a file, such as project memory. */
   readonly copyPath?: boolean;
+  /**
+   * Where in the file the change is, as the agent said (a call's location): Open goes there, and
+   * the head shows it after the name. Its numbers being the excerpt's, a diff knows no line itself.
+   */
+  readonly line?: number | null;
   /** Comments on lines, where line numbers are the file's own (Changes). */
   readonly review?: DiffReview;
   /** Shows each change with this many unchanged lines around it, folding the rest (Changes). */
@@ -291,7 +296,6 @@ export function DiffBlock({
     event.preventDefault();
     target.focus();
   };
-  const directoryEnd = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
   const omittedOld = diff.truncated
     ? diff.removed - rows.filter((line) => line.op === "remove").length
     : 0;
@@ -311,21 +315,14 @@ export function DiffBlock({
       data-test-truncated={String(diff.truncated)}
       data-folded={hidden > 0 && !expanded}
     >
-      <figcaption className="chat-diff-header">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 14 14"
-          fill="none"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <path d="M3 1.5h5l3 3v8H3zM8 1.5v3h3" />
-        </svg>
-        <span className="chat-diff-path" title={path}>
-          <span className="chat-diff-directory">{path.slice(0, directoryEnd)}</span>
-          <strong>{path.slice(directoryEnd) || "Changed text"}</strong>
-        </span>
+      {/* In Changes the line numbers are the file's own, so Open goes to the first change. */}
+      <FileHead
+        path={path}
+        line={wholeFile ? firstChange : line}
+        showLine={!wholeFile}
+        actions={copyPath}
+        fallback="Changed text"
+      >
         <span
           className="chat-diff-totals"
           title={`${diff.added} added, ${diff.removed} removed${diff.truncated ? ", replacement totals" : ""}`}
@@ -340,14 +337,7 @@ export function DiffBlock({
             />
           ))}
         </span>
-        {copyPath ? (
-          <>
-            {/* At the first change, where the line numbers are the file's own. */}
-            <OpenFileButton reference={path} line={wholeFile ? firstChange : null} />
-            <CopyButton text={path} label="Copy path" caption="Copy path" />
-          </>
-        ) : null}
-      </figcaption>
+      </FileHead>
       {explain ? (
         <p className="chat-diff-note" id={noteId}>
           {!wholeFile ? "Line numbers are relative to the supplied text." : null}
