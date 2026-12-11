@@ -1894,7 +1894,7 @@ progress.g-meter:indeterminate::-moz-progress-bar {
 }
 
 @media (hover: hover) {
-  .g-choice:where(:hover) {
+  .g-choice:where(:hover:not(:has(> input:disabled))) {
     background-color: var(--g-glass-card);
   }
 }
@@ -1910,12 +1910,16 @@ progress.g-meter:indeterminate::-moz-progress-bar {
   top: var(--g-space-2);
 }
 
+/*
+ * A choice that cannot be picked keeps its words readable, since its line is often the reason: the
+ * name steps down to the line's ink, and the card stops answering the hand. Nothing fades.
+ */
 .g-choice:where(:has(> input:disabled)) {
   cursor: default;
 }
 
-.g-choice:where(:has(> input:disabled)) > :where(:not(input)) {
-  opacity: 0.56;
+.g-choice:where(:has(> input:disabled)) .g-choice-name {
+  color: var(--g-fg-3);
 }
 
 .g-choice-text {
