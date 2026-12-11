@@ -146,7 +146,9 @@ private func turns(_ block: Units) -> [HandoffTurn] {
             ordinal: JS.toNumber(String(units: head.ordinal)),
             agent: String(units: parts[0]),
             ended: rest.isEmpty ? nil : String(units: JS.join(Array(rest), ", ".units)),
-            user: String(units: JS.trim(split >= 0 ? JS.slice(body, 0, split) : body)),
+            // What the person asked. A handoff made before December 2026 also quoted the project
+            // memory Ghost had attached to each prompt, which is no part of the conversation.
+            user: String(units: JS.trim(withoutMemory(units: split >= 0 ? JS.slice(body, 0, split) : body))),
             answer: split >= 0 ? String(units: JS.trim(JS.slice(body, split + finalAnswer.count))) : "")
     }
 }

@@ -2117,6 +2117,15 @@ function handoffCalls(): void {
       "Working folder\n/wörk 😀\nCommands run (newest last)\n[2 earlier commands are not listed.]\n[12 earlier commands are not listed.]",
     ),
     "Visible conversation handoff\n\nTurn 1 (a)\nUser:\nq\nCurrent file changes\nx\nGit diff --stat\ny",
+    // Before December 2026 a handoff quoted the memory attached to each prompt, whole or cut.
+    HANDOFF_TEST.replace(
+      "Turn 1 (claude)\nUser:\n",
+      "Turn 1 (claude)\nUser:\nShip it\n\nProject memory (Aura reference context, revision r-1)\nUse this as project background.\n\n# Notes\n",
+    ),
+    HANDOFF_TEST.replace(
+      "Turn 1 (claude)\nUser:\n",
+      "Turn 1 (claude)\nUser:\nShip it\n\nProject memory (Aura reference context, revi\n",
+    ),
   ];
   for (const text of variants) r.call("parseHandoff", handoff.parseHandoff, text);
   const sent = `${HANDOFF_TEST}\n\nCurrent user prompt\nKeep going`;
@@ -2151,6 +2160,8 @@ function memoryCalls(): void {
   const earlier =
     "\n\nProject memory (Aura reference context, revision r-0)\nUse this as project background. The current request and instruction files take precedence. Native agent memory is unchanged. To suggest an update, use the Ghost project-memory read/propose tools when available; proposals require user review. If the helper is absent or unreachable on this host, proposals are unavailable here; use Aura's Project memory editor.\n\nOld memory\n";
   const quoted = "Explain\n\nProject memory (Aura reference context, revision abc)\nplease";
+  const envNote =
+    "\n\nProject environment (Ghost reference context)\nThis project's environment variables changed (added A). Your shell has the current values now; use them by name and never print a secret's value.\n";
   for (const text of [
     "Fix the sidebar",
     "",
@@ -2175,12 +2186,40 @@ function memoryCalls(): void {
     `A\n\nProject memory (Aura reference context, revision r9)\r\n${guidance}\n\nm\n`,
     `A${block("r10", "")}`,
     `${block("r11", "first")}${block("r12", "second")}`,
+    // The note on the project's variables Ghost adds last, with or without memory before it.
+    `Deploy it${envNote}`,
+    `Go${block("r-6", "Memory")}${envNote}`,
+    `Go${envNote}${envNote}`,
+    "What is\n\nProject environment (Ghost reference context)\nabout?",
   ]) {
     r.call("splitMemoryContext", memory.splitMemoryContext, text);
   }
+  // A prompt as a handoff quotes it: the memory after it comes off, whole or cut anywhere.
+  const whole = `Fix the sidebar${block("r-1", "# Notes")}`;
+  for (let cut = "Fix the sidebar".length; cut <= whole.length; cut += 1)
+    r.call("withoutMemory", memory.withoutMemory, whole.slice(0, cut));
+  const editedCut = `Go${block("r-2", "Memory", edited)}`;
+  for (let cut = "Go".length; cut <= editedCut.length; cut += 7)
+    r.call("withoutMemory", memory.withoutMemory, editedCut.slice(0, cut));
+  for (const text of [
+    "Fix the sidebar",
+    "",
+    "What is\n\nProject memory (Aura reference context, revision abc)\nI saw it in a chat.",
+    "What is\n\nProject memory (Aura reference context, revision a b)\nUse this",
+    "What is\n\nProject memory (Aura reference context, revision abc)",
+    "What is\n\nProject memory (Aura reference context, revision abc))",
+    "What is\n\nProject memory (Aura reference context, revision a b)",
+    "What is\n\nProject memory (Aura reference context, revision )\nUse this",
+    "Ask about Project memory (Aura",
+    "Ask\n\nProject memory (Aur",
+    `Go${block("r-6", "Memory")}${envNote}`,
+    `Deploy it${envNote}`,
+  ]) {
+    r.call("withoutMemory", memory.withoutMemory, text);
+  }
   callsCase(
     "memory-context",
-    "chat/memoryContext.ts: splitMemoryContext (memoryContext.test.ts and more).",
+    "chat/memoryContext.ts: splitMemoryContext and withoutMemory (memoryContext.test.ts, memoryParts.test.ts and more).",
     r.calls,
   );
 }

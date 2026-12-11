@@ -12,7 +12,10 @@ public struct MockChat: Sendable {
 }
 
 enum Script {
-    static let now: Int64 = 1_795_600_000_000
+    /// When the made-up computer started. Its chats are dated from it, so they read as this
+    /// morning's work on any day: a fixed date put "Fix the login form" out of the Inbox's Today a
+    /// day later, and every test that opens it from there failed.
+    static let now = Int64(Date().timeIntervalSince1970 * 1000)
 
     static func summary(
         _ id: String, _ title: String, agent: (String, String), project: String, folder: String,
