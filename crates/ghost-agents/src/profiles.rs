@@ -112,7 +112,9 @@ pub fn profile(text: &str) -> Profile {
         quality += 1;
         cost += 1;
     }
-    if has(&["mini", "flash", "nano", "lite", "fast", "small", "tiny", "air"]) {
+    if has(&[
+        "mini", "flash", "nano", "lite", "fast", "small", "tiny", "air",
+    ]) {
         quality -= 1;
         cost -= 2;
     }
@@ -134,7 +136,10 @@ mod tests {
         for (text, family) in [
             ("fable Fable 5.2", "fable"),
             ("claude-opus-5-5", "opus"),
-            ("default Default (recommended) Opus 5.5 · Best for everyday, complex tasks", "opus"),
+            (
+                "default Default (recommended) Opus 5.5 · Best for everyday, complex tasks",
+                "opus",
+            ),
             ("sonnet[1m]", "sonnet"),
             ("gpt-6.3-astra GPT-6.3 Astra", "astra"),
             ("gpt-6.3-sol", "sol"),
@@ -145,7 +150,11 @@ mod tests {
             ("gemini-3-pro", "gemini-pro"),
             ("composer-2", "composer"),
         ] {
-            assert_eq!(known(text).map(|profile| profile.family), Some(family), "{text}");
+            assert_eq!(
+                known(text).map(|profile| profile.family),
+                Some(family),
+                "{text}"
+            );
         }
         // Words, not letters: a console is not Sol, and Opus Plan is a model of its own.
         assert_eq!(known("console-model"), None);
@@ -157,7 +166,9 @@ mod tests {
         let fable = known("fable").unwrap();
         let astra = known("gpt-6.3-astra").unwrap();
         assert!(fable.quality(FactoryKind::Design) > astra.quality(FactoryKind::Design));
-        assert!(astra.quality(FactoryKind::Infrastructure) > fable.quality(FactoryKind::Infrastructure));
+        assert!(
+            astra.quality(FactoryKind::Infrastructure) > fable.quality(FactoryKind::Infrastructure)
+        );
         // OpenAI's tiers keep their order in every kind, and so do Anthropic's.
         for kind in FactoryKind::ALL {
             let rank = |text: &str| known(text).unwrap().quality(*kind);

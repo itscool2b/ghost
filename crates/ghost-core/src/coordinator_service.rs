@@ -101,7 +101,8 @@ struct Request {
 /// What an agent reads when the person turned the experiment off.
 pub(crate) const TURNED_OFF: &str = "Software Factory is turned off in Ghost (Settings > Experiments). Work in this chat as an ordinary one, and tell the person if the task needs the project's tools.";
 /// What an agent reads when its chat has no part in a project any more.
-pub(crate) const NO_PART: &str = "This chat has no part in a Software Factory project any more. Work in it as an ordinary chat.";
+pub(crate) const NO_PART: &str =
+    "This chat has no part in a Software Factory project any more. Work in it as an ordinary chat.";
 
 impl CoordinatorGrant {
     /// Listens for the session's helper. `enabled` is the experiment's switch.

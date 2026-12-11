@@ -206,7 +206,10 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
 
     let chat = h.chat_with("claude").await;
     let sink = Sink::new("main");
-    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
     h.status(&chat.id, SessionStatus::Ready).await;
     let ack = h
         .manager
@@ -221,7 +224,7 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
         variable(started, "ANTHROPIC_API_KEY").as_deref(),
         Some(API_KEY)
     );
-    assert_eq!(snapshot.session.usage_limit, Some(limit()));
+    assert_eq!(snapshot.session.usage_limit, Some(Box::new(limit())));
     assert_eq!(snapshot.session.account_id, None);
     assert_eq!(snapshot.session.account_switch, None);
     assert_eq!(
@@ -264,7 +267,10 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
     let resent = command(&second_handle, CommandMatch::Prompt).await;
     let text = prompt_text(&resent);
     assert!(text.contains(CONTINUATION), "{text}");
-    assert!(!text.contains("hello"), "the prompt is not asked twice: {text}");
+    assert!(
+        !text.contains("hello"),
+        "the prompt is not asked twice: {text}"
+    );
     let resumed = &h.factory.setups()[1];
     assert_eq!(resumed.resume.as_deref(), Some("n1"), "the same session");
     assert_eq!(
@@ -402,7 +408,10 @@ async fn a_continue_chosen_mid_turn_waits_for_the_turn_to_end() {
     let work = with_work(&h, &vault).await;
     let chat = h.chat_with("claude").await;
     let sink = Sink::new("main");
-    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
     h.status(&chat.id, SessionStatus::Ready).await;
     h.manager
         .send(&chat.id, "hello".into())
@@ -423,11 +432,11 @@ async fn a_continue_chosen_mid_turn_waits_for_the_turn_to_end() {
         .expect("attach");
     assert_eq!(
         attach.snapshot.session.account_switch,
-        Some(AccountSwitch {
+        Some(Box::new(AccountSwitch {
             account_id: Some(work.clone()),
             name: Some("Work".into()),
             waiting: true,
-        })
+        }))
     );
     assert_eq!(
         attach.snapshot.session.account_id, None,
@@ -501,7 +510,7 @@ async fn the_limit_card_comes_back_after_a_restart_and_continues_from_there() {
         .attach(&chat.id, Sink::new("back"))
         .await
         .expect("attach");
-    assert_eq!(attach.snapshot.session.usage_limit, Some(limit()));
+    assert_eq!(attach.snapshot.session.usage_limit, Some(Box::new(limit())));
     assert_eq!(attach.snapshot.queue[0].prompt_id, ack.prompt_id);
     assert_eq!(
         attach.snapshot.session.queue_wait,
@@ -547,7 +556,10 @@ async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
     h.manager.set_continue_on_another_account(true);
     let chat = h.chat_with("claude").await;
     let sink = Sink::new("main");
-    h.manager.attach(&chat.id, sink.clone()).await.expect("attach");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
     h.status(&chat.id, SessionStatus::Ready).await;
     h.manager
         .send(&chat.id, "hello".into())
@@ -571,9 +583,8 @@ async fn the_limit_continues_by_itself_on_the_account_with_room_when_asked() {
 /// limit is skipped, and the agent's own sign-in is the one that ran out.
 #[tokio::test(start_paused = true)]
 async fn the_limit_waits_for_the_person_when_no_account_has_room() {
-    let (first, _) = ScriptedDriver::new(
-        [vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()].concat(),
-    );
+    let (first, _) =
+        ScriptedDriver::new([vec![Step::Spawn(launch()), ready_step("n1")], limit_turn()].concat());
     let h = Harness::with(vec![first], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
@@ -605,7 +616,7 @@ async fn the_limit_waits_for_the_person_when_no_account_has_room() {
         .await
         .expect("send");
     let snapshot = held(&h, &chat.id).await;
-    assert_eq!(snapshot.session.usage_limit, Some(limit()));
+    assert_eq!(snapshot.session.usage_limit, Some(Box::new(limit())));
     assert_eq!(snapshot.session.account_switch, None);
     assert_eq!(h.factory.setups().len(), 1, "nothing started again");
 }

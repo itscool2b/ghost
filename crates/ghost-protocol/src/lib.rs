@@ -776,7 +776,10 @@ pub fn merge_limit_windows(
 }
 
 /// The window that limits a chat on `model` the most, of those that bind it ([`LimitWindow::binds`]).
-pub fn binding_window<'a>(windows: &'a [LimitWindow], model: Option<&str>) -> Option<&'a LimitWindow> {
+pub fn binding_window<'a>(
+    windows: &'a [LimitWindow],
+    model: Option<&str>,
+) -> Option<&'a LimitWindow> {
     windows
         .iter()
         .filter(|window| window.binds(model))
@@ -818,13 +821,14 @@ pub struct SessionInfo {
     #[serde(default)]
     pub account_id: Option<String>,
     /// The agent said its usage limit is reached. Cleared when a turn completes or the agent is
-    /// ready again on another account.
+    /// ready again on another account. Boxed, as `account_switch` is: both are rare, and inline
+    /// they would make every [`GhostEvent`] as large as this one.
     #[serde(default)]
-    pub usage_limit: Option<UsageLimit>,
+    pub usage_limit: Option<Box<UsageLimit>>,
     /// The account the chat chose and its agent does not run on yet (a continue on another account
     /// on its way): the chip shows it as pending.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account_switch: Option<AccountSwitch>,
+    pub account_switch: Option<Box<AccountSwitch>>,
 }
 
 /// A continue on another account still to finish: the chat's next start signs in with it.
@@ -1159,7 +1163,11 @@ mod tests {
                             "Default (recommended)",
                             "Opus 5.5 · Best for everyday, complex tasks",
                         ),
-                        choice("fable", "Fable 5.2", "Most capable, uses limits faster than Opus"),
+                        choice(
+                            "fable",
+                            "Fable 5.2",
+                            "Most capable, uses limits faster than Opus",
+                        ),
                         choice("sonnet", "Sonnet", "Fast and capable"),
                     ],
                 },
@@ -1265,7 +1273,10 @@ mod tests {
             prompt_id: None,
             origin: Some(PromptOrigin::Continuation),
         };
-        assert_eq!(serde_json::to_value(&ghost).unwrap()["origin"], "continuation");
+        assert_eq!(
+            serde_json::to_value(&ghost).unwrap()["origin"],
+            "continuation"
+        );
         let newer: GhostEvent = serde_json::from_value(serde_json::json!({
             "type": "turn_started", "turn_id": "t", "prompt_id": null, "origin": "robot"
         }))
@@ -1279,7 +1290,8 @@ mod tests {
             }
         );
         assert!(PromptOrigin::Project.is_ghost() && !PromptOrigin::Person.is_ghost());
-        let old: QueueWait = serde_json::from_value(serde_json::json!({"reason": "starting"})).unwrap();
+        let old: QueueWait =
+            serde_json::from_value(serde_json::json!({"reason": "starting"})).unwrap();
         assert_eq!(old, QueueWait::Starting { account: None });
         let on = QueueWait::Starting {
             account: Some("Work".into()),
@@ -1884,7 +1896,11 @@ mod tests {
     #[test]
     fn every_lenient_enum_reads_unknown_names_as_its_fallback() {
         check_lenient(StopReason::ALL, StopReason::Other, StopReason::as_str);
-        check_lenient(PromptOrigin::ALL, PromptOrigin::Person, PromptOrigin::as_str);
+        check_lenient(
+            PromptOrigin::ALL,
+            PromptOrigin::Person,
+            PromptOrigin::as_str,
+        );
         check_lenient(LimitKind::ALL, LimitKind::Other, LimitKind::as_str);
         check_lenient(
             factory::FactoryKind::ALL,

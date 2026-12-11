@@ -172,7 +172,11 @@ fn rung(choice: &ConfigChoice) -> Option<usize> {
 }
 
 /// The thinking level the mode wants for the kind, among the levels the model offers.
-fn effort_for(levels: &[ConfigChoice], mode: FactoryMode, kind: FactoryKind) -> Option<&ConfigChoice> {
+fn effort_for(
+    levels: &[ConfigChoice],
+    mode: FactoryMode,
+    kind: FactoryKind,
+) -> Option<&ConfigChoice> {
     let ranked: Vec<(usize, &ConfigChoice)> = levels
         .iter()
         .filter_map(|choice| rung(choice).map(|rung| (rung, choice)))
@@ -185,10 +189,16 @@ fn effort_for(levels: &[ConfigChoice], mode: FactoryMode, kind: FactoryKind) -> 
             | FactoryKind::Review
     );
     let wanted = match mode {
-        FactoryMode::BestQuality => return ranked.iter().max_by_key(|(rung, _)| *rung).map(|(_, c)| *c),
+        FactoryMode::BestQuality => {
+            return ranked.iter().max_by_key(|(rung, _)| *rung).map(|(_, c)| *c);
+        }
         FactoryMode::Balanced if heavy => 3,
         FactoryMode::Balanced => 2,
-        FactoryMode::LowestCost if matches!(kind, FactoryKind::Coordinator | FactoryKind::Logic) => 2,
+        FactoryMode::LowestCost
+            if matches!(kind, FactoryKind::Coordinator | FactoryKind::Logic) =>
+        {
+            2
+        }
         FactoryMode::LowestCost => 1,
     };
     // The nearest rung; between two as near, the lower.
@@ -220,14 +230,19 @@ fn choice(
             choice.value.eq_ignore_ascii_case(model) || choice.name.eq_ignore_ascii_case(model)
         })
     });
-    let model_value = found.map(|choice| choice.value.clone()).or(model.map(str::to_owned));
+    let model_value = found
+        .map(|choice| choice.value.clone())
+        .or(model.map(str::to_owned));
     let model_name = found
         .map(|choice| choice.name.clone())
         .or(model.map(str::to_owned));
     let effort_found = effort.and_then(|effort| {
-        levels(candidate, model_value.as_deref()).iter().find(|choice| {
-            choice.value.eq_ignore_ascii_case(effort) || choice.name.eq_ignore_ascii_case(effort)
-        })
+        levels(candidate, model_value.as_deref())
+            .iter()
+            .find(|choice| {
+                choice.value.eq_ignore_ascii_case(effort)
+                    || choice.name.eq_ignore_ascii_case(effort)
+            })
     });
     RouteChoice {
         kind,
@@ -327,7 +342,8 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
                 .iter()
                 .copied()
                 .find(|candidate| {
-                    same_agent(&candidate.agent, asked) || candidate.name.eq_ignore_ascii_case(asked.trim())
+                    same_agent(&candidate.agent, asked)
+                        || candidate.name.eq_ignore_ascii_case(asked.trim())
                 })
                 .ok_or_else(|| {
                     format!(
@@ -364,7 +380,9 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
                 candidate
                     .models
                     .iter()
-                    .find(|c| c.value.eq_ignore_ascii_case(model) || c.name.eq_ignore_ascii_case(model))
+                    .find(|c| {
+                        c.value.eq_ignore_ascii_case(model) || c.name.eq_ignore_ascii_case(model)
+                    })
                     .map(|c| c.value.as_str())
             });
             effort_for(levels(candidate, found.or(model)), ask.mode, kind)
@@ -509,7 +527,11 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
     // 4. The coordinator's own agent, else the first ready one.
     let last = ask
         .fallback
-        .and_then(|fallback| candidates.iter().find(|candidate| same_agent(&candidate.agent, fallback)))
+        .and_then(|fallback| {
+            candidates
+                .iter()
+                .find(|candidate| same_agent(&candidate.agent, fallback))
+        })
         .or_else(|| pool.first().copied())
         .ok_or_else(|| "No agent is ready on this computer.".to_owned())?;
     Ok(choice(
@@ -535,26 +557,71 @@ pub(crate) fn classify(text: &str) -> FactoryKind {
         (
             FactoryKind::Infrastructure,
             &[
-                "deploy", "deployment", "deploys", "ci", "pipeline", "pipelines", "docker",
-                "dockerfile", "kubernetes", "k8s", "terraform", "infra", "infrastructure",
-                "server", "servers", "devops", "nginx", "dns", "aws", "gcp", "azure",
-                "cloudflare", "workflow", "workflows", "hosting", "release", "releases",
+                "deploy",
+                "deployment",
+                "deploys",
+                "ci",
+                "pipeline",
+                "pipelines",
+                "docker",
+                "dockerfile",
+                "kubernetes",
+                "k8s",
+                "terraform",
+                "infra",
+                "infrastructure",
+                "server",
+                "servers",
+                "devops",
+                "nginx",
+                "dns",
+                "aws",
+                "gcp",
+                "azure",
+                "cloudflare",
+                "workflow",
+                "workflows",
+                "hosting",
+                "release",
+                "releases",
             ],
             &["github actions", "build system"],
         ),
         (
             FactoryKind::Review,
             &[
-                "review", "reviews", "audit", "test", "tests", "testing", "qa", "verify",
-                "verification", "lint", "linting", "coverage", "regression", "e2e",
+                "review",
+                "reviews",
+                "audit",
+                "test",
+                "tests",
+                "testing",
+                "qa",
+                "verify",
+                "verification",
+                "lint",
+                "linting",
+                "coverage",
+                "regression",
+                "e2e",
             ],
             &["code review"],
         ),
         (
             FactoryKind::Research,
             &[
-                "research", "investigate", "investigation", "compare", "comparison", "survey",
-                "explore", "evaluate", "evaluation", "benchmark", "benchmarks", "alternatives",
+                "research",
+                "investigate",
+                "investigation",
+                "compare",
+                "comparison",
+                "survey",
+                "explore",
+                "evaluate",
+                "evaluation",
+                "benchmark",
+                "benchmarks",
+                "alternatives",
                 "study",
             ],
             &["find out", "look into"],
@@ -562,34 +629,98 @@ pub(crate) fn classify(text: &str) -> FactoryKind {
         (
             FactoryKind::Writing,
             &[
-                "copy", "copywriting", "docs", "documentation", "readme", "blog", "marketing",
-                "changelog", "article", "email", "emails", "announcement", "tweet", "tweets",
-                "newsletter", "wording", "faq", "tagline", "headline",
+                "copy",
+                "copywriting",
+                "docs",
+                "documentation",
+                "readme",
+                "blog",
+                "marketing",
+                "changelog",
+                "article",
+                "email",
+                "emails",
+                "announcement",
+                "tweet",
+                "tweets",
+                "newsletter",
+                "wording",
+                "faq",
+                "tagline",
+                "headline",
             ],
             &["release notes"],
         ),
         (
             FactoryKind::Logic,
             &[
-                "architecture", "architect", "algorithm", "algorithms", "schema", "protocol",
-                "concurrency", "refactor", "refactoring", "plan", "planning", "api",
-                "interface", "interfaces", "performance", "optimize", "optimise", "logic",
+                "architecture",
+                "architect",
+                "algorithm",
+                "algorithms",
+                "schema",
+                "protocol",
+                "concurrency",
+                "refactor",
+                "refactoring",
+                "plan",
+                "planning",
+                "api",
+                "interface",
+                "interfaces",
+                "performance",
+                "optimize",
+                "optimise",
+                "logic",
             ],
             &["data model", "state machine"],
         ),
         (
             FactoryKind::Design,
             &[
-                "design", "ui", "ux", "layout", "css", "style", "styling", "styles", "visual",
-                "visuals", "figma", "mockup", "mockups", "wireframe", "wireframes", "theme",
-                "themes", "color", "colour", "colors", "colours", "typography", "font", "fonts",
-                "animation", "animations", "icon", "icons", "responsive",
+                "design",
+                "ui",
+                "ux",
+                "layout",
+                "css",
+                "style",
+                "styling",
+                "styles",
+                "visual",
+                "visuals",
+                "figma",
+                "mockup",
+                "mockups",
+                "wireframe",
+                "wireframes",
+                "theme",
+                "themes",
+                "color",
+                "colour",
+                "colors",
+                "colours",
+                "typography",
+                "font",
+                "fonts",
+                "animation",
+                "animations",
+                "icon",
+                "icons",
+                "responsive",
             ],
             &["landing page"],
         ),
         (
             FactoryKind::Implementation,
-            &["implement", "implementation", "build", "add", "fix", "feature", "code"],
+            &[
+                "implement",
+                "implementation",
+                "build",
+                "add",
+                "fix",
+                "feature",
+                "code",
+            ],
             &[],
         ),
     ];
@@ -599,7 +730,10 @@ pub(crate) fn classify(text: &str) -> FactoryKind {
             .iter()
             .filter(|word| single.contains(&word.as_str()))
             .count()
-            + phrases.iter().filter(|phrase| lower.contains(*phrase)).count();
+            + phrases
+                .iter()
+                .filter(|phrase| lower.contains(*phrase))
+                .count();
         if hits > best.0 {
             best = (hits, kind);
         }

@@ -629,13 +629,17 @@ impl SessionManager {
         let brief = if snapshot.brief.trim().is_empty() {
             String::new()
         } else {
-            format!("The person's brief for the project:\n{}\n\n", snapshot.brief.trim())
+            format!(
+                "The person's brief for the project:\n{}\n\n",
+                snapshot.brief.trim()
+            )
         };
         let prompt = format!(
             "{EVENT_PREFIX}Project started\n\n{COORDINATOR_INSTRUCTIONS}\n\n{brief}The person's task:\n{task}\n\nStart now: call project_overview, then say in a few lines how you will split the work, record the plan as tasks, and start the workers that can go, each with the kind of work it is. Ask the person only what the task leaves open and would be costly to get wrong."
         );
         self.send_from(&chat_id, prompt, ghost_protocol::PromptOrigin::Project)
             .await
+            .map(|_| ())
     }
 
     /// The router's mode for a project: its own, else the one in Settings.
@@ -1320,9 +1324,15 @@ impl SessionManager {
                 kind,
                 mode,
                 RouteAsked {
-                    agent: asked_agent.as_deref().filter(|text| !text.trim().is_empty()),
-                    model: asked_model.as_deref().filter(|text| !text.trim().is_empty()),
-                    effort: asked_effort.as_deref().filter(|text| !text.trim().is_empty()),
+                    agent: asked_agent
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
+                    model: asked_model
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
+                    effort: asked_effort
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
                 },
                 Some(own.chat.agent_id.as_str()),
             )
@@ -1408,7 +1418,9 @@ impl SessionManager {
         if let Some(model) = &route.model
             && let Err(error) = self.choose_model(&chat_id, model).await
         {
-            notes.push_str(&format!(" Its model was left at the agent's default: {error}"));
+            notes.push_str(&format!(
+                " Its model was left at the agent's default: {error}"
+            ));
             applied.model = None;
             applied.model_name = None;
             applied.effort = None;

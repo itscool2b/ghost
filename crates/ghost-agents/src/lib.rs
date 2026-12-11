@@ -35,8 +35,8 @@ pub mod node_runtime;
 mod npm_entry;
 pub mod plugins;
 mod preferences;
-pub mod profiles;
 mod probe;
+pub mod profiles;
 pub mod releases;
 mod shared;
 

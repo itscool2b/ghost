@@ -171,10 +171,7 @@ pub(crate) fn roomiest_account(
             .filter(|window| window.resets_at.is_none_or(|at| at > now))
             .cloned()
             .collect();
-        Some(
-            ghost_protocol::binding_window(&live, model)
-                .map_or(0.0, |window| window.used_percent),
-        )
+        Some(ghost_protocol::binding_window(&live, model).map_or(0.0, |window| window.used_percent))
     };
     let own = used(None).map(|percent| (ChatAccount::Own, None, percent));
     let added = accounts.accounts.iter().map(|account| {

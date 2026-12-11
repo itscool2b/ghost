@@ -44,9 +44,9 @@ use ghost_protocol::session::{
 };
 use ghost_protocol::{
     AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, HoldCause,
-    LimitWindow, Millis, NoticeLevel, PermissionDecision, PermissionRequest, PromptPart,
-    PromptOrigin, PromptState, QueueWait, ResolvedBy, SessionInfo, SessionStatus, SlashCommand, StopReason,
-    UiAnswer, UiPrompt, UiRequest, UsageInfo,
+    LimitWindow, Millis, NoticeLevel, PermissionDecision, PermissionRequest, PromptOrigin,
+    PromptPart, PromptState, QueueWait, ResolvedBy, SessionInfo, SessionStatus, SlashCommand,
+    StopReason, UiAnswer, UiPrompt, UiRequest, UsageInfo,
 };
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinError, JoinHandle};
@@ -8404,8 +8404,8 @@ The person continues this conversation here, in your terminal. Reply only that y
             queue_wait: self.compute_queue_wait(),
             sending: self.sending(),
             account_id: self.account.as_ref().map(|(id, _)| id.clone()),
-            usage_limit: self.usage_limit.clone(),
-            account_switch: self.account_switch(),
+            usage_limit: self.usage_limit.clone().map(Box::new),
+            account_switch: self.account_switch().map(Box::new),
         }
     }
 

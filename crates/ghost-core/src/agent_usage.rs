@@ -198,8 +198,18 @@ mod tests {
             kind: LimitKind::Week,
             ..window("x", 30.0)
         };
-        book.record("claude", Some("a1"), &[window("5 hours", 10.0), week.clone(), fable.clone()], 10);
-        let held = book.record("claude", Some("a1"), &[window("5 hours", 15.0), week.clone()], 20);
+        book.record(
+            "claude",
+            Some("a1"),
+            &[window("5 hours", 10.0), week.clone(), fable.clone()],
+            10,
+        );
+        let held = book.record(
+            "claude",
+            Some("a1"),
+            &[window("5 hours", 15.0), week.clone()],
+            20,
+        );
         assert_eq!(held.len(), 3);
         assert_eq!(held[0].used_percent, 15.0);
         assert_eq!(held[2], fable);
@@ -207,7 +217,10 @@ mod tests {
         assert_eq!(book.windows("claude", None), None);
         // An empty report, and an older one, change nothing and say what is kept.
         assert_eq!(book.record("claude", Some("a1"), &[], 30), held);
-        assert_eq!(book.record("claude", Some("a1"), &[window("5 hours", 99.0)], 5), held);
+        assert_eq!(
+            book.record("claude", Some("a1"), &[window("5 hours", 99.0)], 5),
+            held
+        );
     }
 
     #[test]

@@ -107,11 +107,7 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     let start = give("Move billing off the old queue.");
 
     // Off, as it is until the person turns it on: nothing starts, and the page says where.
-    let refused = rig
-        .manager
-        .factory_task(start.clone())
-        .await
-        .unwrap_err();
+    let refused = rig.manager.factory_task(start.clone()).await.unwrap_err();
     assert!(refused.to_string().contains("Settings > Experiments"));
     assert_eq!(
         rig.manager
@@ -149,7 +145,10 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
         .factory_task(give("Also move the invoices."))
         .await
         .unwrap();
-    assert_eq!(again.coordinator_chat_id.as_deref(), Some(coordinator_chat.as_str()));
+    assert_eq!(
+        again.coordinator_chat_id.as_deref(),
+        Some(coordinator_chat.as_str())
+    );
     assert_eq!(again.last_task.as_deref(), Some("Also move the invoices."));
     let second = text(coordinator_sent.wait_for(CommandMatch::Prompt).await);
     assert!(second.starts_with("[auracode project event] New task from the person\n"));
@@ -217,7 +216,11 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
         .await;
     assert!(!started.error, "{}", started.text);
     assert!(started.text.starts_with("Started worker \"api-tests\" in "));
-    assert!(started.text.contains(" It does review and tests on "), "{}", started.text);
+    assert!(
+        started.text.contains(" It does review and tests on "),
+        "{}",
+        started.text
+    );
     // A kind there is not is refused, and so is the coordinator's own.
     for kind in ["marketing", "coordinator"] {
         let wrong = rig
@@ -228,7 +231,11 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
                 &json!({"name": "x", "assignment": "x", "kind": kind, "isolated": false}),
             )
             .await;
-        assert!(wrong.error && wrong.text.starts_with("kind is one of"), "{}", wrong.text);
+        assert!(
+            wrong.error && wrong.text.starts_with("kind is one of"),
+            "{}",
+            wrong.text
+        );
     }
 
     // The worker starts with a fresh context: its part, the project as it stands, its assignment.
@@ -246,7 +253,10 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     assert_eq!(snapshot.workers[0].name, "api-tests");
     // Its route is kept: the kind it was given and the agent it runs on.
     let route = snapshot.workers[0].route.clone().expect("a route");
-    assert_eq!((route.kind, route.agent.as_str()), (FactoryKind::Review, "mock"));
+    assert_eq!(
+        (route.kind, route.agent.as_str()),
+        (FactoryKind::Review, "mock")
+    );
     assert!(!route.note.is_empty());
     assert_eq!(snapshot.tasks[0].status, CoordinatorTaskStatus::Doing);
     assert_eq!(snapshot.tasks[0].worker.as_deref(), Some("api-tests"));
@@ -414,7 +424,10 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     assert!(arrived[1].contains("Added the refund case."));
 
     // An archived coordinator has no part any more, and the next task starts another.
-    rig.manager.chat_archive(&coordinator_chat, true).await.unwrap();
+    rig.manager
+        .chat_archive(&coordinator_chat, true)
+        .await
+        .unwrap();
     assert_eq!(
         rig.manager
             .coordinator_tool(&coordinator_chat, "project_overview", &json!({}))

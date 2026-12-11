@@ -106,7 +106,8 @@ fn routed(ask: &Ask<'_>, candidates: &[Candidate]) -> (String, Option<String>, O
 fn each_mode_takes_its_band() {
     let preferences = FactoryPreferences::default();
     let both = [claude(), codex()];
-    let implementation = |mode| routed(&ask(FactoryKind::Implementation, mode, &preferences), &both);
+    let implementation =
+        |mode| routed(&ask(FactoryKind::Implementation, mode, &preferences), &both);
     // Best quality: the top rating, Fable.
     assert_eq!(
         implementation(FactoryMode::BestQuality),
@@ -120,18 +121,38 @@ fn each_mode_takes_its_band() {
     // Lowest cost: the cheapest within three points (7 and up): Terra.
     assert_eq!(
         implementation(FactoryMode::LowestCost),
-        ("codex".into(), Some("gpt-6.3-terra".into()), Some("low".into()))
+        (
+            "codex".into(),
+            Some("gpt-6.3-terra".into()),
+            Some("low".into())
+        )
     );
     // Infrastructure is Astra's, and design Fable's.
     assert_eq!(
-        routed(&ask(FactoryKind::Infrastructure, FactoryMode::Balanced, &preferences), &both).1,
+        routed(
+            &ask(
+                FactoryKind::Infrastructure,
+                FactoryMode::Balanced,
+                &preferences
+            ),
+            &both
+        )
+        .1,
         Some("gpt-6.3-astra".into())
     );
     assert_eq!(
-        routed(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &both).1,
+        routed(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &both
+        )
+        .1,
         Some("fable".into())
     );
-    let route = route(&ask(FactoryKind::Design, FactoryMode::Balanced, &preferences), &both).unwrap();
+    let route = route(
+        &ask(FactoryKind::Design, FactoryMode::Balanced, &preferences),
+        &both,
+    )
+    .unwrap();
     assert_eq!(route.source, RouteSource::Auto);
     assert!(route.note.starts_with("Auto, balanced: "), "{}", route.note);
     assert_eq!(route.model_name.as_deref(), Some("Fable 5.2"));
@@ -150,9 +171,17 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
         },
     );
     let both = [claude(), codex()];
-    let route = route(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &both).unwrap();
+    let route = route(
+        &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+        &both,
+    )
+    .unwrap();
     assert_eq!(
-        (route.agent.as_str(), route.model.as_deref(), route.effort.as_deref()),
+        (
+            route.agent.as_str(),
+            route.model.as_deref(),
+            route.effort.as_deref()
+        ),
         ("codex", Some("gpt-6.3-astra"), Some("high"))
     );
     assert_eq!(route.source, RouteSource::Rule);
@@ -160,7 +189,15 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
     assert_eq!(route.model_name.as_deref(), Some("GPT-6.3 Astra"));
     // Other kinds are routed by mode.
     assert_eq!(
-        routed(&ask(FactoryKind::Implementation, FactoryMode::BestQuality, &preferences), &both).1,
+        routed(
+            &ask(
+                FactoryKind::Implementation,
+                FactoryMode::BestQuality,
+                &preferences
+            ),
+            &both
+        )
+        .1,
         Some("fable".into())
     );
     // Codex is not ready: Auto chooses and says why.
@@ -171,9 +208,9 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
     .unwrap();
     assert_eq!(route.source, RouteSource::Auto);
     assert!(
-        route
-            .note
-            .starts_with("Your rule for design names Codex, which is not ready here. Auto, best quality:"),
+        route.note.starts_with(
+            "Your rule for design names Codex, which is not ready here. Auto, best quality:"
+        ),
         "{}",
         route.note
     );
@@ -183,12 +220,20 @@ fn the_persons_rule_wins_and_a_missing_agent_falls_through_with_a_note() {
 fn the_coordinators_choice_counts_only_when_there_is_no_rule() {
     let preferences = FactoryPreferences::default();
     let both = [claude(), codex()];
-    let mut asked = ask(FactoryKind::Implementation, FactoryMode::Balanced, &preferences);
+    let mut asked = ask(
+        FactoryKind::Implementation,
+        FactoryMode::Balanced,
+        &preferences,
+    );
     asked.agent = Some("Codex");
     asked.model = Some("GPT-6.3 Sol");
     let route = route(&asked, &both).unwrap();
     assert_eq!(
-        (route.agent.as_str(), route.model.as_deref(), route.effort.as_deref()),
+        (
+            route.agent.as_str(),
+            route.model.as_deref(),
+            route.effort.as_deref()
+        ),
         ("codex", Some("gpt-6.3-sol"), Some("high"))
     );
     assert_eq!(route.source, RouteSource::Coordinator);
@@ -199,11 +244,19 @@ fn the_coordinators_choice_counts_only_when_there_is_no_rule() {
     // An agent it may not use is refused, with the ones it may.
     let mut excluded = FactoryPreferences::default();
     excluded.excluded_agents.push("codex".into());
-    let mut refused = ask(FactoryKind::Implementation, FactoryMode::Balanced, &excluded);
+    let mut refused = ask(
+        FactoryKind::Implementation,
+        FactoryMode::Balanced,
+        &excluded,
+    );
     refused.agent = Some("codex");
     let error = route(&refused, &both).unwrap_err();
     assert!(error.contains("Claude Code (claude)"), "{error}");
-    let mut unknown = ask(FactoryKind::Implementation, FactoryMode::Balanced, &preferences);
+    let mut unknown = ask(
+        FactoryKind::Implementation,
+        FactoryMode::Balanced,
+        &preferences,
+    );
     unknown.model = Some("no-such-model");
     assert!(route(&unknown, &both).is_err());
     // A rule outranks it.
@@ -228,16 +281,27 @@ fn route_agent(ask: &Ask<'_>, candidates: &[Candidate]) -> String {
 #[test]
 fn a_model_does_best_in_its_own_harness() {
     let preferences = FactoryPreferences::default();
-    let cursor = agent("cursor", "Cursor", &[("claude-fable", "Fable 5.2"), ("composer-2", "Composer 2")]);
+    let cursor = agent(
+        "cursor",
+        "Cursor",
+        &[("claude-fable", "Fable 5.2"), ("composer-2", "Composer 2")],
+    );
     // Fable on Cursor rates a point lower than on Claude Code.
     let order = [cursor.clone(), claude()];
     assert_eq!(
-        route_agent(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &order),
+        route_agent(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &order
+        ),
         "claude"
     );
     // Alone, Cursor still runs it.
     assert_eq!(
-        routed(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &[cursor]).1,
+        routed(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &[cursor]
+        )
+        .1,
         Some("claude-fable".into())
     );
 }
@@ -248,7 +312,11 @@ fn an_account_near_its_limit_is_skipped_or_ranked_lower() {
     let mut full = claude();
     full.windows = vec![window(LimitKind::Week, None, 97.0)];
     let both = [full.clone(), codex()];
-    let route = route(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &both).unwrap();
+    let route = route(
+        &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+        &both,
+    )
+    .unwrap();
     assert_eq!(route.agent, "codex");
     assert!(route.note.contains("Skipped Claude Code"), "{}", route.note);
     assert!(route.note.contains("97%"), "{}", route.note);
@@ -256,7 +324,11 @@ fn an_account_near_its_limit_is_skipped_or_ranked_lower() {
     // or native first, Fable keeps its harness).
     preferences.avoid_near_limit = false;
     assert_eq!(
-        routed(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &both).0,
+        routed(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &both
+        )
+        .0,
         "claude"
     );
     // A model's own week limits only that model: Fable is skipped, Opus is not.
@@ -267,7 +339,11 @@ fn an_account_near_its_limit_is_skipped_or_ranked_lower() {
         window(LimitKind::Model, Some("Fable"), 100.0),
     ];
     assert_eq!(
-        routed(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &[fable_week.clone()]).1,
+        routed(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &[fable_week.clone()]
+        )
+        .1,
         Some("opus".into())
     );
     // A window whose reset has passed is not counted.
@@ -276,7 +352,11 @@ fn an_account_near_its_limit_is_skipped_or_ranked_lower() {
     old.resets_at = Some(NOW - 1);
     reset.windows = vec![old];
     assert_eq!(
-        routed(&ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences), &[reset]).1,
+        routed(
+            &ask(FactoryKind::Design, FactoryMode::BestQuality, &preferences),
+            &[reset]
+        )
+        .1,
         Some("fable".into())
     );
 }
@@ -286,45 +366,106 @@ fn the_demo_agent_tool_less_and_excluded_agents_are_left_out() {
     let preferences = FactoryPreferences::default();
     let demo = agent("mock", "Demo agent", &[]);
     assert_eq!(
-        route_agent(&ask(FactoryKind::Implementation, FactoryMode::Balanced, &preferences), &[demo.clone(), claude()]),
+        route_agent(
+            &ask(
+                FactoryKind::Implementation,
+                FactoryMode::Balanced,
+                &preferences
+            ),
+            &[demo.clone(), claude()]
+        ),
         "claude"
     );
     // Only the Demo agent: it runs.
     assert_eq!(
-        route_agent(&ask(FactoryKind::Implementation, FactoryMode::Balanced, &preferences), &[demo]),
+        route_agent(
+            &ask(
+                FactoryKind::Implementation,
+                FactoryMode::Balanced,
+                &preferences
+            ),
+            &[demo]
+        ),
         "mock"
     );
     // A connection the tools cannot reach is not picked by Auto.
     let mut text_only = codex();
     text_only.tools = false;
     assert_eq!(
-        route_agent(&ask(FactoryKind::Infrastructure, FactoryMode::BestQuality, &preferences), &[text_only, claude()]),
+        route_agent(
+            &ask(
+                FactoryKind::Infrastructure,
+                FactoryMode::BestQuality,
+                &preferences
+            ),
+            &[text_only, claude()]
+        ),
         "claude"
     );
     // Every agent excluded: the coordinator's own agent, saying so.
     let mut excluded = FactoryPreferences::default();
     excluded.excluded_agents = vec!["claude".into(), "codex".into()];
-    let route = route(&ask(FactoryKind::Design, FactoryMode::Balanced, &excluded), &[claude(), codex()]).unwrap();
-    assert_eq!((route.agent.as_str(), route.source), ("claude", RouteSource::Fallback));
+    let route = route(
+        &ask(FactoryKind::Design, FactoryMode::Balanced, &excluded),
+        &[claude(), codex()],
+    )
+    .unwrap();
+    assert_eq!(
+        (route.agent.as_str(), route.source),
+        ("claude", RouteSource::Fallback)
+    );
     assert_eq!(route.model, None);
-    assert!(route(&ask(FactoryKind::Design, FactoryMode::Balanced, &excluded), &[]).is_err());
+    assert!(
+        route(
+            &ask(FactoryKind::Design, FactoryMode::Balanced, &excluded),
+            &[]
+        )
+        .is_err()
+    );
 }
 
 #[test]
 fn unknown_models_and_unreported_ones_still_route() {
     let preferences = FactoryPreferences::default();
-    let hermes = agent("hermes", "Hermes", &[("acme-coder-2-max", "Acme Coder 2 Max"), ("acme-coder-2-mini", "Acme Coder 2 Mini")]);
+    let hermes = agent(
+        "hermes",
+        "Hermes",
+        &[
+            ("acme-coder-2-max", "Acme Coder 2 Max"),
+            ("acme-coder-2-mini", "Acme Coder 2 Mini"),
+        ],
+    );
     assert_eq!(
-        routed(&ask(FactoryKind::Implementation, FactoryMode::BestQuality, &preferences), &[hermes.clone()]).1,
+        routed(
+            &ask(
+                FactoryKind::Implementation,
+                FactoryMode::BestQuality,
+                &preferences
+            ),
+            &[hermes.clone()]
+        )
+        .1,
         Some("acme-coder-2-max".into())
     );
     assert_eq!(
-        routed(&ask(FactoryKind::Implementation, FactoryMode::LowestCost, &preferences), &[hermes]).1,
+        routed(
+            &ask(
+                FactoryKind::Implementation,
+                FactoryMode::LowestCost,
+                &preferences
+            ),
+            &[hermes]
+        )
+        .1,
         Some("acme-coder-2-mini".into())
     );
     // An agent that never reported its models runs on its default.
     let quiet = agent("pi", "Pi", &[]);
-    let route = route(&ask(FactoryKind::Writing, FactoryMode::Balanced, &preferences), &[quiet]).unwrap();
+    let route = route(
+        &ask(FactoryKind::Writing, FactoryMode::Balanced, &preferences),
+        &[quiet],
+    )
+    .unwrap();
     assert_eq!((route.agent.as_str(), route.model.as_deref()), ("pi", None));
     assert!(route.note.contains("Pi's default model"), "{}", route.note);
 }
@@ -346,22 +487,46 @@ fn the_same_inputs_give_the_same_route() {
 fn thinking_levels_follow_the_mode_and_the_kind() {
     let offered = levels_of(&["minimal", "low", "medium", "high", "xhigh"]);
     let level = |mode, kind| effort_for(&offered, mode, kind).map(|choice| choice.value.clone());
-    assert_eq!(level(FactoryMode::BestQuality, FactoryKind::Writing).as_deref(), Some("xhigh"));
-    assert_eq!(level(FactoryMode::Balanced, FactoryKind::Review).as_deref(), Some("high"));
-    assert_eq!(level(FactoryMode::Balanced, FactoryKind::Writing).as_deref(), Some("medium"));
-    assert_eq!(level(FactoryMode::LowestCost, FactoryKind::Logic).as_deref(), Some("medium"));
-    assert_eq!(level(FactoryMode::LowestCost, FactoryKind::Design).as_deref(), Some("low"));
+    assert_eq!(
+        level(FactoryMode::BestQuality, FactoryKind::Writing).as_deref(),
+        Some("xhigh")
+    );
+    assert_eq!(
+        level(FactoryMode::Balanced, FactoryKind::Review).as_deref(),
+        Some("high")
+    );
+    assert_eq!(
+        level(FactoryMode::Balanced, FactoryKind::Writing).as_deref(),
+        Some("medium")
+    );
+    assert_eq!(
+        level(FactoryMode::LowestCost, FactoryKind::Logic).as_deref(),
+        Some("medium")
+    );
+    assert_eq!(
+        level(FactoryMode::LowestCost, FactoryKind::Design).as_deref(),
+        Some("low")
+    );
     // Names it does not know leave the model's own default.
-    assert_eq!(effort_for(&levels_of(&["auto"]), FactoryMode::Balanced, FactoryKind::Design), None);
+    assert_eq!(
+        effort_for(
+            &levels_of(&["auto"]),
+            FactoryMode::Balanced,
+            FactoryKind::Design
+        ),
+        None
+    );
     // The nearest rung when the wanted one is missing; between two as near, the lower.
     let two = levels_of(&["low", "max"]);
     assert_eq!(
-        effort_for(&two, FactoryMode::Balanced, FactoryKind::Implementation).map(|c| c.value.as_str()),
+        effort_for(&two, FactoryMode::Balanced, FactoryKind::Implementation)
+            .map(|c| c.value.as_str()),
         Some("low")
     );
     let near = levels_of(&["medium", "max"]);
     assert_eq!(
-        effort_for(&near, FactoryMode::Balanced, FactoryKind::Implementation).map(|c| c.value.as_str()),
+        effort_for(&near, FactoryMode::Balanced, FactoryKind::Implementation)
+            .map(|c| c.value.as_str()),
         Some("medium")
     );
 }
@@ -369,11 +534,26 @@ fn thinking_levels_follow_the_mode_and_the_kind() {
 #[test]
 fn an_assignment_reads_as_its_kind_of_work() {
     for (text, kind) in [
-        ("Redesign the settings page layout and its colors", FactoryKind::Design),
-        ("Set up the GitHub Actions pipeline and deploy to Cloudflare", FactoryKind::Infrastructure),
-        ("Write the landing page copy and the README", FactoryKind::Writing),
-        ("Add tests for the parser and review the coverage", FactoryKind::Review),
-        ("Investigate and compare three queue libraries", FactoryKind::Research),
+        (
+            "Redesign the settings page layout and its colors",
+            FactoryKind::Design,
+        ),
+        (
+            "Set up the GitHub Actions pipeline and deploy to Cloudflare",
+            FactoryKind::Infrastructure,
+        ),
+        (
+            "Write the landing page copy and the README",
+            FactoryKind::Writing,
+        ),
+        (
+            "Add tests for the parser and review the coverage",
+            FactoryKind::Review,
+        ),
+        (
+            "Investigate and compare three queue libraries",
+            FactoryKind::Research,
+        ),
         ("Plan the data model and the API schema", FactoryKind::Logic),
         ("Make the export button work", FactoryKind::Implementation),
     ] {

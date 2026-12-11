@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ghost_protocol::session::{ConfigCategory, ConfigChoice, ConfigKind, ConfigOption};
 use ghost_protocol::{
-    Cost, GhostEvent, LimitKind, LimitWindow, NoticeLevel, PlanEntry, PlanStatus, SlashCommand, TokenUsage,
-    ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus, ToolUpdate, UsageInfo, UsageScope,
+    Cost, GhostEvent, LimitKind, LimitWindow, NoticeLevel, PlanEntry, PlanStatus, SlashCommand,
+    TokenUsage, ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus, ToolUpdate, UsageInfo,
+    UsageScope,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -1931,15 +1932,20 @@ mod tests {
             .collect::<serde_json::Map<_, _>>();
         // Names Ghost cannot place are dropped, so a flood of them never reaches the event.
         assert!(rate_limits(&json!({"unifiedWindows": windows})).is_empty());
-        let known = ["five_hour", "seven_day", "seven_day_fable", "seven_day_opus"]
-            .into_iter()
-            .map(|name| {
-                (
-                    name.to_owned(),
-                    json!({"utilization":0.5,"resetsAt":i64::MAX/1000,"status":"rejected"}),
-                )
-            })
-            .collect::<serde_json::Map<_, _>>();
+        let known = [
+            "five_hour",
+            "seven_day",
+            "seven_day_fable",
+            "seven_day_opus",
+        ]
+        .into_iter()
+        .map(|name| {
+            (
+                name.to_owned(),
+                json!({"utilization":0.5,"resetsAt":i64::MAX/1000,"status":"rejected"}),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
         let event = GhostEvent::LimitsUpdated {
             windows: rate_limits(&json!({"unifiedWindows": known})),
         };
@@ -1953,7 +1959,9 @@ mod tests {
         assert!(windows.iter().all(|window| window.active));
         let fable = windows
             .iter()
-            .find(|window| window.kind == LimitKind::Model && window.model.as_deref() == Some("Fable"))
+            .find(|window| {
+                window.kind == LimitKind::Model && window.model.as_deref() == Some("Fable")
+            })
             .expect("Fable's own week");
         assert_eq!(fable.label, "7 days (Fable)");
     }

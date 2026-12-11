@@ -1453,8 +1453,12 @@ impl Session {
                     .unwrap_or_else(|| name.into());
                 let kind = match (&model, minutes) {
                     (Some(_), _) => ghost_protocol::LimitKind::Model,
-                    (None, Some(minutes)) if minutes <= 24 * 60 => ghost_protocol::LimitKind::Session,
-                    (None, Some(minutes)) if minutes >= 7 * 24 * 60 => ghost_protocol::LimitKind::Week,
+                    (None, Some(minutes)) if minutes <= 24 * 60 => {
+                        ghost_protocol::LimitKind::Session
+                    }
+                    (None, Some(minutes)) if minutes >= 7 * 24 * 60 => {
+                        ghost_protocol::LimitKind::Week
+                    }
                     _ => ghost_protocol::LimitKind::Other,
                 };
                 windows.push(LimitWindow {

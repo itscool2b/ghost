@@ -12,8 +12,9 @@ use ghost_process::{
 };
 use ghost_protocol::session::{AuthCommand, AuthPrompt, ConfigValue};
 use ghost_protocol::{
-    AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, LimitKind, LimitWindow,
-    NoticeLevel, PermissionOption, PermissionOptionKind, PermissionRequest, StopReason, UsageInfo,
+    AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, LimitKind,
+    LimitWindow, NoticeLevel, PermissionOption, PermissionOptionKind, PermissionRequest,
+    StopReason, UsageInfo,
 };
 use ghost_protocol::{UiAnswer, UiPrompt, UiQuestion, UiQuestionOption, UiRequest};
 use serde_json::{Value, json};
@@ -144,9 +145,10 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                             .map(str::trim)
                             .filter(|model| !model.is_empty())
                             .map(|model| crate::acp::options::truncate(model, 32));
-                        let label = model
-                            .as_deref()
-                            .map_or_else(|| "7 days (one model)".to_owned(), |model| format!("7 days ({model})"));
+                        let label = model.as_deref().map_or_else(
+                            || "7 days (one model)".to_owned(),
+                            |model| format!("7 days ({model})"),
+                        );
                         (LimitKind::Model, model, label)
                     }
                     name => match translate::named_window(name) {
@@ -2483,7 +2485,10 @@ mod tests {
     fn a_usage_limit_names_the_window_that_ran_out() {
         let frame = |kind: &str| json!({"api_error":"usage_limit_reached","result":"limit","api_error_params":{"rate_limit_info":{"resetsAt":10,"rateLimitType":kind}}});
         let session = usage_limit(&frame("five_hour"));
-        assert_eq!((session.kind, session.model), (Some(LimitKind::Session), None));
+        assert_eq!(
+            (session.kind, session.model),
+            (Some(LimitKind::Session), None)
+        );
         assert_eq!(session.resets_at, Some(10_000));
         let week = usage_limit(&frame("seven_day"));
         assert_eq!(week.kind, Some(LimitKind::Week));

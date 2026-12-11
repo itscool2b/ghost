@@ -663,8 +663,9 @@ impl OnboardingStore {
                         routes.remove(kind.as_str());
                     }
                     Some(route) => {
-                        let route = factory_route(route)
-                            .ok_or(SetupError::Invalid("The rule names an invalid agent, model or thinking level."))?;
+                        let route = factory_route(route).ok_or(SetupError::Invalid(
+                            "The rule names an invalid agent, model or thinking level.",
+                        ))?;
                         routes.insert(kind.as_str().to_owned(), route);
                     }
                 }
@@ -695,10 +696,12 @@ impl OnboardingStore {
                 next.preferences.general.speech_voice = voice;
             }
         }
-        if serde_json::to_vec(&next.preferences.general.factory)
-            .map_or(true, |bytes| bytes.len() > ghost_protocol::factory::limits::PREFERENCES_BYTES)
-        {
-            return Err(SetupError::Invalid("Software Factory's settings are too large."));
+        if serde_json::to_vec(&next.preferences.general.factory).map_or(true, |bytes| {
+            bytes.len() > ghost_protocol::factory::limits::PREFERENCES_BYTES
+        }) {
+            return Err(SetupError::Invalid(
+                "Software Factory's settings are too large.",
+            ));
         }
         next.preferences.revision = revision
             .checked_add(1)
@@ -841,7 +844,8 @@ fn factory_preferences(value: serde_json::Value) -> serde_json::Value {
                         .iter()
                         .filter_map(|(kind, route)| {
                             let kind = FactoryKind::parse(kind)?;
-                            let route = serde_json::from_value::<FactoryRoute>(route.clone()).ok()?;
+                            let route =
+                                serde_json::from_value::<FactoryRoute>(route.clone()).ok()?;
                             Some((kind.as_str().to_owned(), factory_route(route)?))
                         })
                         .collect()
@@ -1897,7 +1901,10 @@ mod tests {
                 effort: Some("high".into()),
             })
         );
-        assert_eq!(factory.excluded_agents, vec!["mock".to_owned(), "claude".to_owned()]);
+        assert_eq!(
+            factory.excluded_agents,
+            vec!["mock".to_owned(), "claude".to_owned()]
+        );
         // A file with no Software Factory settings at all reads as the defaults.
         let older = tempfile::tempdir().unwrap();
         std::fs::write(
@@ -1929,7 +1936,13 @@ mod tests {
         };
         let saved = store.apply(0, rule("claude-acp", Some("opus"))).unwrap();
         assert_eq!(
-            saved.preferences.general.factory.routes.get("writing").map(|route| route.agent.as_str()),
+            saved
+                .preferences
+                .general
+                .factory
+                .routes
+                .get("writing")
+                .map(|route| route.agent.as_str()),
             Some("claude")
         );
         assert!(matches!(
@@ -1959,7 +1972,10 @@ mod tests {
                 },
             )
             .unwrap();
-        assert_eq!(left_out.preferences.general.factory.excluded_agents, vec!["codex".to_owned()]);
+        assert_eq!(
+            left_out.preferences.general.factory.excluded_agents,
+            vec!["codex".to_owned()]
+        );
         let back = store
             .apply(
                 3,
@@ -1971,9 +1987,17 @@ mod tests {
             .unwrap();
         assert!(back.preferences.general.factory.excluded_agents.is_empty());
         let mode = store
-            .apply(4, SetupAction::FactoryMode { mode: FactoryMode::LowestCost })
+            .apply(
+                4,
+                SetupAction::FactoryMode {
+                    mode: FactoryMode::LowestCost,
+                },
+            )
             .unwrap();
-        assert_eq!(mode.preferences.general.factory.mode, FactoryMode::LowestCost);
+        assert_eq!(
+            mode.preferences.general.factory.mode,
+            FactoryMode::LowestCost
+        );
         let avoid = store
             .apply(5, SetupAction::FactoryAvoidNearLimit { enabled: false })
             .unwrap();

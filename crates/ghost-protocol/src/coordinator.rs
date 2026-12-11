@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::factory::{FactoryMode, RouteChoice};
+use crate::factory::{FactoryKind, FactoryMode, RouteChoice};
 
 /// What a chat is in its project's coordination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -216,6 +216,10 @@ pub struct CoordinationMember {
     pub role: CoordinationRole,
     /// A worker's name; `coordinator` for the coordinator.
     pub name: String,
+    /// The kind of work a worker was started on; `None` for the coordinator and for workers
+    /// started before Software Factory routed them.
+    #[serde(default)]
+    pub kind: Option<FactoryKind>,
 }
 
 /// One change to a project's coordination, from the project page or an agent's tool.

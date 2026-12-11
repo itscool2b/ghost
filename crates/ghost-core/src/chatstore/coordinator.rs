@@ -358,7 +358,9 @@ fn route(row: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Option<RouteCho
         model,
         effort_name: effort.clone(),
         effort,
-        source: source.as_deref().map_or(RouteSource::Fallback, RouteSource::from_wire),
+        source: source
+            .as_deref()
+            .map_or(RouteSource::Fallback, RouteSource::from_wire),
         note: row.get::<_, Option<String>>(at + 5)?.unwrap_or_default(),
     }))
 }
@@ -452,7 +454,14 @@ pub(crate) fn snapshot(
     project_id: &str,
 ) -> rusqlite::Result<CoordinatorSnapshot> {
     project(conn, project_id)?;
-    type Row = (String, bool, Option<String>, Option<String>, Option<String>, Option<i64>);
+    type Row = (
+        String,
+        bool,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+    );
     let (brief, paused, pause_reason, mode, last_task, last_task_at): Row = conn
         .query_row(
             "SELECT brief,paused,pause_reason,mode,last_task,last_task_at FROM coordinator_projects WHERE project_id=?1",
@@ -488,6 +497,11 @@ pub(crate) fn snapshot(
     })
 }
 
+/// A worker's stored kind of work, as this build knows kinds: `None` when it was never routed.
+fn worker_kind(stored: Option<String>) -> Option<FactoryKind> {
+    stored.map(|kind| FactoryKind::from_wire(&kind))
+}
+
 fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<CoordinationMember>> {
     let coordinator: Option<String> = conn
         .query_row(
@@ -503,10 +517,11 @@ fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<Coordinat
             project_id,
             role: CoordinationRole::Coordinator,
             name: "coordinator".into(),
+            kind: None,
         }));
     }
     conn.query_row(
-        "SELECT w.project_id,w.name FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
+        "SELECT w.project_id,w.name,w.kind FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
          WHERE w.chat_id=?1 AND c.project_id=w.project_id AND c.deleted=0",
         [chat_id],
         |r| {
@@ -515,6 +530,7 @@ fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<Coordinat
                 project_id: r.get(0)?,
                 role: CoordinationRole::Worker,
                 name: r.get(1)?,
+                kind: worker_kind(r.get(2)?),
             })
         },
     )
@@ -533,12 +549,13 @@ fn members(conn: &Connection) -> rusqlite::Result<Vec<CoordinationMember>> {
                 project_id: r.get(1)?,
                 role: CoordinationRole::Coordinator,
                 name: "coordinator".into(),
+                kind: None,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
     let workers: Vec<CoordinationMember> = conn
         .prepare(
-            "SELECT w.chat_id,w.project_id,w.name FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
+            "SELECT w.chat_id,w.project_id,w.name,w.kind FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
              WHERE c.project_id=w.project_id AND c.deleted=0",
         )?
         .query_map([], |r| {
@@ -547,6 +564,7 @@ fn members(conn: &Connection) -> rusqlite::Result<Vec<CoordinationMember>> {
                 project_id: r.get(1)?,
                 role: CoordinationRole::Worker,
                 name: r.get(2)?,
+                kind: worker_kind(r.get(3)?),
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -1410,7 +1428,11 @@ fn digest(conn: &Connection, project_id: &str, full: bool) -> rusqlite::Result<S
         text.push_str(snapshot.brief.trim());
         text.push_str("\n\n");
     }
-    if let Some(task) = snapshot.last_task.as_deref().filter(|task| !task.trim().is_empty()) {
+    if let Some(task) = snapshot
+        .last_task
+        .as_deref()
+        .filter(|task| !task.trim().is_empty())
+    {
         text.push_str("The person's latest task for the project, in their words:\n");
         text.push_str(cut(task.trim(), 2 * 1024));
         text.push_str("\n\n");
