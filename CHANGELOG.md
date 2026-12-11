@@ -10,9 +10,12 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
-## 2026-12-10
+## 2026-12-11
 
 - Every part of Ghost now has the new look, on your phone too. An opened tool call shows what it is: a file's lines, a search's matches, a page's words. Tall dialogs keep their title and buttons in view. While Remote access is on, a light at the bottom of the sidebar says who is connected, and the folded sidebar keeps the chats that need you. Agents lists every agent beside the one you open. The iPhone app and the remote page in your phone's browser match the app, with one main button on a screen, drawings on empty screens and the serif for their few big lines. ([#283](https://github.com/itscool2b/ghost/pull/283))
+
+## 2026-12-10
+
 - Ghost has its own theme, in six colorways. The theme called Main is now Ghost and a touch warmer. Pick Ghost, Void, Bone, Obsidian, Moss or Orchid in Settings > Appearance, each in light and dark, beside the agents' themes. Settings is easier to read, with every page as short rows in cards, and Remote access is rebuilt: one card shows if it is on, Devices, Bots and Automations each have a tab, and Link a bot is four short steps. Opened tool calls, empty screens and the start screen got the same care. ([#281](https://github.com/itscool2b/ghost/pull/281))
 
 ## 2026-12-07
