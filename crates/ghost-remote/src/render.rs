@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use ghost_protocol::{
-    GhostEvent, PermissionRequest, SessionStatus, StopReason, ToolCall, ToolStatus, UiPrompt,
-    UiRequest,
+    GhostEvent, PermissionRequest, PromptOrigin, SessionStatus, StopReason, ToolCall, ToolStatus,
+    UiPrompt, UiRequest,
     commands::{CommandRun, first_error, hide_secret_flags},
     session::{ChatSummary, HistoryItem},
     workspace::WorkspaceChat,
@@ -55,10 +55,16 @@ impl Limits {
 /// How Ghost begins the project memory it attaches after a prompt
 /// (`crates/ghost-core/src/chatstore/memory.rs`). It is reference context, not the person's words.
 const MEMORY: &str = "\n\nProject memory (Aura reference context, revision ";
+/// How Ghost begins a prompt it sends a chat for its project's Software Factory
+/// (`EVENT_PREFIX` in `crates/ghost-core/src/session/coordinator.rs`), its title on that line.
+const EVENT_PREFIX: &str = "[auracode project event] ";
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Turn {
     pub prompt: String,
+    /// Who sent the prompt, as the turn's start said; `None` in turns from before December 2026,
+    /// which are read by their text.
+    pub origin: Option<PromptOrigin>,
     /// Messages the person sent while the turn ran.
     pub steers: Vec<String>,
     /// The agent's messages, in order.
@@ -104,8 +110,11 @@ pub fn digest(items: &[HistoryItem]) -> Digest {
     }
     for item in items {
         match &item.event {
-            GhostEvent::TurnStarted { .. } => {
-                turns.push(Turn::default());
+            GhostEvent::TurnStarted { origin, .. } => {
+                turns.push(Turn {
+                    origin: *origin,
+                    ..Turn::default()
+                });
                 open = true;
             }
             GhostEvent::TurnEnded { stop_reason, .. } => {
@@ -338,10 +347,7 @@ pub fn chat_with(
     for turn in digest.turns.iter().skip(total.saturating_sub(turns.max(1))) {
         out.push('\n');
         if !turn.prompt.is_empty() {
-            out.push_str(&format!(
-                "User: {}\n",
-                head(person(&turn.prompt), limits.prompt)
-            ));
+            out.push_str(&prompt_line(turn, limits.prompt));
         }
         for steer in &turn.steers {
             out.push_str(&format!(
@@ -955,6 +961,34 @@ fn waiting(request: &Waiting, lean: bool) -> String {
     }
 }
 
+/// The line for a turn's prompt: the person's words, or what Ghost sent in their place (a
+/// Software Factory event, the continuation after a usage limit), which a bot must not take for
+/// something the person asked. A turn from before December 2026 names no sender: the marker
+/// decides, as the window reads it (`apps/desktop/src/lib/chat/projectEvent.ts`).
+fn prompt_line(turn: &Turn, chars: usize) -> String {
+    let text = person(&turn.prompt);
+    if turn.origin == Some(PromptOrigin::Continuation) {
+        return "Ghost: carry on after the usage limit (the turn before stopped at it, and the chat moved to another account).\n".into();
+    }
+    if turn.origin != Some(PromptOrigin::Person)
+        && let Some(rest) = text.strip_prefix(EVENT_PREFIX)
+    {
+        let (title, body) = rest.split_once('\n').unwrap_or((rest, ""));
+        let title = title.trim();
+        if !title.is_empty() {
+            let body = body.trim_start_matches('\n');
+            return format!(
+                "Ghost, for the Software Factory ({title}): {}\n",
+                head(body, chars)
+            );
+        }
+    }
+    if turn.origin == Some(PromptOrigin::Project) {
+        return format!("Ghost, for the Software Factory: {}\n", head(text, chars));
+    }
+    format!("User: {}\n", head(text, chars))
+}
+
 /// A prompt without the project memory Ghost attached after it.
 fn person(prompt: &str) -> &str {
     match prompt.find(MEMORY) {
@@ -1221,6 +1255,53 @@ mod tests {
             chat(&summary(SessionStatus::Stopped, false), &[], 2),
             "Chat c1 \"Fix the login form\" with Claude Code: stopped (a message starts it again).\n\nNo turns yet.\n"
         );
+    }
+
+    #[test]
+    fn what_ghost_sent_is_never_read_as_the_persons_words() {
+        let sent = |id: &str, origin: Option<PromptOrigin>| GhostEvent::TurnStarted {
+            turn_id: id.into(),
+            prompt_id: None,
+            origin,
+        };
+        let report = format!("{EVENT_PREFIX}Worker report\n\nWorker \"docs\" finished T-3.");
+        let history = items(vec![
+            sent("t1", Some(PromptOrigin::Project)),
+            user("t1.u", &report),
+            ended("t1", StopReason::EndTurn),
+            sent("t2", Some(PromptOrigin::Continuation)),
+            user("t2.u", "Your usage limit stopped the last turn."),
+            ended("t2", StopReason::EndTurn),
+            // The person typed the marker themselves: it stays their message.
+            sent("t3", Some(PromptOrigin::Person)),
+            user("t3.u", &format!("{EVENT_PREFIX}Worker report\n\nA test.")),
+            ended("t3", StopReason::EndTurn),
+            // Written before December 2026: no sender, so the marker decides.
+            started("t4"),
+            user(
+                "t4.u",
+                &format!("{EVENT_PREFIX}Routine: Watch the pull requests\n\nCheck them."),
+            ),
+            ended("t4", StopReason::EndTurn),
+            sent("t5", Some(PromptOrigin::Project)),
+            user("t5.u", "Plan the next task."),
+            ended("t5", StopReason::EndTurn),
+            started("t6"),
+            user("t6.u", "Thanks"),
+            ended("t6", StopReason::EndTurn),
+        ]);
+        let text = chat(&summary(SessionStatus::Ready, false), &history, 6);
+        assert!(text.contains(
+            "Ghost, for the Software Factory (Worker report): Worker \"docs\" finished T-3.\n"
+        ));
+        assert!(text.contains("Ghost: carry on after the usage limit"));
+        assert!(text.contains(&format!("User: {EVENT_PREFIX}Worker report\n\nA test.\n")));
+        assert!(text.contains(
+            "Ghost, for the Software Factory (Routine: Watch the pull requests): Check them.\n"
+        ));
+        assert!(text.contains("Ghost, for the Software Factory: Plan the next task.\n"));
+        assert!(text.contains("User: Thanks\n"));
+        assert!(!text.contains("User: Your usage limit"));
     }
 
     #[test]

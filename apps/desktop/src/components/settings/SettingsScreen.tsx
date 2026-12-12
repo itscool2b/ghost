@@ -84,6 +84,7 @@ import {
 } from "./settingsIndex";
 import { TerminalSettings } from "./TerminalSettings";
 import { UpdatePanel } from "./UpdatePanel";
+import { UsageLimitsSection } from "./UsageLimitsSection";
 import { VoicePage } from "./VoicePage";
 import "./settings.css";
 
@@ -383,19 +384,23 @@ export function SettingsScreen({
   const factoryOn = saved.coordinated_projects;
   const results = useMemo(() => {
     const seen = new Set<string>();
-    return searchSettings(query)
-      .map(
-        (entry): SettingEntry =>
-          entry.page === "factory" && !factoryOn
-            ? { page: "experiments", title: "Software Factory" }
-            : entry,
-      )
-      .filter((entry) => {
-        const key = `${entry.page}:${entry.title}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
+    return (
+      searchSettings(query)
+        // While the experiment is off, its page and the row that opens it are not drawn: what
+        // the search finds of them leads to the switch that turns it on.
+        .map(
+          (entry): SettingEntry =>
+            (entry.page === "factory" || entry.title === "Software Factory rules") && !factoryOn
+              ? { page: "experiments", title: "Software Factory" }
+              : entry,
+        )
+        .filter((entry) => {
+          const key = `${entry.page}:${entry.title}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+    );
   }, [query, factoryOn]);
   const offered = (value: Page) =>
     (value !== "agents" || agents !== undefined) && (value !== "factory" || factoryOn);
@@ -609,13 +614,16 @@ export function SettingsScreen({
           {agents
             ? pane(
                 "agents",
-                <AgentsScreen
-                  embedded
-                  app={agents.app}
-                  transport={agents.transport}
-                  onBack={onBack}
-                  onSetup={onSetup}
-                />,
+                <>
+                  <AgentsScreen
+                    embedded
+                    app={agents.app}
+                    transport={agents.transport}
+                    onBack={onBack}
+                    onSetup={onSetup}
+                  />
+                  <UsageLimitsSection prefs={prefs} />
+                </>,
               )
             : null}
           {pane(

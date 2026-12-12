@@ -40,10 +40,13 @@ export function TaskBox({
   const bytes = bytesOf(text);
   const typed = text.trim() !== "";
   const over = bytes > limit;
-  useEffect(() => {
-    onDirty("task", typed);
-    return () => onDirty("task", false);
-  }, [typed, onDirty]);
+  // What is typed holds the overlay open and the project in place from the change that typed it,
+  // not an effect later: the switcher never reads a render behind the text.
+  const edit = (value: string) => {
+    setText(value);
+    onDirty("task", value.trim() !== "");
+  };
+  useEffect(() => () => onDirty("task", false), [onDirty]);
   const focused = useRef(false);
   useEffect(() => {
     if (!focus || focused.current || !snapshot) return;
@@ -58,7 +61,7 @@ export function TaskBox({
       folderId: first && folders.length > 1 ? folder : null,
     });
     if (done) {
-      setText("");
+      edit("");
       field.current?.focus();
     }
   };
@@ -91,7 +94,7 @@ export function TaskBox({
             : "What should it build next?"
         }
         data-testid="factory-task-text"
-        onChange={(event) => setText(event.currentTarget.value)}
+        onChange={(event) => edit(event.currentTarget.value)}
         onKeyDown={onKeyDown}
       />
       <div className="g-sheet-foot factory-task-foot">

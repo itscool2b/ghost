@@ -586,7 +586,7 @@ export function ChatsScreen({
   // profile that never met it, and the stops added since to one that has.
   useEffect(() => {
     if (!offersTour || !active || tour !== null || tourSeen === null || opening) return;
-    const offer = tourOffer(tourSeen, hasChat);
+    const offer = tourOffer(tourSeen, hasChat, coordination);
     if (!offer) return;
     const arrive = tourArrive && !arrived.current;
     const timer = setTimeout(
@@ -597,7 +597,7 @@ export function ChatsScreen({
       arrive ? 0 : TOUR_OFFER_AFTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [offersTour, active, tour, tourSeen, opening, hasChat, tourArrive]);
+  }, [offersTour, active, tour, tourSeen, opening, hasChat, tourArrive, coordination]);
   // Leaving the chats (Settings, the Dashboard) puts the tour away; coming back offers it again.
   useEffect(() => {
     if (active) return;
@@ -608,7 +608,7 @@ export function ChatsScreen({
   }, [active]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only a new request starts a flight.
   useEffect(() => {
-    if (tourRequest) startTour(reachable(TOUR_STOPS, hasChat));
+    if (tourRequest) startTour(reachable(TOUR_STOPS, hasChat, coordination));
   }, [tourRequest]);
 
   useEffect(() => {
@@ -770,6 +770,12 @@ export function ChatsScreen({
             transport={transport}
             listed={snapshot.chats?.find((chat) => chat.id === selected) ?? null}
             project={selectedProject?.name ?? null}
+            projectId={selectedProject?.id ?? null}
+            onProjectPage={
+              selectedProject
+                ? (tab) => setProjectPanel({ project: selectedProject, tab })
+                : undefined
+            }
             folderLabel={selectedFolder?.display_name ?? null}
             storage={snapshot.storage}
             agents={snapshot.agents}
@@ -945,7 +951,7 @@ export function ChatsScreen({
               id: "tour",
               title: "Take the tour",
               detail: "The wing shows you around, about a minute",
-              run: () => startTour(reachable(TOUR_STOPS, hasChat)),
+              run: () => startTour(reachable(TOUR_STOPS, hasChat, coordination)),
             },
             {
               id: "diagnostics",

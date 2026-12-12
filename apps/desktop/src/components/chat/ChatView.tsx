@@ -40,6 +40,7 @@ import { sameFolder } from "../../lib/gitWorkspace";
 import { useMediaQuery, usePageVisible } from "../../lib/hooks";
 import { inTauri } from "../../lib/ipc";
 import { devicePanels } from "../../lib/mobile";
+import type { ProjectTab } from "../../lib/projectTabs";
 import { editorName } from "../../lib/projectTools";
 import { buildOffer, buildPrompt, planRole, type RoleCatalog, roleChoice } from "../../lib/roles";
 import { generalApi } from "../../lib/setup";
@@ -108,6 +109,8 @@ export function ChatView({
   transport,
   listed,
   project = null,
+  projectId = null,
+  onProjectPage,
   folderLabel = null,
   storage,
   agents,
@@ -129,6 +132,10 @@ export function ChatView({
   readonly listed: ChatSummary | null;
   /** The name of the project the chat belongs to, when the workspace knows it. */
   readonly project?: string | null;
+  /** That project's id, for a variable added from the composer. */
+  readonly projectId?: string | null;
+  /** Opens the project's page on a tab: from the header, its More menu and the composer. */
+  readonly onProjectPage?: (tab: ProjectTab) => void;
   /** Rust's display label for the chat's selected project folder, including managed branches. */
   readonly folderLabel?: string | null;
   /** The polled storage status: a failed join retries, and an unsaved gap joins again, on change. */
@@ -1501,6 +1508,8 @@ export function ChatView({
             listed={listed}
             project={project}
             folderLabel={folderLabel}
+            onProject={onProjectPage ? () => onProjectPage("Overview") : undefined}
+            onVariables={onProjectPage ? () => onProjectPage("Variables") : undefined}
             agent={agent}
             resumable={resumable}
             onStart={startSession}
@@ -1957,6 +1966,9 @@ export function ChatView({
                         chatId={chatId}
                         runningTasks={runningTasks}
                         contextApi={transport.composer}
+                        variables={
+                          projectId && project ? { projectId, projectName: project } : undefined
+                        }
                         agentName={agent?.name ?? state.chat.agent_name}
                         controls={controls}
                         status={status}

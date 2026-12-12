@@ -8,7 +8,7 @@
  * workers here. `?preview=project-settings` is the Settings tab with a worktree to review.
  * Variables and settings live in the page only, and secrets are never returned, as the core does.
  */
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type {
   ActivityBucket,
@@ -271,7 +271,13 @@ function ProjectPreview({
   readonly tab: ProjectTab;
 }) {
   const [open, setOpen] = useState(true);
-  const project = workspace.getSnapshot().data?.projects[0] ?? projectOf(null);
+  // The page follows the project as saved, as the app's does: a rename shows in its title.
+  const snapshot = useSyncExternalStore(
+    workspace.subscribe,
+    workspace.getSnapshot,
+    workspace.getSnapshot,
+  );
+  const project = snapshot.data?.projects[0] ?? projectOf(null);
   return (
     <div className="pane-shell g-root">
       <main

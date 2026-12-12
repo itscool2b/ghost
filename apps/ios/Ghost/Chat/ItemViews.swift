@@ -12,7 +12,16 @@ struct ItemView: View {
     var body: some View {
         switch item.content {
         case .user(let user):
-            UserBubble(text: user.text, photos: chat.sentPhotos[user.key] ?? [], steering: user.steering?.state)
+            // What Ghost sent (a Software Factory event, the continuation after a usage limit) is
+            // one quiet line that opens to what was sent; only the person's words are a bubble.
+            switch sentPrompt(user.text, origin: user.origin) {
+            case .event(let event):
+                SentEventRow(title: event.title, sent: event.body, icon: "square.stack.3d.up")
+            case .continuation:
+                SentEventRow(title: "Carry on after the usage limit", sent: user.text, icon: "arrow.uturn.forward")
+            case .person:
+                UserBubble(text: user.text, photos: chat.sentPhotos[user.key] ?? [], steering: user.steering?.state)
+            }
         case .message(let message):
             MessageView(message: message)
         case .thought(let thought, let thinking):
@@ -97,6 +106,44 @@ struct UserBubble: View {
         case .rejected: "The agent did not take this mid-turn"
         case .unconfirmed: "Sent while the turn ran"
         }
+    }
+}
+
+/// A prompt Ghost sent, not the person: its title on one quiet line, opening to what was sent.
+struct SentEventRow: View {
+    @Environment(\.style) private var style
+    let title: String
+    let sent: String
+    let icon: String
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.snappy) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: icon).font(.footnote).foregroundStyle(style.fg3)
+                    Text(title).ghostFont(.meta).foregroundStyle(style.fg3).lineLimit(1)
+                    if !sent.isEmpty {
+                        Image(systemName: open ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(style.fg4)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(sent.isEmpty)
+            .accessibilityHint(sent.isEmpty ? "" : open ? "Hides what Ghost sent" : "Shows what Ghost sent")
+            if open {
+                Text(sent)
+                    .ghostFont(.chat)
+                    .foregroundStyle(style.fg3)
+                    .textSelection(.enabled)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

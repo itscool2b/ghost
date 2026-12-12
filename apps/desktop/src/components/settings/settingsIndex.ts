@@ -157,6 +157,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "shortcuts", title: "Shortcuts", words: "keyboard keys hotkeys" },
   { page: "agents", title: "Agents", words: "install update claude code codex pi cursor harness" },
   {
+    page: "agents",
+    title: "Continue on another account",
+    words: "usage limit rate limit accounts switch automatically auto continue out of usage",
+  },
+  {
     page: "factory",
     title: "Coordinator",
     words: "plans starts workers reports rule route kind of work agent model thinking",

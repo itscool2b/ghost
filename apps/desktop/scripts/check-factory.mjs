@@ -586,7 +586,15 @@ try {
         await taskText.fill("Half a thought");
         assert.equal(await switcher.isDisabled(), true, "typed text is not switched away from");
         await taskText.fill("");
-        assert.equal(await switcher.isDisabled(), false);
+        assert.equal(await taskText.inputValue(), "", "the task box is cleared");
+        await page
+          .waitForFunction(
+            () => document.querySelector('[data-testid="factory-project"]')?.disabled === false,
+            null,
+            { timeout: 5000 },
+          )
+          .catch(() => {});
+        assert.equal(await switcher.isDisabled(), false, "a cleared task lets the project change");
         await choose(switcher, "project-site");
         assert.equal(await chosen(switcher), "project-site");
 

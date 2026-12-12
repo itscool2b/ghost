@@ -310,7 +310,7 @@ jobs:
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 1
 
-      - name: Check Remote access in Chromium
+      - name: Check Remote access and Software Factory settings in Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 3
@@ -325,7 +325,7 @@ jobs:
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 1
 
-      - name: Check Remote access in WebKit
+      - name: Check Remote access and Software Factory settings in WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 3
@@ -417,6 +417,11 @@ jobs:
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-sidebar-footer.mjs
+
+      - name: Check a project's heading, page, variables and settings
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
+        timeout-minutes: 10
+        run: pnpm --filter @ghost/desktop exec node scripts/check-project.mjs
 
       - name: Check Delete all Ghost data
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}

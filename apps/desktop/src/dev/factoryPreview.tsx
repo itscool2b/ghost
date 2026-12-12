@@ -3,9 +3,9 @@
  * (`?preview=factory`). `&case=empty` has no coordinator yet, `&case=paused` is a factory Ghost
  * paused, `&case=none` has no project at all; `&off` is the sidebar with the experiment off;
  * `&closed` opens on the chats with the factory closed; `&task` opens it to give a task; `&two`
- * adds a second project to switch to. No agent runs and nothing is stored
- * (src/dev/coordinatorFixture.ts). Opening a chat from it shows the prompts Ghost sent that chat,
- * folded by who sent them.
+ * adds a second project to switch to; `&archived` is the sidebar's archived view. No agent runs
+ * and nothing is stored (src/dev/coordinatorFixture.ts). Opening a chat from it shows the prompts
+ * Ghost sent that chat, folded by who sent them.
  */
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -185,10 +185,16 @@ function Preview() {
           selected={selected}
           onSelect={setSelected}
           onNewChat={() => {}}
-          onProjectNewChat={() => {}}
           onProjectOpen={(entry, tab) => {
             document.body.dataset.projectOpened = `${entry.id}:${tab ?? "Overview"}`;
           }}
+          onProjectNewChat={(entry) => {
+            document.body.dataset.projectNewChat = entry.id;
+          }}
+          onProjectRemove={(entry) => {
+            document.body.dataset.projectRemoved = entry.id;
+          }}
+          archived={params.has("archived")}
           onFactory={
             off ? undefined : (entry) => setFactory({ projectId: entry?.id ?? null, task: false })
           }

@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { AgentAccounts } from "../bindings";
+import type { AgentAccounts, ConfigOption, LimitWindow } from "../bindings";
 import {
   type AgentAccountsApi,
   accountName,
   accountsCache,
+  bindingWindow,
+  binds,
   chatAccount,
   chooseChatAccount,
+  liveWindows,
+  meterOrder,
+  modelMatches,
+  modelText,
+  modelUsedUp,
   nextAccountName,
   resetText,
   takesAccounts,
+  windowWords,
 } from "./agentAccounts";
 
 const accounts: AgentAccounts = {
@@ -57,7 +65,13 @@ describe("added agent accounts", () => {
     expect(chatAccount(accounts, "failed", null)).toBe("a1");
   });
 
-  it("restart a live or held chat on the chosen account, and only choose it for a stopped one", async () => {
+  it("show the account a chat chose at once, before it runs there", () => {
+    const work = { account_id: "a1", name: "Work", waiting: true };
+    expect(chatAccount(accounts, "running", null, work)).toBe("a1");
+    expect(chatAccount(accounts, "stopped", null, { ...work, account_id: null })).toBeNull();
+  });
+
+  it("move the chat to the chosen account and let Ghost decide whether it starts", async () => {
     const calls: string[] = [];
     const api = {
       list: async () => accounts,
@@ -88,8 +102,99 @@ describe("added agent accounts", () => {
       { chatId: "c", agentId: "claude", status: "stopped", held: true },
       null,
     );
-    expect(calls).toEqual(["switch:c:null", "use:a1", "switch:c:null"]);
+    expect(calls).toEqual(["switch:c:null", "switch:c:a1", "switch:c:null"]);
     expect(seen).toEqual([null, "a1", null]);
     expect(accountsCache(api)).toBe(cache);
+  });
+});
+
+const window = (
+  kind: LimitWindow["kind"],
+  used: number,
+  model: string | null = null,
+  label = kind === "session" ? "5 hours" : "7 days",
+  resets_at: number | null = 2_000,
+): LimitWindow => ({ label, used_percent: used, resets_at, kind, model, active: false });
+
+describe("usage windows", () => {
+  it("match a window's model to the chat's by its words, as Rust does", () => {
+    expect(modelMatches("Fable", "fable Fable 5.2")).toBe(true);
+    expect(modelMatches("Fable", "opus Opus 5.5")).toBe(false);
+    expect(modelMatches("Opus 5.5", "default Default Opus 5.5 for most work")).toBe(true);
+    expect(modelMatches("5.5", "opus Opus 5.5")).toBe(false);
+  });
+
+  it("let a model's own week bind only a chat on that model", () => {
+    const fable = window("model", 100, "Fable");
+    expect(binds(window("session", 10), null)).toBe(true);
+    expect(binds(fable, "fable Fable 5.2")).toBe(true);
+    expect(binds(fable, "opus Opus 5.5")).toBe(false);
+    expect(binds(fable, null)).toBe(false);
+  });
+
+  it("follow the fullest window that binds the chat, never Fable's for a chat on Opus", () => {
+    const windows = [window("session", 30), window("week", 55), window("model", 100, "Fable")];
+    expect(bindingWindow(windows, "opus Opus 5.5")?.kind).toBe("week");
+    expect(bindingWindow(windows, "fable Fable 5.2")?.kind).toBe("model");
+    expect(bindingWindow([], null)).toBeNull();
+  });
+
+  it("count a window whose reset has passed as empty", () => {
+    const [passed, coming] = liveWindows(
+      [window("session", 100, null, "5 hours", 1_000), window("week", 40, null, "7 days", 9_000)],
+      5_000,
+    );
+    expect(passed?.used_percent).toBe(0);
+    expect(coming?.used_percent).toBe(40);
+  });
+
+  it("name what each window limits, and list the binding one first", () => {
+    expect(windowWords(window("session", 1))).toBe("5-hour session");
+    expect(windowWords(window("week", 1))).toBe("This week, all models");
+    expect(windowWords(window("model", 1, "Fable", "7 days (Fable)"))).toBe(
+      "This week, Fable only",
+    );
+    expect(windowWords(window("session", 1, null, "codex (300 min)"))).toBe("5-hour session");
+    expect(windowWords(window("other", 1, null, "Spend cap"))).toBe("Spend cap");
+    const windows = [window("week", 20), window("model", 100, "Fable"), window("session", 60)];
+    expect(meterOrder(windows, "fable Fable 5.2").map((entry) => entry.kind)).toEqual([
+      "model",
+      "session",
+      "week",
+    ]);
+  });
+
+  it("say a model is used up only while the windows every model shares have room", () => {
+    const fable = window("model", 100, "Fable");
+    expect(modelUsedUp([window("session", 20), fable], "opus Opus 5.5")).toBe("Fable");
+    expect(modelUsedUp([window("session", 100), fable], "opus Opus 5.5")).toBeNull();
+    expect(modelUsedUp([window("session", 20), fable], "fable Fable 5.2")).toBeNull();
+  });
+
+  it("read the chat's model from its Model option, with what default stands for", () => {
+    const option = (current: string): ConfigOption => ({
+      id: "model",
+      name: "Model",
+      description: null,
+      category: "model",
+      kind: {
+        type: "select",
+        current,
+        choices: [
+          {
+            value: "default",
+            name: "Default",
+            description: "Fable 5.2 for most work",
+            group: null,
+          },
+          { value: "opus", name: "Opus 5.5", description: "Strong and fast", group: null },
+        ],
+      },
+      pending: null,
+    });
+    expect(modelText([option("default")])).toBe("default Default Fable 5.2 for most work");
+    expect(modelText([option("opus")])).toBe("opus Opus 5.5");
+    expect(modelText([option("sonnet")])).toBe("sonnet");
+    expect(modelText(null)).toBeNull();
   });
 });

@@ -4028,6 +4028,35 @@ ul.chat-user-memory-changed {
   margin: 0 var(--g-space-12) var(--g-space-12);
 }
 
+/*
+ * A key pasted into the box: one quiet line inside the pill, above the text, offering the
+ * project's secrets instead, with its two answers. It goes once the key leaves the draft.
+ */
+.chat-composer-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8) var(--g-space-12);
+  margin: var(--g-space-12) var(--g-space-12) 0;
+  padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-12);
+  border-radius: var(--g-radius-12);
+  background-color: var(--g-glass-control);
+}
+
+.chat-composer-notice > p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.chat-composer-notice-actions {
+  display: flex;
+  flex: none;
+  gap: var(--g-space-6);
+}
+
 /* Attachments and mentions sit on top inside the pill, like Grok's attached image. */
 .composer-context {
   display: flex;

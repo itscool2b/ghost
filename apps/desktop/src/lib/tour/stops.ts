@@ -25,6 +25,11 @@ export interface TourStop {
   readonly side: TourSide;
   readonly title: string;
   readonly body: string;
+  /**
+   * Shown only while this experiment is on (Settings > Experiments): a profile without it is
+   * neither offered the stop nor flown to it, and is offered it once it turns the experiment on.
+   */
+  readonly experiment?: "software-factory";
 }
 
 export const TOUR_STOPS: readonly TourStop[] = [
@@ -33,14 +38,14 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Projects and chats",
-    body: "A project is a folder on this computer. Its chats sit under it, and the plus beside a project starts a chat there. Folded to a rail, the sidebar keeps the chats that need you or are working.",
+    body: "A project is a folder on this computer, and its chats sit under it. The square before a project folds it; the plus after it starts a chat there. Folded to a rail, the sidebar keeps the chats that need you or are working.",
   },
   {
     id: "project-page",
     place: "window",
     side: "right",
     title: "A project's page",
-    body: "Every chat in the project, the agents it uses most and what they did, and its variables: keys and settings its agents get in their shells, the moment you add them.",
+    body: "Press a project's name for its page: every chat in it, the agents it uses most, its settings, and its variables and secrets, which its agents get in their shells the moment you add them. The dots beside the name reach each of them directly.",
   },
   {
     id: "search",
@@ -62,6 +67,14 @@ export const TOUR_STOPS: readonly TourStop[] = [
     side: "right",
     title: "Dashboard",
     body: "Every chat by what it needs from you, waiting on you, working or finished, over the window you are in. The number here counts the agents at work.",
+  },
+  {
+    id: "software-factory",
+    place: "window",
+    side: "right",
+    title: "Software Factory",
+    body: "An experiment: give it a task and a coordinator plans it, then hands each part to a worker chat on the agent and model your rules choose for that kind of work. The number here counts its agents at work.",
+    experiment: "software-factory",
   },
   {
     id: "automations",
@@ -203,6 +216,9 @@ export const TOUR_STOPS: readonly TourStop[] = [
  * why. Keyed by the control's `data-testid`, else its accessible name.
  */
 export const NOT_TOURED: Readonly<Record<string, string>> = {
+  "project-fold": "The Projects stop names the square that folds a project.",
+  "project-new-chat": "The Projects stop names the plus that starts a chat in a project.",
+  "project-menu": "The project's page stop names the dots beside a project's name.",
   "Collapse sidebar": "Its name and shortcut say all there is to it.",
   "Expand sidebar": "Its name and shortcut say all there is to it.",
   "app-update-start": "Shown only while a newer Ghost is on offer, and it says what it does.",
@@ -217,19 +233,33 @@ export interface TourOffer {
   readonly stops: readonly TourStop[];
 }
 
-/** The stops a flight can visit: every one, or only those in an open chat when there is a chat. */
-export function reachable(stops: readonly TourStop[], hasChat: boolean): readonly TourStop[] {
-  return stops.filter((stop) => stop.place !== "chat" || hasChat);
+/**
+ * The stops a flight can visit: those in an open chat only when there is a chat, and an
+ * experiment's only while it is on.
+ */
+export function reachable(
+  stops: readonly TourStop[],
+  hasChat: boolean,
+  factory = false,
+): readonly TourStop[] {
+  return stops.filter(
+    (stop) =>
+      (stop.place !== "chat" || hasChat) && (stop.experiment !== "software-factory" || factory),
+  );
 }
 
 /**
  * What to offer a profile that has seen `seen`: nothing once it has seen every stop it can be
  * shown, the whole tour when it has seen none, and otherwise the stops it has not met. A stop
- * inside a chat waits until there is a chat to show it in.
+ * inside a chat waits until there is a chat to show it in, and an experiment's until it is on.
  */
-export function tourOffer(seen: readonly string[], hasChat: boolean): TourOffer | null {
+export function tourOffer(
+  seen: readonly string[],
+  hasChat: boolean,
+  factory = false,
+): TourOffer | null {
   const met = new Set(seen);
-  const stops = reachable(TOUR_STOPS, hasChat).filter((stop) => !met.has(stop.id));
+  const stops = reachable(TOUR_STOPS, hasChat, factory).filter((stop) => !met.has(stop.id));
   if (stops.length === 0) return null;
   const known = TOUR_STOPS.some((stop) => met.has(stop.id));
   return { kind: known ? "more" : "full", stops };

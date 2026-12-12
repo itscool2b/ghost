@@ -237,6 +237,7 @@ async function inspect(engine, launcher) {
         const controls = [
           ...document.querySelectorAll(
             ".chat-nav-actions > button, .chat-section-label button, .chat-sidebar-toggle, " +
+              ".chat-project-heading > button, " +
               ".chat-sidebar-footer button, .chat-sidebar-footer summary, " +
               ".chat-header-controls > *",
           ),

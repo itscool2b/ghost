@@ -1359,7 +1359,7 @@ details.setup-install-review[open] > summary::before {
  * its end, shown under the hand or the keyboard. The name stands in ink, a step above its chats.
  */
 .chat-project-name {
-  padding-left: calc(var(--g-space-8) * 2 + 16px);
+  padding-left: var(--g-space-32);
   color: var(--g-fg-1);
   font-weight: var(--g-weight-medium);
 }
@@ -1384,13 +1384,13 @@ details.setup-install-review[open] > summary::before {
 /* The fold square, over the start of the name's row: its own button, with its own fill. */
 .chat-project-fold {
   position: absolute;
-  top: calc((var(--g-row) - 24px) / 2);
+  top: calc((var(--g-row) - var(--g-control-sm)) / 2);
   left: var(--g-space-4);
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--g-control-sm);
+  height: var(--g-control-sm);
   padding: 0;
   border: 0;
   border-radius: var(--g-radius-8);
@@ -1410,7 +1410,7 @@ details.setup-install-review[open] > summary::before {
 .chat-project-new,
 .chat-project-menu {
   position: absolute;
-  top: calc((var(--g-row) - 24px) / 2);
+  top: calc((var(--g-row) - var(--g-control-sm)) / 2);
   color: var(--g-fg-3);
   opacity: 0;
   transition:
@@ -1424,7 +1424,7 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-project-new {
-  right: calc(var(--g-space-4) + 24px + var(--g-space-4));
+  right: calc(var(--g-space-4) + var(--g-control-sm) + var(--g-space-4));
 }
 
 /* An archived project's heading has no New chat; with no menu either, New chat takes its place. */
@@ -2102,6 +2102,23 @@ details.setup-install-review[open] > summary::before {
   overflow: hidden;
   color: var(--g-fg-3);
   text-overflow: ellipsis;
+}
+
+/* The project beside the title opens its page: quiet text that answers the hand. */
+.chat-header-project {
+  padding: 0;
+  border: 0;
+  border-radius: var(--g-radius-4);
+  background-color: transparent;
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--g-dur-micro) var(--g-ease);
+}
+
+.chat-header-project:hover {
+  color: var(--g-fg-1);
 }
 
 .chat-header-folder .chat-row-flag {

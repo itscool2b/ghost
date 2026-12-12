@@ -829,29 +829,35 @@ async fn a_chosen_account_without_its_token_never_starts_on_another() {
 /// and nothing starts until the chat does, and then it signs in with that account.
 #[tokio::test(start_paused = true)]
 async fn a_stopped_chat_takes_its_account_without_starting() {
-    let (driver, _handle) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
-    let h = Harness::with(vec![driver], options());
+    let (first, _first) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
+    let (second, _second) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
+    let h = Harness::with(vec![first, second], options());
     let vault = Arc::new(Vault::default());
     let work = with_work(&h, &vault).await;
+    // A new chat starts at once: stopped, it waits for the person.
     let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager.stop(&chat.id).await.expect("stop");
+    h.status(&chat.id, SessionStatus::Stopped).await;
+    let started = h.factory.setups().len();
 
     h.manager
         .switch_chat_account(&chat.id, "claude", Some(work.clone()))
         .await
         .expect("chosen");
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-    assert!(
-        h.factory.setups().is_empty(),
+    assert_eq!(
+        h.factory.setups().len(),
+        started,
         "choosing an account is not a start"
     );
 
-    h.manager
-        .attach(&chat.id, Sink::new("open"))
-        .await
-        .expect("attach");
+    h.manager.start(&chat.id, false).await.expect("start");
     h.status(&chat.id, SessionStatus::Ready).await;
+    let setups = h.factory.setups();
+    assert_eq!(setups.len(), started + 1);
     assert_eq!(
-        variable(&h.factory.setups()[0], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        variable(&setups[started], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
         Some(TOKEN),
         "its start signs in with the account it chose"
     );

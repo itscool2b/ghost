@@ -119,6 +119,10 @@ void appearanceReady.then((setUp) => {
         void import("./dev/agentMarksPreview").then(({ mountAgentMarksPreview }) =>
           mountAgentMarksPreview(container),
         );
+      else if (mode === "composer-variables")
+        void import("./dev/composerVariablesPreview").then(({ mountComposerVariablesPreview }) =>
+          mountComposerVariablesPreview(container),
+        );
       else if (mode === "accounts")
         void import("./dev/accountsPreview").then(({ mountAccountsPreview }) =>
           mountAccountsPreview(container),
