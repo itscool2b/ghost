@@ -63,7 +63,17 @@
 .download-cell,
 .release-month,
 .prose-section,
-:where(.admin-root) :is(.admin-card, .stat, .chart, .ranking, .table-wrap, .connect, .editor-preview, .editor-publish),
+:where(.admin-root)
+  :is(
+    .admin-card,
+    .stat,
+    .chart,
+    .ranking,
+    .table-wrap,
+    .connect,
+    .editor-preview,
+    .editor-publish
+  ),
 .page-column > .prose {
   box-sizing: border-box;
   border-radius: var(--r);
