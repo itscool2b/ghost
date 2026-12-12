@@ -1,6 +1,7 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useInView, usePageVisible, useReducedMotion } from "../motion";
+import { keepSummary, useWide } from "./disclosures";
 import { TURNS, type Turn } from "./HeroWindow";
 import { Actions, Composer, Fold, Header, SendDisc, Stat, Tool, TurnAgent } from "./Mock";
 import { AGENTS, SpriteMark } from "./Sprite";
@@ -50,8 +51,6 @@ const ENTRIES: readonly Entry[] = [
 
 /** How long each agent's band stays open before the next one opens, in ms (Wabi's pace). */
 const ADVANCE = 3400;
-
-const WIDE = "(min-width: 1024px)";
 
 /** A band's mark: the agent's own, or a plus for any agent that speaks ACP. */
 function Mark({ agent }: { agent: AgentBrandId }) {
@@ -118,7 +117,7 @@ function Pane({ entry }: { entry: Entry }) {
  */
 export function Agents() {
   const [at, setAt] = useState(0);
-  const [wide, setWide] = useState(false);
+  const wide = useWide();
   /** The visitor chose: the strip stops opening bands by itself. */
   const [chosen, setChosen] = useState(false);
   /** The pointer is on the strip: it holds while they look. */
@@ -130,14 +129,6 @@ export function Agents() {
   const reduced = useReducedMotion();
   const visible = usePageVisible();
   const inView = useInView(strip, { threshold: 0.4 });
-
-  useEffect(() => {
-    const media = window.matchMedia(WIDE);
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   // Side by side, the strip always has a band open: one closed on a narrow screen opens again.
   useEffect(() => {
@@ -199,6 +190,7 @@ export function Agents() {
                 <summary
                   className="hue-head"
                   onClick={(event) => {
+                    keepSummary(event.currentTarget);
                     setChosen(true);
                     // Side by side, the strip always has a band open: the open one stays open.
                     if (event.currentTarget.parentElement?.hasAttribute("open") && wide)

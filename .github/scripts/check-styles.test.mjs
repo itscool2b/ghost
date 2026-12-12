@@ -327,6 +327,7 @@ test("the website's sheets keep to its scales, its palettes and nothing that blu
   // Off them.
   assert.match(site(".a { padding: 18px; }")[0], /--sp-\* step/);
   assert.match(site(".a { border-radius: 10px; }")[0], /var\(--r\)/);
+  assert.match(site(".field-input { border-radius: 10px; }", "admin.css")[0], /var\(--r\)/);
   assert.match(site(".a { font-size: 15px; }")[0], /--t-\* size/);
   assert.match(site(".a { line-height: 1.4; }")[0], /--l-\* height/);
   assert.match(site(".a { font-weight: 600; }")[0], /400 and 500/);

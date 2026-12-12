@@ -218,7 +218,7 @@ export default function RemotePage() {
         </Themed>
       ) : (
         <Centered title="Remote">
-          <p>Connecting to your computer.</p>
+          <p className="script-loading">Connecting to your computer.</p>
           <noscript>
             <p>This page needs JavaScript: it encrypts everything in your browser.</p>
           </noscript>

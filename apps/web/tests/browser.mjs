@@ -95,6 +95,36 @@ const bandOpen = (page, id) =>
 const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+/** Start near the top of the phone, with a tall disclosure open above the one being pressed. */
+const chooseSecond = async (page, selector) => {
+  const rows = page.locator(selector);
+  if (!(await rows.first().evaluate((row) => row.open))) {
+    await rows.first().locator("summary").click();
+    await settled(page);
+  }
+  const second = rows.nth(1).locator("summary");
+  await second.evaluate((head) =>
+    window.scrollBy({ top: head.getBoundingClientRect().top - 170, behavior: "instant" }),
+  );
+  await second.click();
+  await page.waitForFunction(
+    (selector) => {
+      const [first, second] = document.querySelectorAll(selector);
+      const head = second.querySelector("summary");
+      const box = head.getBoundingClientRect();
+      return (
+        !first.open &&
+        second.open &&
+        document.activeElement === head &&
+        box.top >= document.querySelector(".site-nav").getBoundingClientRect().bottom &&
+        box.bottom <= window.innerHeight
+      );
+    },
+    selector,
+    { timeout: 3000 },
+  );
+};
+
 /**
  * Scrolls the whole page through the window, so every lazy picture loads and every block arrives.
  * A block arrives once enough of it is inside the window less its last 8% (enhance.tsx), so the
@@ -340,6 +370,8 @@ try {
         .waitFor();
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
+      await page.locator(".nav-cta.btn-quiet").waitFor();
+      assert.equal(await page.locator(".get .btn-primary").count(), 1);
       await audit(page, "the home page");
       // This Windows WebKit harness does not expose OS full-keyboard-access settings.
       // Chromium verifies Tab order; WebKit verifies the same link's explicit focus and activation.
@@ -574,6 +606,8 @@ try {
       assert.ok(stacked.column, "the parts stand one under another on a phone");
       assert.ok(stacked.under, "the open part's frame stands under its words on a phone");
       assert.ok(stacked.inside, "the open part's frame fits the phone");
+      for (const selector of [".hue details", "details.feat", ".faq-item"])
+        await chooseSecond(page, selector);
       await page.evaluate(() => document.activeElement?.blur());
       // On a phone the bar's Download waits while the opening's own is in view, and comes back
       // once that has scrolled away.
@@ -588,6 +622,8 @@ try {
         () => getComputedStyle(document.querySelector(".nav-cta")).visibility === "visible",
       );
       assert.equal(await barAction(), "visible");
+      await bring(page, ".close-actions");
+      await page.locator(".nav-cta").waitFor({ state: "hidden" });
       // The phone menu is a solid sheet under the bar, over whatever the page shows behind it.
       await page.evaluate(() => {
         const band = document.querySelector("#features");
@@ -624,8 +660,17 @@ try {
       });
       assert.ok(cover.bottom >= cover.height - 1, "the phone menu reaches the screen's foot");
       assert.ok(cover.covers, "the phone menu covers the page");
+      assert.equal(await barAction(), "hidden");
       await page.keyboard.press("Escape");
       await page.getByRole("navigation", { name: "Menu" }).waitFor({ state: "hidden" });
+      assert.equal(await page.locator(".nav-menu-button:focus").count(), 1);
+      // Focus beyond the sheet must reveal the page underneath. WebKit here skips links on Tab.
+      await page.locator(".nav-menu-button").click();
+      await page.locator(".nav-sheet > .btn").focus();
+      if (name === "webkit") await page.locator(".hero-actions .btn-primary").focus();
+      else await page.keyboard.press("Tab");
+      assert.equal(await page.locator(".nav-menu[open]").count(), 0);
+      assert.equal(await page.locator("main :focus").count(), 1);
       // A link to a part of this page closes the menu and goes there.
       await page.locator(".nav-menu-button").click();
       await page
@@ -638,9 +683,35 @@ try {
       // The narrowest phones still in use: nothing may scroll sideways at 320px either.
       await page.setViewportSize({ width: 320, height: 640 });
       assert.ok(await sideways(page), "the home page scrolls sideways at 320px");
+      for (const line of await page.locator(".hero-line, .close-line").all()) {
+        assert.ok(
+          await line.evaluate(
+            (line) => line.offsetHeight <= parseFloat(getComputedStyle(line).lineHeight) + 1,
+          ),
+          `one line at 320px: ${await line.textContent()}`,
+        );
+      }
       assertSpectrum(await spectrum(page), "320px");
       await settled(page);
       await audit(page, "the home page at 320px");
+      // Word arrivals must still allow a long word to wrap at twice the text size.
+      for (const title of await page.locator(".hero-title, .close-title, #handoff-title").all()) {
+        const fits = await title.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const size = parseFloat(style.fontSize);
+          const line = parseFloat(style.lineHeight);
+          element.style.fontSize = `${size * 2}px`;
+          element.style.lineHeight = `${line * 2}px`;
+          const column = element.closest(".wrap");
+          return (
+            element.scrollWidth <= column.clientWidth &&
+            [...element.querySelectorAll(".hero-line .word-in")].every(
+              (word) => word.offsetHeight <= line * 2 + 1,
+            )
+          );
+        });
+        assert.ok(fits, `fits with enlarged text: ${await title.textContent()}`);
+      }
       // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
       // a link to its pull request, and it holds at the narrowest width.
       await page.goto(`${base}/changelog`);
@@ -661,6 +732,12 @@ try {
       assert.ok(await sideways(page), "the Ghost Plus page scrolls sideways at 320px");
       await settled(page);
       await audit(page, "the Ghost Plus page");
+      await page.setViewportSize({ width: 768, height: 900 });
+      const prices = await page
+        .locator(".plan-price strong")
+        .evaluateAll((prices) => prices.map((price) => price.getBoundingClientRect().top));
+      assert.equal(prices[0], prices[1], "plan prices line up");
+      await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`${base}/plus/done`);
       await page.getByRole("heading", { name: "Thank you. Now go back to Ghost." }).waitFor();
       assert.ok(await sideways(page), "the page after Checkout scrolls sideways at 320px");
@@ -674,6 +751,7 @@ try {
       );
       const waiting = page.getByRole("button", { name: "Installer coming soon" });
       if (release) {
+        assert.ok((await page.locator(".download-action .btn-primary").count()) <= 1);
         for (const download of release.downloads)
           assert.equal(
             await page
@@ -1069,6 +1147,28 @@ try {
         "the wing is drawn whole, in one tracing",
       );
       assert.equal(await staticPage.locator("details.faq-item[open]").count(), 1);
+      await staticPage.locator("details.feat[open] summary").click();
+      assert.equal(await staticPage.locator(".viewer-frame").isVisible(), false);
+      await staticPage.setViewportSize({ width: 390, height: 844 });
+      // Check the destination without depending on animation frames in a script-free context.
+      await staticPage.emulateMedia({ reducedMotion: "reduce" });
+      await toTop(staticPage);
+      await staticPage.locator(".nav-menu-button").click();
+      assert.equal(
+        await staticPage.locator(".nav-sheet").evaluate((sheet) => sheet.offsetWidth),
+        await staticPage.locator(".nav-bar").evaluate((bar) => bar.offsetWidth),
+      );
+      await staticPage.locator('.nav-sheet a[href="/#features"]').click();
+      await staticPage.waitForURL("**/#features");
+      const title = await staticPage.locator("#features-title").boundingBox();
+      assert.ok(title.y >= 0 && title.y + title.height <= 844, "Features is in view");
+      const sheet = await staticPage.locator(".nav-sheet").boundingBox();
+      assert.ok(sheet.y + sheet.height < 0, "the open menu has scrolled away");
+      for (const path of ["admin", "remote"]) {
+        await staticPage.goto(`${base}/${path}`);
+        await staticPage.getByText(/This page needs JavaScript/).waitFor();
+        assert.equal(await staticPage.locator(".script-loading").isVisible(), false, path);
+      }
       await staticPage.goto(`${base}/download`);
       // Without scripts the page names every system, and every installer once one is published.
       for (const name of release

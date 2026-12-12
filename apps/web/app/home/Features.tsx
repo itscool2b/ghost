@@ -9,6 +9,7 @@ import {
 import { useInView, usePageVisible, useReducedMotion } from "../motion";
 import pictures from "../product-images.json";
 import { Boil } from "../ui";
+import { keepSummary, useWide } from "./disclosures";
 import { boxPath, ringPath } from "./lines";
 import { Icon, Loader, Typed } from "./Mock";
 import type { PictureName } from "./Shot";
@@ -25,6 +26,7 @@ interface Crop {
   readonly zoom: number;
   readonly x: number;
   readonly y: number;
+  readonly phone?: { zoom?: number; y?: number };
 }
 
 /**
@@ -49,7 +51,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.6, x: 0.375, y: 0.012 },
+      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.15 } },
       fade: "left",
     },
   },
@@ -116,14 +118,11 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "dashboard",
       alt: "The Dashboard: chats that need you, that are working and that have finished, over a year of AI line edits.",
-      crop: { zoom: 1.3, x: 0, y: 0.088 },
+      crop: { zoom: 1.3, x: 0, y: 0.088, phone: { zoom: 1.8 } },
       fade: "right",
     },
   },
 ];
-
-/** Where the list and its frame stand side by side, and the list moves on by itself. */
-const WIDE = "(min-width: 1024px)";
 
 /** A real picture of the app (public/product), seen through the frame. */
 function FramePicture({ name, alt, crop }: { name: PictureName; alt: string; crop: Crop }) {
@@ -138,9 +137,11 @@ function FramePicture({ name, alt, crop }: { name: PictureName; alt: string; cro
       decoding="async"
       style={
         {
-          "--z": crop.zoom,
+          "--zoom": crop.zoom,
           "--sx": crop.x,
-          "--sy": crop.y,
+          "--top": crop.y,
+          "--phone-zoom": crop.phone?.zoom,
+          "--phone-top": crop.phone?.y,
           "--ar": (width / height).toFixed(4),
         } as CSSProperties
       }
@@ -344,7 +345,8 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
  */
 export function Features() {
   const [at, setAt] = useState(0);
-  const [wide, setWide] = useState(false);
+  const wide = useWide();
+  const [swapped, setSwapped] = useState(false);
   /** The visitor chose: the list stops moving on by itself. */
   const [chosen, setChosen] = useState(false);
   /** The pointer is on the viewer: the list holds while they look. */
@@ -353,14 +355,6 @@ export function Features() {
   const [within, setWithin] = useState(false);
   const viewer = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-
-  useEffect(() => {
-    const media = window.matchMedia(WIDE);
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   // Side by side, the frame is never left empty: a part closed on a narrow screen opens again.
   useEffect(() => {
@@ -406,6 +400,7 @@ export function Features() {
           data-reveal="card"
           data-auto={auto ? "" : undefined}
           data-held={held ? "" : undefined}
+          data-swapped={swapped ? "" : undefined}
           onPointerEnter={() => setOver(true)}
           onPointerLeave={() => setOver(false)}
           onFocus={() => setWithin(true)}
@@ -430,7 +425,9 @@ export function Features() {
               <summary
                 className="feat-title"
                 onClick={(event) => {
+                  keepSummary(event.currentTarget);
                   setChosen(true);
+                  if (at !== index) setSwapped(true);
                   // Side by side, the frame is never left empty: the open part stays open.
                   if (event.currentTarget.parentElement?.hasAttribute("open") && wide)
                     event.preventDefault();
@@ -447,7 +444,10 @@ export function Features() {
                 <i
                   className="feat-progress"
                   aria-hidden="true"
-                  onAnimationEnd={() => setAt((value) => (value + 1) % FEATURES.length)}
+                  onAnimationEnd={() => {
+                    setSwapped(true);
+                    setAt((value) => (value + 1) % FEATURES.length);
+                  }}
                 />
                 <div className="feat-art" aria-hidden={"picture" in feature.art ? undefined : true}>
                   <div

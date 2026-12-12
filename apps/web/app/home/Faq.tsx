@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
 import { Arrow } from "../ui";
+import { keepSummary } from "./disclosures";
 import { QuestionSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 import { Words } from "./Words";
@@ -103,6 +104,7 @@ export function Faq() {
       const summary = item.querySelector("summary");
       const onClick = (event: Event) => {
         event.preventDefault();
+        if (summary) keepSummary(summary, reduced ? 0 : CLOSE);
         const showing = item.open && item.dataset.state !== "closing";
         for (const other of items) if (other !== item && other.open) close(other);
         if (showing) close(item);

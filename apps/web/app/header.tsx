@@ -1,5 +1,5 @@
 import { Wordmark } from "@ghost/ui/graphite";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { usePlatform } from "./platform";
 import { GitHubMark, REPOSITORY } from "./repo";
@@ -34,25 +34,35 @@ export function SiteHeader() {
   const path = useLocation().pathname.replace(/\/+$/, "") || "/";
   const platform = usePlatform();
 
-  // On a phone the bar's Download waits while the opening's own is in view, so the screen never
-  // shows two of it; it comes in once that has scrolled away.
+  // Default to quiet in the printed page. Once the page runs, the bar can take over when
+  // neither the opening nor the close (or the way home on an error page) is in view.
+  const [inBody, setInBody] = useState<boolean | null>(null);
+  const here = path === "/download";
+  const quiet = inBody !== false || here || path === "/admin";
   useEffect(() => {
-    const header = document.querySelector(".site-nav");
-    const action = document.querySelector(".hero-actions .btn-primary");
-    if (!header || !action || typeof IntersectionObserver === "undefined") return;
+    const header = menu.current?.closest("header");
+    if (!header || typeof IntersectionObserver === "undefined") return;
+    // The installer list only marks a primary file after it knows the visitor's platform.
+    if (path === "/download" && !platform) return;
+    const actions = document.querySelectorAll("main .btn-primary");
+    if (!actions.length) {
+      setInBody(false);
+      return;
+    }
+    const visible = new Set<Element>();
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[entries.length - 1];
-        if (entry) header.toggleAttribute("data-hero-action", entry.isIntersecting);
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        setInBody(visible.size > 0);
       },
-      { rootMargin: "-56px 0px 0px 0px" },
+      { rootMargin: `-${header.offsetHeight}px 0px 0px` },
     );
-    observer.observe(action);
-    return () => {
-      observer.disconnect();
-      header.removeAttribute("data-hero-action");
-    };
-  }, []);
+    for (const action of actions) observer.observe(action);
+    return () => observer.disconnect();
+  }, [path, platform]);
 
   // The gliding pill: it takes the place and width of the link under the pointer (or in focus),
   // and fades when neither is on a link.
@@ -98,7 +108,7 @@ export function SiteHeader() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close(true);
     };
-    const onPointer = (event: PointerEvent) => {
+    const onOutside = (event: Event) => {
       if (event.target instanceof Node && !details.contains(event.target)) close(false);
     };
     // A link to a part of this page leaves the menu open otherwise.
@@ -106,11 +116,13 @@ export function SiteHeader() {
       if (event.target instanceof Element && event.target.closest("a")) close(false);
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
     details.addEventListener("click", onClick);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
       details.removeEventListener("click", onClick);
     };
   }, []);
@@ -119,7 +131,7 @@ export function SiteHeader() {
     link.page !== undefined && path === link.page ? ("page" as const) : undefined;
 
   return (
-    <header className="site-nav">
+    <header className="site-nav" data-body-action={inBody ? "" : undefined}>
       <div className="nav-bar">
         <a className="nav-home" href="/" aria-label="Ghost home">
           <Wordmark size={17} />
@@ -137,7 +149,11 @@ export function SiteHeader() {
           </a>
         </nav>
         <div className="nav-end">
-          <a className="btn btn-primary nav-cta" href="/download">
+          <a
+            className={`btn ${quiet ? "btn-quiet" : "btn-primary"} nav-cta`}
+            href="/download"
+            aria-current={here ? "page" : undefined}
+          >
             {/* One flex item, so the button's gap does not open beside the word space. */}
             <span>
               Download
@@ -161,7 +177,10 @@ export function SiteHeader() {
                 ))}
                 <a href={REPOSITORY}>GitHub</a>
               </nav>
-              <a className="btn btn-primary btn-lg" href="/download">
+              <a
+                className={`btn ${here || inBody === null ? "btn-quiet" : "btn-primary"} btn-lg`}
+                href="/download"
+              >
                 Download Ghost
               </a>
             </div>

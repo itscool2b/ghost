@@ -326,7 +326,7 @@
   }
 
   html.js .hue details[open] .hue-art {
-    animation: hue-rise var(--d-arrive) var(--s-out) 80ms both;
+    animation: hue-rise var(--d-swap) var(--s-out) both;
   }
 }
 
@@ -340,7 +340,7 @@
 @keyframes hue-rise {
   from {
     opacity: 0;
-    transform: translateY(36px);
+    transform: translateY(var(--sp-3));
   }
 }
 
@@ -375,6 +375,16 @@
   border-radius: var(--r-card);
   background-color: var(--s-card);
   box-shadow: inset 0 0 0 1px var(--s-line);
+}
+
+/* Without the script a reader can fold the last open part even on a wide screen. */
+html:not(.js) .viewer:not(:has(.feat[open])) {
+  display: block;
+  min-height: 0;
+}
+
+html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
+  display: none;
 }
 
 .feat-art {
@@ -434,8 +444,10 @@
   transition: translate var(--d-base) var(--s-glide);
 }
 
-.feat:not([open]) > .feat-title:hover > span:first-of-type {
-  translate: 6px 0;
+@media (prefers-reduced-motion: no-preference) {
+  .feat:not([open]) > .feat-title:hover > span:first-of-type {
+    translate: 6px 0;
+  }
 }
 
 /*
@@ -524,6 +536,9 @@
 }
 
 .feat-shot img {
+  --z: var(--zoom);
+  --sy: var(--top);
+
   display: block;
   width: calc(var(--z, 1) * 100%);
   max-width: none;
@@ -585,12 +600,16 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.js .feat[open] .feat-text {
+  html.js .viewer:not([data-swapped]) .feat[open] .feat-text {
     animation: arrive-soft var(--d-soft) var(--s-out) 80ms both;
   }
 
-  html.js .feat[open] .feat-shot {
+  html.js .viewer:not([data-swapped]) .feat[open] .feat-shot {
     animation: shot-in var(--d-arrive) var(--s-out) both;
+  }
+
+  html.js .viewer[data-swapped] .feat[open] :is(.feat-text, .feat-art) {
+    animation: part-in var(--d-base) var(--s-out) both;
   }
 
   html.js .viewer[data-auto][data-revealed] .feat[open] .feat-progress {
@@ -600,6 +619,33 @@
   /* Held, the time stops running out: this has to outweigh the shorthand above, which sets it running. */
   html.js .viewer[data-auto][data-revealed][data-held] .feat[open] .feat-progress {
     animation-play-state: paused;
+  }
+}
+
+/* Keep the outgoing picture in the shared frame for the dissolve. Let the picture itself
+   switch off at the end. WebKit can stop painting a closing details-content mid-transition. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html.js .feat::details-content {
+    content-visibility: visible;
+  }
+
+  html.js .feat:not([open]) :is(.feat-text, .feat-progress) {
+    display: none;
+  }
+
+  html.js .feat:not([open]) .feat-art {
+    display: none;
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      opacity var(--d-base) var(--s-out),
+      display var(--d-base) allow-discrete;
+  }
+}
+
+@keyframes part-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -644,8 +690,10 @@
   transition: transform var(--d-soft) var(--s-press);
 }
 
-.more-item:hover .more-mark {
-  transform: rotate(-8deg) scale(1.08);
+@media (prefers-reduced-motion: no-preference) {
+  .more-item:hover .more-mark {
+    transform: rotate(-8deg) scale(1.08);
+  }
 }
 
 /* 20 units across 52px: a line of 0.6 of a unit is a little over a pixel and a half. */
@@ -1205,6 +1253,12 @@
   gap: var(--sp-2);
 }
 
+@media (max-width: 767px), (pointer: coarse) {
+  .get-actions .btn {
+    min-height: var(--s-target);
+  }
+}
+
 .get-more {
   display: flex;
   flex-wrap: wrap;
@@ -1530,6 +1584,24 @@
 }
 
 @media (max-width: 639px) {
+  /* WebKit can leave automatic optical sizing at the wider text cut on a phone. */
+  .hero-title,
+  .close-title {
+    font-variation-settings: var(--s-serif-display);
+  }
+
+  /* At double text size the column can be only four em wide. Keep the full stop
+     with "ecosystem" before falling back to wrapping inside the word. */
+  .hero-title {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 4.5em) {
+    .hero-line {
+      letter-spacing: var(--s-serif-tight);
+    }
+  }
+
   .hero {
     padding-top: var(--sp-14);
   }
@@ -1554,6 +1626,11 @@
     inset: var(--sp-5) var(--sp-5) 0;
   }
 
+  .feat-shot img {
+    --z: var(--phone-zoom, var(--zoom));
+    --sy: var(--phone-top, var(--top));
+  }
+
   .feat-drawn {
     --drawn-zoom: 1;
 
@@ -1564,8 +1641,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .more-item {
+    display: grid;
+    grid-template-columns: var(--sp-10) minmax(0, 1fr);
+    column-gap: var(--sp-4);
+    padding: var(--sp-5);
+  }
+
   .more-mark {
-    margin-bottom: var(--sp-6);
+    grid-row: span 2;
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  .more-glyph {
+    stroke-width: 0.75;
+  }
+
+  .handoff .title {
+    font-size: var(--t-6);
+    line-height: var(--l-6);
   }
 
   .thread {

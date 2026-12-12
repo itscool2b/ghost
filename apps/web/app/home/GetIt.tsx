@@ -118,10 +118,10 @@ export function GetIt() {
                 </div>
                 <div className="get-actions">
                   {downloads.length > 0 ? (
-                    downloads.map((download, place) => (
+                    downloads.map((download) => (
                       <a
                         key={download.kind}
-                        className={place === 0 ? "btn btn-primary" : "btn btn-quiet"}
+                        className="btn btn-quiet"
                         href={counted(download.url)}
                         rel="nofollow"
                         aria-label={`Download ${download.label}`}

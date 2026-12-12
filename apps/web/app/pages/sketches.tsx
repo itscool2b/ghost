@@ -34,6 +34,38 @@ export function DownloadSketch() {
   );
 }
 
+/** A new leaf lifted out of the open book, the wing just turning it over the spine. */
+export function ChangelogSketch() {
+  return (
+    <Boil
+      id="boil-changelog"
+      className="sketch changelog-sketch"
+      viewBox="0 0 208 148"
+      wobble={3}
+      grain={0.06}
+    >
+      <g style={step(0)}>
+        <path
+          d="M104 74Q70 54 25 66L16 126Q63 116 104 135Q146 115 192 126L183 66Q159 60 139 64"
+          pathLength={1}
+        />
+        <path d="M16 78 8 133Q58 124 104 142Q150 124 200 133L192 78" pathLength={1} />
+      </g>
+      <g style={step(1)}>
+        <path d="M39 80Q56 76 78 82M37 91Q63 86 87 96M35 102Q47 99 61 101" pathLength={1} />
+        <path d="M143 80Q156 77 169 80M143 91Q157 88 171 91M142 102L155 101" pathLength={1} />
+      </g>
+      <g style={step(2)}>
+        <path d="M104 135V74Q119 52 119 37Q146 77 133 111Q116 120 104 135Z" pathLength={1} />
+        <path className="dash" d="M177 52Q165 29 139 30" />
+      </g>
+      <g style={step(3)}>
+        <LineWing x={42} y={5} width={92} />
+      </g>
+    </Boil>
+  );
+}
+
 /** Where each connection comes down from the relay, and the spot that lights where it lands. */
 const LINKS: readonly { d: string; cx: number; cy: number }[] = [
   { d: "M132 44C100 60 50 72 34 104", cx: 34, cy: 108 },

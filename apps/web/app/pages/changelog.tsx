@@ -3,9 +3,11 @@
 import catalog from "#release-catalog";
 import days from "../changelog-data";
 import type { ChangelogDay } from "../changelog-types";
+import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
 import { Arrow, Page } from "../ui";
+import { ChangelogSketch } from "./sketches";
 
 export const meta = () =>
   pageMeta({
@@ -49,6 +51,12 @@ export default function Changelog() {
   return (
     <Page
       wide
+      art={
+        <>
+          <WingSprite />
+          <ChangelogSketch />
+        </>
+      }
       title="Changelog."
       tone="Every change, as it lands."
       lead={
