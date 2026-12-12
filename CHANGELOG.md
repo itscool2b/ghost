@@ -12,7 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-12
 
-- Give the Software Factory a task and it shares the work among your agents. The coordinator experiment is now Software Factory, with its own row in the sidebar: it plans, then runs each part on the agent, model and thinking level that suit it, by your rules in Settings or by Lowest cost, Balanced or Best quality. A project's name opens its page, and its variables and secrets are a click away in every chat. After a usage limit, one click carries on with another account or agent, and usage shows the limit your model is under. ([#284](https://github.com/itscool2b/ghost/pull/284))
+- Give the Software Factory a task and it shares the work among your agents. The coordinator experiment is now Software Factory, with its own row in the sidebar: it plans, then runs each part on the agent, model and thinking level that suit it, by your rules in Settings or by Lowest cost, Balanced or Best quality. A project's name opens its page, and its variables and secrets are a click away in every chat. After a usage limit, one click carries on with another account or agent, and usage shows the limit your model is under. On slower Macs the transcript no longer jumps as a turn moves on. ([#284](https://github.com/itscool2b/ghost/pull/284))
 
 ## 2026-12-11
 
