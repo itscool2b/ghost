@@ -9,17 +9,16 @@
 
 .admin-root {
   display: grid;
-  gap: 24px;
-  margin-top: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  margin-top: var(--sp-8);
 }
 
 .admin-root .admin-card {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-4);
   max-width: 520px;
-  padding: 32px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  padding: var(--sp-8);
 }
 
 .admin-root .admin-note {
@@ -29,12 +28,13 @@
 .admin-root .admin-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .admin-root .admin {
   display: grid;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
 }
 
 .admin-root .admin-top {
@@ -42,14 +42,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 
 .admin-root .admin-account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 /* -------------------------------------------------------------------------- tabs and choices */
@@ -58,33 +58,33 @@
 .admin-root :is(.tabs, .segmented) {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 20px;
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  border-radius: var(--r-md);
   box-shadow: inset 0 0 0 1px var(--s-line-strong);
 }
 
 .admin-root :is(.tab, .segmented-option) {
-  height: 32px;
-  padding: 0 14px;
+  height: var(--sp-8);
+  padding: 0 var(--sp-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background-color: transparent;
   color: var(--s-soft);
   font-family: var(--g-sans);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color 150ms var(--s-swift),
-    background-color 150ms var(--s-swift);
+    color var(--d-fast) var(--s-swift),
+    background-color var(--d-fast) var(--s-swift);
 }
 
 .admin-root .segmented-option {
-  height: 28px;
-  padding: 0 12px;
+  height: var(--sp-7);
+  padding: 0 var(--sp-3);
 }
 
 .admin-root :is(.tab, .segmented-option):hover {
@@ -128,29 +128,29 @@
 
 .admin-root .field {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .admin-root .field-label {
   color: var(--s-soft);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .field-input {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 40px;
-  padding: 0 12px;
+  height: var(--sp-10);
+  padding: 0 var(--sp-3);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r);
   background-color: var(--s-bg);
   box-shadow: inset 0 0 0 1px var(--s-line-strong);
   color: var(--s-ink);
   font-family: var(--g-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   color-scheme: dark;
 }
 
@@ -165,22 +165,23 @@
 
 .admin-root .form-error {
   color: var(--g-red);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 /* ------------------------------------------------------------------------------- numbers */
 
 .admin-root .numbers {
   display: grid;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-8);
 }
 
 .admin-root .numbers-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .numbers-span {
@@ -190,7 +191,7 @@
 .admin-root .stats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .stats[aria-busy="true"],
@@ -199,50 +200,49 @@
 }
 
 .admin-root .stat {
-  padding: 20px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  padding: var(--sp-5);
 }
 
 .admin-root .stat-label {
   color: var(--s-soft);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .stat-value {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   color: var(--s-ink);
-  font-size: 32px;
-  line-height: 36px;
+  font-size: var(--t-6);
+  line-height: var(--l-6);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 
 .admin-root .stat-note {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   color: var(--s-soft);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .numbers-section {
   display: grid;
-  gap: 16px;
-  padding-top: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding-top: var(--sp-8);
   border-top: 1px solid var(--s-line);
 }
 
 .admin-root .numbers-heading {
   color: var(--s-ink);
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--t-5);
+  line-height: var(--l-5);
   font-weight: 500;
   letter-spacing: -0.01em;
 }
 
 .admin-root .numbers-lead {
-  max-width: 720px;
+  max-width: var(--s-text);
 }
 
 .admin-root .numbers-error {
@@ -252,15 +252,13 @@
 .admin-root .charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .chart {
   min-width: 0;
   margin: 0;
-  padding: 20px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  padding: var(--sp-5);
 }
 
 .admin-root .chart-head {
@@ -268,20 +266,20 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: var(--sp-1) var(--sp-3);
 }
 
 .admin-root .chart-title {
   color: var(--s-ink);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
   font-weight: 500;
 }
 
 .admin-root .chart-readout {
   color: var(--s-soft);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -294,7 +292,7 @@
 .admin-root .chart-plot {
   position: relative;
   height: 140px;
-  margin: 16px 0 0 44px;
+  margin: var(--sp-4) 0 0 calc(var(--sp-10) + var(--sp-1));
 }
 
 .admin-root .chart-grid {
@@ -311,11 +309,11 @@
 
 .admin-root .chart-tick span {
   position: absolute;
-  top: -8px;
-  right: calc(100% + 8px);
+  top: calc(-1 * var(--sp-2));
+  right: calc(100% + var(--sp-2));
   color: var(--s-soft);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -325,13 +323,13 @@
   inset: 0;
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  border-radius: 4px;
+  gap: calc(var(--sp-1) / 2);
+  border-radius: var(--r-xs);
 }
 
 .admin-root .chart-columns:focus-visible {
   outline: 2px solid var(--s-ink);
-  outline-offset: 4px;
+  outline-offset: var(--sp-1);
 }
 
 /* A column a day: the whole height is its target, the bar at most 24px wide. */
@@ -346,10 +344,10 @@
 
 .admin-root .chart-bar {
   width: 100%;
-  max-width: 24px;
-  border-radius: 4px 4px 0 0;
+  max-width: var(--sp-6);
+  border-radius: var(--r-xs) var(--r-xs) 0 0;
   background-color: rgb(var(--s-k) / 0.7);
-  transition: background-color 120ms var(--s-swift);
+  transition: background-color var(--d-fast) var(--s-swift);
 }
 
 .admin-root .chart-column[data-active] .chart-bar {
@@ -359,16 +357,16 @@
 .admin-root .chart-axis {
   display: flex;
   justify-content: space-between;
-  margin: 8px 0 0 44px;
+  margin: var(--sp-2) 0 0 calc(var(--sp-10) + var(--sp-1));
   color: var(--s-soft);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .chart-table {
-  margin-top: 12px;
-  font-size: 13px;
-  line-height: 20px;
+  margin-top: var(--sp-3);
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .chart-table summary {
@@ -380,14 +378,14 @@
 .admin-root .chart-table table {
   display: block;
   max-height: 240px;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   overflow-y: auto;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 .admin-root :is(.chart-table, .numbers-table) :is(th, td) {
-  padding: 6px 16px 6px 0;
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) 0;
   border-top: 1px solid var(--s-line);
   color: var(--s-ink);
   font-weight: 400;
@@ -401,31 +399,29 @@
 .admin-root .rankings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .ranking {
   min-width: 0;
-  padding: 20px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  padding: var(--sp-5);
 }
 
 .admin-root .ranking-rows {
   display: grid;
-  gap: 10px;
-  margin: 12px 0 0;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
   padding: 0;
   list-style: none;
 }
 
 .admin-root .ranking-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(48px, 1fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(var(--sp-12), 1fr) auto;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 20px;
+  gap: var(--sp-3);
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .ranking-name {
@@ -438,9 +434,9 @@
 /* Square at its baseline, rounded at its end. */
 .admin-root .ranking-bar {
   display: block;
-  min-width: 2px;
-  height: 8px;
-  border-radius: 0 4px 4px 0;
+  min-width: calc(var(--sp-1) / 2);
+  height: var(--sp-2);
+  border-radius: 0 var(--r-xs) var(--r-xs) 0;
   background-color: rgb(var(--s-k) / 0.7);
 }
 
@@ -456,10 +452,10 @@
 }
 
 .admin-root .ranking-empty {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   color: var(--s-soft);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
 .admin-root .numbers-facts {
@@ -470,7 +466,7 @@
   grid-template-columns: 220px minmax(0, 1fr);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .admin-root .numbers-facts .data-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -478,16 +474,14 @@
 
 .admin-root .table-wrap {
   overflow-x: auto;
-  padding: 0 20px 12px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  padding: 0 var(--sp-5) var(--sp-3);
 }
 
 .admin-root .numbers-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -496,29 +490,27 @@
 }
 
 .admin-root .numbers-table caption {
-  padding: 16px 0 12px;
+  padding: var(--sp-4) 0 var(--sp-3);
   color: var(--s-soft);
   text-align: left;
 }
 
 .admin-root .connect {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  gap: var(--sp-3);
+  padding: var(--sp-5);
 }
 
 .admin-root .connect-form {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .connect-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .admin-root .connect-row .field {
@@ -529,7 +521,7 @@
 
 .admin-root .editor {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 
 .admin-root .editor-head {
@@ -537,41 +529,37 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .admin-root .field-input.editor-text {
   height: auto;
   min-height: 520px;
-  padding: 16px;
-  font-size: 13px;
-  line-height: 20px;
+  padding: var(--sp-4);
+  font-size: var(--t-1);
+  line-height: var(--l-1);
   resize: vertical;
 }
 
 .admin-root .editor-preview {
   max-height: 70vh;
-  padding: 40px;
+  padding: var(--sp-10);
   overflow: auto;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
 }
 
 .admin-root .editor-publish {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  border-radius: var(--s-radius);
-  background-color: var(--s-panel);
+  gap: var(--sp-3);
+  padding: var(--sp-5);
 }
 
 .admin-root .check {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--sp-3);
   color: var(--s-soft);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--t-2);
+  line-height: var(--l-2);
 }
 
 .admin-root .check strong {
@@ -581,9 +569,9 @@
 
 .admin-root .check input {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 3px;
+  width: var(--sp-4);
+  height: var(--sp-4);
+  margin-top: var(--sp-1);
   accent-color: var(--s-ink);
 }
 
@@ -599,12 +587,12 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .admin-root .editor-history {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .admin-root .history-rows {
@@ -617,18 +605,24 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
   border-top: 1px solid var(--s-line);
   color: var(--s-ink);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--t-1);
+  line-height: var(--l-1);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .admin-root .admin-card,
   .admin-root .editor-preview {
-    padding: 20px;
+    padding: var(--sp-6);
+  }
+
+  .admin-root .field-input,
+  .admin-root .field-input.editor-text {
+    font-size: var(--t-4);
+    line-height: var(--l-4);
   }
 
   .admin-root .history-row {

@@ -175,7 +175,7 @@
   --s-section: var(--sp-40);
   --s-nav-h: 56px;
   --s-target: 44px;
-  /* Kept for the remote page: the field radius. */
+  /* The field radius in the miniature app. */
   --s-radius: var(--r);
   color-scheme: dark;
 }

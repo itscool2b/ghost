@@ -39,7 +39,7 @@
  * And in the app's and the shared primitives' components, on a raw colour in an inline style.
  *
  * The website's own sheets (apps/web/app/styles) keep to the site's system, which its base.css
- * defines (docs/design/visual-language.md, "Website"). base, chrome, home and pages fail on:
+ * defines (docs/design/visual-language.md, "Website"). base, chrome, home, pages and admin fail on:
  *
  * - a length in margin, padding or gap that is not a --sp-* step (0 and 1px hairlines pass);
  * - a radius that is not var(--r), var(--r-pill) or var(--r-xs) (0 and 50% pass);
@@ -47,8 +47,8 @@
  *   code set in a line, passes);
  * - a weight other than the site's two, 400 and 500.
  *
- * Those and mock.css (the app drawn in miniature, at the desktop's own measures) and admin.css (the
- * owner's tool page) fail, outside base.css's palettes, on a raw colour (rgb() of a palette's
+ * Those and mock.css (the app drawn in miniature, at the desktop's own measures)
+ * fail, outside base.css's palettes, on a raw colour (rgb() of a palette's
  * channels at an alpha passes), and everywhere on what blurs or glows: a blur or drop-shadow
  * filter, a backdrop filter, a soft shadow. One motion is allowed (owner, 8 December 2026, after
  * Venice): what arrives may sharpen out of a blur, so a blur filter inside @keyframes passes.
@@ -384,9 +384,9 @@ function allowedBy(allowlist, file, text) {
 /** The website's stylesheets, from the repository's root. */
 const SITE_STYLES = "apps/web/app/styles";
 /** The sheets on the site's scales: spacing, radius, type and weight. */
-const SITE_SCALED = new Set(["base.css", "chrome.css", "home.css", "pages.css"]);
+const SITE_SCALED = new Set(["admin.css", "base.css", "chrome.css", "home.css", "pages.css"]);
 /** The sheets held to the palettes and to nothing that blurs or glows. */
-const SITE_SHEETS = [...SITE_SCALED, "mock.css", "admin.css"].sort();
+const SITE_SHEETS = [...SITE_SCALED, "mock.css"].sort();
 /** Where the site's palettes are defined: raw colours belong here and nowhere else. */
 const SITE_TOKEN_FILE = "base.css";
 /** A palette's channels at an alpha: rgb(var(--s-k) / 0.5). */
