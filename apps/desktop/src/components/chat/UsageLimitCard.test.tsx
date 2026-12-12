@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AgentAccounts, AgentUsage, ConfigOption, LimitWindow } from "../../bindings";
+import type { AgentAccountsApi } from "../../lib/agentAccounts";
 import { continueOrder, otherModel, UsageLimitCard } from "./UsageLimitCard";
 
 const limit = {
@@ -123,12 +124,22 @@ describe("the usage-limit card", () => {
       status: "failed",
       pending: { account_id: "work", name: "Work", waiting: false },
       startError: "Claude Code could not start.",
+      // Accounts come from the API after rendering; Retry needs only that there is one.
+      api: {} as AgentAccountsApi,
       otherAgent: { id: "codex", name: "Codex" },
       onOtherAgent: () => {},
     });
     expect(html).not.toContain("usage-limit-switching");
     expect(html).toContain('role="alert"');
     expect(html).toContain("Claude Code could not start.");
+    // Retry on the account it was starting on is the one filled answer, and that account is not
+    // offered a second time.
+    expect(html).toMatch(
+      /class="g-button g-button-primary" data-testid="usage-limit-retry" data-account="work"[^>]*>Retry on (?:<!-- -->)?Work</u,
+    );
+    expect(html.match(/g-button-primary/gu)).toHaveLength(1);
+    expect(html).not.toContain('data-testid="usage-limit-account" data-account="work"');
+    expect(html).toContain("Continue with Codex");
   });
 });
 

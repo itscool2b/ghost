@@ -423,15 +423,18 @@ class Draft {
         // chat is worth a line; again is not, until the memory changes.
         const repeat = memory !== null && this.#memoryBefore(key) === memory.revision;
         // The prompt that started the turn is its `.u` message, and only it carries the turn's
-        // origin: a message typed while the turn ran is the person's whatever the turn was.
+        // origin. Any other message in a turn was typed while it ran, and is the person's whatever
+        // it says: Ghost queues what it sends, it never steers it into a turn.
         const open = this.#openTurn();
         const turn = open === null ? undefined : this.#segments[open];
         const origin =
           previous?.kind === "user" && previous.origin
             ? previous.origin
-            : turn?.origin && event.message_id === `${turn.turnId}.u`
-              ? turn.origin
-              : undefined;
+            : turn === undefined
+              ? undefined
+              : event.message_id === `${turn.turnId}.u`
+                ? turn.origin
+                : "person";
         this.#place(key, seq, {
           kind: "user",
           key,

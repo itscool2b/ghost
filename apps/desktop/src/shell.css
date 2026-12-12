@@ -1437,6 +1437,15 @@ details.setup-install-review[open] > summary::before {
   opacity: 1;
 }
 
+/*
+ * The tour shows what its card names: the plus and the dots by a project's name on the project's
+ * page stop, and on the Projects stop the plus and the fold square's chevron.
+ */
+.chat-project-heading:has(> [data-tour-on]) > :is(.chat-project-new, .chat-project-menu),
+.chat-project-section:has(> [data-tour-on]) .chat-project-heading > .chat-project-new {
+  opacity: 1;
+}
+
 @media (hover: hover) {
   :is(.chat-project-fold, .chat-project-new, .chat-project-menu):hover:not(:disabled) {
     background-color: var(--g-glass-control-active);
@@ -1490,12 +1499,14 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-project-fold[aria-expanded="false"] .chat-project-swatch::before,
-.chat-project-heading:focus-within .chat-project-swatch::before {
+.chat-project-heading:focus-within .chat-project-swatch::before,
+.chat-project-section:has(> [data-tour-on]) .chat-project-swatch::before {
   opacity: 0;
 }
 
 .chat-project-fold[aria-expanded="false"] .chat-project-swatch > svg,
-.chat-project-heading:focus-within .chat-project-swatch > svg {
+.chat-project-heading:focus-within .chat-project-swatch > svg,
+.chat-project-section:has(> [data-tour-on]) .chat-project-swatch > svg {
   opacity: 1;
 }
 

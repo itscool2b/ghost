@@ -12,10 +12,13 @@ use ghost_protocol::factory::{FactoryKind, FactoryMode, FactoryPreferences, Fact
 use ghost_protocol::project_tools::ProjectEditor;
 use serde::{Deserialize, Serialize};
 
-use crate::fsutil::{quarantine_file, write_json_atomic};
+use crate::fsutil::{quarantine_file, write_atomic};
 
 const VERSION: u32 = 1;
+/// The most of the file opening it reads; saving refuses a larger one.
 const MAX_BYTES: u64 = 16 * 1024;
+const TOO_LARGE: &str = "These settings are too large to save.";
+const FACTORY_TOO_LARGE: &str = "Software Factory's settings are too large.";
 /// How many tour stops a profile may record as seen, and how long a stop's name may be.
 const MAX_TOUR_STOPS: usize = 64;
 const MAX_TOUR_STOP_NAME: usize = 40;
@@ -501,8 +504,19 @@ impl OnboardingStore {
         })
     }
 
+    /// Writes the record as `write_json_atomic` would, refusing a file larger than opening it
+    /// reads: one over that would set every preference aside at the next start.
     fn save(&self, record: &Record) -> Result<(), SetupError> {
-        write_json_atomic(&self.path, record)?;
+        let mut bytes =
+            serde_json::to_vec_pretty(record).map_err(|source| crate::CoreError::Json {
+                path: self.path.clone(),
+                source,
+            })?;
+        bytes.push(b'\n');
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err(SetupError::Invalid(TOO_LARGE));
+        }
+        write_atomic(&self.path, &bytes)?;
         Ok(())
     }
 
@@ -540,6 +554,13 @@ impl OnboardingStore {
             return Err(SetupError::Stale);
         }
         let mut next = record.clone();
+        let factory = matches!(
+            action,
+            SetupAction::FactoryRoute { .. }
+                | SetupAction::FactoryMode { .. }
+                | SetupAction::FactoryAvoidNearLimit { .. }
+                | SetupAction::FactoryAgent { .. }
+        );
         match action {
             SetupAction::Visit { step } => next.preferences.step = step,
             SetupAction::Motion { value } => next.preferences.motion = value,
@@ -699,14 +720,18 @@ impl OnboardingStore {
         if serde_json::to_vec(&next.preferences.general.factory).map_or(true, |bytes| {
             bytes.len() > ghost_protocol::factory::limits::PREFERENCES_BYTES
         }) {
-            return Err(SetupError::Invalid(
-                "Software Factory's settings are too large.",
-            ));
+            return Err(SetupError::Invalid(FACTORY_TOO_LARGE));
         }
         next.preferences.revision = revision
             .checked_add(1)
             .ok_or(SetupError::Invalid("Setup revision limit reached."))?;
-        self.save(&next)?;
+        match self.save(&next) {
+            // The whole file is what has to fit: say which part a Software Factory edit fills.
+            Err(SetupError::Invalid(TOO_LARGE)) if factory => {
+                return Err(SetupError::Invalid(FACTORY_TOO_LARGE));
+            }
+            saved => saved?,
+        }
         *record = next;
         Ok(self.view(&record))
     }
@@ -2002,38 +2027,47 @@ mod tests {
             .apply(5, SetupAction::FactoryAvoidNearLimit { enabled: false })
             .unwrap();
         assert!(!avoid.preferences.general.factory.avoid_near_limit);
-        // Every kind with a long rule stays under the cap; past it the change is refused. Quotes
-        // take two bytes each once saved.
+        // Long rules, then long left-out agents, until the file would be larger than opening it
+        // reads: that change is refused, and all saved before it is still there after a restart
+        // (a larger file would have set every preference aside). Quotes take two bytes saved.
         let long = "\"".repeat(250);
         let mut revision = 6;
-        for kind in FactoryKind::ALL {
-            store
-                .apply(
-                    revision,
-                    SetupAction::FactoryRoute {
-                        kind: *kind,
-                        route: Some(FactoryRoute {
-                            agent: long.clone(),
-                            model: Some(long.clone()),
-                            effort: Some(long.clone()),
-                        }),
-                    },
-                )
-                .unwrap();
-            revision += 1;
-        }
-        for n in 0..ghost_protocol::factory::limits::EXCLUDED_AGENTS {
-            let applied = store.apply(
-                revision,
+        let mut actions: Vec<SetupAction> = FactoryKind::ALL
+            .iter()
+            .map(|kind| SetupAction::FactoryRoute {
+                kind: *kind,
+                route: Some(FactoryRoute {
+                    agent: long.clone(),
+                    model: Some(long.clone()),
+                    effort: Some(long.clone()),
+                }),
+            })
+            .collect();
+        actions.extend(
+            (0..ghost_protocol::factory::limits::EXCLUDED_AGENTS).map(|n| {
                 SetupAction::FactoryAgent {
                     agent_id: format!("{n:0>3}{}", &long[3..]),
                     allowed: false,
-                },
-            );
-            match applied {
-                Ok(_) => revision += 1,
+                }
+            }),
+        );
+        let mut saved = None;
+        for action in actions {
+            match store.apply(revision, action) {
+                Ok(snapshot) => {
+                    revision += 1;
+                    saved = Some(snapshot.preferences.general.factory);
+                }
                 Err(SetupError::Invalid(message)) => {
                     assert_eq!(message, "Software Factory's settings are too large.");
+                    let size = std::fs::metadata(dir.path().join("onboarding.json"))
+                        .unwrap()
+                        .len();
+                    assert!(size <= MAX_BYTES, "{size} bytes saved");
+                    let reopened = OnboardingStore::open(dir.path()).unwrap();
+                    assert_eq!(reopened.notice, None, "nothing was set aside");
+                    assert_eq!(Some(reopened.preferences().general.factory), saved);
+                    assert!(saved.is_some_and(|factory| !factory.routes.is_empty()));
                     return;
                 }
                 Err(other) => panic!("{other:?}"),

@@ -226,7 +226,7 @@ export function VariableDialog({
   }, [api, projectId]);
   const existing = environment?.entries.map((entry) => entry.name) ?? [];
   return (
-    <Modal title={`Add a variable to ${projectName}`} size="md" onClose={onClose}>
+    <Modal title={`Add a variable or secret to ${projectName}`} size="md" onClose={onClose}>
       <div className="project-variable-dialog" data-testid="variable-dialog">
         <p className="project-variable-lead">
           Agents in {projectName} get it in their shells. A secret's value is never shown again, and

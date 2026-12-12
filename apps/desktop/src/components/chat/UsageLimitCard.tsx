@@ -76,8 +76,8 @@ export function otherModel(
  * (filled), another account, a new one, or another agent. Each picks up where the turn stopped:
  * the agent goes on in the same session and Ghost sends a short continuation, since the session
  * holds the request. While the agent starts again the card is one live line; a start that fails
- * brings the card back under the reason. Waiting for the reset needs nothing here: Send in the
- * queue carries on then.
+ * brings the card back under the reason, with Retry on the account it was starting on. Waiting for
+ * the reset needs nothing here: Send in the queue carries on then.
  */
 export function UsageLimitCard({
   limit,
@@ -127,10 +127,14 @@ export function UsageLimitCard({
   const error = failure ?? startError ?? loadError;
   const resets = /\breset/i.test(limit.message) ? null : resetText(limit.resets_at);
   const addable = api !== undefined && accounts?.unavailable === null;
+  // A continue whose start failed: Retry goes back to that account, so it is not offered twice.
+  const retry = status === "failed" && pending !== null && !pending.waiting && api !== undefined;
   // Added accounts only where they can be used here; the agent's own sign-in always is one.
   const choices = api
     ? continueOrder(accounts, usage, accountId, model).filter(
-        (choice) => choice.id === null || addable,
+        (choice) =>
+          (choice.id === null || addable) &&
+          !(retry && choice.id === (pending?.account_id ?? null)),
       )
     : [];
   const alternative = refused || !onModel ? null : otherModel(modelOption, limit.model);
@@ -174,10 +178,11 @@ export function UsageLimitCard({
   }
 
   const best = choices[0];
-  // One filled answer: another model when only the chat's model ran out, else the roomiest
-  // account that has room, else another agent.
-  const primary: "model" | "account" | "agent" | null =
-    modelOnly && alternative
+  // One filled answer: Retry after a failed start, another model when only the chat's model ran
+  // out, else the roomiest account that has room, else another agent.
+  const primary: "retry" | "model" | "account" | "agent" | null = retry
+    ? "retry"
+    : modelOnly && alternative
       ? "model"
       : best && (best.used === null || best.used < 100)
         ? "account"
@@ -210,8 +215,20 @@ export function UsageLimitCard({
         {resets ? `${resets} ` : ""}
         {lead}
       </p>
-      {alternative || choices.length > 0 || addable || (otherAgent && onOtherAgent) ? (
+      {retry || alternative || choices.length > 0 || addable || (otherAgent && onOtherAgent) ? (
         <div className="ui-row chat-limit-actions">
+          {retry && pendingName !== null ? (
+            <button
+              type="button"
+              className={filled(primary === "retry")}
+              data-testid="usage-limit-retry"
+              data-account={pending?.account_id ?? "main"}
+              disabled={busy !== null}
+              onClick={() => void run("retry", () => switchTo(pending?.account_id ?? null))}
+            >
+              {busy === "retry" ? "Retrying…" : `Retry on ${pendingName}`}
+            </button>
+          ) : null}
           {alternative && onModel ? (
             <button
               type="button"

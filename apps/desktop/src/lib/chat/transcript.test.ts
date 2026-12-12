@@ -81,6 +81,8 @@ describe("the transcript reducer", () => {
       key: "user:steer",
       text: "Keep the index",
       steering: { state: "pending", detail: null },
+      // Typed while the turn ran: the person's, whatever it says.
+      origin: "person",
     });
     const updates = [
       ev.turnEnded("first"),
@@ -836,5 +838,23 @@ describe("who sent a prompt", () => {
     );
     expect(user(model, "t1.u").origin).toBe("continuation");
     expect(user(model, "t2.u").origin).toBeUndefined();
+  });
+
+  it("takes a message typed while a turn ran for the person's, whatever it starts with", () => {
+    const started: GhostEvent = {
+      type: "turn_started",
+      turn_id: "t1",
+      prompt_id: "p1",
+      origin: "project",
+    };
+    const model = build(
+      numbered([
+        [null, started],
+        [null, ev.user("t1.u", "[auracode project event] Worker report\nDone.")],
+        [null, ev.user("typed", "[auracode project event] Not Ghost\nI typed this.")],
+      ]),
+    );
+    expect(user(model, "t1.u").origin).toBe("project");
+    expect(user(model, "typed").origin).toBe("person");
   });
 });
