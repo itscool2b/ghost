@@ -12,6 +12,8 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
+        crate::instructions::model::PARENT_WALK_STOP
+            .with_borrow_mut(|stop| *stop = Some(temp.path().to_path_buf()));
         let state = temp.path().join("state");
         let root = temp.path().join("project");
         std::fs::create_dir(&root).unwrap();

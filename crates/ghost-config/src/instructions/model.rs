@@ -45,6 +45,15 @@ const NESTED_DIRS: usize = 4000;
 const NESTED_LIMIT: usize = 50;
 const LISTING_LIMIT: usize = 50_000;
 
+#[cfg(test)]
+thread_local! {
+    /// The folder a test's walk up from its project stops at: its own temporary folder, so files
+    /// the machine keeps above it (a real `~/.claude/CLAUDE.md` when the temporary folder sits in
+    /// the real home) never reach the test. Agents themselves read up to the root, and so does Ghost.
+    pub(crate) static PARENT_WALK_STOP: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 pub(crate) struct Root {
     pub id: RootId,
     pub path: PathBuf,
@@ -1051,6 +1060,13 @@ impl<'a> Model<'a> {
         while let Some(folder) = current {
             depth += 1;
             if depth > 16 {
+                break;
+            }
+            #[cfg(test)]
+            if PARENT_WALK_STOP.with_borrow(|stop| {
+                stop.as_deref()
+                    .is_some_and(|stop| !folder.starts_with(stop))
+            }) {
                 break;
             }
             for name in NESTED_NAMES.iter().copied().chain([".claude/CLAUDE.md"]) {
