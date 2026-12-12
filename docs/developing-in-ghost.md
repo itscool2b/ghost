@@ -238,7 +238,10 @@ Before a change that people can see is merged:
 6. **Motion has a still form.** Anything that moves stays whole and readable under reduced
    motion.
 7. **Make it findable.** A new row is in Settings' search (`settingsIndex.ts`), a new action in
-   the command palette where it fits, and a new thing people see has its tour stop (above).
+   the command palette where it fits, and a new thing people see has its tour stop (above). A
+   page shown only while an experiment is on keeps its rows in search: while the experiment is
+   off they lead to its switch (Software Factory's do), and its tour stop names the experiment
+   (`experiment` in `stops.ts`) so the tour offers it only while it is on.
 8. **Look at it.** Open the state in a `?preview=` fixture (or the website's dev server) in Ghost's
    own browser and compare it with the references. To see everything at once,
    `node apps/desktop/scripts/shots.mjs --label after` pictures every preview surface into
@@ -247,7 +250,7 @@ Before a change that people can see is merged:
    each other, so a surface nobody meant to touch shows up. Take the second set twice first: live
    states and clocks differ between any two runs. The phone's remote page has its own fixture on
    the website's development server, `/remote?fixture&view=` with a state (`empty`, `away`,
-   `unpaired`, `ended`, `pair`, `chat`, `chat-empty`) and `&theme=` and `&appearance=`. The
+   `unpaired`, `ended`, `pair`, `chat`, `chat-empty`, `chat-factory`) and `&theme=` and `&appearance=`. The
    iPhone app is pictured on GitHub's Macs: `ios-app.yml` with `screenshots=true`, and
    `screenshot_themes` for a few themes ([ios-app.md](ios-app.md), "Checking it"). A change that
    was never seen drawn is not finished, whatever its tests say.

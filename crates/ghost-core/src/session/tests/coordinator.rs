@@ -139,6 +139,12 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     assert!(first.starts_with("[auracode project event] Project started\n"));
     assert!(first.contains("You are the coordinator of a Ghost project."));
     assert!(first.contains("The person's task:\nMove billing off the old queue."));
+    // What Ghost sends names its origin, so a window folds it without reading the words.
+    let sink = Arc::new(Sink::default());
+    rig.manager
+        .attach(&coordinator_chat, sink.clone())
+        .await
+        .unwrap();
     // A project has one coordinator: the next task goes to it.
     let again = rig
         .manager
@@ -153,6 +159,22 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     let second = text(coordinator_sent.wait_for(CommandMatch::Prompt).await);
     assert!(second.starts_with("[auracode project event] New task from the person\n"));
     assert!(second.contains("Also move the invoices."));
+    let seen = Arc::clone(&sink);
+    eventually("the task's turn names Ghost as its origin", move || {
+        lock(&seen.frames)
+            .iter()
+            .flat_map(|frame| &frame.events)
+            .any(|event| {
+                matches!(
+                    event,
+                    GhostEvent::TurnStarted {
+                        origin: Some(ghost_protocol::PromptOrigin::Project),
+                        ..
+                    }
+                )
+            })
+    })
+    .await;
 
     // The person records a decision; the coordinator plans a task and starts a worker on it.
     rig.manager
@@ -453,4 +475,44 @@ async fn a_coordinator_starts_a_worker_and_is_sent_its_report() {
     let fresh = text(replacement_sent.wait_for(CommandMatch::Prompt).await);
     assert!(fresh.starts_with("[auracode project event] Project started\n"));
     assert!(fresh.contains("Pick up where it stopped."));
+}
+
+/// Only what Ghost sends names itself a project event: a person who types the marker is still the
+/// person, and the window shows their words as theirs.
+#[tokio::test]
+async fn typed_text_with_the_event_marker_stays_the_persons() {
+    let (driver, handle) = ScriptedDriver::new(vec![
+        ready_step("typed-native"),
+        Step::Expect(CommandMatch::Prompt),
+        end(),
+        Step::Hang,
+    ]);
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    let sink = Arc::new(Sink::default());
+    rig.manager.attach(&chat.id, sink.clone()).await.unwrap();
+    let typed = format!(
+        "{}Worker report\n\nDone.",
+        crate::session::coordinator::EVENT_PREFIX
+    );
+    rig.manager.send(&chat.id, typed.clone()).await.unwrap();
+    assert!(text(handle.wait_for(CommandMatch::Prompt).await).contains(&typed));
+    let seen = Arc::clone(&sink);
+    eventually("the typed turn starts", move || {
+        lock(&seen.frames)
+            .iter()
+            .flat_map(|frame| &frame.events)
+            .any(|event| matches!(event, GhostEvent::TurnStarted { .. }))
+    })
+    .await;
+    let origins: Vec<_> = lock(&sink.frames)
+        .iter()
+        .flat_map(|frame| &frame.events)
+        .filter_map(|event| match event {
+            GhostEvent::TurnStarted { origin, .. } => Some(*origin),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(origins, [Some(ghost_protocol::PromptOrigin::Person)]);
 }

@@ -80,9 +80,9 @@ describe("the usage-limit card", () => {
   });
 
   it("says when the limit resets when the agent's words do not", () => {
-    expect(card({ limit: { message: "Usage limit reached.", resets_at: limit.resets_at } })).toContain(
-      "Resets ",
-    );
+    expect(
+      card({ limit: { message: "Usage limit reached.", resets_at: limit.resets_at } }),
+    ).toContain("Resets ");
   });
 
   it("offers another model as the one filled answer when only the chat's model ran out", () => {
@@ -97,7 +97,7 @@ describe("the usage-limit card", () => {
 
   it("offers another agent as the filled answer when no account can take over", () => {
     const html = card({ otherAgent: { id: "codex", name: "Codex" }, onOtherAgent: () => {} });
-    expect(html).toMatch(/class="g-button g-button-primary"[^>]*>Continue with <!-- -->Codex</u);
+    expect(html).toMatch(/class="g-button g-button-primary"[^>]*>Continue with (?:<!-- -->)?Codex</u);
     expect(html).toContain("Continue with Codex, or wait for the reset");
   });
 
@@ -168,7 +168,11 @@ describe("the accounts a limited chat continues on", () => {
 
 describe("another model to continue on", () => {
   it("takes the first model the limit does not name, past the default alias", () => {
-    expect(otherModel(models, "Fable")).toEqual({ optionId: "model", value: "opus", name: "Opus 5.5" });
+    expect(otherModel(models, "Fable")).toEqual({
+      optionId: "model",
+      value: "opus",
+      name: "Opus 5.5",
+    });
     expect(otherModel(models, "Opus")).toEqual({
       optionId: "model",
       value: "fable",

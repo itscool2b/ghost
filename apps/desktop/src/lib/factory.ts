@@ -160,7 +160,9 @@ export function factoryStateWords(
   if (!snapshot.coordinator_chat_id) return "Ready for a task";
   // Ghost's own reason is a whole sentence ("Ghost paused this project: ...").
   if (snapshot.paused)
-    return snapshot.pause_reason ?? "Paused. No worker starts and no routine runs until you resume.";
+    return (
+      snapshot.pause_reason ?? "Paused. No worker starts and no routine runs until you resume."
+    );
   const coordinator = chatState(live.get(snapshot.coordinator_chat_id));
   const working = snapshot.workers.filter(
     (worker) => !worker.closed && chatState(live.get(worker.chat_id)).tone === "work",

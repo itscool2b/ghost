@@ -38,14 +38,14 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Projects and chats",
-    body: "A project is a folder on this computer, and its chats sit under it. The square before a project folds it; the plus after it starts a chat there. Folded to a rail, the sidebar keeps the chats that need you or are working.",
+    body: "A project is a folder on this computer; its chats sit under it. The square folds it, the plus starts a chat in it. Folded to a rail, the sidebar keeps the chats that need you or are working.",
   },
   {
     id: "project-page",
     place: "window",
     side: "right",
     title: "A project's page",
-    body: "Press a project's name for its page: every chat in it, the agents it uses most, its settings, and its variables and secrets, which its agents get in their shells the moment you add them. The dots beside the name reach each of them directly.",
+    body: "Press a project's name for its page: its chats, the agents it uses, its settings, and the variables and secrets its agents get in their shells. The dots beside the name reach each directly.",
   },
   {
     id: "search",
@@ -73,7 +73,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Software Factory",
-    body: "An experiment: give it a task and a coordinator plans it, then hands each part to a worker chat on the agent and model your rules choose for that kind of work. The number here counts its agents at work.",
+    body: "An experiment: give it a task and a coordinator plans it, then hands each part to a worker on the agent and model your rules pick for that kind of work. The number counts its agents at work.",
     experiment: "software-factory",
   },
   {

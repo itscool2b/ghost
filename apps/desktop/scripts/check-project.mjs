@@ -387,6 +387,8 @@ try {
         await page.getByTestId("project-factory").waitFor();
         assert.equal(await words(page.getByTestId("project-factory-open")), "Open");
         await page.getByTestId("project-factory-open").click();
+        // The page rolls up first, then hands over to the Software Factory for this project.
+        await page.waitForFunction(() => document.body.dataset.factoryFor !== undefined);
         assert.equal(await dataset(page, "factoryFor"), "project-ghost");
         // No secure storage: the Variables tab says so and offers nothing to add.
         await page.goto(

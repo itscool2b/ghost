@@ -28,7 +28,9 @@ describe("why queued messages wait, in words", () => {
       failed: false,
     });
     // A continue on another account names it while the agent starts on it.
-    expect(said({ reason: "starting", account: "Work" })?.text).toBe("Starting Claude Code on Work");
+    expect(said({ reason: "starting", account: "Work" })?.text).toBe(
+      "Starting Claude Code on Work",
+    );
     expect(said({ reason: "working" })).toEqual({
       text: "Claude Code is still working",
       action: "send_now",

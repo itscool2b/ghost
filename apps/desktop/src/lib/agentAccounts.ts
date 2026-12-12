@@ -328,7 +328,8 @@ const RANK: Readonly<Record<string, number>> = { session: 0, week: 1, model: 2, 
  */
 export function windowWords(window: LimitWindow): string {
   const minutes = /\((\d+) min\)/u.exec(window.label)?.[1];
-  const hours = /(\d+) hours?/u.exec(window.label)?.[1] ?? (minutes ? String(Number(minutes) / 60) : null);
+  const hours =
+    /(\d+) hours?/u.exec(window.label)?.[1] ?? (minutes ? String(Number(minutes) / 60) : null);
   const weekly = /7 days|10080 min/u.test(window.label);
   switch (window.kind) {
     case "session":

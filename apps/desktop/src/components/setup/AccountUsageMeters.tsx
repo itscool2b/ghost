@@ -17,18 +17,21 @@ import "./accounts.css";
  * Fable only"), with its share used and its reset, the one that limits a chat on `model` first, and
  * when the report came. Only that window warns: Fable's full week does not make an account on Opus
  * look full. `compact` is one line for an account's row: the binding window's share, or what is
- * used up and what still works.
+ * used up and what still works. `seen` false leaves out when the report came, for windows a
+ * running agent keeps current.
  */
 export function AccountUsageMeters({
   usage,
   model = null,
   compact = false,
+  seen = true,
   now = Date.now(),
 }: {
   readonly usage: AccountUsage | null;
   /** The chat's model ([`modelText`]), for the window that limits it; `null` when unknown. */
   readonly model?: string | null;
   readonly compact?: boolean;
+  readonly seen?: boolean;
   readonly now?: number;
 }) {
   if (!usage || usage.windows.length === 0)
@@ -83,7 +86,9 @@ export function AccountUsageMeters({
           </div>
         );
       })}
-      <small className="account-usage-seen">As of {seenText(usage.observed_at, now)}</small>
+      {seen ? (
+        <small className="account-usage-seen">As of {seenText(usage.observed_at, now)}</small>
+      ) : null}
     </div>
   );
 }

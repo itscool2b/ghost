@@ -114,7 +114,9 @@ try {
         );
         assert.equal(await starting.getByRole("button").count(), 0);
         await card.getByRole("button", { name: "Continue with Codex" }).click();
-        assert.ok((await page.evaluate(() => window.accountsFixture.asked())).includes("agent:codex"));
+        assert.ok(
+          (await page.evaluate(() => window.accountsFixture.asked())).includes("agent:codex"),
+        );
         await onWork.click();
         await page.waitForFunction(() => window.accountsFixture.switched() === "fixture-1");
         assert.ok((await calls()).includes("switch:chat-limited:claude:fixture-1"));

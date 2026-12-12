@@ -2067,6 +2067,7 @@ export function ChatView({
               <ChangesPanel
                 state={state}
                 composer={transport.composer}
+                accounts={transport.accounts}
                 agent={agent}
                 chatId={chatId}
                 api={transport.changes}

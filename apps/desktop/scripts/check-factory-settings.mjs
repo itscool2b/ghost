@@ -12,6 +12,9 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { choose, chosen, labels } from "./choose.mjs";
 
+/** A settings row's title: its strong, inside the badge's span when the row has a badge. */
+const ROW_TITLE =
+  ".settings-row-text > div > strong, .settings-row-text > div > .settings-row-title > strong";
 const KINDS = [
   "Coordinator",
   "Logic and architecture",
@@ -114,7 +117,7 @@ export async function checkFactorySettings(browser, url, out, engine) {
       assert.deepEqual(
         await factory
           .getByTestId("settings-factory-routes")
-          .locator(".settings-row-title")
+          .locator(ROW_TITLE)
           .allTextContents(),
         KINDS,
         what("every kind of work, in order"),
@@ -139,7 +142,7 @@ export async function checkFactorySettings(browser, url, out, engine) {
       assert.equal(await factory.getByTestId("settings-factory-avoid").isChecked(), true);
       const agents = factory.getByTestId("settings-factory-agents");
       assert.deepEqual(
-        await agents.locator(".settings-row-title").allTextContents(),
+        await agents.locator(ROW_TITLE).allTextContents(),
         ["Claude Code", "Codex"],
         what("only the agents ready here, the Demo agent never"),
       );

@@ -9,6 +9,7 @@ import type {
   RevertResult,
   SessionStatus,
 } from "../../bindings";
+import type { AgentAccountsApi } from "../../lib/agentAccounts";
 import type { ChangesTransport } from "../../lib/changes";
 import type { ChatState } from "../../lib/chat/chatStore";
 import {
@@ -55,6 +56,7 @@ export function ChangesPanel({
   onStop,
   state,
   composer,
+  accounts,
   agent,
   rewind = null,
   onEditFrom,
@@ -71,6 +73,8 @@ export function ChangesPanel({
   readonly onStop: () => void;
   readonly state: ChatState;
   readonly composer?: ComposerTransport;
+  /** The added accounts, so Session names the account the chat is on. */
+  readonly accounts?: AgentAccountsApi;
   readonly agent: AgentEntry | null;
   /** Compares with the files before this turn and selects every change, for one Review revert. */
   readonly rewind?: RewindRequest | null;
@@ -492,7 +496,13 @@ export function ChangesPanel({
         aria-labelledby={`${title}-${tab}`}
       >
         {tab !== "Changes" ? (
-          <ContextContents tab={tab} state={state} api={composer} agent={agent} />
+          <ContextContents
+            tab={tab}
+            state={state}
+            api={composer}
+            accounts={accounts}
+            agent={agent}
+          />
         ) : (
           <>
             <label className="changes-scope">

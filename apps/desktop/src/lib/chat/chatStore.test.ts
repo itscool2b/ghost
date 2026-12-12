@@ -692,11 +692,14 @@ describe("the session's live state", () => {
       ]),
     );
     channel.onFrame(
-      frame(CHAT, 2, [ev.lifecycle("p2", "queued", "typed meanwhile"), ev.session({ status: "running" })]),
+      frame(CHAT, 3, [
+        ev.lifecycle("p2", "queued", "typed meanwhile"),
+        ev.session({ status: "running" }),
+      ]),
     );
     // The limit ends the turn and puts its prompt back, held, where the core keeps it: first.
     channel.onFrame(
-      frame(CHAT, 4, [
+      frame(CHAT, 5, [
         ev.turnEnded("t1", "error"),
         ev.lifecycle("p1", "queued", "the request", true),
         ev.session({ status: "ready", queue_held: true }),

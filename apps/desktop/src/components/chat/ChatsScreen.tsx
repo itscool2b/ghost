@@ -897,6 +897,16 @@ export function ChatsScreen({
                         },
                       ]
                     : []),
+                  // Every other project's variables, once env, secret, key or its name is typed.
+                  ...(organization.data?.projects ?? [])
+                    .filter((project) => project.id !== selectedProject?.id)
+                    .map((project) => ({
+                      id: `project-variables:${project.id}`,
+                      title: `Variables: ${project.name}`,
+                      detail: ".env values, secrets, API keys and tokens",
+                      searchOnly: true,
+                      run: () => setProjectPanel({ project, tab: "Variables" as const }),
+                    })),
                   ...(coordination
                     ? [
                         {

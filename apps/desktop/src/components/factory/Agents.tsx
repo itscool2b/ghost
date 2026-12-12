@@ -51,7 +51,7 @@ export function Agents({
             Give the factory a task above: its coordinator and workers show here.
           </Empty>
         ) : (
-          <Card testId="project-agents">
+          <Card testId="factory-agents">
             {snapshot.coordinator_chat_id ? (
               <AgentRow
                 name="Coordinator"

@@ -268,7 +268,8 @@ export function UsageLimitCard({
           ) : null}
         </div>
       ) : null}
-      {choices.length > 0 && choices.every((choice) => choice.used !== null && choice.used >= 100) ? (
+      {choices.length > 0 &&
+      choices.every((choice) => choice.used !== null && choice.used >= 100) ? (
         <p className="chat-limit-note">Every other account is at its limit too.</p>
       ) : null}
       {accounts?.unavailable ? <span className="ui-muted">{accounts.unavailable}</span> : null}

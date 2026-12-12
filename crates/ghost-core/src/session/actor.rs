@@ -4855,6 +4855,14 @@ The person continues this conversation here, in your terminal. Reply only that y
             ghost_agents::agent_of(&self.chat.agent_id),
             self.account.as_ref().map(|(id, _)| id.as_str()),
         );
+        // The window shows this account's windows at once, not the last account's until this
+        // one reports: none, when it never has.
+        self.push(
+            GhostEvent::LimitsUpdated {
+                windows: self.limits.clone().unwrap_or_default(),
+            },
+            None,
+        );
         self.agent_status = None;
         let mut native_start = native_start(spec.kind, self.continuation.as_ref());
         let resume = if let Some(source) = self

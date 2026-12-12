@@ -8,6 +8,14 @@ import type {
   ProjectFilePreview,
   SessionLoaded,
 } from "../../bindings";
+import {
+  type AgentAccountsApi,
+  accountName,
+  chatAccount,
+  modelText,
+  takesAccounts,
+  useAgentAccounts,
+} from "../../lib/agentAccounts";
 import type { ChatState } from "../../lib/chat/chatStore";
 import { autonomyLabel, costLabel, levelName, tokensLabel } from "../../lib/chat/present";
 import type { ComposerTransport } from "../../lib/composer";
@@ -15,6 +23,7 @@ import { composerDraft } from "../../lib/composerDraft";
 import { errorMessage } from "../../lib/errors";
 import { agentVersion, formatDuration } from "../../lib/format";
 import { PlanDrawing } from "../art/Drawings";
+import { AccountUsageMeters } from "../setup/AccountUsageMeters";
 
 export type ContextTab = "Changes" | "Files" | "Plan" | "Session";
 
@@ -22,15 +31,17 @@ export function ContextContents({
   tab,
   state,
   api,
+  accounts,
   agent,
 }: {
   readonly tab: Exclude<ContextTab, "Changes">;
   readonly state: ChatState;
   readonly api?: ComposerTransport;
+  readonly accounts?: AgentAccountsApi;
   readonly agent: AgentEntry | null;
 }) {
   if (tab === "Files") return <Files state={state} api={api} />;
-  if (tab === "Session") return <Session state={state} agent={agent} />;
+  if (tab === "Session") return <Session state={state} agent={agent} accounts={accounts} />;
   const plan = state.transcript.segments.findLast((segment) => segment.plan?.length)?.plan;
   return (
     <div className="context-panel-content">
@@ -393,15 +404,33 @@ function Loaded({
   );
 }
 
+/**
+ * What the chat runs on and has used. For an agent with added accounts it names the account the
+ * chat is on, and its usage limits read as the composer's account menu reads them: named for what
+ * each limits, the one that limits this chat's model first. They are the account the agent runs on
+ * now: a switch shows the new account's at once (none until it has reported).
+ */
 function Session({
   state,
   agent,
+  accounts,
 }: {
   readonly state: ChatState;
   readonly agent: AgentEntry | null;
+  readonly accounts?: AgentAccountsApi;
 }) {
   const session = state.session;
   const usage = state.usage;
+  const agentId = state.chat?.agent_id ?? "";
+  const named = accounts !== undefined && takesAccounts(agentId);
+  const { accounts: listed } = useAgentAccounts(agentId, named ? accounts : undefined);
+  const accountId = chatAccount(
+    listed,
+    session?.status ?? "stopped",
+    session?.account_id,
+    session?.account_switch ?? null,
+  );
+  const model = modelText(state.lists?.options);
   const choiceLabel = (category: string) => {
     const option = state.lists?.options.find((option) => option.category === category);
     if (option?.kind.type !== "select") return null;
@@ -417,6 +446,7 @@ function Session({
       ? Math.max(0, Math.min(100, (usage.context_used / usage.context_size) * 100))
       : null;
   const properties = [
+    ...(named ? [["Account", accountName(listed, accountId)]] : []),
     ["Model", choiceLabel("model") ?? session?.model ?? "Not reported"],
     ["Thinking", choiceLabel("effort") ?? session?.effort ?? "Not reported"],
     ["Autonomy", autonomyLabel(session?.autonomy ?? "full_auto")],
@@ -482,20 +512,15 @@ function Session({
           </span>
         </div>
       ) : null}
-      {state.limits?.map((limit) => (
-        <div className="context-capacity" key={limit.label}>
-          <label>
-            {limit.label}
-            <progress max={100} value={Math.max(0, Math.min(100, limit.used_percent ?? 0))} />
-          </label>
-          <span>
-            {limit.used_percent === null
-              ? "Usage unavailable"
-              : `${Math.round(limit.used_percent)}% used`}
-            {limit.resets_at ? ` · resets ${new Date(limit.resets_at).toLocaleString()}` : ""}
-          </span>
-        </div>
-      ))}
+      {state.limits && state.limits.length > 0 ? (
+        <section className="context-limits" aria-label="Usage limits" data-testid="context-limits">
+          <AccountUsageMeters
+            usage={{ account_id: accountId, windows: [...state.limits], observed_at: 0 }}
+            model={model}
+            seen={false}
+          />
+        </section>
+      ) : null}
       <Loaded
         loaded={state.lists?.loaded ?? null}
         started={state.lists?.capabilities != null || state.lists?.loaded != null}
