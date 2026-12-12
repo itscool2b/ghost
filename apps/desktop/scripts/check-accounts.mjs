@@ -3,8 +3,10 @@
  * commands only: the composer's account picker, Add account with its automatic token pick-up and
  * paste fallback, the Accounts list in Claude Code's details with Use and Remove, and a chat's
  * usage-limit card in its states (an account at its limit, only the chat's model used up, the agent
- * starting again), in Chromium and WebKit, light and dark. No native call is made and no real token
- * exists here.
+ * starting again), the ring of a chat's account chip, and in a chat itself (`?preview=queue-limited`
+ * and `queue-held`): the held message listed first, Continue with Codex taking it along at once,
+ * and a switch of agent with messages queued (Take them to Codex, Remove them). Chromium and WebKit,
+ * light and dark. No native call is made and no real token exists here.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -39,14 +41,28 @@ for (const stream of [server.stdout, server.stderr])
     output = (output + chunk).slice(-8192);
   });
 
-const axe = async (page) => {
+const axe = async (page, include) => {
   await settled(page);
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const builder = new AxeBuilder({ page });
+  const { violations } = await (include ? builder.include(include) : builder).analyze();
   assert.deepEqual(
     violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target}`),
     [],
   );
 };
+/** Waits until the chat names this agent in its message box's agent pill. */
+const agentIs = (page, name) =>
+  page.waitForFunction(
+    (expected) =>
+      document.querySelector(".chat-composer .chat-pill-agent")?.textContent === expected,
+    name,
+  );
+/** Waits until the chat's queue lists this many messages. */
+const queueHolds = (page, count) =>
+  page.waitForFunction(
+    (expected) => document.querySelectorAll('[data-testid="queued-prompt"]').length === expected,
+    count,
+  );
 
 try {
   await mkdir(images, { recursive: true });
@@ -120,6 +136,124 @@ try {
         await onWork.click();
         await page.waitForFunction(() => window.accountsFixture.switched() === "fixture-1");
         assert.ok((await calls()).includes("switch:chat-limited:claude:fixture-1"));
+
+        // A chat's account chip is ringed by the window that limits the chat's model. Work's Fable
+        // week is used up: a chat on Fable reads full, one on Opus reads the week every model shares.
+        await page.goto(`${origin}/?preview=accounts`);
+        const chipOf = (testId) => page.getByTestId(testId).getByLabel("Account: Work");
+        await page.waitForFunction(() =>
+          document
+            .querySelector('[data-testid="composer-work-opus"] summary')
+            ?.getAttribute("data-tip")
+            ?.includes("used"),
+        );
+        assert.equal(
+          await chipOf("composer-work-opus").getAttribute("data-tip"),
+          "Account: Work · This week, all models 18% used",
+        );
+        assert.equal(
+          await page
+            .getByTestId("composer-work-opus")
+            .locator(".chat-account-avatar[data-full]")
+            .count(),
+          0,
+          "Fable's week does not fill the ring of a chat on Opus",
+        );
+        await page.waitForFunction(() =>
+          document
+            .querySelector('[data-testid="composer-work-fable"] summary')
+            ?.getAttribute("data-tip")
+            ?.includes("used"),
+        );
+        assert.equal(
+          await chipOf("composer-work-fable").getAttribute("data-tip"),
+          "Account: Work · This week, Fable only 100% used",
+        );
+        assert.equal(
+          await page
+            .getByTestId("composer-work-fable")
+            .locator(".chat-account-avatar[data-full]")
+            .count(),
+          1,
+        );
+
+        // In a chat at its limit: the queue lists the held message first and says why it waits.
+        // Continue with Codex on the card takes it along at once, with nothing to answer, and the
+        // old agent's limit stays behind.
+        await page.goto(`${origin}/?preview=queue-limited&agents=lineup`);
+        await page.locator('[data-test-phase="live"]').waitFor();
+        const chatCard = page.getByTestId("usage-limit-card");
+        await chatCard.waitFor();
+        await queueHolds(page, 2);
+        assert.equal(
+          await page.getByTestId("queued-prompt").first().getAttribute("data-test-held"),
+          "true",
+        );
+        assert.match(
+          (await page.getByTestId("queue-reason").textContent()) ?? "",
+          /^Held at Claude Code's usage limit/,
+        );
+        await axe(page, ".chat-dock");
+        await shot("limit-chat");
+        await chatCard.getByTestId("usage-limit-agent").click();
+        await agentIs(page, "Codex");
+        assert.equal(await page.locator("dialog[open]").count(), 0, "nothing to answer");
+        assert.ok(
+          (await page.evaluate(() => window.queuePreview.calls())).includes("carried:queued-1"),
+          "the held message goes first, at once",
+        );
+        await chatCard.waitFor({ state: "detached" });
+        await queueHolds(page, 1);
+
+        // Messages queued for the agent being left: the switch asks, Take them to Codex is its
+        // filled answer and they go at once, the first with the handoff. Remove them clears the
+        // queue first, and the next message brings Codex up to speed.
+        for (const answer of ["take", "remove"]) {
+          await page.goto(`${origin}/?preview=queue-held&agents=lineup`);
+          await page.locator('[data-test-phase="live"]').waitFor();
+          const agentPill = page.locator(".chat-composer .chat-agent-pill");
+          await agentPill.locator("summary").click();
+          await agentPill.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).click();
+          const ask = page.getByRole("dialog", { name: "Switch to Codex?" });
+          await ask.waitFor();
+          assert.equal(
+            ((await ask.getByTestId("switch-agent-reason").textContent()) ?? "").trim(),
+            "2 messages are queued for Claude Code. Codex can take them on, the first with a summary of this chat, or you can remove them.",
+          );
+          const take = ask.getByTestId("switch-agent-take");
+          assert.equal(((await take.textContent()) ?? "").trim(), "Take them to Codex");
+          assert.equal(await ask.locator(".g-button-primary").count(), 1, "one filled answer");
+          assert.equal(
+            await page.evaluate(() => document.activeElement?.getAttribute("data-testid")),
+            "switch-agent-take",
+            "the dialog opens on its filled answer",
+          );
+          if (answer === "take") {
+            await axe(page, "dialog");
+            await shot("switch-queued");
+            await take.click();
+          } else {
+            await ask.getByTestId("switch-agent-remove").click();
+          }
+          await ask.waitFor({ state: "detached" });
+          await agentIs(page, "Codex");
+          const asked = await page.evaluate(() => window.queuePreview.calls());
+          if (answer === "take") {
+            assert.deepEqual(
+              asked,
+              ["carried:queued-1"],
+              "the first goes at once, nothing removed",
+            );
+            await queueHolds(page, 1);
+          } else {
+            assert.deepEqual(asked, ["discard:queued-1", "discard:queued-2"]);
+            await queueHolds(page, 0);
+            await page
+              .getByTestId("pending-handoff")
+              .getByText("Switched to Codex. Your next message brings it up to speed.")
+              .waitFor();
+          }
+        }
 
         // The composer's account picker: the main account and Work, a switch restarts the chat on
         // the chosen one, and a running turn keeps its account until it ends.
@@ -291,7 +425,7 @@ try {
         await context.close();
       }
       console.log(
-        `${engine}: the account picker, Add account, the Accounts list and the limit card passed`,
+        `${engine}: the account picker, Add account, the Accounts list, the limit card, the chip's ring, a chat at its limit and a switch with messages queued passed`,
       );
     } finally {
       await browser.close();

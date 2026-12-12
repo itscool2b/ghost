@@ -166,7 +166,8 @@ nothing to type:
 - **Add account…**, which moves the chat to the new account once it is added.
 
 While the agent starts again the card is one live line ("Starting Claude Code on Work…", or
-"Continues on Work when this turn ends."); a start that fails brings the card back with the reason.
+"Continues on Work when this turn ends."); a start that fails brings the card back with the reason,
+and Retry on that account is then its filled answer.
 
 **Continue on an account** (`chat_switch_account`, the chat actor's `ContinueOnAccount`):
 
@@ -201,9 +202,10 @@ Claude Code's own account. Instead:
 The chat keeps the id of the account its last start used, so this works after the process stops.
 
 **Switching agent after a limit** (the agent picker, or the card's Continue with): queued and held
-messages go along. The dialog offers "Take them to Codex" (filled) or "Remove them", the carried
-message is the first one sent and takes the handoff, and the limit, the account, the hold and the
-old agent's status and windows are cleared on the new agent. "After this turn" goes ahead when the
+messages go along. The dialog offers "Take them to Codex" (filled) or "Remove them". Carried messages
+go at once: the new agent starts, the first of them takes the handoff and the rest follow in order,
+with nothing more to type. The limit, the account, the hold and the old agent's status and windows
+are cleared on the new agent. "After this turn" goes ahead when the
 turn ends at a limit.
 
 ## Not covered

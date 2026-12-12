@@ -12,6 +12,7 @@ import type {
   QueuedPrompt,
   QueueWait,
   SessionStatus,
+  UsageLimit,
 } from "../bindings";
 import { ChatList } from "../components/chat/ChatList";
 import { flyWing, SidebarBand } from "../components/chat/ChatsScreen";
@@ -66,13 +67,23 @@ const NEW_CHAT_SCENARIOS: Readonly<Record<string, NewChatScenario>> = {
  * `?preview=queue-<case>`: the chat with two messages waiting and the session's word on why, one
  * mode per wait a person meets: the agent starting, working, finishing its turn (a hook or a
  * background task), a permission to answer, held after a restart, a failed start and a missing
- * worktree folder. The fake shell answers Send now, Send queued and Start, and lists what was
- * asked on `window.queuePreview.calls()`. No agent runs.
+ * worktree folder, and `queue-limited`: a usage limit ended the turn, its message held under the
+ * limit card. The fake shell answers Send now, Send queued and Start, and lists what was asked on
+ * `window.queuePreview.calls()`. A switch of agent takes what waits along at once, as Rust does
+ * (`carried:<id>` for the message that goes first). No agent runs.
  */
 const QUEUE_PREVIEWS: Readonly<
   Record<
     string,
-    { status: SessionStatus; wait: QueueWait; events: string; held?: boolean; quiet?: boolean }
+    {
+      status: SessionStatus;
+      wait: QueueWait;
+      events: string;
+      held?: boolean;
+      quiet?: boolean;
+      /** The session reports a usage limit: the chat shows the limit card. */
+      limit?: boolean;
+    }
   >
 > = {
   "queue-starting": { status: "starting", wait: { reason: "starting" }, events: "settled" },
@@ -99,12 +110,26 @@ const QUEUE_PREVIEWS: Readonly<
     events: "settled",
     held: true,
   },
+  "queue-limited": {
+    status: "ready",
+    wait: { reason: "held", after: "usage_limit" },
+    events: "settled",
+    held: true,
+    limit: true,
+  },
   "queue-failed": { status: "failed", wait: { reason: "start_failed" }, events: "error" },
   "queue-missing": {
     status: "failed",
     wait: { reason: "folder_missing" },
     events: "missing-worktree",
   },
+};
+
+/** The limit `queue-limited` stopped at, in Claude Code's words. */
+const PREVIEW_LIMIT: UsageLimit = {
+  message: "You've hit your 5-hour limit · resets 5:30pm (America/New_York)",
+  resets_at: Date.UTC(2026, 10, 1, 22, 30),
+  kind: "session",
 };
 
 const QUEUED_WORDS = [
@@ -1360,6 +1385,8 @@ function Preview() {
         }))
       : [];
     let wait: QueueWait | null = queued?.wait ?? null;
+    // The limit card shows until the chat moves on: a switch of agent clears it, as Rust's does.
+    let limited = queued?.limit === true;
     const queueCalls: string[] = [];
     // What a plan card asked of the agent, for the plan check to read.
     const planCalls: string[] = [];
@@ -1374,6 +1401,7 @@ function Preview() {
         queue_held: queue.some((row) => row.held),
         queue_wait: queue.length > 0 ? wait : null,
         revision: choices.revision,
+        usage_limit: limited ? PREVIEW_LIMIT : null,
       });
     const history = items(numbered(events.map((event) => [null, event] as const)));
     const before =
@@ -1679,7 +1707,20 @@ function Preview() {
         apply: async (...args: Parameters<typeof conversation.apply>) => {
           const result = await conversation.apply(...args);
           const to = CHAT_AGENTS.find((entry) => entry.id === asked);
-          if (to) switchedTo = { agent_id: to.id, agent_name: to.name };
+          if (to) {
+            switchedTo = { agent_id: to.id, agent_name: to.name };
+            // As Rust's switch does: the old agent's limit stays behind, and what still waits
+            // (taken along, not removed) goes at once, the first message with the handoff and
+            // the rest behind its turn.
+            limited = false;
+            const [first, ...rest] = queue;
+            if (first) {
+              queueCalls.push(`carried:${first.prompt_id}`);
+              queue = rest.map((row) => ({ ...row, held: false }));
+              currentStatus = "running";
+              wait = { reason: "working" };
+            }
+          }
           return result;
         },
       },

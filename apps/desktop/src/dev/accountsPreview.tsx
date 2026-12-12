@@ -129,6 +129,29 @@ function Preview() {
             />
           </div>
         </div>
+        {/* Two chats on Work, whose Fable week is used up: its ring reads the window that limits
+            each chat's model. */}
+        {(
+          [
+            ["composer-work-opus", "opus Opus 5.5"],
+            ["composer-work-fable", "fable Fable 5.2"],
+          ] as const
+        ).map(([testId, model]) => (
+          <div key={testId} className="accounts-preview-composer" data-testid={testId}>
+            <div className="chat-pickers">
+              <AccountPicker
+                chatId={testId}
+                agentId="claude"
+                agentName="Claude Code"
+                status="ready"
+                runningAccount="fixture-1"
+                model={model}
+                held={false}
+                api={fixture}
+              />
+            </div>
+          </div>
+        ))}
       </section>
       <section aria-labelledby="accounts-chat" className="accounts-preview-section">
         <h2 id="accounts-chat">A chat at its usage limit</h2>
