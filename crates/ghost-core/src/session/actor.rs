@@ -5024,11 +5024,13 @@ The person continues this conversation here, in your terminal. Reply only that y
             None
         };
         // A coordinated project's tools (an experiment): for its coordinator and its workers,
-        // under the same conditions as the browser's. Whether they could reach this connection
-        // is kept, so the Software Factory's router stops offering one they cannot.
+        // under the same conditions as the browser's. Whether they reached this connection in
+        // this folder is kept: the Software Factory's router asks the same question before a
+        // start ([`super::launch_mcp::tools_would_reach`]), and a start's answer is the newer.
         if prepared.coordinated {
             self.shared.coordination.tools_seen(
                 spec.id,
+                &self.chat.folder,
                 self.chat.agent_host == ghost_protocol::agents::AgentHost::Native
                     && prepared.memory_mcp_available
                     && spec.kind != ghost_protocol::DriverKind::Headless,
@@ -8959,8 +8961,15 @@ async fn prepare(
     })?;
     let account = start_account(accounts, &spec, chosen_account, &progress).await?;
     let (env, launch) = with_account(env, launch, account.as_ref());
-    let own_mcp =
-        super::launch_mcp::prepare_launch(&context, &env, &spec, &agent_host, &detector).await;
+    let own_mcp = super::launch_mcp::prepare_launch(
+        context.chat.folder_id.as_deref(),
+        &context.chat.folder,
+        &env,
+        &spec,
+        &agent_host,
+        &detector,
+    )
+    .await;
     let memory_mcp_available = own_mcp.ghost_tools;
     let coordinated = matches!(
         context

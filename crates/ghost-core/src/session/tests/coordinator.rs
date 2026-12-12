@@ -704,11 +704,14 @@ async fn the_coordinator_and_its_workers_start_on_their_routed_model_and_level()
     assert_eq!(lock(&starts)[1], (picked("large"), picked("max")));
 
     let start = |kind: &str, name: &str| {
-        rig.manager.coordinator_tool(
-            &coordinator_chat,
-            "project_worker_start",
-            &json!({"name": name, "assignment": "Do the part.", "kind": kind, "isolated": false}),
-        )
+        let arguments =
+            json!({"name": name, "assignment": "Do the part.", "kind": kind, "isolated": false});
+        let (manager, chat) = (&rig.manager, &coordinator_chat);
+        async move {
+            manager
+                .coordinator_tool(chat, "project_worker_start", &arguments)
+                .await
+        }
     };
     let review = start("review", "Contract tests").await;
     assert!(!review.error, "{}", review.text);

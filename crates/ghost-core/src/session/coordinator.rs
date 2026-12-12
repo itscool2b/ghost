@@ -91,10 +91,22 @@ pub(crate) struct Coordination {
     manager: std::sync::OnceLock<Weak<Inner>>,
     /// Settings > Software Factory, read again for every route.
     preferences: Mutex<FactoryPreferences>,
-    /// By connection: whether Ghost's project tools reached the last coordinator or worker that
-    /// started on it. A connection they did not reach is not offered until they do.
-    tools: Mutex<HashMap<String, bool>>,
+    /// By connection and folder: whether Ghost's project tools reach a coordinator or worker
+    /// started there, as the router last asked or a start last found.
+    tools: Mutex<HashMap<(String, PathBuf), ToolsReach>>,
 }
+
+/// Whether Ghost's project tools reach a connection in a folder, and since when that is known.
+#[derive(Debug, Clone, Copy)]
+struct ToolsReach {
+    reached: bool,
+    at: Instant,
+}
+
+/// How long the router trusts what it last learned of a connection's tools in a folder. Asking
+/// again runs the agent's own command (up to five seconds), so it is not asked on every route;
+/// a start's own answer replaces it at once.
+const TOOLS_FRESH: Duration = Duration::from_secs(10 * 60);
 
 impl Coordination {
     pub(super) fn bind(&self, manager: Weak<Inner>) {
@@ -110,9 +122,23 @@ impl Coordination {
     }
 
     /// Records whether the project tools reached a coordinator or worker that started on
-    /// `connection`.
-    pub(crate) fn tools_seen(&self, connection: &str, reached: bool) {
-        lock(&self.tools).insert(connection.to_owned(), reached);
+    /// `connection` in `folder`.
+    pub(crate) fn tools_seen(&self, connection: &str, folder: &Path, reached: bool) {
+        lock(&self.tools).insert(
+            (connection.to_owned(), folder.to_path_buf()),
+            ToolsReach {
+                reached,
+                at: Instant::now(),
+            },
+        );
+    }
+
+    /// What is known, and still fresh, of the tools reaching `connection` in `folder`.
+    fn tools_known(&self, connection: &str, folder: &Path) -> Option<bool> {
+        lock(&self.tools)
+            .get(&(connection.to_owned(), folder.to_path_buf()))
+            .filter(|known| known.at.elapsed() < TOOLS_FRESH)
+            .map(|known| known.reached)
     }
 
     /// The session layer, for a chat's project grant.
@@ -588,6 +614,10 @@ impl SessionManager {
                 mode,
                 RouteAsked::default(),
                 project.default_agent.as_deref(),
+                folder
+                    .path
+                    .as_deref()
+                    .map(|path| (folder.id.as_str(), Path::new(path))),
             )
             .await
             .map_err(SessionError::AgentUnavailable)?;
@@ -691,26 +721,56 @@ impl SessionManager {
         }
     }
 
-    /// Every ready agent as the router sees it: whether the project tools reach it, the models
-    /// and thinking levels it last reported, and the usage of the account a new chat starts on.
-    pub(crate) async fn factory_candidates(&self) -> Vec<Candidate> {
+    /// Every ready agent as the router sees it: whether the project tools would reach it in
+    /// `folder` (the one its chat would start in), the models and thinking levels it last
+    /// reported, and the usage of the account a new chat starts on. The tools are asked of every
+    /// agent at once, and what is learned is kept for [`TOOLS_FRESH`].
+    pub(crate) async fn factory_candidates(&self, folder: Option<(&str, &Path)>) -> Vec<Candidate> {
         let ready = self.ready_agents().await;
-        let tools = lock(&self.shared().coordination.tools).clone();
         let accounts = self.shared().agent_accounts();
-        ready
-            .into_iter()
+        let env = match folder {
+            Some(_) => Some(self.deps().env.get().await),
+            None => None,
+        };
+        let connections: Vec<String> = ready
+            .iter()
             .map(|entry| {
-                let connection = entry
+                entry
                     .connections
                     .as_ref()
                     .and_then(|connections| connections.active.clone())
-                    .unwrap_or_else(|| entry.id.clone());
-                let reaches = self
-                    .deps()
-                    .detector
-                    .spec(&connection)
-                    .is_some_and(|spec| spec.kind != ghost_protocol::DriverKind::Headless)
-                    && tools.get(&connection) != Some(&false);
+                    .unwrap_or_else(|| entry.id.clone())
+            })
+            .collect();
+        let reach = connections.iter().map(|connection| {
+            let env = env.clone();
+            async move {
+                let detector = &self.deps().detector;
+                let Some(spec) = detector.spec(connection) else {
+                    return false;
+                };
+                // The factory's chats all start on this computer.
+                let host = ghost_protocol::agents::AgentHost::Native;
+                let (Some((folder_id, path)), Some(env)) = (folder, env) else {
+                    return super::launch_mcp::tools_could_reach(&spec, &host);
+                };
+                let coordination = &self.shared().coordination;
+                if let Some(known) = coordination.tools_known(connection, path) {
+                    return known;
+                }
+                let reached = super::launch_mcp::tools_would_reach(
+                    folder_id, path, &env, &spec, &host, detector,
+                )
+                .await;
+                coordination.tools_seen(connection, path, reached);
+                reached
+            }
+        });
+        let reaches = futures::future::join_all(reach).await;
+        ready
+            .into_iter()
+            .zip(reaches)
+            .map(|(entry, reaches)| {
                 let models = self.reported_models(&entry.id);
                 let default_model = self
                     .agent_catalog(&entry.id)
@@ -754,9 +814,10 @@ impl SessionManager {
         mode: FactoryMode,
         asked: RouteAsked<'_>,
         fallback: Option<&str>,
+        folder: Option<(&str, &Path)>,
     ) -> Result<RouteChoice, String> {
         let preferences = self.factory_preferences();
-        let candidates = self.factory_candidates().await;
+        let candidates = self.factory_candidates(folder).await;
         router::route(
             &Ask {
                 kind,
@@ -772,23 +833,49 @@ impl SessionManager {
         )
     }
 
-    /// What every kind of work runs on now, for Settings and the factory's Agents tab: in the
-    /// project's mode, or in Settings' without a project.
-    pub async fn factory_routes(
-        &self,
-        project_id: Option<String>,
-    ) -> Result<Vec<RouteChoice>, SessionError> {
-        let mode = match &project_id {
-            Some(project_id) => {
-                bounded(project_id, "Project ID", 128)?;
-                self.factory_mode(project_id).await
-            }
-            None => self.factory_preferences().mode,
+    /// The folder a project's next coordinator or worker would start in, for the router's tools
+    /// check: its coordinator's, else the project's first own folder on this device.
+    async fn factory_folder(&self, project_id: &str) -> Option<(String, PathBuf)> {
+        let coordinator = self
+            .coordinator_snapshot(project_id)
+            .await
+            .ok()
+            .and_then(|snapshot| snapshot.coordinator_chat_id);
+        let workspace = self
+            .workspace_snapshot(WorkspaceFilter {
+                include_archived: true,
+                project_id: Some(project_id.to_owned()),
+            })
+            .await
+            .ok()?;
+        let project = workspace
+            .projects
+            .iter()
+            .find(|project| project.id == project_id)?;
+        let chat_folder = coordinator.and_then(|chat_id| {
+            workspace
+                .chats
+                .iter()
+                .find(|chat| chat.chat.id == chat_id)
+                .and_then(|chat| chat.folder_id.clone())
+        });
+        let own = || {
+            project
+                .folders
+                .iter()
+                .filter(|folder| folder.worktree_of.is_none() && folder.path.is_some())
         };
+        let folder = own()
+            .find(|folder| Some(&folder.id) == chat_folder.as_ref())
+            .or_else(|| own().next())?;
+        Some((folder.id.clone(), PathBuf::from(folder.path.as_deref()?)))
+    }
+
+    /// What every kind of work runs on now, among `candidates`, in `mode`.
+    fn routes_among(&self, mode: FactoryMode, candidates: &[Candidate]) -> Vec<RouteChoice> {
         let preferences = self.factory_preferences();
-        let candidates = self.factory_candidates().await;
         let now = now_millis();
-        Ok(FactoryKind::ALL
+        FactoryKind::ALL
             .iter()
             .filter_map(|kind| {
                 router::route(
@@ -802,11 +889,38 @@ impl SessionManager {
                         fallback: None,
                         now,
                     },
-                    &candidates,
+                    candidates,
                 )
                 .ok()
             })
-            .collect())
+            .collect()
+    }
+
+    /// What every kind of work runs on now, for Settings and the factory's Agents tab: in the
+    /// project's mode, or in Settings' without a project.
+    pub async fn factory_routes(
+        &self,
+        project_id: Option<String>,
+    ) -> Result<Vec<RouteChoice>, SessionError> {
+        let mode = match &project_id {
+            Some(project_id) => {
+                bounded(project_id, "Project ID", 128)?;
+                self.factory_mode(project_id).await
+            }
+            None => self.factory_preferences().mode,
+        };
+        let folder = match &project_id {
+            Some(project_id) => self.factory_folder(project_id).await,
+            None => None,
+        };
+        let candidates = self
+            .factory_candidates(
+                folder
+                    .as_ref()
+                    .map(|(id, path)| (id.as_str(), path.as_path())),
+            )
+            .await;
+        Ok(self.routes_among(mode, &candidates))
     }
 
     async fn ready_agents(&self) -> Vec<ghost_protocol::session::AgentEntry> {
@@ -1146,10 +1260,15 @@ impl SessionManager {
             "\nWho does what (the person's Settings > Software Factory; this project's mode is {}). Pass kind to project_worker_start and Ghost runs the worker on this:\n",
             mode.label()
         ));
-        let routes = self
-            .factory_routes(Some(member.project_id.clone()))
-            .await
-            .unwrap_or_default();
+        let folder = self.factory_folder(&member.project_id).await;
+        let candidates = self
+            .factory_candidates(
+                folder
+                    .as_ref()
+                    .map(|(id, path)| (id.as_str(), path.as_path())),
+            )
+            .await;
+        let routes = self.routes_among(mode, &candidates);
         for route in routes
             .iter()
             .filter(|route| route.kind != FactoryKind::Coordinator)
@@ -1163,9 +1282,7 @@ impl SessionManager {
             ));
         }
         let preferences = self.factory_preferences();
-        let allowed: Vec<String> = self
-            .factory_candidates()
-            .await
+        let allowed: Vec<String> = candidates
             .into_iter()
             .filter(|candidate| {
                 !preferences
@@ -1181,13 +1298,18 @@ impl SessionManager {
                     .map(|model| model.value.clone())
                     .collect();
                 format!(
-                    "{} (id {}){}",
+                    "{} (id {}){}{}",
                     candidate.name,
                     candidate.agent,
                     if models.is_empty() {
                         String::new()
                     } else {
                         format!(": {}", models.join(", "))
+                    },
+                    if candidate.tools {
+                        ""
+                    } else {
+                        " (Ghost's project tools do not reach it here, so a worker on it has none and its last message is its report)"
                     }
                 )
             })
@@ -1374,6 +1496,10 @@ impl SessionManager {
                         .filter(|text| !text.trim().is_empty()),
                 },
                 Some(own.chat.agent_id.as_str()),
+                folder
+                    .path
+                    .as_deref()
+                    .map(|path| (folder.id.as_str(), Path::new(path))),
             )
             .await?;
         let agent_id = route.agent.clone();
