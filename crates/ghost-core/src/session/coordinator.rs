@@ -295,7 +295,6 @@ fn status_arg(arguments: &Value) -> Result<Option<CoordinatorTaskStatus>, String
     }
 }
 
-/// The agent's last message in the newest turn of `items`.
 /// The route a chat ran on, when its running agent's lists show another model or thinking level
 /// than `route` names: the one it runs on, by its name, and a line saying so. `None` when they
 /// agree, or when the route named none (the agent's own was never a claim).
@@ -355,7 +354,7 @@ fn ran_on(route: &RouteChoice, options: &[ConfigOption]) -> Option<RouteChoice> 
         name.clone().or_else(|| value.clone()).unwrap_or_default()
     };
     let level = match &ran.effort {
-        Some(_) => format!(", {}", shown(&ran.effort, &ran.effort_name)),
+        Some(value) => format!(", {}", level_words(value, ran.effort_name.as_deref())),
         None => String::new(),
     };
     let base = route
@@ -369,6 +368,35 @@ fn ran_on(route: &RouteChoice, options: &[ConfigOption]) -> Option<RouteChoice> 
         shown(&ran.model, &ran.model_name)
     );
     Some(ran)
+}
+
+/// A thinking level as the window words it (`lib/chat/present.ts`, `levelName`): the agent's own
+/// name when it differs from the id, else the id in words ("xhigh" reads "Extra high"), else the id
+/// with a capital. Claude Code names its levels by their ids.
+fn level_words(value: &str, name: Option<&str>) -> String {
+    if let Some(name) = name.filter(|name| *name != value) {
+        return name.to_owned();
+    }
+    let known = match value.to_ascii_lowercase().as_str() {
+        "default" => Some("Default"),
+        "auto" => Some("Auto"),
+        "none" => Some("None"),
+        "off" => Some("Off"),
+        "minimal" => Some("Minimal"),
+        "low" => Some("Low"),
+        "medium" => Some("Medium"),
+        "high" => Some("High"),
+        "xhigh" => Some("Extra high"),
+        "max" => Some("Max"),
+        _ => None,
+    };
+    if let Some(known) = known {
+        return known.to_owned();
+    }
+    let mut chars = value.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 /// A worker's report when it filed none: the last message of its newest turn, and the error that
@@ -2078,6 +2106,18 @@ mod tests {
         let two = report_prompt(&[delivery("api", None), delivery("docs", None)]);
         assert!(two.starts_with("[auracode project event] 2 worker reports\n"));
         assert!(two.contains("Worker \"docs\" finished a turn. Its report"));
+    }
+
+    #[test]
+    fn a_thinking_level_is_worded_as_the_window_words_it() {
+        // Claude Code names its levels by their ids.
+        assert_eq!(level_words("low", Some("low")), "Low");
+        assert_eq!(level_words("xhigh", None), "Extra high");
+        assert_eq!(level_words("max", Some("max")), "Max");
+        // An agent's own name wins when it gave one.
+        assert_eq!(level_words("high", Some("Deep")), "Deep");
+        assert_eq!(level_words("turbo", None), "Turbo");
+        assert_eq!(level_words("", None), "");
     }
 
     #[test]

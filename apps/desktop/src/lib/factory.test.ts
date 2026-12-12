@@ -84,6 +84,9 @@ describe("Software Factory's words", () => {
 
   it("says what a route runs on, leaving out what the agent decides", () => {
     expect(routeWords(route())).toBe("Codex, GPT-6.3 Astra, High");
+    expect(routeWords(route({ effort: "low", effort_name: "low" }))).toBe(
+      "Codex, GPT-6.3 Astra, Low",
+    );
     expect(routeWords(route({ effort: "xhigh", effort_name: "Extra high" }))).toBe(
       "Codex, GPT-6.3 Astra, Extra high",
     );

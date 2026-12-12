@@ -4,7 +4,7 @@ import type { ProjectEnvEntry, ProjectEnvironment } from "../../bindings";
 import { errorMessage } from "../../lib/errors";
 import { ago } from "../../lib/plugins/format";
 import {
-  envCount,
+  envRoom,
   looksSecret,
   nameProblem,
   type ProjectEnvApi,
@@ -166,6 +166,7 @@ export function VariablesTab({
   const now = Date.now();
   const entries = environment.entries;
   const full = entries.length >= environment.max_entries;
+  const room = envRoom(entries.length, environment.max_entries);
   const unavailable = environment.unavailable;
   const pastedCount = parseDotenv(pasted).entries.length;
   const addButton =
@@ -175,7 +176,7 @@ export function VariablesTab({
         className="g-button g-button-primary g-button-28"
         data-testid="project-env-add"
         disabled={busy || full}
-        data-tip={full ? envCount(entries.length, environment.max_entries) : undefined}
+        data-tip={full ? (room ?? undefined) : undefined}
         onClick={() => {
           setNotice(null);
           setEditing({ kind: "add" });
@@ -331,9 +332,9 @@ export function VariablesTab({
             ))}
           </Card>
         )}
-        {entries.length > 0 ? (
-          <p className="project-panel-quiet project-env-count">
-            {envCount(entries.length, environment.max_entries)}
+        {entries.length > 0 && room !== null ? (
+          <p className="project-panel-quiet project-env-count" data-testid="project-env-room">
+            {room}
           </p>
         ) : null}
       </Section>

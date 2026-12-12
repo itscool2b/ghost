@@ -66,6 +66,29 @@ const picker = (name) => (page) =>
     .first()
     .click();
 
+/** A key in the shape Anthropic gives them, put together here so no file holds one whole. */
+const pastedKey = ["sk", "ant", "api03", "Q".repeat(44) + "w".repeat(44)].join("-");
+
+/** The message box's "+" menu, its variable dialog, and a key pasted into the box. */
+const composerMenu = picker("Add to message");
+const composerDialog = then(composerMenu, async (page) => {
+  await page.getByTestId("composer-variable").click();
+  await page.getByTestId("variable-dialog").waitFor();
+});
+const composerKey = async (page) => {
+  const box = page.getByTestId("composer-input");
+  await box.focus();
+  await page.evaluate((text) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, pastedKey);
+  await box.fill(`Use this key: ${pastedKey}`);
+  await page.getByTestId("composer-secret").waitFor();
+};
+
 /** Onboarding, walked to the step whose heading starts with `heading`. */
 const ONBOARDING = [
   ["Get started", /^Found 3 agents\./],
@@ -314,7 +337,9 @@ const SURFACES = [
   })),
   { name: "factory-off", query: "preview=factory&off" },
   { name: "settings-factory", query: "preview=settings&factory&page=factory", tall: true },
-  { name: "composer-variables", query: "preview=composer-variables" },
+  { name: "composer-variables", query: "preview=composer-variables", steps: composerMenu },
+  { name: "composer-variables-dialog", query: "preview=composer-variables", steps: composerDialog },
+  { name: "composer-variables-key", query: "preview=composer-variables", steps: composerKey },
   // The account a chat runs on, near its limit and past it.
   { name: "chat-usage-near", query: "preview=settled&usage=near" },
   {

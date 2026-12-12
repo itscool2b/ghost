@@ -85,8 +85,9 @@ export function memberWords(member: CoordinationMember): string {
 
 /** A thinking level by its id, in words: "high" is "High". */
 function effortWords(effort: string | null, name: string | null): string | null {
-  if (name) return name;
-  return effort ? levelName({ value: effort, name: effort }) : null;
+  // Claude Code names its levels by their ids ("low"), so a name is worded like an id.
+  const value = effort ?? name;
+  return value ? levelName({ value, name: name ?? value }) : null;
 }
 
 /** What a route runs on: "Codex, GPT-6.3 Astra, High"; the agent alone on its own defaults. */

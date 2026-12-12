@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envCount, looksSecret, nameProblem, parseDotenv } from "./projectEnv";
+import { envRoom, looksSecret, nameProblem, parseDotenv } from "./projectEnv";
 
 describe("pasted .env text", () => {
   it("reads names and values as dotenv does", () => {
@@ -59,7 +59,12 @@ describe("names", () => {
     expect(nameProblem("A".repeat(129))).toMatch(/128/);
   });
 
-  it("counts against the limit", () => {
-    expect(envCount(3, 48)).toBe("3 of 48 variables");
+  it("says the limit only once it is near", () => {
+    expect(envRoom(3, 48)).toBeNull();
+    expect(envRoom(40, 48)).toBe("Room for 8 more: a project holds up to 48 variables.");
+    expect(envRoom(47, 48)).toBe("Room for 1 more: a project holds up to 48 variables.");
+    expect(envRoom(48, 48)).toBe(
+      "Full: a project holds up to 48 variables. Delete one to add another.",
+    );
   });
 });
