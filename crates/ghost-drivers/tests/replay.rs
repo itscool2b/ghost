@@ -271,6 +271,24 @@ mod replay {
                 }
             }
             "interrupt" if !ended("T1", StopReason::Cancelled) => violations.push("native interruption did not end as cancelled".into()),
+            "usage-limit" => {
+                let reports = events.iter().filter(|event| matches!(event, DriverEvent::UsageLimit(limit)
+                    if limit.kind == Some(ghost_protocol::LimitKind::Session) && limit.resets_at == Some(4_102_444_800_000))).count();
+                let replied = events.iter().any(|event| matches!(event, DriverEvent::Event { event: GhostEvent::MessageDelta { .. }, .. }));
+                let at_limit = events.iter().any(|event| matches!(event, DriverEvent::TurnEnded { turn_id, stop_reason: StopReason::Error, error: Some(error), .. }
+                    if turn_id == "T1" && error.kind == ghost_protocol::ErrorKind::UsageLimit));
+                if reports != 1 || replied || !at_limit {
+                    violations.push("a usage limit must be reported once with its window and reset, end its turn as one, and never read as the model's reply".into());
+                }
+            }
+            "resume-after-limit" => {
+                let resumed = events.iter().any(|event| matches!(event, DriverEvent::Ready(info) if info.resumed == ghost_drivers::driver::ResumeOutcome::Resumed));
+                let carried_on = events.iter().any(|event| matches!(event, DriverEvent::Event { event: GhostEvent::MessageDelta { text, .. }, .. } if text.contains("parser refactor")));
+                let resumes = fixture.start().is_some_and(|start| start["resume"].is_string());
+                if !resumed || !resumes || !carried_on || !ended("T1", StopReason::EndTurn) {
+                    violations.push("the start after a limit must resume the session and carry on with the stopped request from the continuation".into());
+                }
+            }
             "bad-late-controls" if report.replies.len() != 2 || report.replies.iter().any(|reply| reply.pointer("/reply/ok").is_none()) || stale_model => {
                 violations.push("late control reply affected the next setting request".into());
             }
@@ -522,6 +540,8 @@ mod replay {
             "bad-late-controls",
             "telemetry-merge",
             "telemetry-coalesced",
+            "usage-limit",
+            "resume-after-limit",
             "recorded-basic",
             "recorded-permission",
             "recorded-interrupt",

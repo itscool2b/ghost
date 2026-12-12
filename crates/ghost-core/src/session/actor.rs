@@ -2047,9 +2047,11 @@ impl ChatActor {
             self.push(GhostEvent::Notice { level: NoticeLevel::Info, message: format!("Continuing with {}. Earlier messages remain intact; the reviewed context will appear in the next user prompt.",self.agent_label()) }, None);
             self.flush();
             // What was queued for the earlier agent goes to this one in order, the first message
-            // with the handoff: the person chose to take it along.
+            // with the handoff: the person chose to take it along ("Take them to Codex", or
+            // "Continue with Codex" on a usage limit's card), so it goes now, starting the agent.
             self.release_holds();
             let ack = prompt.map(|(text,parts)| self.send(text,parts,PromptOrigin::Person)).transpose()?;
+            self.advance();
             Ok(ghost_protocol::conversation::ContinuationResult { chat_id: id, prompt: ack })
         });
         let _ = reply.send(result);

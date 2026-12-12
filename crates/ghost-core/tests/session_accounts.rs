@@ -912,3 +912,476 @@ async fn send_after_a_limit_continues_where_it_stopped() {
     assert!(after.snapshot.queue.is_empty());
     assert_eq!(h.factory.setups().len(), 1, "nothing started again");
 }
+
+/// The snapshot once the agent reported the usage limit, its turn still under way.
+#[cfg(test)]
+async fn limited(h: &Harness, chat: &str) -> ghost_protocol::session::ChatSnapshot {
+    loop {
+        let attach = h
+            .manager
+            .attach(chat, Sink::new("limited"))
+            .await
+            .expect("attach");
+        if attach.snapshot.session.usage_limit.is_some() {
+            return attach.snapshot;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+/// A message typed while the agent starts again on the other account waits behind the
+/// continuation, listed, and goes once the continuation's turn is done: nothing jumps ahead of the
+/// turn the limit stopped, and nothing typed is lost.
+#[tokio::test(start_paused = true)]
+async fn a_message_typed_during_the_switch_goes_after_the_continuation() {
+    let (first, _) = ScriptedDriver::new(
+        script(ready_step("n1"), limit_turn())
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (second, second_handle) = ScriptedDriver::new(
+        script(resumed_step("n1"), done_turn())
+            .into_iter()
+            .chain(done_turn())
+            .collect(),
+    );
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let ack = h
+        .manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    held(&h, &chat.id).await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work))
+        .await
+        .expect("switch");
+    let typed = h
+        .manager
+        .send(&chat.id, "and then this".into())
+        .await
+        .expect("typed while it starts");
+    assert!(typed.queued, "it waits behind the continuation");
+    sink.wait_for("the typed message listed", |event| {
+        matches!(event, GhostEvent::PromptLifecycle { prompt_id, state: ghost_protocol::PromptState::Queued, .. } if *prompt_id == typed.prompt_id)
+    })
+    .await;
+    // Listed in that order, the continuation in the held prompt's place.
+    let listed: Vec<(String, Option<PromptOrigin>)> = sink
+        .events()
+        .into_iter()
+        .filter_map(|(_, event)| match event {
+            GhostEvent::PromptLifecycle {
+                prompt_id,
+                state: ghost_protocol::PromptState::Queued,
+                origin,
+                ..
+            } => Some((prompt_id, origin)),
+            _ => None,
+        })
+        .collect();
+    let at = |id: &str, origin: Option<PromptOrigin>| {
+        listed
+            .iter()
+            .position(|entry| entry.0 == id && entry.1 == origin)
+            .unwrap_or_else(|| panic!("{id} listed as {origin:?}: {listed:?}"))
+    };
+    assert!(
+        at(&ack.prompt_id, Some(PromptOrigin::Continuation)) < at(&typed.prompt_id, None),
+        "{listed:?}"
+    );
+    let first_sent = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(first_sent.contains(CONTINUATION), "{first_sent}");
+    let second_sent = prompt_text(&command(&second_handle, CommandMatch::Prompt).await);
+    assert!(second_sent.contains("and then this"), "{second_sent}");
+    assert!(!second_sent.contains("hello"), "{second_sent}");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let after = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert!(after.snapshot.queue.is_empty());
+    assert_eq!(after.snapshot.session.usage_limit, None);
+}
+
+/// A continue chosen mid-turn waits for the turn; a crash that ends the turn instead ends the wait
+/// too, and the chat starts again on the account it chose, resuming its session.
+#[tokio::test(start_paused = true)]
+async fn a_crash_that_ends_the_turn_ends_the_wait_for_the_switch() {
+    let (first, _) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        ready_step("n1"),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Emit(limits(100.0)),
+        Step::Emit(DriverEvent::UsageLimit(limit())),
+        Step::EmitInTurn(DriverEvent::Permission {
+            turn: None,
+            request: permission("p1", None),
+        }),
+        Step::Expect(CommandMatch::RespondPermission {
+            request_id: Some("p1".into()),
+        }),
+        Step::Exit(DriverExit::Crashed {
+            exit: None,
+            stderr_tail: String::new(),
+        }),
+    ]);
+    let (second, _second_handle) = ScriptedDriver::new(script(resumed_step("n1"), Vec::new()));
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    sink.wait_for("the card", |event| {
+        matches!(event, GhostEvent::PermissionRequested(_))
+    })
+    .await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("accepted mid-turn");
+    h.manager
+        .respond_permission(&chat.id, "p1", Some("once".into()))
+        .await
+        .expect("answer");
+    eventually("it starts again on Work", || h.factory.setups().len() == 2).await;
+    let resumed = &h.factory.setups()[1];
+    assert_eq!(resumed.resume.as_deref(), Some("n1"), "the same session");
+    assert_eq!(
+        variable(resumed, "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN)
+    );
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let attach = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        attach.snapshot.session.account_id.as_deref(),
+        Some(work.as_str())
+    );
+    assert_eq!(attach.snapshot.session.usage_limit, None);
+    assert_eq!(attach.snapshot.session.account_switch, None);
+}
+
+/// A Stop ends the wait as well: the chat keeps its choice, says where its next start goes, starts
+/// nothing by itself, and its next start signs in with that account, past the limit.
+#[tokio::test(start_paused = true)]
+async fn a_stop_that_ends_the_turn_keeps_the_choice_for_the_next_start() {
+    let (first, _) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        ready_step("n1"),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Emit(limits(100.0)),
+        Step::Emit(DriverEvent::UsageLimit(limit())),
+        Step::Expect(CommandMatch::Interrupt),
+        Step::EndTurn {
+            stop_reason: StopReason::Cancelled,
+            usage: None,
+            error: None,
+        },
+        Step::Expect(CommandMatch::Shutdown),
+        Step::Exit(DriverExit::Closed),
+    ]);
+    let (second, _second_handle) = ScriptedDriver::new(script(resumed_step("n1"), Vec::new()));
+    let h = Harness::with(vec![first, second], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let during = limited(&h, &chat.id).await;
+    assert_eq!(during.session.status, SessionStatus::Running);
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("accepted mid-turn");
+    h.manager.stop(&chat.id).await.expect("stop");
+    h.status(&chat.id, SessionStatus::Stopped).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert_eq!(h.factory.setups().len(), 1, "a Stop starts nothing");
+    let stopped = h
+        .manager
+        .attach(&chat.id, Sink::new("stopped"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        stopped.snapshot.session.account_switch,
+        Some(Box::new(AccountSwitch {
+            account_id: Some(work.clone()),
+            name: Some("Work".into()),
+            waiting: false,
+        })),
+        "the chip says where the next start goes"
+    );
+    h.manager.start(&chat.id, false).await.expect("start");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let resumed = &h.factory.setups()[1];
+    assert_eq!(resumed.resume.as_deref(), Some("n1"));
+    assert_eq!(
+        variable(resumed, "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN)
+    );
+    let after = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        after.snapshot.session.account_id.as_deref(),
+        Some(work.as_str())
+    );
+    assert_eq!(after.snapshot.session.usage_limit, None);
+}
+
+/// A continue whose start fails brings the limit's card back under the reason, with the
+/// continuation still in the held prompt's place and the account still chosen, so Retry goes on
+/// from there and the prompt is still not asked twice.
+#[tokio::test(start_paused = true)]
+async fn a_continue_that_cannot_start_brings_the_card_back() {
+    let (first, _) = ScriptedDriver::new(
+        script(ready_step("n1"), limit_turn())
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (refused, _) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        Step::Exit(DriverExit::StartFailed(DriverError {
+            kind: ErrorKind::SpawnFailed,
+            message: "Claude Code would not start.".into(),
+            detail: None,
+        })),
+    ]);
+    let (third, third_handle) = ScriptedDriver::new(script(resumed_step("n1"), done_turn()));
+    let h = Harness::with(vec![first, refused, third], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let ack = h
+        .manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    held(&h, &chat.id).await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("switch");
+    h.status(&chat.id, SessionStatus::Failed).await;
+    let failed = h
+        .manager
+        .attach(&chat.id, Sink::new("failed"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        failed.snapshot.session.usage_limit,
+        Some(Box::new(limit())),
+        "the card comes back"
+    );
+    let error = failed.snapshot.last_error.expect("the reason");
+    assert!(
+        error.message.contains("would not start"),
+        "{}",
+        error.message
+    );
+    assert_eq!(failed.snapshot.queue.len(), 1);
+    assert_eq!(failed.snapshot.queue[0].prompt_id, ack.prompt_id);
+    assert_eq!(
+        failed.snapshot.queue[0].origin,
+        Some(PromptOrigin::Continuation)
+    );
+    assert_eq!(
+        failed.snapshot.session.account_switch,
+        Some(Box::new(AccountSwitch {
+            account_id: Some(work.clone()),
+            name: Some("Work".into()),
+            waiting: false,
+        }))
+    );
+    // Retry: the start goes again on Work, once what is left of the refused start is cleared
+    // away, and the continuation goes, once.
+    h.manager.start(&chat.id, true).await.expect("retry");
+    eventually("it starts again", || h.factory.setups().len() == 3).await;
+    let text = prompt_text(&command(&third_handle, CommandMatch::Prompt).await);
+    assert!(text.contains(CONTINUATION), "{text}");
+    assert!(!text.contains("hello"), "{text}");
+    assert_eq!(
+        variable(&h.factory.setups()[2], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN)
+    );
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let after = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(after.snapshot.session.usage_limit, None);
+    assert!(after.snapshot.queue.is_empty());
+}
+
+/// "Continue with" another agent after a limit: the held message goes to that agent at once, the
+/// first with the handoff, and the earlier agent's limit, account and hold stay behind with it.
+#[tokio::test(start_paused = true)]
+async fn continuing_with_another_agent_takes_the_held_message_and_leaves_the_limit() {
+    let (first, _) = ScriptedDriver::new(
+        script(ready_step("n1"), limit_turn())
+            .into_iter()
+            .chain([
+                Step::Expect(CommandMatch::Shutdown),
+                Step::Exit(DriverExit::Closed),
+            ])
+            .collect(),
+    );
+    let (other, other_handle) = ScriptedDriver::new(script(ready_step("m1"), done_turn()));
+    let mut with_other = options();
+    with_other.agents.push(ghost_agents::FixedAgent::new(
+        ghost_agents::get("mock").expect("the demo agent").clone(),
+        ready(),
+        Some(launch()),
+    ));
+    let h = Harness::with(vec![first, other], with_other);
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    h.manager
+        .use_agent_account("claude", Some(work.clone()))
+        .await
+        .expect("use");
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let ack = h
+        .manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let limited = held(&h, &chat.id).await;
+    assert_eq!(
+        limited.session.account_id.as_deref(),
+        Some(work.as_str()),
+        "the limit came on Work"
+    );
+    // The view stops the agent, then saves the switch.
+    h.manager.stop(&chat.id).await.expect("stop");
+    h.status(&chat.id, SessionStatus::Stopped).await;
+    let preview = h
+        .manager
+        .continuation_preview(
+            &chat.id,
+            ghost_protocol::conversation::ContinuationAction::SwitchAgent {
+                agent_id: "mock".into(),
+            },
+        )
+        .await
+        .expect("preview");
+    h.manager
+        .continuation_apply(&chat.id, &preview.token)
+        .await
+        .expect("switch");
+    let text = prompt_text(&command(&other_handle, CommandMatch::Prompt).await);
+    assert!(text.contains("hello"), "the held message itself: {text}");
+    assert!(!text.contains(CONTINUATION), "{text}");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let after = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(after.snapshot.chat.agent_id, "mock");
+    assert_eq!(after.snapshot.session.usage_limit, None);
+    assert_eq!(after.snapshot.session.account_id, None);
+    assert_eq!(after.snapshot.session.account_switch, None);
+    assert_eq!(after.snapshot.session.queue_wait, None);
+    assert!(after.snapshot.queue.is_empty());
+    // The message's turns: the person's try on Claude Code, then the same message on the other.
+    let stored = h.stored(&chat.id).await;
+    let turns = stored
+        .iter()
+        .filter(|event| matches!(event, GhostEvent::TurnStarted { prompt_id: Some(id), .. } if *id == ack.prompt_id))
+        .count();
+    assert_eq!(turns, 2);
+}
+
+/// The account a chat chose stays the chat's own across a restart of Ghost: its next start signs
+/// in with it, whatever account the agent's new chats use now.
+#[tokio::test(start_paused = true)]
+async fn a_chats_chosen_account_comes_back_after_a_restart() {
+    let (first, _) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
+    let h = Harness::with(vec![first], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    h.manager.stop(&chat.id).await.expect("stop");
+    h.status(&chat.id, SessionStatus::Stopped).await;
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("chosen");
+    // New chats go back to the agent's own sign-in; this chat keeps Work.
+    h.manager
+        .use_agent_account("claude", None)
+        .await
+        .expect("own sign-in for new chats");
+
+    let (second, _second_handle) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
+    let h = h.restart(vec![second], options()).await;
+    let shared: Arc<dyn TokenVault> = vault.clone();
+    h.manager
+        .set_agent_accounts(Some(Arc::new(AgentAccountsStore::open(
+            &h.profile.dir,
+            Ok(shared),
+        ))));
+    let back = h
+        .manager
+        .attach(&chat.id, Sink::new("back"))
+        .await
+        .expect("attach");
+    assert_eq!(
+        back.snapshot
+            .session
+            .account_switch
+            .as_ref()
+            .and_then(|switch| switch.account_id.clone()),
+        Some(work.clone()),
+        "the chip names the chat's own choice"
+    );
+    h.manager.start(&chat.id, false).await.expect("start");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let setups = h.factory.setups();
+    assert_eq!(
+        variable(setups.last().expect("a start"), "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN),
+        "it signs in with Work"
+    );
+}
