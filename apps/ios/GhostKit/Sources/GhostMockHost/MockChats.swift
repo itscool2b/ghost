@@ -160,8 +160,11 @@ enum Script {
                 events: history(
                     "c4",
                     [
-                        .turnStarted(turnId: "c4-t0", promptId: nil),
-                        .userMessageDelta(messageId: "c4-u", text: "Make the history page load faster."),
+                        // A Software Factory worker: Ghost sent its assignment, not the person.
+                        .turnStarted(turnId: "c4-t0", promptId: nil, origin: .project),
+                        .userMessageDelta(
+                            messageId: "c4-u",
+                            text: "[auracode project event] Assignment for worker \"history\"\n\nMake the history page load faster. Report what you changed when you finish."),
                         .error(kind: .agentExited, message: "The agent stopped unexpectedly.", detail: "exit status 137", recoverable: true),
                         .turnEnded(turnId: "c4-t0", stopReason: .error, usage: nil, durationMs: 41_000, recovered: false),
                     ], turn: "c4-t0")),

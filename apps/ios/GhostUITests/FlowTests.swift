@@ -83,6 +83,35 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Allow once"].firstMatch.waitForExistence(timeout: 15))
     }
 
+    /// What Ghost sent a Software Factory worker is one quiet line in the person's lane, never a
+    /// bubble of the person's words, and it opens to what was sent. The pictures are kept.
+    func testFoldsWhatGhostSentAWorker() {
+        let app = launch(paired: true)
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Speed up the history page'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.swipeUp()
+        row.tap()
+        XCTAssertTrue(app.chatTitle("Speed up the history page").waitForExistence(timeout: 5))
+        let sent = app.buttons["Software Factory: Assignment for worker \"history\""]
+        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        let marker = NSPredicate(format: "label CONTAINS '[auracode project event]'")
+        XCTAssertFalse(app.staticTexts.containing(marker).firstMatch.exists)
+        keep(app, "A worker's assignment, folded")
+        sent.tap()
+        let body = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Make the history page load faster.'")).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        keep(app, "A worker's assignment, open")
+        sent.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 5))
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testTheAppPassesTheAccessibilityAudit() throws {
         let app = launch(paired: true)
         // A first launch on a cold simulator takes longer.

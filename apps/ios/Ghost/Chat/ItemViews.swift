@@ -16,7 +16,10 @@ struct ItemView: View {
             // one quiet line that opens to what was sent; only the person's words are a bubble.
             switch sentPrompt(user.text, origin: user.origin) {
             case .event(let event):
-                SentEventRow(title: event.title, sent: event.body, icon: "square.stack.3d.up")
+                // A phone has no tooltip to say whose it is, so the words do, as the queue's.
+                SentEventRow(
+                    title: event.title == "Software Factory" ? event.title : "Software Factory: \(event.title)",
+                    sent: event.body, icon: "square.stack.3d.up")
             case .continuation:
                 SentEventRow(title: "Carry on after the usage limit", sent: user.text, icon: "arrow.uturn.forward")
             case .person:
@@ -109,7 +112,8 @@ struct UserBubble: View {
     }
 }
 
-/// A prompt Ghost sent, not the person: its title on one quiet line, opening to what was sent.
+/// A prompt Ghost sent, not the person: its title on one quiet line in the person's lane, as on the
+/// desktop and the remote page, opening to what was sent.
 struct SentEventRow: View {
     @Environment(\.style) private var style
     let title: String
@@ -118,17 +122,19 @@ struct SentEventRow: View {
     @State private var open = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .trailing, spacing: 6) {
             Button {
                 withAnimation(.snappy) { open.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: icon).font(.footnote).foregroundStyle(style.fg3)
+                        .accessibilityHidden(true)
                     Text(title).ghostFont(.meta).foregroundStyle(style.fg3).lineLimit(1)
                     if !sent.isEmpty {
                         Image(systemName: open ? "chevron.up" : "chevron.down")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(style.fg4)
+                            .accessibilityHidden(true)
                     }
                 }
             }
@@ -139,11 +145,13 @@ struct SentEventRow: View {
                 Text(sent)
                     .ghostFont(.chat)
                     .foregroundStyle(style.fg3)
+                    .multilineTextAlignment(.leading)
                     .textSelection(.enabled)
                     .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, 44)
     }
 }
 
