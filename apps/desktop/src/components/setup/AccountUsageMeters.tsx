@@ -49,8 +49,8 @@ export function AccountUsageMeters({
     return (
       <small
         className="account-usage-line"
-        data-full={bindingFull || undefined}
-        data-warns={bindingWarns || undefined}
+        data-full={bindingFull ? "" : undefined}
+        data-warns={bindingWarns ? "" : undefined}
       >
         {binding
           ? bindingFull
@@ -73,9 +73,9 @@ export function AccountUsageMeters({
           <div
             key={`${window.kind ?? "other"}:${window.model ?? ""}:${window.label}`}
             className="account-usage-window"
-            data-full={full || undefined}
-            data-warns={warns || undefined}
-            data-binding={binds || undefined}
+            data-full={full ? "" : undefined}
+            data-warns={warns ? "" : undefined}
+            data-binding={binds ? "" : undefined}
             data-testid="account-usage-window"
           >
             <span className="account-usage-label">{words}</span>
