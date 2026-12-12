@@ -33,6 +33,15 @@ export function switchWhen(status: SessionStatus, queued: number, requests: numb
   return "now";
 }
 
+/**
+ * Whether "After this turn" goes ahead: once nothing is under way. A turn a usage limit ended
+ * leaves its message held, and nothing is under way then either: the switch takes the message
+ * along, as "Continue with Codex" on the limit card does.
+ */
+export function switchLaterGoes(when: SwitchWhen, limited: boolean): boolean {
+  return when === "now" || (when === "queued" && limited);
+}
+
 export interface SwitchResult {
   readonly result: ContinuationResult;
   readonly preview: ContinuationPreview;

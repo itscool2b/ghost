@@ -94,8 +94,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.chatTitle("Speed up the history page").waitForExistence(timeout: 5))
         let sent = app.buttons["Software Factory: Assignment for worker \"history\""]
         XCTAssertTrue(sent.waitForExistence(timeout: 10))
-        let marker = NSPredicate(format: "label CONTAINS '[auracode project event]'")
-        XCTAssertFalse(app.staticTexts.containing(marker).firstMatch.exists)
+        XCTAssertFalse(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS '[auracode project event]'")).firstMatch.exists)
         keep(app, "A worker's assignment, folded")
         sent.tap()
         let body = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Make the history page load faster.'")).firstMatch

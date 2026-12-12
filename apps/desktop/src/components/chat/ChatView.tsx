@@ -28,7 +28,7 @@ import { takeFirstMessage } from "../../lib/chat/firstMessage";
 import { errorActions, minutesLabel } from "../../lib/chat/present";
 import { queueWaitView } from "../../lib/chat/queueWait";
 import { useReviewComments } from "../../lib/chat/review";
-import { stepText, switchAgent, switchWhen } from "../../lib/chat/switchAgent";
+import { stepText, switchAgent, switchLaterGoes, switchWhen } from "../../lib/chat/switchAgent";
 import { newestTurnKey, shownTasks, taskDisplay, tasksByToolCall } from "../../lib/chat/tasks";
 import { hasProcess, hasTurns, lastErrorKey } from "../../lib/chat/transcript";
 import type { Transport } from "../../lib/chat/transport";
@@ -1114,13 +1114,19 @@ export function ChatView({
     );
     return other ? { id: other.id, name: other.name } : null;
   }, [agents, chatAgentId]);
-  // "After this turn" runs as soon as nothing is under way, and is dropped if the chat's agent
-  // became that one some other way.
+  // "After this turn" runs as soon as nothing is under way (a turn a usage limit ended counts,
+  // its held message going along), and is dropped if the chat's agent became that one some
+  // other way.
+  const limited = state.session?.usage_limit != null;
   useEffect(() => {
     if (switchLater === null || switching !== null) return;
-    if (chatAgentId === switchLater) setSwitchLater(null);
-    else if (switchWhen(status, queued, waitingRequests) === "now") void runSwitch(switchLater);
-  }, [switchLater, switching, chatAgentId, status, queued, waitingRequests, runSwitch]);
+    if (chatAgentId === switchLater) {
+      setSwitchLater(null);
+      return;
+    }
+    if (switchLaterGoes(switchWhen(status, queued, waitingRequests), limited))
+      void runSwitch(switchLater);
+  }, [switchLater, switching, chatAgentId, status, queued, waitingRequests, limited, runSwitch]);
   // The question answers itself when the turn ends while it is still open.
   useEffect(() => {
     if (askSwitch !== null && switchWhen(status, queued, waitingRequests) === "now")
