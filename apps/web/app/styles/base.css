@@ -66,6 +66,7 @@
 
   /* The display face: Source Serif 4 at its display optical size, for two statements only. */
   --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --s-serif-display: "opsz" 60;
 
   /*
    * The drawn app, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds

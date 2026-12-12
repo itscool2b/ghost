@@ -1132,16 +1132,20 @@ try {
       await staticPage.locator("details.feat[open] summary").click();
       assert.equal(await staticPage.locator(".viewer-frame").isVisible(), false);
       await staticPage.setViewportSize({ width: 390, height: 844 });
+      // Check the destination without depending on animation frames in a script-free context.
+      await staticPage.emulateMedia({ reducedMotion: "reduce" });
+      await toTop(staticPage);
       await staticPage.locator(".nav-menu-button").click();
+      assert.equal(
+        await staticPage.locator(".nav-sheet").evaluate((sheet) => sheet.offsetWidth),
+        await staticPage.locator(".nav-bar").evaluate((bar) => bar.offsetWidth),
+      );
       await staticPage.locator('.nav-sheet a[href="/#features"]').click();
-      await staticPage.waitForFunction(() => {
-        const title = document.querySelector("#features-title").getBoundingClientRect();
-        return (
-          title.top >= 0 &&
-          title.bottom <= window.innerHeight &&
-          document.querySelector(".nav-sheet").getBoundingClientRect().bottom < 0
-        );
-      });
+      await staticPage.waitForURL("**/#features");
+      const title = await staticPage.locator("#features-title").boundingBox();
+      assert.ok(title.y >= 0 && title.y + title.height <= 844, "Features is in view");
+      const sheet = await staticPage.locator(".nav-sheet").boundingBox();
+      assert.ok(sheet.y + sheet.height < 0, "the open menu has scrolled away");
       for (const path of ["admin", "remote"]) {
         await staticPage.goto(`${base}/${path}`);
         await staticPage.getByText(/This page needs JavaScript/).waitFor();

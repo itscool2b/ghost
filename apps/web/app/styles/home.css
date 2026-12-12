@@ -622,11 +622,11 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   }
 }
 
-/* Keep the outgoing picture in the shared frame for the duration of the dissolve. Only
-   the open description takes space, and the native disclosures still keep just one open. */
+/* Keep the outgoing picture in the shared frame for the dissolve. Let the picture itself
+   switch off at the end. WebKit can stop painting a closing details-content mid-transition. */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   html.js .feat::details-content {
-    transition: content-visibility var(--d-base) allow-discrete;
+    content-visibility: visible;
   }
 
   html.js .feat:not([open]) :is(.feat-text, .feat-progress) {
@@ -634,9 +634,12 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   }
 
   html.js .feat:not([open]) .feat-art {
+    display: none;
     pointer-events: none;
     opacity: 0;
-    transition: opacity var(--d-base) var(--s-out);
+    transition:
+      opacity var(--d-base) var(--s-out),
+      display var(--d-base) allow-discrete;
   }
 }
 
@@ -1581,6 +1584,12 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
 }
 
 @media (max-width: 639px) {
+  /* WebKit can leave automatic optical sizing at the wider text cut on a phone. */
+  .hero-title,
+  .close-title {
+    font-variation-settings: var(--s-serif-display);
+  }
+
   .hero {
     padding-top: var(--sp-14);
   }

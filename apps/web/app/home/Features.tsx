@@ -51,7 +51,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.12 } },
+      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.15 } },
       fade: "left",
     },
   },

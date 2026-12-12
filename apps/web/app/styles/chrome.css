@@ -166,6 +166,10 @@
       background-color var(--d-fast) var(--s-swift);
   }
 
+  :where(html:not(.js) body:has(main .btn-primary)) .nav-cta {
+    visibility: hidden;
+  }
+
   /* Keep its place beside the disc even while a page action or the open sheet takes over. */
   .site-nav[data-body-action] .nav-cta,
   .nav-end:has(.nav-menu[open]) .nav-cta {
@@ -317,21 +321,23 @@
     min-height: var(--s-nav-h);
   }
 
-  html:not(.js) body:has(main .btn-primary) .nav-cta {
-    visibility: hidden;
+  html:not(.js) .site-nav::after {
+    display: none;
   }
 
   html:not(.js) .nav-bar:has(.nav-menu[open]) {
+    position: relative;
     display: block;
   }
 
   html:not(.js) .nav-bar:has(.nav-menu[open]) .nav-home {
-    float: left;
-    margin-top: var(--sp-2);
+    position: absolute;
+    top: var(--sp-2);
   }
 
   html:not(.js) .nav-end:has(.nav-menu[open]) {
     display: block;
+    width: 100%;
     padding-top: calc((var(--s-nav-h) - var(--s-target)) / 2 + var(--sp-1));
   }
 
