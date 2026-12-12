@@ -32,7 +32,9 @@ use ghost_protocol::factory::{
     FactoryKind, FactoryMode, FactoryPreferences, FactoryTaskInput, RouteChoice,
 };
 use ghost_protocol::git::{WorktreeChatInput, WorktreeChatPreview};
-use ghost_protocol::session::{Availability, ConfigCategory, ConfigKind, ConfigValue};
+use ghost_protocol::session::{
+    Availability, ConfigCategory, ConfigKind, ConfigOption, ConfigValue,
+};
 use ghost_protocol::workspace::{ProjectChatCreate, WorkspaceFilter};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -294,24 +296,121 @@ fn status_arg(arguments: &Value) -> Result<Option<CoordinatorTaskStatus>, String
 }
 
 /// The agent's last message in the newest turn of `items`.
+/// The route a chat ran on, when its running agent's lists show another model or thinking level
+/// than `route` names: the one it runs on, by its name, and a line saying so. `None` when they
+/// agree, or when the route named none (the agent's own was never a claim).
+fn ran_on(route: &RouteChoice, options: &[ConfigOption]) -> Option<RouteChoice> {
+    let current = |category| {
+        options
+            .iter()
+            .find(|option| option.category == category)
+            .and_then(|option| match &option.kind {
+                ConfigKind::Select { current, choices } if !current.is_empty() => {
+                    let name = choices
+                        .iter()
+                        .find(|choice| choice.value == *current)
+                        .map(|choice| choice.name.clone());
+                    Some((current.clone(), name))
+                }
+                _ => None,
+            })
+    };
+    let same = |asked: &str, (value, name): &(String, Option<String>)| {
+        value.eq_ignore_ascii_case(asked)
+            || name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(asked))
+    };
+    let model = current(ConfigCategory::Model);
+    let effort =
+        current(ConfigCategory::Effort).filter(|(value, _)| !value.eq_ignore_ascii_case("default"));
+    let model_moved = match (&route.model, &model) {
+        (Some(asked), Some(now)) => !same(asked, now),
+        _ => false,
+    };
+    let effort_moved = match (&route.effort, &effort) {
+        (Some(asked), Some(now)) => !same(asked, now),
+        (Some(_), None) => model.is_some(),
+        _ => false,
+    };
+    if !model_moved && !effort_moved {
+        return None;
+    }
+    let mut ran = route.clone();
+    if model_moved && let Some((value, name)) = model {
+        ran.model = Some(value);
+        ran.model_name = name;
+    }
+    match effort {
+        Some((value, name)) => {
+            ran.effort = Some(value);
+            ran.effort_name = name;
+        }
+        None => {
+            ran.effort = None;
+            ran.effort_name = None;
+        }
+    }
+    let shown = |value: &Option<String>, name: &Option<String>| {
+        name.clone().or_else(|| value.clone()).unwrap_or_default()
+    };
+    let level = match &ran.effort {
+        Some(_) => format!(", {}", shown(&ran.effort, &ran.effort_name)),
+        None => String::new(),
+    };
+    let base = route
+        .note
+        .split(" It ran on ")
+        .next()
+        .unwrap_or(&route.note)
+        .trim_end();
+    ran.note = format!(
+        "{base} It ran on {}{level}.",
+        shown(&ran.model, &ran.model_name)
+    );
+    Some(ran)
+}
+
+/// A worker's report when it filed none: the last message of its newest turn, and the error that
+/// ended that turn when one came after it (a model its account cannot use, a crash), so the
+/// coordinator and the board are told why rather than only that nothing came back.
 fn last_message(items: &[ghost_protocol::session::HistoryItem]) -> Option<String> {
     let mut messages: Vec<(String, String)> = Vec::new();
+    let mut failed: Option<String> = None;
     for item in items {
         match &item.event {
-            GhostEvent::TurnStarted { .. } => messages.clear(),
+            GhostEvent::TurnStarted { .. } => {
+                messages.clear();
+                failed = None;
+            }
             GhostEvent::MessageDelta { message_id, text } => {
+                // Words after an error: the agent went on.
+                failed = None;
                 match messages.iter_mut().find(|(id, _)| id == message_id) {
                     Some((_, whole)) => whole.push_str(text),
                     None => messages.push((message_id.clone(), text.clone())),
                 }
             }
+            GhostEvent::Error { message, .. } if !message.trim().is_empty() => {
+                failed = Some(message.trim().to_owned());
+            }
             _ => {}
         }
     }
-    messages
+    let said = messages
         .pop()
         .map(|(_, text)| text)
-        .filter(|text| !text.trim().is_empty())
+        .filter(|text| !text.trim().is_empty());
+    match (said, failed) {
+        (Some(said), Some(error)) => Some(format!(
+            "{said}\n\nIts turn then ended with an error: {error}"
+        )),
+        (Some(said), None) => Some(said),
+        (None, Some(error)) => Some(format!(
+            "Its turn ended with an error before it reported: {error}"
+        )),
+        (None, None) => None,
+    }
 }
 
 fn report_prompt(reports: &[Delivery]) -> String {
@@ -684,7 +783,9 @@ impl SessionManager {
         let mut notes = String::new();
         let mut applied = route.clone();
         if let Some(model) = &route.model
-            && let Err(error) = self.choose_model(chat_id, model).await
+            && let Err(error) = self
+                .route_option(chat_id, ConfigCategory::Model, model)
+                .await
         {
             notes.push_str(&format!(
                 " Its model was left at the agent's default: {error}"
@@ -696,7 +797,7 @@ impl SessionManager {
         }
         if let Some(effort) = &applied.effort
             && let Err(error) = self
-                .choose_option(chat_id, ConfigCategory::Effort, effort)
+                .route_option(chat_id, ConfigCategory::Effort, effort)
                 .await
         {
             notes.push_str(&format!(
@@ -709,6 +810,30 @@ impl SessionManager {
             applied.note = format!("{}{notes}", route.note);
         }
         (applied, notes)
+    }
+
+    /// Sets a new chat's model or thinking level to a route's: from its agent's lists, or, when
+    /// its agent has listed none on this computer yet (a new profile, an agent just installed),
+    /// as the choice its first start asks for, unchecked, as a new chat's own defaults are.
+    async fn route_option(
+        &self,
+        chat_id: &str,
+        category: ConfigCategory,
+        asked: &str,
+    ) -> Result<(), String> {
+        let listed = self
+            .lists(chat_id)
+            .await
+            .map_err(said)?
+            .options
+            .iter()
+            .any(|option| option.category == category);
+        if listed {
+            return self.choose_option(chat_id, category, asked).await;
+        }
+        self.first_start_choice(chat_id, category, asked.trim())
+            .await
+            .map_err(said)
     }
 
     /// The router's mode for a project: its own, else the one in Settings.
@@ -1323,12 +1448,6 @@ impl SessionManager {
         Ok(text)
     }
 
-    /// Sets a chat's model by its value or name, as the model picker does.
-    pub(crate) async fn choose_model(&self, chat_id: &str, asked: &str) -> Result<(), String> {
-        self.choose_option(chat_id, ConfigCategory::Model, asked)
-            .await
-    }
-
     /// Sets a chat's model or thinking level by a choice's value or name.
     async fn choose_option(
         &self,
@@ -1676,6 +1795,7 @@ impl SessionManager {
         let Some(member) = self.coordination_member(chat_id).await else {
             return;
         };
+        self.route_ran(&member).await;
         if member.role != CoordinationRole::Worker {
             return;
         }
@@ -1690,6 +1810,44 @@ impl SessionManager {
             })
             .await;
         self.coordinator_flush().await;
+    }
+
+    /// Keeps the board honest about what a chat of the factory ran on: when its agent ran another
+    /// model or thinking level than its route named (Codex leaves out a model this account is not
+    /// offered, a model may have no such level, the person changed it in the chat), its route takes
+    /// what the chat runs on now, and says so.
+    async fn route_ran(&self, member: &CoordinationMember) {
+        let Ok(snapshot) = self.coordinator_snapshot(&member.project_id).await else {
+            return;
+        };
+        let route = match member.role {
+            CoordinationRole::Coordinator => snapshot.coordinator_route,
+            CoordinationRole::Worker => snapshot
+                .workers
+                .into_iter()
+                .find(|worker| worker.chat_id == member.chat_id)
+                .and_then(|worker| worker.route),
+        };
+        let Some(route) = route else {
+            return;
+        };
+        let Ok(lists) = self.lists(&member.chat_id).await else {
+            return;
+        };
+        let Some(ran) = ran_on(&route, &lists.options) else {
+            return;
+        };
+        let command = match member.role {
+            CoordinationRole::Coordinator => Command::CoordinatorRoute {
+                project_id: member.project_id.clone(),
+                route: ran,
+            },
+            CoordinationRole::Worker => Command::WorkerRoute {
+                chat_id: member.chat_id.clone(),
+                route: ran,
+            },
+        };
+        let _ = self.coordination_store(command).await;
     }
 
     async fn last_message_of(&self, chat_id: &str) -> Option<String> {
@@ -1956,6 +2114,49 @@ mod tests {
         assert_eq!(
             last_message(&[item(1, started("t")), item(2, said("m", "  "))]),
             None
+        );
+        // A turn that failed says why, with what it said before; words after an error mean the
+        // agent went on, and an error in an older turn is not this one's.
+        let error = |message: &str| GhostEvent::Error {
+            kind: ghost_protocol::ErrorKind::AgentError,
+            message: message.into(),
+            detail: None,
+            recoverable: true,
+        };
+        let unsupported = "The model is not supported with this account.";
+        assert_eq!(
+            last_message(&[item(1, started("t")), item(2, error(unsupported))]).as_deref(),
+            Some(
+                "Its turn ended with an error before it reported: The model is not supported with this account."
+            )
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t")),
+                item(2, said("m", "Half way.")),
+                item(3, error("The agent stopped."))
+            ])
+            .as_deref(),
+            Some("Half way.\n\nIts turn then ended with an error: The agent stopped.")
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t")),
+                item(2, error("A tool failed.")),
+                item(3, said("m", "Done anyway."))
+            ])
+            .as_deref(),
+            Some("Done anyway.")
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t1")),
+                item(2, error("Old.")),
+                item(3, started("t2")),
+                item(4, said("m", "Fine."))
+            ])
+            .as_deref(),
+            Some("Fine.")
         );
     }
 }

@@ -260,6 +260,7 @@ impl Session {
             return;
         }
         self.ready = true;
+        self.keep_offered_model();
         self.run_state(self.idle);
         self.options();
         self.outbox
@@ -335,6 +336,53 @@ impl Session {
             json!({"includeHidden":false}),
             Purpose::Models,
         );
+    }
+    /// A model Ghost asked for that Codex does not offer this account is left out with a notice,
+    /// as every saved choice is (`session::catalogs`): the first turn would fail on it. Codex's
+    /// advertised default runs instead, without a thinking level the default does not offer. A
+    /// model from Codex's own settings is never second-guessed: Ghost asked for none.
+    fn keep_offered_model(&mut self) {
+        let Some(ConfigValue::Choice { value: asked }) = self.setup.desired.get("model") else {
+            return;
+        };
+        if self.models.is_empty()
+            || self.model != *asked
+            || self
+                .models
+                .iter()
+                .any(|model| model.model == *asked || model.id == *asked)
+        {
+            return;
+        }
+        let defaults: Vec<&wire::Model> = self
+            .models
+            .iter()
+            .filter(|model| model.is_default)
+            .collect();
+        let [default] = defaults.as_slice() else {
+            return;
+        };
+        let asked = asked.clone();
+        let to = default.model.clone();
+        let fits = self.effort.as_ref().is_none_or(|effort| {
+            default
+                .supported_reasoning_efforts
+                .iter()
+                .any(|offered| offered.reasoning_effort == *effort)
+        });
+        if !fits {
+            self.effort = None;
+            self.setup.desired.remove("effort");
+        }
+        self.setup
+            .desired
+            .insert("model".into(), ConfigValue::Choice { value: to.clone() });
+        self.model = to.clone();
+        self.notice(format!(
+            "Codex does not offer {} to this account, so this chat runs on its default model, {}.",
+            asked.chars().take(256).collect::<String>(),
+            to.chars().take(256).collect::<String>()
+        ));
     }
     fn waiting_for_model_recovery(&self) -> bool {
         self.model_recovery

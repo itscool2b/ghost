@@ -311,6 +311,13 @@ pub(crate) enum ChatMsg {
         autonomy: Autonomy,
         reply: oneshot::Sender<Result<SessionLists, SessionError>>,
     },
+    /// The model or thinking level a chat whose agent never started asks for at its first start,
+    /// unchecked (see [`ChatActor::first_start_choice`]).
+    FirstStartChoice {
+        category: ConfigCategory,
+        value: String,
+        reply: oneshot::Sender<Result<(), SessionError>>,
+    },
     /// Before a blob read: a barrier to wait for when this chat's own `PutBlob` for the blob has not
     /// reached the store yet, `BlobMissing` when it waits on a paused store, `ChatNotFound` for a
     /// chat that does not exist.
@@ -356,6 +363,7 @@ impl ChatMsg {
             | ChatMsg::SetAutonomy { reply, .. } => {
                 drop(reply.send(Err(error)));
             }
+            ChatMsg::FirstStartChoice { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::Blob { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::QueuedText { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::EditQueued { reply, .. }
@@ -1720,6 +1728,11 @@ impl ChatActor {
                 reply,
             } => self.set_option(option_id, value, reply),
             ChatMsg::SetAutonomy { autonomy, reply } => self.set_autonomy(autonomy, reply),
+            ChatMsg::FirstStartChoice {
+                category,
+                value,
+                reply,
+            } => drop(reply.send(self.first_start_choice(category, value))),
             ChatMsg::Blob { sha256, reply } => {
                 let barrier = self.blob_barrier(&sha256);
                 drop(reply.send(barrier));

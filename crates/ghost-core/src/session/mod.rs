@@ -79,9 +79,9 @@ use ghost_process::{
     child_env,
 };
 use ghost_protocol::session::{
-    AgentEntry, Availability, BlobText, ChatAttach, ChatStatusUpdate, ChatSummary, ConfigValue,
-    EnvState, EnvStatus, FolderState, HistoryPage, PromptAck, SessionLists, StorageState,
-    StorageStatus,
+    AgentEntry, Availability, BlobText, ChatAttach, ChatStatusUpdate, ChatSummary, ConfigCategory,
+    ConfigValue, EnvState, EnvStatus, FolderState, HistoryPage, PromptAck, SessionLists,
+    StorageState, StorageStatus,
 };
 use ghost_protocol::{Autonomy, EventBatch, Millis, SessionStatus, UiAnswer};
 use tokio::runtime::Handle;
@@ -1425,6 +1425,24 @@ impl SessionManager {
         let asked = self.ask(chat_id, |reply| ChatMsg::SetOption {
             option_id: option_id.to_owned(),
             value: value.clone(),
+            reply,
+        });
+        tokio::time::timeout(OPTION_TIMEOUT, asked)
+            .await
+            .unwrap_or(Err(SessionError::SessionNotReady))
+    }
+
+    /// Asks a chat whose agent never started for a model or thinking level at its first start,
+    /// unchecked, for an agent that has listed none on this computer yet.
+    pub(crate) async fn first_start_choice(
+        &self,
+        chat_id: &str,
+        category: ConfigCategory,
+        value: &str,
+    ) -> Result<(), SessionError> {
+        let asked = self.ask(chat_id, |reply| ChatMsg::FirstStartChoice {
+            category,
+            value: value.to_owned(),
             reply,
         });
         tokio::time::timeout(OPTION_TIMEOUT, asked)

@@ -589,6 +589,200 @@ fn picked(value: &str) -> Option<ConfigValue> {
     })
 }
 
+/// An agent that has listed no models on this computer yet (a new profile, an agent just
+/// installed) still starts on its route's model and thinking level: its first start asks for them,
+/// as a new chat's own defaults are asked for, and the board keeps the route as it was.
+#[tokio::test]
+async fn a_route_reaches_an_agent_that_has_listed_nothing_yet() {
+    let starts: Starts = Arc::default();
+    let observed = |steps: Vec<Step>| -> Box<dyn AgentDriver> {
+        Box::new(Observed {
+            inner: ScriptedDriver::new(steps).0,
+            starts: Arc::clone(&starts),
+        })
+    };
+    // The plain chat that makes the project lists nothing at all.
+    let plain = observed(vec![
+        Step::Spawn(launch()),
+        ready_step("plain-native"),
+        Step::Hang,
+    ]);
+    let routed = observed(vec![
+        ready_step("routed-native"),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Hang,
+    ]);
+    let rig = rig_with(
+        Arc::new(Queue(Mutex::new([plain, routed].into()))),
+        WriterConfig::STANDARD,
+        Knobs::STANDARD,
+    );
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    assert!(rig.manager.reported_models("mock").is_empty());
+    let (project_id, folder_id) = place(&rig, &chat.id).await;
+    rig.manager.set_factory_preferences(FactoryPreferences {
+        routes: [(
+            "coordinator".to_owned(),
+            FactoryRoute {
+                agent: "mock".into(),
+                model: Some("large".into()),
+                effort: Some("max".into()),
+            },
+        )]
+        .into(),
+        ..FactoryPreferences::default()
+    });
+    rig.manager.set_coordination(true);
+
+    let snapshot = rig
+        .manager
+        .factory_task(FactoryTaskInput {
+            project_id: project_id.clone(),
+            folder_id: Some(folder_id),
+            task: "Move billing off the old queue.".into(),
+            mode: None,
+        })
+        .await
+        .unwrap();
+    let route = snapshot.coordinator_route.expect("the coordinator's route");
+    assert_eq!(
+        (
+            route.model.as_deref(),
+            route.effort.as_deref(),
+            route.source,
+            route.note.as_str()
+        ),
+        (
+            Some("large"),
+            Some("max"),
+            RouteSource::Rule,
+            "Your rule for coordinator."
+        )
+    );
+    eventually("the coordinator started", || lock(&starts).len() == 2).await;
+    assert_eq!(lock(&starts)[1], (picked("large"), picked("max")));
+}
+
+/// A worker whose agent ran another model or level than its route named (Codex leaving out one
+/// the account is not offered, the person changing it in the chat) shows on the board what it ran
+/// on once its turn ends, and says so.
+#[tokio::test]
+async fn the_board_keeps_what_a_worker_ran_on() {
+    let models = ["small", "large"];
+    let lists = |model: &str, effort: &str| {
+        DriverEvent::Options(vec![
+            select("model", ConfigCategory::Model, model, &models),
+            select("effort", ConfigCategory::Effort, effort, &["low", "high"]),
+        ])
+    };
+    // The plain chat tells Ghost the agent's models, so the worker's route is checked and kept.
+    let (plain, _) = ScriptedDriver::new(vec![
+        Step::Spawn(launch()),
+        ready_step("plain-native"),
+        Step::Emit(lists("small", "low")),
+        Step::Hang,
+    ]);
+    let (coordinator, _) = ScriptedDriver::new(vec![
+        ready_step("coordinator-native"),
+        Step::Expect(CommandMatch::Prompt),
+        Step::Hang,
+    ]);
+    // Asked for large and high, the agent runs small and low.
+    let (worker, _) = ScriptedDriver::new(vec![
+        ready_step("worker-native"),
+        Step::Emit(lists("small", "low")),
+        Step::Expect(CommandMatch::Prompt),
+        delta("Done."),
+        end(),
+        Step::Hang,
+    ]);
+    let rig = rig(
+        vec![plain, coordinator, worker],
+        WriterConfig::STANDARD,
+        Knobs::STANDARD,
+    );
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    eventually("the agent lists its models", || {
+        !rig.manager.reported_models("mock").is_empty()
+    })
+    .await;
+    let (project_id, folder_id) = place(&rig, &chat.id).await;
+    rig.manager.set_factory_preferences(FactoryPreferences {
+        routes: [(
+            "review".to_owned(),
+            FactoryRoute {
+                agent: "mock".into(),
+                model: Some("large".into()),
+                effort: Some("high".into()),
+            },
+        )]
+        .into(),
+        ..FactoryPreferences::default()
+    });
+    rig.manager.set_coordination(true);
+    let snapshot = rig
+        .manager
+        .factory_task(FactoryTaskInput {
+            project_id: project_id.clone(),
+            folder_id: Some(folder_id),
+            task: "Check the refunds.".into(),
+            mode: None,
+        })
+        .await
+        .unwrap();
+    let coordinator_chat = snapshot.coordinator_chat_id.expect("a coordinator");
+    let started = rig
+        .manager
+        .coordinator_tool(
+            &coordinator_chat,
+            "project_worker_start",
+            &json!({"name": "Refund tests", "assignment": "Test refunds.", "kind": "review", "isolated": false}),
+        )
+        .await;
+    assert!(!started.error, "{}", started.text);
+
+    let route = || {
+        let (manager, project) = (&rig.manager, &project_id);
+        async move {
+            manager
+                .coordinator_snapshot(project)
+                .await
+                .unwrap()
+                .workers
+                .into_iter()
+                .find(|worker| worker.name == "refund-tests")
+                .and_then(|worker| worker.route)
+                .expect("the worker's route")
+        }
+    };
+    let mut ran = route().await;
+    for _ in 0..200 {
+        if ran.model.as_deref() == Some("small") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        ran = route().await;
+    }
+    assert_eq!(
+        (
+            ran.model.as_deref(),
+            ran.model_name.as_deref(),
+            ran.effort.as_deref(),
+            ran.effort_name.as_deref(),
+            ran.note.as_str()
+        ),
+        (
+            Some("small"),
+            Some("SMALL"),
+            Some("low"),
+            Some("LOW"),
+            "Your rule for review and tests. It ran on SMALL, LOW."
+        )
+    );
+}
+
 /// The person's rules route the coordinator and each worker: every chat's first start asks its
 /// agent for the model and thinking level its route names, and the board keeps what it runs on.
 /// A rule naming a model the agent never reported leaves the agent's own, and says why, to the

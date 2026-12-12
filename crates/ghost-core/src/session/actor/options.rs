@@ -179,6 +179,39 @@ impl ChatActor {
         let _ = reply.send(Ok(self.lists()));
     }
 
+    /// Keeps the model or thinking level a chat whose agent never started asks for at its first
+    /// start, unchecked, as a new chat's own defaults are (`initial_options`): its agent has listed
+    /// none on this computer yet (a new profile, an agent just installed), so there is nothing to
+    /// check it against. A driver leaves out, with a notice, a choice its agent does not offer.
+    pub(super) fn first_start_choice(
+        &mut self,
+        category: ConfigCategory,
+        value: String,
+    ) -> Result<(), SessionError> {
+        if self.agent_session.is_some() || !self.options_waiting() {
+            return Err(SessionError::OptionInvalid(
+                "This chat's agent has started already: choose from its own lists.".into(),
+            ));
+        }
+        let catalog = self.catalog();
+        let id = match category {
+            ConfigCategory::Model => catalog
+                .as_ref()
+                .map_or_else(|| "model".to_owned(), |catalog| catalog.model.id.clone()),
+            ConfigCategory::Effort => effort_option_id(catalog.as_ref()),
+            _ => {
+                return Err(SessionError::OptionInvalid(
+                    "Only a model or a thinking level is chosen for a first start.".into(),
+                ));
+            }
+        };
+        self.desired.insert(id, ConfigValue::Choice { value });
+        self.revision = self.revision.wrapping_add(1);
+        self.info_dirty = true;
+        self.schedule_flush();
+        Ok(())
+    }
+
     /// A thinking level the newly chosen model does not offer is forgotten, so the next start does
     /// not ask for it. One the catalog does not know for that model stays for the driver to check.
     fn fit_effort_to(&mut self, model: &ConfigValue) {

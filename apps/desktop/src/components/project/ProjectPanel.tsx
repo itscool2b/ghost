@@ -61,12 +61,14 @@ export function factoryLine(
     return "Give it a task: a coordinator plans it, hands the work to worker chats and reports back.";
   const workers = own.filter((member) => member.role === "worker");
   const busy = workers.filter((member) => working(member.chat_id)).length;
-  const lead = working(coordinator.chat_id) ? "The coordinator is working" : "A coordinator plans";
+  const lead = working(coordinator.chat_id)
+    ? "The coordinator is at work"
+    : "A coordinator plans this project's work";
   const crew =
     workers.length === 0
       ? "no workers yet"
       : `${workers.length} ${workers.length === 1 ? "worker" : "workers"}${busy > 0 ? `, ${busy} working` : ""}`;
-  return `${lead} this project's work: ${crew}.`;
+  return `${lead}: ${crew}.`;
 }
 
 /**

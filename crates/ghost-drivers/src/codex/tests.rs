@@ -760,6 +760,81 @@ async fn mcp_servers_starting_up_are_reported_as_loaded_for_this_thread_only() {
     h.stop().await;
 }
 
+/// A model Ghost asked for that this account is not offered (chosen before the agent ever listed
+/// its models, or named by a coordinator) is left out with a notice: the chat runs on Codex's
+/// advertised default, without a level the default does not offer, so its first turn does not
+/// fail. A model from Codex's own settings is left alone, even unlisted.
+#[tokio::test(start_paused = true)]
+async fn a_model_codex_does_not_offer_is_left_out_for_its_default() {
+    async fn opened(h: &mut Harness, thread_model: &str) -> Value {
+        let init = h.wire().await;
+        h.send(json!({"id":init["id"],"result":{"userAgent":"codex/0.162.1"}}));
+        assert_eq!(h.wire().await["method"], "initialized");
+        let open = h.wire().await;
+        let models = h.wire().await;
+        assert_eq!(models["method"], "model/list");
+        h.send(json!({"id":models["id"],"result":{"data":[
+            {"id":"a","model":"model-a","displayName":"Model A","isDefault":true,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"medium","description":"Balanced"}]},
+            {"id":"b","model":"model-b","displayName":"Model B","defaultReasoningEffort":"high","supportedReasoningEfforts":[{"reasoningEffort":"high","description":"High"}]}
+        ],"nextCursor":null}}));
+        h.send(json!({"id":open["id"],"result":{"thread":{"id":"thread-1","status":{"type":"idle"},"cliVersion":"0.162.1"},"model":thread_model,"approvalPolicy":"untrusted","approvalsReviewer":"user","sandbox":{"type":"readOnly"}}}));
+        open
+    }
+    let choice = |value: &str| ghost_protocol::session::ConfigValue::Choice {
+        value: value.into(),
+    };
+    let mut asked = setup();
+    asked.desired.insert("model".into(), choice("model-gone"));
+    asked.desired.insert("effort".into(), choice("high"));
+    let mut h = Harness::start_with(asked).await;
+    let open = opened(&mut h, "model-gone").await;
+    assert_eq!(open["params"]["model"], "model-gone");
+    let mut told = None;
+    loop {
+        match h.event().await {
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.starts_with("Codex does not offer") => told = Some(message),
+            DriverEvent::Ready(_) => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        told.as_deref(),
+        Some(
+            "Codex does not offer model-gone to this account, so this chat runs on its default model, model-a."
+        )
+    );
+    h.prompt();
+    let turn = h.wire().await;
+    assert_eq!(turn["method"], "turn/start");
+    assert_eq!(
+        (&turn["params"]["model"], &turn["params"]["effort"]),
+        (&json!("model-a"), &json!("medium"))
+    );
+    h.stop().await;
+
+    // Codex's own setting: Ghost asked for no model, so nothing is second-guessed.
+    let mut h = Harness::start().await;
+    opened(&mut h, "model-hidden").await;
+    loop {
+        match h.event().await {
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.starts_with("Codex does not offer") => {
+                panic!("a model from Codex's own settings is not Ghost's to replace")
+            }
+            DriverEvent::Ready(_) => break,
+            _ => {}
+        }
+    }
+    h.prompt();
+    assert_eq!(h.wire().await["params"]["model"], "model-hidden");
+    h.stop().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn setting_default_effort_clears_previous_turn_override() {
     let mut h = Harness::start().await;
