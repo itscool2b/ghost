@@ -147,6 +147,16 @@ ${value}`
   } | null>(null);
   const keyShown =
     pastedKey && variables && text.includes(pastedKey.pasted.trim()) ? pastedKey : null;
+  // The message box has focus back in the commit that takes the variable dialog out, whatever
+  // opened it (the + menu's item and the pasted key's offer are both gone by then). Not in a frame
+  // after the close, which can come while the dialog is still there and the box inert, and not in
+  // a passive effect, which WebKit runs a frame later with focus on nothing meanwhile.
+  const variableOpen = variable !== null;
+  const variableWasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (variableWasOpen.current && !variableOpen) input.current?.focus();
+    variableWasOpen.current = variableOpen;
+  }, [variableOpen]);
   const [mentionItems, setMentionItems] = useState<FileMention[]>([]);
   const [mentionError, setMentionError] = useState<string | null>(null);
   const mentionQuery =
@@ -455,11 +465,7 @@ ${value}`
             const pasted = variable.pasted?.trim();
             if (pasted) setText((current) => current.replace(pasted, () => `$${name}`));
           }}
-          onClose={() => {
-            setVariable(null);
-            // After the dialog has gone: while it is open the message box is inert to focus.
-            requestAnimationFrame(() => input.current?.focus());
-          }}
+          onClose={() => setVariable(null)}
         />
       ) : null}
     </div>

@@ -1,0 +1,20 @@
+/* A project's fields, as the New project dialog and its page's Settings tab both ask them
+   (ProjectFields.tsx): one card of rows for the name and colour, one for new chats. */
+
+.project-fields-name {
+  width: min(280px, 100%);
+}
+
+.project-fields-agent,
+.project-fields-model {
+  width: min(260px, 100%);
+}
+
+/* The colours as the segmented control, each with its spot before its name. */
+.project-fields-colors .overlay-spot {
+  margin-left: calc(var(--g-space-2) * -1);
+}
+
+.project-fields-problem {
+  color: var(--g-warning);
+}

@@ -494,20 +494,6 @@
   margin-top: var(--g-space-16);
 }
 
-.project-settings-name {
-  width: min(280px, 100%);
-}
-
-.project-settings-agent,
-.project-settings-model {
-  width: min(260px, 100%);
-}
-
-/* The colours as the segmented control, each with its spot before its name. */
-.project-settings-colors .overlay-spot {
-  margin-left: calc(var(--g-space-2) * -1);
-}
-
 .project-settings-path {
   font-family: var(--g-mono);
   font-variant-ligatures: none;

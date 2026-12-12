@@ -11,28 +11,24 @@ import type {
 import type { Transport } from "../../lib/chat/transport";
 import { errorMessage } from "../../lib/errors";
 import { inTauri } from "../../lib/ipc";
-import { PROJECT_COLORS } from "../../lib/projectColors";
 import { generalApi } from "../../lib/setup";
 import type { WorkspaceStore } from "../../lib/workspace";
 import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../../lib/worktreeRecovery";
 import { projectName } from "../chat/ChatList";
 import { Modal } from "../chat/Modal";
-import { DefaultModelControl, defaultsNote, useListedModels } from "../chat/ProjectDialog";
 import { WorkspaceRemovalDialog } from "../chat/WorkspaceRemovalDialog";
 import { WorktreeRecoveryList, worktreesToReview } from "../chat/WorktreeRecoveryList";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
-import { Select } from "../Select";
-import { defaultModelChoices } from "../settings/GeneralPanel";
 import { Card, Empty, Notice, Row, Section } from "../settings/SettingsRow";
 import { FolderResolver } from "../setup/FolderResolver";
+import {
+  ProjectDefaultsCard,
+  type ProjectDraft,
+  ProjectIdentityCard,
+  savedModel,
+} from "./ProjectFields";
 
-/** What Save keeps: the project's name, its colour and what its new chats start with. */
-export interface ProjectDraft {
-  readonly name: string;
-  readonly color: string | null;
-  readonly agent: string;
-  readonly model: string;
-}
+export type { ProjectDraft };
 
 /** The project as saved, in the form's terms. */
 export function savedDraft(project: ProjectSummary): ProjectDraft {
@@ -43,9 +39,6 @@ export function savedDraft(project: ProjectSummary): ProjectDraft {
     model: project.default_model ?? "",
   };
 }
-
-/** The model as it is saved: none without an agent, and no stray spaces. */
-const savedModel = (draft: ProjectDraft): string => (draft.agent ? draft.model.trim() : "");
 
 /** Whether the form holds anything Save would change. */
 export function draftChanged(project: ProjectSummary, draft: ProjectDraft): boolean {
@@ -109,9 +102,6 @@ export function ProjectSettingsTab({
     setEdits((current) => ({ ...current, ...change }));
   };
   const unsaved = draftChanged(project, draft);
-  const listed = useListedModels(models, draft.agent);
-  const modelChoices = listed.length > 0 ? defaultModelChoices(listed, draft.model || null) : [];
-  const agentName = (agents ?? []).find((item) => item.id === draft.agent)?.name ?? "";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -236,84 +226,14 @@ export function ProjectSettingsTab({
         }}
       >
         <Section title="Project">
-          <Card testId="project-settings-identity">
-            <Row
-              title="Name"
-              detail={
-                draft.name.trim() ? undefined : (
-                  <span className="project-settings-problem">A project needs a name.</span>
-                )
-              }
-            >
-              <input
-                className="g-input project-settings-name"
-                aria-label="Project name"
-                data-testid="project-settings-name"
-                value={draft.name}
-                maxLength={128}
-                required
-                aria-invalid={draft.name.trim() === ""}
-                onChange={(event) => edit({ name: event.currentTarget.value })}
-              />
-            </Row>
-            <Row title="Color" detail="A small spot beside its name on this page.">
-              <fieldset className="g-segmented project-settings-colors" data-testid="project-color">
-                <legend className="sr-only">Project color</legend>
-                {PROJECT_COLORS.map(({ value, tone, name }) => (
-                  <label key={value} className="g-segment">
-                    <input
-                      type="radio"
-                      name={`project-color-${project.id}`}
-                      value={value}
-                      checked={draft.color === value}
-                      onChange={() => edit({ color: value })}
-                    />
-                    <span className="overlay-spot" data-tone={tone} aria-hidden="true" />
-                    {name}
-                  </label>
-                ))}
-              </fieldset>
-            </Row>
-          </Card>
+          <ProjectIdentityCard
+            draft={draft}
+            onChange={edit}
+            group={`project-color-${project.id}`}
+          />
         </Section>
         <Section title="New chats" note="What a chat started in this project begins with.">
-          <Card testId="project-settings-defaults">
-            <Row
-              title="Agent"
-              setting="Default agent"
-              detail={draft.agent ? undefined : defaultsNote("", false)}
-            >
-              <Select
-                className="g-select project-settings-agent"
-                aria-label="Default agent"
-                data-testid="project-default-agent"
-                value={draft.agent}
-                onChange={(event) => edit({ agent: event.currentTarget.value, model: "" })}
-              >
-                <option value="">Choose when starting a chat</option>
-                {(agents ?? []).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </Select>
-            </Row>
-            {draft.agent ? (
-              <Row
-                title="Model"
-                setting="Default model"
-                detail={defaultsNote(agentName || draft.agent, modelChoices.length > 0)}
-              >
-                <DefaultModelControl
-                  className="project-settings-model"
-                  choices={modelChoices}
-                  value={draft.model}
-                  label="Default model"
-                  onChange={(model) => edit({ model })}
-                />
-              </Row>
-            ) : null}
-          </Card>
+          <ProjectDefaultsCard draft={draft} onChange={edit} agents={agents} models={models} />
         </Section>
         {error !== null ? (
           <Notice tone="danger" role="alert" testId="project-settings-error">

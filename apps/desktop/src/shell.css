@@ -2705,125 +2705,20 @@ details.setup-install-review[open] > summary::before {
   cursor: pointer;
 }
 
-/* ---------- The project dialog (New project, Project settings) ---------- */
+/* ---------- The New project dialog ---------- */
 
 /*
- * A short form in the medium dialog. The name and its colour share the first line; the folders are
- * one card of hairline rows with how to add one under it; what new chats start with sits side by
- * side. The dialog ends on one line: what was removed before at the left, the two answers at the
- * right.
+ * The same cards as a project's page asks (components/project/project-fields.css): its name, its
+ * colour and its folder in one card, what new chats start with in the next. The dialog ends on one
+ * line: what was removed before at the left, the two answers at the right.
  */
-.project-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--g-space-12) var(--g-space-16);
-}
 
-.project-identity > .ui-field {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-/* The four tones: a quiet legend over a row of discs as tall as the field beside it. */
-.chat-color-choices {
-  flex: none;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.chat-color-choices legend {
-  margin-bottom: var(--g-space-6);
-  padding: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.chat-color-choices > div {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-2);
-  height: var(--g-control-lg);
-}
-
-/* Each tone is a 24px target around a 14px disc. The radio covers it, unseen. */
-.chat-color-choices label {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--g-control-sm);
-  height: var(--g-control-sm);
-}
-
-.g-dialog .chat-color-choices input[type="radio"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-/* The chosen tone wears a ring of its own colour, a gap of the dialog's layer between them. */
-.chat-color-choices span {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--g-radius-pill);
-  background-color: currentColor;
-  box-shadow:
-    0 0 0 2px var(--g-glass-pop),
-    0 0 0 3.5px transparent;
-  transition: box-shadow var(--g-dur-fast) var(--g-ease);
-}
-
-.chat-color-choices input:checked + span {
-  box-shadow:
-    0 0 0 2px var(--g-glass-pop),
-    0 0 0 3.5px currentColor;
-}
-
-.chat-color-choices input:focus-visible + span {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 5px;
-}
-
-@media (hover: hover) {
-  .chat-color-choices label:hover input:not(:checked) + span {
-    box-shadow:
-      0 0 0 2px var(--g-glass-pop),
-      0 0 0 3.5px color-mix(in srgb, currentColor 45%, transparent);
-  }
-}
-
-/* The folder reads as a field: the same quiet label, then what it holds. */
-.chat-project-folders {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-6);
-}
-
-.chat-project-folders > h3 {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-weight: var(--g-weight-regular);
-}
-
-/* A new project's folder, once chosen: where it is, as a field that cannot be typed in. */
+/* A new project's folder, once chosen: where it is, in the folder row's line. */
 .project-folder-chosen {
-  display: flex;
+  display: inline-flex;
   align-items: flex-start;
-  gap: var(--g-space-8);
-  min-height: var(--g-control-lg);
-  box-sizing: border-box;
-  margin: 0;
-  padding: var(--g-space-6) var(--g-space-12);
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-glass-card);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+  gap: var(--g-space-6);
+  min-width: 0;
   color: var(--g-fg-2);
 }
 
@@ -2835,7 +2730,6 @@ details.setup-install-review[open] > summary::before {
 
 .project-folder-chosen > span {
   min-width: 0;
-  line-height: var(--g-leading-ui);
   overflow-wrap: anywhere;
 }
 
@@ -2843,29 +2737,21 @@ details.setup-install-review[open] > summary::before {
 .project-folder-add {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--g-space-8);
 }
 
-.project-folder-chosen + .project-folder-add {
-  margin-top: var(--g-space-2);
+/*
+ * The cards keep the page's steps: the first sits under the title as a section's first card does,
+ * and "New chats" stands as far below the first card as one section below another (the form's own
+ * gap is part of that step).
+ */
+.project-dialog form > .settings-group:first-child {
+  margin-top: 0;
 }
 
-.project-defaults {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--g-space-6) var(--g-space-12);
-}
-
-.project-defaults > small {
-  grid-column: 1 / -1;
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-@media (max-width: 520px) {
-  .project-defaults {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.project-dialog form > .settings-group + .settings-section {
+  margin-top: calc(var(--g-space-40) - var(--g-space-16));
 }
 
 /* Why the project cannot be created yet: one quiet line above the answers. */
@@ -2890,22 +2776,6 @@ details.setup-install-review[open] > summary::before {
   margin-right: auto;
   color: var(--g-fg-3);
   font-weight: var(--g-weight-regular);
-}
-
-.chat-color-choices [data-tone="slate"] {
-  color: var(--g-project-slate);
-}
-
-.chat-color-choices [data-tone="sand"] {
-  color: var(--g-project-sand);
-}
-
-.chat-color-choices [data-tone="sage"] {
-  color: var(--g-project-sage);
-}
-
-.chat-color-choices [data-tone="clay"] {
-  color: var(--g-project-clay);
 }
 
 /* ---------- Continuations (retry, edit, fork, switch agent) ---------- */
