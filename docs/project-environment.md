@@ -63,7 +63,8 @@ them is `session/project_env.rs` and the actor; the page's tab is
   only commands, never an agent's own process. A project's `ANTHROPIC_API_KEY` never turns Claude
   Code onto that key.
 - At most 48 variables and 48 KB of names and values per project. Agents in WSL take at most 64
-  variables and 64 KB from Ghost in all, and this leaves room for Ghost's own.
+  variables and 64 KB from Ghost in all, and this leaves room for Ghost's own. The Variables tab
+  says how many more fit once eight or fewer remain, and that the project is full when it is.
 - A value cannot hold a null character.
 
 ## Where values are kept
