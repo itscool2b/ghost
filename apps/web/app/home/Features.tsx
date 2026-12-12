@@ -25,6 +25,7 @@ interface Crop {
   readonly zoom: number;
   readonly x: number;
   readonly y: number;
+  readonly phone?: { zoom?: number; y?: number };
 }
 
 /**
@@ -49,7 +50,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.6, x: 0.375, y: 0.012 },
+      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.12 } },
       fade: "left",
     },
   },
@@ -116,7 +117,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "dashboard",
       alt: "The Dashboard: chats that need you, that are working and that have finished, over a year of AI line edits.",
-      crop: { zoom: 1.3, x: 0, y: 0.088 },
+      crop: { zoom: 1.3, x: 0, y: 0.088, phone: { zoom: 1.8 } },
       fade: "right",
     },
   },
@@ -138,9 +139,11 @@ function FramePicture({ name, alt, crop }: { name: PictureName; alt: string; cro
       decoding="async"
       style={
         {
-          "--z": crop.zoom,
+          "--zoom": crop.zoom,
           "--sx": crop.x,
-          "--sy": crop.y,
+          "--top": crop.y,
+          "--phone-zoom": crop.phone?.zoom,
+          "--phone-top": crop.phone?.y,
           "--ar": (width / height).toFixed(4),
         } as CSSProperties
       }

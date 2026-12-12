@@ -29,11 +29,13 @@
 }
 
 /* At the very top the bar has no rule; it draws in as the page moves. */
-@supports (animation-timeline: scroll()) {
-  .site-nav::after {
-    animation: nav-rule linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 64px;
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .site-nav::after {
+      animation: nav-rule linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 var(--sp-16);
+    }
   }
 }
 
@@ -391,6 +393,18 @@
 
 .footer-col a:hover {
   color: var(--s-ink);
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .footer-col ul {
+    gap: 0;
+  }
+
+  .footer-col a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--s-target);
+  }
 }
 
 /* The operator's copyright, quieter than the line above it. */

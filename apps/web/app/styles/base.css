@@ -174,7 +174,8 @@
   --s-gutter: var(--sp-8);
   --s-section: var(--sp-40);
   --s-nav-h: 56px;
-  /* Kept for the pages that predate the scale (admin, remote): the field radius. */
+  --s-target: 44px;
+  /* Kept for the remote page: the field radius. */
   --s-radius: var(--r);
   color-scheme: dark;
 }
@@ -196,10 +197,11 @@
   :root {
     --s-gutter: var(--sp-5);
     --s-section: var(--sp-24);
-    --t-9: 46px;
-    --l-9: 48px;
-    --t-8: 44px;
-    --l-8: 46px;
+    /* Leave room for the longer first line. Words can still wrap at text zoom. */
+    --t-9: clamp(34px, (100vw - 2 * var(--s-gutter)) / 8.25, 46px);
+    --l-9: calc(var(--t-9) + var(--sp-1));
+    --t-8: min(44px, var(--t-9));
+    --l-8: calc(var(--t-8) + var(--sp-1));
     --t-7: 36px;
     --l-7: 40px;
     --t-6: 28px;
@@ -208,14 +210,6 @@
     --l-5: 28px;
     --t-4: 16px;
     --l-4: 26px;
-  }
-}
-
-/* The narrowest phones: the opening's statement a step smaller, so "one ecosystem." holds a line. */
-@media (max-width: 359px) {
-  :root {
-    --t-9: 40px;
-    --l-9: 44px;
   }
 }
 
@@ -624,8 +618,14 @@ svg {
   transition: transform var(--d-slow) var(--s-glide);
 }
 
-.text-link:hover .arrow {
-  transform: translateX(3px);
+@media (prefers-reduced-motion: no-preference) {
+  .text-link:hover .arrow {
+    transform: translateX(3px);
+  }
+
+  .btn:hover .arrow {
+    transform: translateX(2px);
+  }
 }
 
 /* -------------------------------------------------------------------------- calls to act */
@@ -713,15 +713,14 @@ svg {
   background-color: var(--s-quiet-hover);
 }
 
-.btn:hover .arrow {
-  transform: translateX(2px);
-}
-
 .btn .os-glyph {
   flex: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skip,
+  .text-link,
+  .arrow,
   .btn {
     transition: none;
   }

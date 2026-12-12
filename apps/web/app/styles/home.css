@@ -434,8 +434,10 @@
   transition: translate var(--d-base) var(--s-glide);
 }
 
-.feat:not([open]) > .feat-title:hover > span:first-of-type {
-  translate: 6px 0;
+@media (prefers-reduced-motion: no-preference) {
+  .feat:not([open]) > .feat-title:hover > span:first-of-type {
+    translate: 6px 0;
+  }
 }
 
 /*
@@ -524,6 +526,9 @@
 }
 
 .feat-shot img {
+  --z: var(--zoom);
+  --sy: var(--top);
+
   display: block;
   width: calc(var(--z, 1) * 100%);
   max-width: none;
@@ -644,8 +649,10 @@
   transition: transform var(--d-soft) var(--s-press);
 }
 
-.more-item:hover .more-mark {
-  transform: rotate(-8deg) scale(1.08);
+@media (prefers-reduced-motion: no-preference) {
+  .more-item:hover .more-mark {
+    transform: rotate(-8deg) scale(1.08);
+  }
 }
 
 /* 20 units across 52px: a line of 0.6 of a unit is a little over a pixel and a half. */
@@ -1205,6 +1212,12 @@
   gap: var(--sp-2);
 }
 
+@media (max-width: 767px), (pointer: coarse) {
+  .get-actions .btn {
+    min-height: var(--s-target);
+  }
+}
+
 .get-more {
   display: flex;
   flex-wrap: wrap;
@@ -1554,6 +1567,11 @@
     inset: var(--sp-5) var(--sp-5) 0;
   }
 
+  .feat-shot img {
+    --z: var(--phone-zoom, var(--zoom));
+    --sy: var(--phone-top, var(--top));
+  }
+
   .feat-drawn {
     --drawn-zoom: 1;
 
@@ -1564,8 +1582,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .more-item {
+    display: grid;
+    grid-template-columns: var(--sp-10) minmax(0, 1fr);
+    column-gap: var(--sp-4);
+    padding: var(--sp-5);
+  }
+
   .more-mark {
-    margin-bottom: var(--sp-6);
+    grid-row: span 2;
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  .more-glyph {
+    stroke-width: 0.75;
+  }
+
+  .handoff .title {
+    font-size: var(--t-6);
+    line-height: var(--l-6);
   }
 
   .thread {
