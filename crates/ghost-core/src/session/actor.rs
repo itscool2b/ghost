@@ -8257,8 +8257,6 @@ The person continues this conversation here, in your terminal. Reply only that y
         }
     }
 
-    /// Why the queued prompts wait, while any are queued (see [`QueueWait`]). The first match in
-    /// the order a person would have to clear them wins.
     /// The added account the start under way (or next) signs in with, by name: the chat's own
     /// choice, else the one the agent last started on. `None`: the agent's own sign-in.
     fn starting_account(&self) -> Option<String> {
@@ -8269,6 +8267,8 @@ The person continues this conversation here, in your terminal. Reply only that y
         }
     }
 
+    /// Why the queued prompts wait, while any are queued (see [`QueueWait`]). The first match in
+    /// the order a person would have to clear them wins.
     fn compute_queue_wait(&self) -> Option<QueueWait> {
         // The prompt on its way does not wait: only the ones after it do.
         let sending = self.sending_id();

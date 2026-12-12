@@ -1517,8 +1517,6 @@ impl SessionManager {
         *lock(&self.shared().new_chat_defaults) = defaults;
     }
 
-    /// Applies the active profile's opt-in to subsequent prompts, including existing chats.
-    /// Existing captures finish with the policy they started under; saved snapshots stay usable.
     /// "When an account reaches its limit: Continue on another account" (Settings > Agents). Off:
     /// the chat stops at the limit card and the person chooses.
     pub fn set_continue_on_another_account(&self, enabled: bool) {
@@ -1533,6 +1531,8 @@ impl SessionManager {
             .load(Ordering::Acquire)
     }
 
+    /// Applies the active profile's opt-in to subsequent prompts, including existing chats.
+    /// Existing captures finish with the policy they started under; saved snapshots stay usable.
     pub fn set_automatic_checkpoints(&self, enabled: bool) {
         self.shared()
             .automatic_checkpoints

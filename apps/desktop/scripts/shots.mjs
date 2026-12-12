@@ -291,6 +291,38 @@ const SURFACES = [
     query: `preview=settings&page=${page}`,
     tall: true,
   })),
+  // A project: its heading's menu, each tab of its page, and Software Factory over the window.
+  {
+    name: "project-heading-menu",
+    query: "preview=factory&closed",
+    steps: (page) => page.getByTestId("project-menu").click(),
+  },
+  { name: "project-chats", query: "preview=project&tab=chats" },
+  { name: "project-variables", query: "preview=project&tab=variables" },
+  {
+    name: "project-variables-unavailable",
+    query: "preview=project&case=unavailable&tab=variables",
+  },
+  { name: "project-factory-section", query: "preview=project&factory" },
+  { name: "factory-empty", query: "preview=factory&case=empty" },
+  { name: "factory-paused", query: "preview=factory&case=paused" },
+  { name: "factory-task", query: "preview=factory&task" },
+  ...["Agents", "Context", "Decisions", "Routines"].map((name) => ({
+    name: `factory-${name.toLowerCase()}`,
+    query: "preview=factory",
+    steps: tab(name),
+  })),
+  { name: "factory-off", query: "preview=factory&off" },
+  { name: "settings-factory", query: "preview=settings&factory&page=factory", tall: true },
+  { name: "composer-variables", query: "preview=composer-variables" },
+  // The account a chat runs on, near its limit and past it.
+  { name: "chat-usage-near", query: "preview=settled&usage=near" },
+  {
+    name: "menu-account-near",
+    query: "preview=settled&usage=near",
+    steps: (page) => page.locator('summary[aria-label^="Account"]').first().click(),
+  },
+  { name: "queue-limited", query: "preview=queue-limited&agents=lineup" },
   { name: "remote-signed-out", query: `${REMOTE}&account=out`, tall: true },
   { name: "remote-free", query: `${REMOTE}&account=free`, tall: true },
   { name: "remote-plus", query: `${REMOTE}&account=plus`, tall: true },
