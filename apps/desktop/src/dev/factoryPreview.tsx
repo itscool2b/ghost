@@ -205,7 +205,8 @@ function Preview() {
       <main className="chat-main">
         <div className="chat-drag" />
         <div className="chat-view" data-testid="preview-chat" data-test-chat={selected ?? ""}>
-          <div className="chat-transcript-preview" style={{ padding: 24 }}>
+          {/* The transcript's own column, so each message stands where it does in a chat. */}
+          <div className="chat-transcript-preview chat-segment" style={{ padding: 24 }}>
             {(selected ? (SENT[selected] ?? []) : []).map((sent, index) => (
               <UserMessage
                 // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list.

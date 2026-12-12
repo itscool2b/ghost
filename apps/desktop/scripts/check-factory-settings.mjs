@@ -115,10 +115,7 @@ export async function checkFactorySettings(browser, url, out, engine) {
         () => document.querySelector('[data-testid="settings-factory-rule"]')?.disabled === false,
       );
       assert.deepEqual(
-        await factory
-          .getByTestId("settings-factory-routes")
-          .locator(ROW_TITLE)
-          .allTextContents(),
+        await factory.getByTestId("settings-factory-routes").locator(ROW_TITLE).allTextContents(),
         KINDS,
         what("every kind of work, in order"),
       );

@@ -187,10 +187,14 @@ function AgentRow({
           )}
         </span>
         <div>
-          <strong className="g-card-name">
-            {name}
-            {route && worker ? <span className="g-chip">{KIND_LABELS[route.kind]}</span> : null}
-          </strong>
+          {route && worker ? (
+            <span className="factory-name">
+              <strong className="g-card-name">{name}</strong>
+              <span className="g-chip">{KIND_LABELS[route.kind]}</span>
+            </span>
+          ) : (
+            <strong className="g-card-name">{name}</strong>
+          )}
           <span className="g-card-line factory-state" data-tone={state.tone}>
             <StateMark tone={state.tone} label={state.word} />
             {[state.word, ...facts].join(" · ")}

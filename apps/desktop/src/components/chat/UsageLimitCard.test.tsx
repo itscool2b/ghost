@@ -97,7 +97,9 @@ describe("the usage-limit card", () => {
 
   it("offers another agent as the filled answer when no account can take over", () => {
     const html = card({ otherAgent: { id: "codex", name: "Codex" }, onOtherAgent: () => {} });
-    expect(html).toMatch(/class="g-button g-button-primary"[^>]*>Continue with (?:<!-- -->)?Codex</u);
+    expect(html).toMatch(
+      /class="g-button g-button-primary"[^>]*>Continue with (?:<!-- -->)?Codex</u,
+    );
     expect(html).toContain("Continue with Codex, or wait for the reset");
   });
 

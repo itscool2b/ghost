@@ -36,6 +36,8 @@ These were mine to make; the owner may overrule any of them.
 6. A coordinator chat's Build with no longer sets its workers' models: the router does.
 7. Which agents Ghost's project tools reach is learned from real starts, not by running every agent's CLI before routing: a connection they did not reach on a factory chat's start is not offered by the router again until Ghost restarts or a rule of the person's starts one there and they reach it. A rule can still name any agent.
 8. The factory stays off the website while it is an experiment.
+9. A prompt Ghost sent sits at the right, where the person's messages do, on the desktop, the iPhone and the remote page alike. On the two phone surfaces its line reads "Software Factory: Worker report", since a phone has no tooltip to say whose it is; the desktop shows the title with its mark and says the rest in the tooltip.
+10. Only the window that limits the chat's model turns amber. A full "This week, Fable only" meter stays ink beside the others, and the account's line says "Fable used up this week; other models available".
 
 ## Not verified
 

@@ -213,6 +213,14 @@
 
 /* ------------------------------------------------------------------------------ rows */
 
+/* A worker's name and the kind of work it does, apart, wrapping under it when narrow. */
+.factory-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-2) var(--g-space-8);
+}
+
 /* A row's state: a mark (a working loader, a dot that wants the person) and its words. */
 .factory-state {
   display: inline-flex;
