@@ -310,7 +310,7 @@ jobs:
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 1
 
-      - name: Check Remote access in Chromium
+      - name: Check Remote access and Software Factory settings in Chromium
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-chromium' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines chromium --part 3
@@ -325,7 +325,7 @@ jobs:
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 1
 
-      - name: Check Remote access in WebKit
+      - name: Check Remote access and Software Factory settings in WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'settings-webkit' }}
         timeout-minutes: 15
         run: pnpm --filter @ghost/desktop check:settings --engines webkit --part 3
@@ -388,10 +388,10 @@ jobs:
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-whats-new.mjs
 
-      - name: Check coordinated projects
+      - name: Check the Software Factory
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
         timeout-minutes: 10
-        run: pnpm --filter @ghost/desktop exec node scripts/check-coordinator.mjs
+        run: pnpm --filter @ghost/desktop exec node scripts/check-factory.mjs
 
       - name: Check New chat's worktree choice
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
@@ -418,6 +418,11 @@ jobs:
         timeout-minutes: 5
         run: pnpm --filter @ghost/desktop exec node scripts/check-sidebar-footer.mjs
 
+      - name: Check a project's heading, page, variables and settings
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
+        timeout-minutes: 10
+        run: pnpm --filter @ghost/desktop exec node scripts/check-project.mjs
+
       - name: Check Delete all Ghost data
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
         timeout-minutes: 5
@@ -441,8 +446,12 @@ jobs:
           pnpm --filter @ghost/web test:release
           pnpm --filter @ghost/web test:browser
 
+      # Evidence only, so an upload that fails does not fail a job whose checks passed: on 12
+      # December 2026 GitHub's Macs twice lost DNS mid-upload (ENOTFOUND) after every check had
+      # passed. A failed check still fails its own step.
       - name: Keep browser evidence
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-${{ matrix.group }}
@@ -516,6 +525,7 @@ jobs:
           --sizes ${{ matrix.size }} --focus-steps 120
       - name: Keep layout evidence
         if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: layout-browser-${{ matrix.engine }}-${{ matrix.theme }}-${{ matrix.size }}
@@ -746,6 +756,7 @@ jobs:
           "$RUNNER_TEMP/webdriver-evidence"
       - name: Keep external Windows WebDriver evidence
         if: ${{ !cancelled() && steps.webdriver-tools.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-webdriver-${{ github.sha }}
@@ -756,6 +767,7 @@ jobs:
           retention-days: 7
       - name: Keep native smoke evidence
         if: ${{ !cancelled() && steps.smoke-build.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-smoke-${{ runner.os }}-${{ github.sha }}
@@ -802,6 +814,7 @@ jobs:
         run: bash .github/scripts/checkpoint-performance.sh
       - name: Keep checkpoint performance evidence
         if: ${{ always() }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checkpoint-performance-${{ runner.os }}-${{ github.sha }}

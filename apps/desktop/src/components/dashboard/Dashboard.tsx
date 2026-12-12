@@ -2,17 +2,7 @@ import { springs, usePrefersReducedMotion } from "@ghost/ui";
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import { Check, ChevronRight, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ChatProcesses, ChatSummary, ProcessesSnapshot } from "../../bindings";
 import type { AppStore } from "../../lib/chat/appStore";
 import {
@@ -43,8 +33,8 @@ import {
 import { EMPTY_WORKSPACE, type WorkspaceStore } from "../../lib/workspace";
 import { TaskKindIcon, TaskMark, taskFacts, useClock } from "../chat/BackgroundTasks";
 import { projectName } from "../chat/ChatList";
-import { DialogClose, showDialog } from "../chat/Modal";
 import { terminalChats } from "../chat/terminalChatRuntime";
+import { OverlayPanel } from "../OverlayPanel";
 import { LineEditsCard } from "./LineEditsCard";
 import "./dashboard.css";
 
@@ -122,25 +112,6 @@ export function Dashboard({
   readonly onClose: () => void;
   readonly onOpenChat: (chatId: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const [closing, setClosing] = useState(false);
-  // Shown as a modal at once, and closed before it leaves the page, so the dialog itself hands
-  // focus back to the control that opened it.
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    if (!node) return;
-    if (!node.open) showDialog(node);
-    return () => node.close();
-  }, []);
-  // The panel settles out before it goes; where nothing animates (reduced motion, the app's motion
-  // setting: dashboard.css) it goes at once.
-  const close = () => {
-    const panel = dialog.current?.querySelector(".dashboard-panel");
-    const moving = panel ? getComputedStyle(panel).animationName !== "none" : false;
-    if (moving) setClosing(true);
-    else onClose();
-  };
   const openChat = (chatId: string) => {
     onOpenChat(chatId);
     onClose();
@@ -253,146 +224,108 @@ export function Dashboard({
     (reading.current?.chats ?? []).map((chat) => [chat.chat_id, chat] as const),
   );
 
-  return createPortal(
-    // A click on the dialog itself is a click beside the panel: the dialog fills the window and
-    // the panel is the only thing drawn in it.
-    <dialog
-      ref={dialog}
-      className="g-root dashboard"
-      data-testid="dashboard"
-      data-closing={closing ? "" : undefined}
-      aria-labelledby={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-      // The browser may close it itself (an Escape it will not let the page hold back): then it is
-      // simply gone. A close the panel made and undid at once (React's development remount) has
-      // left it open by the time its event arrives, and changes nothing.
-      onClose={() => {
-        if (!dialog.current?.open) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
+  return (
+    <OverlayPanel
+      className="dashboard"
+      testId="dashboard"
+      title="Dashboard"
+      summary={boardSummary(board)}
+      summaryTestId="dashboard-summary"
+      closeLabel="Close the Dashboard"
+      onClose={onClose}
     >
-      <div
-        className="dashboard-panel"
-        onAnimationEnd={(event) => {
-          if (closing && event.target === event.currentTarget) onClose();
-        }}
-      >
-        <header className="dashboard-bar">
-          <div className="dashboard-head">
-            <h2 id={title}>Dashboard</h2>
-            <p data-testid="dashboard-summary">{boardSummary(board)}</p>
-          </div>
-          <DialogClose label="Close the Dashboard" onClick={close} />
-        </header>
-        {/*
-         * Focus starts on the board, so the arrow keys scroll it; it is a stop of its own for Tab
-         * too, so a board with nothing to press still scrolls from the keyboard.
-         */}
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus. */}
-        <div className="dashboard-page" tabIndex={0} data-autofocus="">
-          {error !== null ? (
-            <p role="alert" className="ui-error dashboard-message">
-              {error}
-            </p>
-          ) : null}
-          <p role="status" className="dashboard-message">
-            {notice}
-          </p>
-          <div className="dashboard-board">
-            {LANES.map((lane) => {
-              const cards =
-                lane === "finished" && !allFinished
-                  ? board[lane].slice(0, FINISHED_SHOWN)
-                  : board[lane];
-              return (
-                <section
-                  key={lane}
-                  className="dashboard-lane"
-                  data-lane={lane}
-                  aria-labelledby={`dashboard-lane-${lane}`}
-                  data-testid="dashboard-lane"
-                >
-                  <div className="dashboard-lane-head">
-                    <h3 id={`dashboard-lane-${lane}`} className="dashboard-lane-title">
-                      <LaneMark lane={lane} busy={board[lane].length > 0} />
-                      {LANE_TITLES[lane]}{" "}
-                      <span className="dashboard-lane-count">{board[lane].length}</span>
-                    </h3>
-                    {lane === "finished" && board.finished.length > 0 ? (
-                      <button
-                        type="button"
-                        className="g-button g-button-ghost g-button-28 dashboard-lane-clear"
-                        data-testid="dashboard-clear-finished"
-                        title="Take every finished chat off the Dashboard until it is used again"
-                        onClick={() => cleared.clear(board.finished, listed)}
-                      >
-                        Clear finished
-                      </button>
-                    ) : null}
-                  </div>
-                  {board[lane].length === 0 ? (
-                    <p className="g-empty dashboard-lane-empty">{EMPTY[lane]}</p>
-                  ) : null}
-                  <ul className="dashboard-cards">
-                    <AnimatePresence initial={false} mode="popLayout">
-                      {cards.map((chat) => (
-                        <motion.li
-                          key={chat.id}
-                          className="dashboard-card"
-                          data-lane={lane}
-                          data-testid="dashboard-card"
-                          data-test-chat-id={chat.id}
-                          {...cardMotion(reduced)}
-                        >
-                          <DashboardCard
-                            chat={chat}
-                            lane={lane}
-                            line={stateLine(chat, inTerminal, lane)}
-                            place={placeOf(chat)}
-                            processes={processes.get(chat.id)}
-                            reading={reading}
-                            now={now}
-                            stopping={stopping}
-                            onStop={stop}
-                            onOpenChat={openChat}
-                            holdsAgent={holdsAgent(chat, lane)}
-                            stoppingAgent={stoppingChats.has(chat.id)}
-                            onStopAgent={() => void stopAgent(chat)}
-                            onClear={() => cleared.clear([chat], listed)}
-                          />
-                        </motion.li>
-                      ))}
-                    </AnimatePresence>
-                  </ul>
-                  {lane === "finished" && board.finished.length > FINISHED_SHOWN ? (
-                    <button
-                      type="button"
-                      className="g-button g-button-ghost g-button-28 dashboard-lane-more"
-                      aria-expanded={allFinished}
-                      onClick={() => setAllFinished((all) => !all)}
+      {error !== null ? (
+        <p role="alert" className="ui-error overlay-message">
+          {error}
+        </p>
+      ) : null}
+      <p role="status" className="overlay-message">
+        {notice}
+      </p>
+      <div className="dashboard-board">
+        {LANES.map((lane) => {
+          const cards =
+            lane === "finished" && !allFinished
+              ? board[lane].slice(0, FINISHED_SHOWN)
+              : board[lane];
+          return (
+            <section
+              key={lane}
+              className="dashboard-lane"
+              data-lane={lane}
+              aria-labelledby={`dashboard-lane-${lane}`}
+              data-testid="dashboard-lane"
+            >
+              <div className="dashboard-lane-head">
+                <h3 id={`dashboard-lane-${lane}`} className="dashboard-lane-title">
+                  <LaneMark lane={lane} busy={board[lane].length > 0} />
+                  {LANE_TITLES[lane]}{" "}
+                  <span className="dashboard-lane-count">{board[lane].length}</span>
+                </h3>
+                {lane === "finished" && board.finished.length > 0 ? (
+                  <button
+                    type="button"
+                    className="g-button g-button-ghost g-button-28 dashboard-lane-clear"
+                    data-testid="dashboard-clear-finished"
+                    title="Take every finished chat off the Dashboard until it is used again"
+                    onClick={() => cleared.clear(board.finished, listed)}
+                  >
+                    Clear finished
+                  </button>
+                ) : null}
+              </div>
+              {board[lane].length === 0 ? (
+                <p className="g-empty dashboard-lane-empty">{EMPTY[lane]}</p>
+              ) : null}
+              <ul className="dashboard-cards">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {cards.map((chat) => (
+                    <motion.li
+                      key={chat.id}
+                      className="dashboard-card"
+                      data-lane={lane}
+                      data-testid="dashboard-card"
+                      data-test-chat-id={chat.id}
+                      {...cardMotion(reduced)}
                     >
-                      {allFinished
-                        ? "Show fewer"
-                        : `Show ${board.finished.length - FINISHED_SHOWN} more`}
-                    </button>
-                  ) : null}
-                </section>
-              );
-            })}
-          </div>
-          <LineEditsCard api={lineEdits} agentNames={agentNames} today={today} />
-        </div>
+                      <DashboardCard
+                        chat={chat}
+                        lane={lane}
+                        line={stateLine(chat, inTerminal, lane)}
+                        place={placeOf(chat)}
+                        processes={processes.get(chat.id)}
+                        reading={reading}
+                        now={now}
+                        stopping={stopping}
+                        onStop={stop}
+                        onOpenChat={openChat}
+                        holdsAgent={holdsAgent(chat, lane)}
+                        stoppingAgent={stoppingChats.has(chat.id)}
+                        onStopAgent={() => void stopAgent(chat)}
+                        onClear={() => cleared.clear([chat], listed)}
+                      />
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+              {lane === "finished" && board.finished.length > FINISHED_SHOWN ? (
+                <button
+                  type="button"
+                  className="g-button g-button-ghost g-button-28 dashboard-lane-more"
+                  aria-expanded={allFinished}
+                  onClick={() => setAllFinished((all) => !all)}
+                >
+                  {allFinished
+                    ? "Show fewer"
+                    : `Show ${board.finished.length - FINISHED_SHOWN} more`}
+                </button>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
-    </dialog>,
-    document.body,
+      <LineEditsCard api={lineEdits} agentNames={agentNames} today={today} />
+    </OverlayPanel>
   );
 }
 

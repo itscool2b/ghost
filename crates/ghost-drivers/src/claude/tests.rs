@@ -1356,6 +1356,8 @@ async fn a_usage_limit_is_reported_with_its_reset_and_ends_the_turn_as_one() {
     let expected = ghost_protocol::UsageLimit {
         message: words.into(),
         resets_at: Some(1_793_572_200_000),
+        kind: Some(ghost_protocol::LimitKind::Session),
+        model: None,
     };
     assert_eq!(reports, [expected.clone(), expected]);
     assert_eq!(ended.0, ghost_protocol::StopReason::Error);

@@ -86,6 +86,44 @@ const CHATS = [
   chat("docs-a", "Rewrite the queue runbook", CODEX, "stopped", 4000),
 ];
 
+/**
+ * A Software Factory worker's chat, open: Ghost sent its assignment, and after a usage limit the
+ * short carry-on. Both are Ghost's own words, folded to one quiet line each, never the person's.
+ */
+function factoryChat(): OpenChat {
+  const summary = CHATS[1]?.chat as ChatSummary;
+  const started = (turnId: string, origin: "project" | "continuation"): GhostEvent => ({
+    type: "turn_started",
+    turn_id: turnId,
+    prompt_id: null,
+    origin,
+  });
+  const events: GhostEvent[] = [
+    started("t1", "project"),
+    ev.user(
+      "t1.u",
+      '[auracode project event] Assignment for worker "hero"\n\nTighten the hero\'s spacing to the 8px grid and check it at 960 by 640.',
+    ),
+    ev.message("a1", "The hero now sits on the grid: its gaps are 32, 24 and 16."),
+    ev.turnEnded("t1"),
+    started("t2", "continuation"),
+    ev.user(
+      "t2.u",
+      "Your usage limit stopped the last turn. The session continues now. Carry on with the request above from where you stopped.",
+    ),
+    ev.message("a2", "Picking up at the 960 by 640 check: the title wraps once, as it should."),
+    ev.turnEnded("t2"),
+  ];
+  const entries = numbered(events.map((event) => [null, event] as const));
+  return {
+    id: summary.id,
+    snapshot: snapshot(summary.id, { chat: summary, open_turn_id: null }),
+    transcript: applyEntries(emptyTranscript(null), entries),
+    hasMore: false,
+    loadingEarlier: false,
+  };
+}
+
 /** The first chat, open: a turn that ran its steps, had a question answered, and now waits. */
 function openChat(empty: boolean): OpenChat {
   const summary = CHATS[0]?.chat as ChatSummary;
@@ -176,7 +214,12 @@ function phaseOf(view: string | null): Phase {
 export function fixtureClient(search: URLSearchParams): RemoteClient {
   const appearance = search.get("appearance");
   const view = search.get("view");
-  const open = view === "chat" || view === "chat-empty" ? openChat(view === "chat-empty") : null;
+  const open =
+    view === "chat" || view === "chat-empty"
+      ? openChat(view === "chat-empty")
+      : view === "chat-factory"
+        ? factoryChat()
+        : null;
   const state: State = {
     phase: phaseOf(view),
     hosts: [{ hostId: "fixture", hostName: "Studio" } as State["hosts"][number]],

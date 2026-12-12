@@ -696,6 +696,22 @@
   color: var(--g-fg-2);
 }
 
+/* The account's usage limits, read as the composer's account menu reads them: each window's
+   name and meter on one line, its share and reset under them. */
+.context-limits {
+  margin: var(--g-space-16) var(--g-space-8);
+}
+
+.context-limits > .account-usage {
+  grid-template-columns: minmax(80px, max-content) minmax(48px, 1fr);
+  padding: 0;
+}
+
+.context-limits .account-usage-value {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--g-space-2) * -1);
+}
+
 .context-capacity label {
   display: flex;
   flex-direction: column;

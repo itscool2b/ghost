@@ -17,8 +17,9 @@ import { levelName } from "./chat/present";
  *   switches to.
  * - Build with: the agent, model and thinking level offered when a plan is accepted, as "Accept
  *   and build with". On the chat's own agent the model and thinking level change and the plan is
- *   accepted; another agent takes the chat over with the plan. A coordinator's chat also starts
- *   its workers on it unless it names another (Rust, `session/coordinator.rs`).
+ *   accepted; another agent takes the chat over with the plan. It is the chat's own: Software
+ *   Factory's workers are routed by kind of work (Settings > Software Factory, Rust
+ *   `factory/router.rs`), not started on a coordinator's Build with.
  *
  * A role that is not chosen changes nothing. Rust stores them with the chat (`chat_roles`).
  */

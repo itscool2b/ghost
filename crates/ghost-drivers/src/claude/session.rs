@@ -12,8 +12,9 @@ use ghost_process::{
 };
 use ghost_protocol::session::{AuthCommand, AuthPrompt, ConfigValue};
 use ghost_protocol::{
-    AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, LimitWindow,
-    NoticeLevel, PermissionOption, PermissionOptionKind, PermissionRequest, StopReason, UsageInfo,
+    AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, LimitKind,
+    LimitSeverity, LimitWindow, NoticeLevel, PermissionOption, PermissionOptionKind,
+    PermissionRequest, StopReason, UsageInfo,
 };
 use ghost_protocol::{UiAnswer, UiPrompt, UiQuestion, UiQuestionOption, UiRequest};
 use serde_json::{Value, json};
@@ -59,9 +60,14 @@ fn auth_required(frame: &Value) -> bool {
 fn usage_limited(frame: &Value) -> bool {
     frame["api_error"] == "usage_limit_reached"
 }
-/// The limit in Claude's own words ("You've hit your 5-hour limit · resets 5:30pm (...)") and when
-/// it resets (`api_error_params.rate_limit_info.resetsAt`, in seconds).
+/// The limit in Claude's own words ("You've hit your 5-hour limit · resets 5:30pm (...)"), when it
+/// resets (`api_error_params.rate_limit_info.resetsAt`, in seconds) and which window ran out
+/// (`rateLimitType`: `five_hour`, `seven_day`, or a model's own week such as `seven_day_opus`).
 fn usage_limit(frame: &Value) -> ghost_protocol::UsageLimit {
+    let info = &frame["api_error_params"]["rate_limit_info"];
+    let window = info["rateLimitType"]
+        .as_str()
+        .and_then(translate::named_window);
     let text = frame["message"]["content"]
         .as_array()
         .and_then(|blocks| blocks.iter().find_map(|block| block["text"].as_str()))
@@ -71,9 +77,11 @@ fn usage_limit(frame: &Value) -> ghost_protocol::UsageLimit {
         .unwrap_or("Claude's usage limit is reached.");
     ghost_protocol::UsageLimit {
         message: crate::acp::options::truncate(text, 240),
-        resets_at: frame["api_error_params"]["rate_limit_info"]["resetsAt"]
+        resets_at: info["resetsAt"]
             .as_i64()
             .and_then(|seconds| seconds.checked_mul(1000)),
+        kind: window.as_ref().map(|(kind, ..)| *kind),
+        model: window.and_then(|(_, model, _)| model),
     }
 }
 fn auth_error() -> DriverError {
@@ -117,13 +125,12 @@ fn reset_millis(value: &Value) -> Option<i64> {
     .ok()?;
     i64::try_from(date.unix_timestamp_nanos().div_euclid(1_000_000)).ok()
 }
+/// The account's windows from `get_usage`: each with what it limits (`kind`: `session`,
+/// `weekly_all`, or `weekly_scoped` with the model in `scope.model.display_name`) and whether
+/// Claude says it is the one holding the account back now (`is_active`), and how near Claude grades
+/// it to stopping the account (`severity`: `normal`, `warning`, `critical`).
 fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
     let limits = &payload["rate_limits"];
-    let label = |name: &str| match name {
-        "session" | "five_hour" => "5 hours".to_owned(),
-        "weekly_all" | "seven_day" => "7 days".to_owned(),
-        _ => crate::acp::options::truncate(name, 48),
-    };
     if let Some(windows) = limits["limits"].as_array() {
         return windows
             .iter()
@@ -131,19 +138,43 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                 let percent = window["percent"]
                     .as_f64()
                     .filter(|number| number.is_finite())?;
-                let kind = window["kind"].as_str()?;
-                let name = if kind == "weekly_scoped" {
-                    window["scope"]["model"]["display_name"]
-                        .as_str()
-                        .map(|model| format!("7 days ({model})"))
-                        .unwrap_or_else(|| label(kind))
-                } else {
-                    label(kind)
+                let active = window["is_active"].as_bool().unwrap_or(false);
+                let severity = window["severity"]
+                    .as_str()
+                    .map_or(LimitSeverity::Normal, LimitSeverity::from_wire);
+                let (kind, model, label) = match window["kind"].as_str()? {
+                    "weekly_scoped" => {
+                        let model = window["scope"]["model"]["display_name"]
+                            .as_str()
+                            .map(str::trim)
+                            .filter(|model| !model.is_empty())
+                            .map(|model| crate::acp::options::truncate(model, 32));
+                        let label = model.as_deref().map_or_else(
+                            || "7 days (one model)".to_owned(),
+                            |model| format!("7 days ({model})"),
+                        );
+                        (LimitKind::Model, model, label)
+                    }
+                    name => match translate::named_window(name) {
+                        Some(known) => known,
+                        // A kind Ghost does not know is shown only while it is what stops the
+                        // account, so the person can see why.
+                        None if active => (
+                            LimitKind::Other,
+                            None,
+                            crate::acp::options::truncate(name, 48),
+                        ),
+                        None => return None,
+                    },
                 };
                 Some(LimitWindow {
-                    label: crate::acp::options::truncate(&name, 48),
+                    label: crate::acp::options::truncate(&label, 48),
                     used_percent: percent.clamp(0.0, 100.0),
                     resets_at: reset_millis(&window["resets_at"]),
+                    kind,
+                    model,
+                    active,
+                    severity,
                 })
             })
             .take(16)
@@ -158,10 +189,15 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                     let percent = window["utilization"]
                         .as_f64()
                         .filter(|number| number.is_finite())?;
+                    let (kind, model, label) = translate::named_window(name)?;
                     Some(LimitWindow {
-                        label: label(name),
+                        label,
                         used_percent: percent.clamp(0.0, 100.0),
                         resets_at: reset_millis(&window["resets_at"]),
+                        kind,
+                        model,
+                        active: false,
+                        severity: LimitSeverity::Normal,
                     })
                 })
                 .take(16)
@@ -2421,9 +2457,80 @@ mod tests {
         assert_eq!(windows[0].resets_at, Some(1792834799749));
         assert_eq!(windows[1].used_percent, 21.0);
         assert_eq!(windows[2].label, "7 days (Fable)");
+        assert_eq!(
+            windows.iter().map(|window| window.kind).collect::<Vec<_>>(),
+            [LimitKind::Session, LimitKind::Week, LimitKind::Model]
+        );
+        assert_eq!(windows[2].model.as_deref(), Some("Fable"));
+        assert_eq!(windows[0].model, None);
         let serialized = serde_json::to_string(&windows).expect("serialize");
         assert!(!serialized.contains("subscription"));
         assert!(!serialized.contains("account"));
+    }
+
+    /// Claude grades every window itself; Ghost keeps the grade, and a grade it does not know or a
+    /// window without one reads as normal.
+    #[test]
+    fn get_usage_keeps_claudes_grade_of_each_window() {
+        let windows = usage_limits(&json!({"rate_limits":{"limits":[
+            {"kind":"session","percent":12,"severity":"normal"},
+            {"kind":"weekly_all","percent":86,"severity":"warning"},
+            {"kind":"weekly_scoped","percent":95,"severity":"critical","scope":{"model":{"display_name":"Fable"}}},
+            {"kind":"session","percent":5,"severity":"dire"},
+            {"kind":"weekly_all","percent":5}
+        ]}}));
+        assert_eq!(
+            windows
+                .iter()
+                .map(|window| window.severity)
+                .collect::<Vec<_>>(),
+            [
+                LimitSeverity::Normal,
+                LimitSeverity::Warning,
+                LimitSeverity::Critical,
+                LimitSeverity::Normal,
+                LimitSeverity::Normal
+            ]
+        );
+    }
+
+    /// A model's own week without a name is shown but binds no chat; a kind Ghost does not know
+    /// shows only while Claude says it is what holds the account back.
+    #[test]
+    fn get_usage_keeps_unknown_windows_only_while_they_hold_the_account() {
+        let windows = usage_limits(&json!({"rate_limits":{"limits":[
+            {"kind":"weekly_scoped","percent":100,"scope":{"model":null},"is_active":false},
+            {"kind":"monthly_spend","percent":100,"is_active":true},
+            {"kind":"tangelo","percent":100,"is_active":false}
+        ]}}));
+        assert_eq!(windows.len(), 2);
+        assert_eq!(windows[0].label, "7 days (one model)");
+        assert_eq!(windows[0].kind, LimitKind::Model);
+        assert!(!windows[0].binds(Some("fable")));
+        assert_eq!(windows[1].kind, LimitKind::Other);
+        assert!(windows[1].active);
+    }
+
+    /// A limit names the window that ran out, and a model's own week names its model, so the card
+    /// can offer another model on the same account.
+    #[test]
+    fn a_usage_limit_names_the_window_that_ran_out() {
+        let frame = |kind: &str| json!({"api_error":"usage_limit_reached","result":"limit","api_error_params":{"rate_limit_info":{"resetsAt":10,"rateLimitType":kind}}});
+        let session = usage_limit(&frame("five_hour"));
+        assert_eq!(
+            (session.kind, session.model),
+            (Some(LimitKind::Session), None)
+        );
+        assert_eq!(session.resets_at, Some(10_000));
+        let week = usage_limit(&frame("seven_day"));
+        assert_eq!(week.kind, Some(LimitKind::Week));
+        let opus = usage_limit(&frame("seven_day_opus"));
+        assert_eq!(
+            (opus.kind, opus.model.as_deref()),
+            (Some(LimitKind::Model), Some("Opus"))
+        );
+        let unknown = usage_limit(&frame("overage"));
+        assert_eq!((unknown.kind, unknown.model), (None, None));
     }
 
     #[test]
@@ -2431,9 +2538,14 @@ mod tests {
         let windows = usage_limits(&json!({"rate_limits":{
             "five_hour":{"utilization":25,"resets_at":"2026-10-24T09:39:59.749255Z"},
             "seven_day":{"utilization":101,"resets_at":"invalid"},
-            "bad":{"utilization":"unknown"}
+            "bad":{"utilization":"unknown"},
+            "seven_day_oauth_apps":{"utilization":100},
+            "tangelo":{"utilization":100}
         }}));
+        // Spend caps and codenamed allowances are not windows of the account.
         assert_eq!(windows.len(), 2);
+        assert_eq!(windows[0].kind, LimitKind::Session);
+        assert_eq!(windows[1].kind, LimitKind::Week);
         assert_eq!(windows[0].used_percent, 25.0);
         assert_eq!(windows[0].resets_at, Some(1792834799749));
         assert_eq!(windows[1].used_percent, 100.0);

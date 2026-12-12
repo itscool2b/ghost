@@ -36,6 +36,7 @@ mod npm_entry;
 pub mod plugins;
 mod preferences;
 mod probe;
+pub mod profiles;
 pub mod releases;
 mod shared;
 

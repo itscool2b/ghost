@@ -178,6 +178,21 @@ export function VirtualRows({
   const measureRow = useCallback(
     (node: HTMLDivElement | null) => {
       virtual.measureElement(node);
+      // TanStack leaves a row that mounts while the list scrolls unmeasured until its
+      // ResizeObserver reports, which re-renders after the frame is painted with the row's
+      // estimate. Pinned to the bottom, the list scrolls on every streamed frame, so a row added
+      // at the foot shorter than its estimate (the working line, empty while it waits to show)
+      // painted a gap that closed a frame later, the transcript jumping up; a slow Mac showed it.
+      // Measured here, in the commit that mounts it, its size is in before the paint. Every other
+      // row is left to TanStack, which holds rows still while the reader scrolls through history.
+      if (node?.isConnected && stick.current?.pinned) {
+        const index = virtual.indexFromElement(node);
+        if (
+          index === virtual.options.count - 1 &&
+          !virtual.itemSizeCache.has(virtual.options.getItemKey(index))
+        )
+          virtual.resizeItem(index, virtual.options.measureElement(node, undefined, virtual));
+      }
       if (typeof ResizeObserver === "undefined") return;
       follower.current ??= new ResizeObserver((entries) => {
         if (performance.now() > followUntil.current) return;
@@ -198,7 +213,7 @@ export function VirtualRows({
           followed.current.delete(element);
         }
     },
-    [virtual],
+    [virtual, stick],
   );
   useLayoutEffect(() => {
     seen.current = { keys: new Set(rows.map((row) => row.key)), revision: historyRevision };

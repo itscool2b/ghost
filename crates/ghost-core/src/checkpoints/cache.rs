@@ -158,7 +158,8 @@ async fn verify_objects(
         }
         let output = operation
             .git
-            .run_input(
+            .run_input_sized(
+                git::Work::Reads(end - start),
                 &operation.repo,
                 root,
                 &operation.index,

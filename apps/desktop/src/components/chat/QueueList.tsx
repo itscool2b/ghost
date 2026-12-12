@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Pencil, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { QueuedPrompt } from "../../bindings";
+import { queuedWords } from "../../lib/chat/projectEvent";
 import type { QueueWaitView } from "../../lib/chat/queueWait";
 import { fitTextarea } from "../../lib/fitTextarea";
 
@@ -229,13 +230,17 @@ export function QueueList({
                 />
               ) : (
                 <>
-                  <span title={row.preview} data-testid="queued-preview">
-                    {row.preview || "(empty)"}
+                  <span
+                    title={row.preview}
+                    data-testid="queued-preview"
+                    data-ghost={queuedWords(row.preview, row.origin) === null ? undefined : ""}
+                  >
+                    {queuedWords(row.preview, row.origin) ?? (row.preview || "(empty)")}
                   </span>
                   {row.held ? <span className="chat-held">held</span> : null}
                   {onEdit || onMove ? (
                     <span className="chat-queue-actions">
-                      {onEdit && onLoadText ? (
+                      {onEdit && onLoadText && !row.origin ? (
                         <button
                           type="button"
                           className="g-button g-button-ghost g-button-icon g-button-24"

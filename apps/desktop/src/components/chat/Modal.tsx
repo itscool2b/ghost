@@ -56,8 +56,18 @@ export function Modal({
   const label = useId();
   useEffect(() => {
     const node = dialog.current;
+    // The control it opened from gets focus back when it goes. A <dialog> closed in place does
+    // this itself; one taken out of the page while open (React unmounts it before this cleanup)
+    // leaves focus on nothing, and the keyboard would start again from the top of the window.
+    const active = document.activeElement;
+    const opener = active instanceof HTMLElement && active !== document.body ? active : null;
     if (node) showDialog(node);
-    return () => node?.close();
+    return () => {
+      node?.close();
+      const now = document.activeElement;
+      const lost = now === null || now === document.body || (node?.contains(now) ?? false);
+      if (lost && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return createPortal(
     <dialog

@@ -34,8 +34,20 @@ const binary = process.platform === "win32" ? cliBinary() : null;
 /** The installer template embedded in the CLI: from its first line to its last function. */
 function template(bytes) {
   const uninstall = bytes.indexOf("Section Uninstall");
-  const start = bytes.lastIndexOf("Unicode true", uninstall);
-  return bytes.subarray(start, bytes.indexOf(0, start)).toString("utf8");
+  const start = bytes.lastIndexOf("Target {{installer_target}}", uninstall);
+  assert.ok(start >= 0 && uninstall > start, "the CLI embeds the installer template");
+  const end = bytes.indexOf("Function un.SkipIfPassive", uninstall);
+  assert.ok(end > uninstall, "the template ends with the functions that skip its pages");
+  return bytes.subarray(start, bytes.indexOf("FunctionEnd", end)).toString("utf8");
+}
+
+/** The uninstaller's confirm page, a file of its own in the template: it adds the checkbox. */
+function confirmPage(bytes) {
+  const state = bytes.indexOf("Var DeleteAppDataCheckboxState");
+  const start = bytes.lastIndexOf("; Functions used to add", state);
+  const leave = bytes.indexOf("Function un.ConfirmLeave", state);
+  assert.ok(start >= 0 && leave > state, "the CLI embeds the uninstaller's confirm page");
+  return bytes.subarray(start, bytes.indexOf("FunctionEnd", leave)).toString("utf8");
 }
 
 const keys = (text) =>
@@ -61,6 +73,12 @@ test("the hooks run the Rust cleanup and keep Tauri from deleting the data folde
   has(hooks, `ExecWait '"\${program}" --uninstall-cleanup $GhostCleanupFlags' $R9`);
   has(hooks, `!insertmacro GHOST_CLEANUP "$INSTDIR${SEP}${BIN}.exe"`);
   has(hooks, "StrCpy $DeleteAppDataCheckboxState 0");
+  // The box keeps the data only where the person saw it: /DELETEAPPDATA ticks it in a quiet
+  // uninstall too, where no page shows and the data goes as asked.
+  has(
+    hooks,
+    `\${If} $PassiveMode <> 1\n  \${AndIfNot} \${Silent}\n  \${AndIf} $DeleteAppDataCheckboxState = 1\n    StrCpy $GhostDeleteData 0`,
+  );
   // Updates and the uninstall an installer runs before installing keep the data.
   has(hooks, `\${If} $UpdateMode = 1\n    StrCpy $GhostDeleteData 0`);
   has(hooks, `\${If} $EXEDIR == $INSTDIR\n    StrCpy $GhostDeleteData 0`);
@@ -104,9 +122,17 @@ test("the checkbox keeps the data, and every other string is Tauri's", () => {
 test("the pinned template still inserts the hooks where they rely on it", { skip: !binary }, () => {
   const text = template(binary);
   assert.match(text, /!include "\{\{installer_hooks\}\}"/u);
-  assert.match(text, /^Var DeleteAppDataCheckboxState$/mu);
-  assert.match(text, /^Var UpdateMode$/mu);
-  assert.match(text, /^Var PassiveMode$/mu);
+  assert.match(text, /^Var UpdateMode\b/mu);
+  assert.match(text, /^Var PassiveMode\b/mu);
+  // Passive mode skips the confirm page and silent mode shows none, which the hook relies on.
+  assert.match(
+    text,
+    /!define MUI_PAGE_CUSTOMFUNCTION_PRE un\.SkipIfPassive\r?\n!insertmacro MUI_UNPAGE_CONFIRM/u,
+  );
+  assert.match(
+    text,
+    /Function un\.SkipIfPassive\r?\n\s*\$\{IfThen\} \$PassiveMode = 1 +\$\{\|\} Abort/u,
+  );
   const section = text.slice(text.indexOf("Section Uninstall"));
   const hook = section.indexOf("!insertmacro NSIS_HOOK_PREUNINSTALL");
   const running = section.indexOf("!insertmacro CheckIfAppIsRunning");
@@ -116,8 +142,22 @@ test("the pinned template still inserts the hooks where they rely on it", { skip
   assert.ok(running < removal && removal < post, "Tauri's data step reads the reset checkbox");
   assert.match(section.slice(removal, post), /RmDir \/r "\$LOCALAPPDATA\\\$\{BUNDLEID\}"/u);
   assert.match(section.slice(removal, post), /DeleteRegKey SHCTX "\$\{MANUPRODUCTKEY\}"/u);
-  // The checkbox is created unticked: ours reads "Keep", so deleting is the default.
-  assert.doesNotMatch(text, /DeleteAppDataCheckbox \$\{BM_SETCHECK\}/u);
+  // The checkbox is created unticked unless /DELETEAPPDATA was passed: ours reads "Keep", so
+  // deleting is the default, and the hook reads the box only where the page was shown.
+  const page = confirmPage(binary);
+  assert.match(page, /^Var DeleteAppDataCheckboxState\b/mu);
+  const ticks = [...page.matchAll(/SendMessage \$DeleteAppDataCheckbox \$\{BM_SETCHECK\}/gu)];
+  assert.equal(ticks.length, 1, "the page ticks the box in one place");
+  assert.match(
+    page,
+    /\$\{If\} \$DeleteAppDataCheckboxState = 1[^\n]*\r?\n\s*SendMessage \$DeleteAppDataCheckbox \$\{BM_SETCHECK\}/u,
+  );
+  const sets = [...text.matchAll(/StrCpy \$DeleteAppDataCheckboxState 1/gu)];
+  assert.equal(sets.length, 1, "only /DELETEAPPDATA sets the box beforehand");
+  assert.match(
+    text,
+    /\$\{GetOptions\} \$CMDLINE "\/DELETEAPPDATA" \$DeleteAppDataCheckboxState\r?\n\s*\$\{IfNot\} \$\{Errors\}\r?\n\s*StrCpy \$DeleteAppDataCheckboxState 1/u,
+  );
 });
 
 test("the custom English file defines every string the pinned CLI's does", {

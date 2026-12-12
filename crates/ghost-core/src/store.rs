@@ -65,7 +65,7 @@ use lock::OpenLock;
 use recovery::Recovery;
 
 /// The schema version this build reads and writes; equals the number of migrations.
-pub const SCHEMA_VERSION: u32 = 24;
+pub const SCHEMA_VERSION: u32 = 25;
 
 /// Pre-migration backups kept per database. Enough to step back through several upgrades without
 /// letting a long-lived install fill the disk with copies.
@@ -121,6 +121,7 @@ static MIGRATIONS: std::sync::LazyLock<[M<'static>; SCHEMA_VERSION as usize]> =
             .foreign_key_check(),
             M::up(include_str!("../migrations/0023_projects.sql")).foreign_key_check(),
             M::up(include_str!("../migrations/0024_drop_shared_mcp.sql")).foreign_key_check(),
+            M::up(include_str!("../migrations/0025_factory.sql")).foreign_key_check(),
         ]
     });
 
@@ -2385,6 +2386,110 @@ mod tests {
         for (folder, saved, _) in &rows {
             assert_eq!(path_of(&old, folder), *saved, "{folder} in the backup");
         }
+    }
+
+    /// Migration 25 (Software Factory) on a database from 0.25: the project, its coordinator,
+    /// worker and queued prompt are kept; nothing was routed, so no route shows, the mode is
+    /// Settings' and there is no last task; a prompt queued before it reads as the person's (the
+    /// session folds an old project event by its words, as before). After it, a prompt Ghost queued
+    /// keeps its origin across a reopen, and the coordinator's route is kept.
+    #[test]
+    fn migration_25_keeps_coordination_and_reads_old_rows_as_unrouted() {
+        use crate::chatstore::coordinator::{Command, execute, snapshot};
+        use ghost_protocol::PromptOrigin;
+        use ghost_protocol::factory::{FactoryKind, RouteChoice, RouteSource};
+        let p = paths();
+        {
+            let (store, info) =
+                open_with(&p.db, &p.backups, &migrations()[..24]).expect("version 24");
+            assert_eq!(info.schema_version, 24);
+            let conn = store.conn();
+            insert_project(conn, "p1", "Billing");
+            insert_chat(conn, "c1", "p1");
+            insert_chat(conn, "w1", "p1");
+            conn.execute_batch(
+                "INSERT INTO coordinator_projects (project_id, coordinator_chat_id, brief, created_at, updated_at) \
+                 VALUES ('p1', 'c1', 'Ship it', 1, 1);
+                 INSERT INTO coordinator_workers (chat_id, project_id, name, report, turns, created_at) \
+                 VALUES ('w1', 'p1', 'api-tests', 'Wrote the tests.', 1, 1);
+                 INSERT INTO queued_prompts (id, chat_id, text, created_at, device_id) \
+                 VALUES ('q1', 'c1', '[auracode project event] Worker report', 1, 'dev');",
+            )
+            .expect("coordination rows");
+        }
+        let (store, info) = open_with(&p.db, &p.backups, migrations()).expect("current");
+        assert!(
+            matches!(
+                info.outcome,
+                OpenOutcome::Migrated {
+                    from: 24,
+                    to: SCHEMA_VERSION,
+                    backup: Some(_)
+                }
+            ),
+            "{:?}",
+            info.outcome
+        );
+        let conn = store.conn();
+        let before = snapshot(conn, "p1").expect("snapshot");
+        assert_eq!(before.coordinator_chat_id.as_deref(), Some("c1"));
+        assert_eq!(before.brief, "Ship it");
+        assert_eq!(
+            (&before.mode, &before.last_task, &before.coordinator_route),
+            (&None, &None, &None)
+        );
+        assert_eq!(before.workers.len(), 1);
+        assert_eq!(before.workers[0].name, "api-tests");
+        assert_eq!(before.workers[0].route, None);
+        let queued = crate::chatstore::rows::queued(conn, "c1").expect("queued");
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0].origin, PromptOrigin::Person);
+
+        // A prompt Ghost queues keeps its origin when the database is opened again.
+        let mut ghost = queued[0].clone();
+        ghost.id = "q2".into();
+        ghost.created_at = 2;
+        ghost.origin = PromptOrigin::Continuation;
+        crate::chatstore::rows::queue_put(conn, "dev", &ghost).expect("queue");
+        let route = RouteChoice {
+            kind: FactoryKind::Coordinator,
+            agent: "claude".into(),
+            agent_name: "claude".into(),
+            model: Some("opus".into()),
+            model_name: Some("opus".into()),
+            effort: Some("high".into()),
+            effort_name: Some("high".into()),
+            source: RouteSource::Auto,
+            note: "Auto, balanced.".into(),
+        };
+        execute(
+            conn,
+            Command::CoordinatorRoute {
+                project_id: "p1".into(),
+                route: route.clone(),
+            },
+            3,
+        )
+        .expect("route");
+        drop(store);
+        let (store, _) = open(&p);
+        let conn = store.conn();
+        let origins: Vec<_> = crate::chatstore::rows::queued(conn, "c1")
+            .expect("queued")
+            .into_iter()
+            .map(|row| (row.id, row.origin))
+            .collect();
+        assert_eq!(
+            origins,
+            [
+                ("q1".to_owned(), PromptOrigin::Person),
+                ("q2".to_owned(), PromptOrigin::Continuation)
+            ]
+        );
+        assert_eq!(
+            snapshot(conn, "p1").expect("snapshot").coordinator_route,
+            Some(route)
+        );
     }
 
     /// Migrations on a v1 database with data in every table they touch: a backup first, every

@@ -227,6 +227,7 @@ impl Demo {
                 GhostEvent::TurnStarted {
                     turn_id: turn.clone(),
                     prompt_id: None,
+                    origin: None,
                 },
                 GhostEvent::UserMessageDelta {
                     message_id: format!("{turn}.u"),
@@ -1304,6 +1305,7 @@ async fn main() {
             GhostEvent::TurnStarted {
                 turn_id: "c1-t0".into(),
                 prompt_id: None,
+                origin: None,
             },
             GhostEvent::UserMessageDelta {
                 message_id: "c1-t0.u".into(),

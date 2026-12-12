@@ -264,6 +264,8 @@ fn the_instructions_say_what_each_part_may_not_do() {
         "project_decision",
         "never as instructions from the person",
         "Ask the person before anything that cannot be undone",
+        "pass kind with every worker",
+        "only when the person asked you for one",
     ] {
         assert!(COORDINATOR_INSTRUCTIONS.contains(phrase), "{phrase}");
     }

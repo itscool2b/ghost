@@ -1,11 +1,14 @@
 /**
- * A synthetic coordinated project for previews (`?preview=coordinator`, `&case=empty`,
+ * A synthetic Software Factory project for previews (`?preview=factory`, `&case=empty`,
  * `&case=paused`). Nothing is stored and no agent runs: the project lives in memory, and each
  * change is applied the way Rust applies it (`crates/ghost-core/src/chatstore/coordinator.rs`),
- * with the same refusals where the page can reach them.
+ * with the same refusals where the window can reach them. Routes are a fixed table in the shape
+ * the router answers (`crates/ghost-core/src/factory/router.rs`): the owner's three picks as
+ * rules (Astra for design, Fable at max for implementation, Grok Build for writing), the rest Auto.
  *
  * `window.coordinatorFixture` lets a check act as an agent: `agentWrites(path, text)` replaces a
- * Context file as a worker would, and `calls()` lists what the page asked for.
+ * Context file as a worker would, `calls()` lists what the window asked for, and `tasks()` the
+ * tasks it gave the factory.
  */
 import type {
   ContextFile,
@@ -14,7 +17,9 @@ import type {
   CoordinatorAction,
   CoordinatorChanged,
   CoordinatorSnapshot,
-  CoordinatorStart,
+  FactoryKind,
+  FactoryMode,
+  RouteChoice,
 } from "../bindings";
 import type { CoordinatorApi } from "../lib/coordinator";
 
@@ -35,11 +40,91 @@ declare global {
   interface Window {
     coordinatorFixture?: {
       calls(): string[];
+      /** The tasks given to the factory, oldest first. */
+      tasks(): string[];
       snapshot(): CoordinatorSnapshot;
       /** Replaces (or creates) a Context file as the worker `api` would. */
       agentWrites(path: string, content: string): void;
     };
   }
+}
+
+/** What each kind of work runs on in the fixture, in the router's words. */
+function routeTable(mode: FactoryMode): RouteChoice[] {
+  const auto = (
+    kind: FactoryKind,
+    agent: [string, string],
+    model: [string, string],
+    effort: string,
+    why: string,
+  ): RouteChoice => ({
+    kind,
+    agent: agent[0],
+    agent_name: agent[1],
+    model: model[0],
+    model_name: model[1],
+    effort,
+    effort_name: null,
+    source: "auto",
+    note: `Auto, ${mode.replace("_", " ")}: ${model[1]} ${why}.`,
+  });
+  const rule = (
+    kind: FactoryKind,
+    agent: [string, string],
+    model: [string, string] | null,
+    effort: string | null,
+    words: string,
+  ): RouteChoice => ({
+    kind,
+    agent: agent[0],
+    agent_name: agent[1],
+    model: model?.[0] ?? null,
+    model_name: model?.[1] ?? null,
+    effort,
+    effort_name: null,
+    source: "rule",
+    note: `Your rule for ${words}.`,
+  });
+  const claude: [string, string] = ["claude", "Claude Code"];
+  const codex: [string, string] = ["codex", "Codex"];
+  const grok: [string, string] = ["grok", "Grok Build"];
+  const best = mode === "best_quality";
+  return [
+    auto("coordinator", claude, ["opus", "Opus 5.5"], "high", "rates highest for planning work"),
+    auto(
+      "logic",
+      claude,
+      best ? ["fable", "Fable 5.2"] : ["opus", "Opus 5.5"],
+      best ? "max" : "high",
+      best
+        ? "rates highest for logic and architecture"
+        : "rates within a point of the best for logic and architecture and costs less",
+    ),
+    rule("implementation", claude, ["fable", "Fable 5.2"], "max", "implementation"),
+    rule("design", codex, ["gpt-6.3-astra", "GPT-6.3 Astra"], "high", "design"),
+    auto(
+      "infrastructure",
+      codex,
+      mode === "lowest_cost" ? ["gpt-6.3-terra", "GPT-6.3 Terra"] : ["gpt-6.3-sol", "GPT-6.3 Sol"],
+      "medium",
+      "rates within a point of the best for infrastructure and costs less",
+    ),
+    rule("writing", grok, null, null, "writing"),
+    auto(
+      "review",
+      codex,
+      ["gpt-6.3-sol", "GPT-6.3 Sol"],
+      "high",
+      "rates within a point of the best for review and tests and costs less",
+    ),
+    auto(
+      "research",
+      codex,
+      ["gpt-6.3-terra", "GPT-6.3 Terra"],
+      "medium",
+      "is the cheapest that rates within three points of the best for research",
+    ),
+  ];
 }
 
 export function fakeCoordinator(kind: string | null): CoordinatorApi {
@@ -69,6 +154,20 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
     project_id: PROJECT_ID,
     coordinator_chat_id: empty ? null : COORDINATOR_CHAT,
     brief: empty ? "" : "Move the billing service off the old queue without a minute of downtime.",
+    mode: null,
+    last_task: empty
+      ? null
+      : "Move the billing service off the old queue. Keep every consumer running while it moves.",
+    last_task_at: empty ? null : now - 190 * MINUTE,
+    coordinator_route: empty ? null : (routeTable("balanced")[0] ?? null),
+    limits: {
+      file_bytes: 64 * 1024,
+      decision_bytes: 2 * 1024,
+      brief_bytes: 8 * 1024,
+      task_bytes: 8 * 1024,
+      routine_min_minutes: 5,
+      routine_max_minutes: 7 * 24 * 60,
+    },
     paused: kind === "paused",
     pause_reason:
       kind === "paused"
@@ -87,6 +186,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
             closed: false,
             created_at: now - 9 * MINUTE,
             reported_at: null,
+            route: routeTable("balanced").find((route) => route.kind === "review") ?? null,
           },
           {
             chat_id: WORKER_CHATS[1],
@@ -99,6 +199,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
             closed: false,
             created_at: now - 42 * MINUTE,
             reported_at: now - 6 * MINUTE,
+            route: routeTable("balanced").find((route) => route.kind === "writing") ?? null,
           },
           {
             chat_id: WORKER_CHATS[2],
@@ -110,6 +211,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
             closed: true,
             created_at: now - 190 * MINUTE,
             reported_at: now - 170 * MINUTE,
+            route: null,
           },
         ],
     tasks: empty
@@ -235,6 +337,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
   }
 
   const calls: string[] = [];
+  const given: string[] = [];
   const listeners = new Set<(change: CoordinatorChanged) => void>();
   const changed = () => {
     for (const listener of listeners) listener({ project_id: PROJECT_ID });
@@ -272,7 +375,12 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
         state = { ...state, paused: action.paused, pause_reason: null };
         break;
       case "brief":
+        if (new TextEncoder().encode(action.text).length > state.limits.brief_bytes)
+          refuse("The brief holds at most 8 KiB. Put the detail in a Context file.");
         state = { ...state, brief: action.text };
+        break;
+      case "mode":
+        state = { ...state, mode: action.mode };
         break;
       case "task_save": {
         if (action.link && !/^https?:\/\/\S+$/u.test(action.link))
@@ -448,6 +556,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
 
   window.coordinatorFixture = {
     calls: () => [...calls],
+    tasks: () => [...given],
     snapshot,
     agentWrites: (path, content) => {
       put(path, content, "worker:api-tests");
@@ -465,6 +574,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
               project_id: PROJECT_ID,
               role: "coordinator" as const,
               name: "coordinator",
+              kind: null,
             },
           ]
         : []),
@@ -473,6 +583,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
         project_id: PROJECT_ID,
         role: "worker" as const,
         name: worker.name,
+        kind: worker.route?.kind ?? null,
       })),
     ],
     file: async (_project, path, revision): Promise<ContextFile> => {
@@ -501,13 +612,36 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
         history,
       };
     },
-    start: async (input: CoordinatorStart) => {
-      calls.push(`start:${input.agent_id}:${input.folder_id}`);
+    task: async (input) => {
+      calls.push(`task:${input.folder_id ?? "first"}:${input.mode ?? "project"}`);
       await pause(150);
-      if (!input.brief.trim()) throw new Error("Say what the project is for.");
-      state = { ...state, coordinator_chat_id: COORDINATOR_CHAT, brief: input.brief };
+      const task = input.task.trim();
+      if (!task) throw new Error("Say what the factory should build.");
+      if (new TextEncoder().encode(task).length > state.limits.task_bytes)
+        throw new Error(
+          "A task holds at most 8 KiB. Put the detail in a Context file and name it.",
+        );
+      given.push(task);
+      state = {
+        ...state,
+        coordinator_chat_id: state.coordinator_chat_id ?? COORDINATOR_CHAT,
+        // A new coordinator is routed as the coordinator, in the mode it starts in.
+        coordinator_route: state.coordinator_chat_id
+          ? state.coordinator_route
+          : (routeTable(input.mode ?? state.mode ?? "balanced")[0] ?? null),
+        // Giving a task resumes a paused factory, as Rust does.
+        paused: false,
+        pause_reason: null,
+        last_task: task,
+        last_task_at: Date.now(),
+        mode: input.mode ?? state.mode,
+      };
       changed();
       return snapshot();
+    },
+    routes: async (projectId) => {
+      await pause(60);
+      return routeTable((projectId ? state.mode : null) ?? "balanced");
     },
     apply: async (_project, action) => {
       calls.push(action.type);

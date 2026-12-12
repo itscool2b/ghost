@@ -1,4 +1,4 @@
-import { ArrowUp, Paperclip, PenTool, Plus, Square } from "lucide-react";
+import { ArrowUp, KeyRound, Paperclip, PenTool, Plus, Square } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FileMention, SessionStatus, SlashCommand } from "../../bindings";
 import { matchingCommands, slashQuery } from "../../lib/chat/present";
@@ -6,6 +6,9 @@ import { composerPlaceholder } from "../../lib/chat/queueWait";
 import type { ComposerContext, ComposerTransport } from "../../lib/composer";
 import { errorMessage } from "../../lib/errors";
 import { fitTextarea } from "../../lib/fitTextarea";
+import type { ProjectEnvApi } from "../../lib/projectEnv";
+import { type SecretShape, secretShape } from "../../lib/secretShapes";
+import { VariableDialog, type VariableDraft } from "../project/VariableForm";
 import type { CanvasBridge } from "./CanvasPane";
 import { ContextChips, MentionMenu, useComposerContext } from "./ComposerContext";
 import {
@@ -40,6 +43,7 @@ export function Composer({
   blocked = false,
   runningTasks = 0,
   canvas,
+  variables,
 }: {
   readonly status: SessionStatus;
   readonly commands: readonly SlashCommand[];
@@ -61,6 +65,15 @@ export function Composer({
     readonly open: boolean;
     readonly onToggle: () => void;
     readonly bridge: CanvasBridge;
+  };
+  /**
+   * The chat's project, for its variables and secrets: "+" adds one, and a key pasted into the
+   * box (an API key, a token) is offered a place there instead of in the message.
+   */
+  readonly variables?: {
+    readonly projectId: string;
+    readonly projectName: string;
+    readonly api?: ProjectEnvApi;
   };
 }) {
   const [active, setActive] = useState(0);
@@ -125,6 +138,25 @@ ${value}`
     disabled: blocked || sending || !context.ready,
   });
   const dictating = dictation?.busy ?? false;
+  // A key pasted into the box, offered a place among the project's secrets until it is saved,
+  // kept, or taken out of the draft; and the variable dialog with what it starts with.
+  const [pastedKey, setPastedKey] = useState<{ shape: SecretShape; pasted: string } | null>(null);
+  const [variable, setVariable] = useState<{
+    initial?: Partial<VariableDraft>;
+    pasted?: string;
+  } | null>(null);
+  const keyShown =
+    pastedKey && variables && text.includes(pastedKey.pasted.trim()) ? pastedKey : null;
+  // The message box has focus back in the commit that takes the variable dialog out, whatever
+  // opened it (the + menu's item and the pasted key's offer are both gone by then). Not in a frame
+  // after the close, which can come while the dialog is still there and the box inert, and not in
+  // a passive effect, which WebKit runs a frame later with focus on nothing meanwhile.
+  const variableOpen = variable !== null;
+  const variableWasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (variableWasOpen.current && !variableOpen) input.current?.focus();
+    variableWasOpen.current = variableOpen;
+  }, [variableOpen]);
   const [mentionItems, setMentionItems] = useState<FileMention[]>([]);
   const [mentionError, setMentionError] = useState<string | null>(null);
   const mentionQuery =
@@ -214,6 +246,38 @@ ${value}`
       data-received={received ? "" : undefined}
     >
       <ContextChips context={context} />
+      {keyShown && variables ? (
+        <div className="chat-composer-notice" role="status" data-testid="composer-secret">
+          <p>
+            That looks like {keyShown.shape.kind}. Keep it as a {variables.projectName} secret
+            instead: agents get it in their shells, and it stays out of the chat.
+          </p>
+          <div className="chat-composer-notice-actions">
+            <button
+              type="button"
+              className="g-button g-button-28"
+              data-testid="composer-secret-save"
+              onClick={() => {
+                setVariable({
+                  initial: { name: keyShown.shape.name, value: keyShown.shape.value, secret: true },
+                  pasted: keyShown.pasted,
+                });
+                setPastedKey(null);
+              }}
+            >
+              Save as a secret…
+            </button>
+            <button
+              type="button"
+              className="g-button g-button-ghost g-button-28"
+              data-testid="composer-secret-keep"
+              onClick={() => setPastedKey(null)}
+            >
+              Keep in message
+            </button>
+          </div>
+        </div>
+      ) : null}
       {mentionOpen ? (
         <MentionMenu
           id={mentionId}
@@ -247,6 +311,11 @@ ${value}`
           title="Enter sends, Shift+Enter adds a line, / lists commands, @ mentions a file"
           aria-controls={mentionOpen ? mentionId : menuOpen ? menuId : undefined}
           onPaste={(event) => {
+            if (variables) {
+              const pasted = event.clipboardData?.getData("text/plain") ?? "";
+              const shape = secretShape(pasted);
+              if (shape) setPastedKey({ shape, pasted });
+            }
             if (!contextApi) return;
             const image = Array.from(event.clipboardData.files).find((file) =>
               file.type.startsWith("image/"),
@@ -331,11 +400,16 @@ ${value}`
         ) : null}
       </div>
       <div className="chat-composer-controls" hidden={dictation?.open}>
-        {contextApi || canvas ? (
+        {contextApi || canvas || variables ? (
           <AddMenu
             onAttach={contextApi ? () => void context.pick() : null}
             attachDisabled={context.busy || sending}
             canvas={canvas ?? null}
+            variables={
+              variables
+                ? { projectName: variables.projectName, onAdd: () => setVariable({}) }
+                : null
+            }
           />
         ) : null}
         {controls}
@@ -380,6 +454,20 @@ ${value}`
           Retry draft save
         </button>
       ) : null}
+      {variable && variables ? (
+        <VariableDialog
+          projectId={variables.projectId}
+          projectName={variables.projectName}
+          api={variables.api}
+          initial={variable.initial}
+          onSaved={(name) => {
+            // The key leaves the draft; its name stands where it was, for the agent to use.
+            const pasted = variable.pasted?.trim();
+            if (pasted) setText((current) => current.replace(pasted, () => `$${name}`));
+          }}
+          onClose={() => setVariable(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -394,18 +482,24 @@ export function AddMenu({
   onAttach,
   attachDisabled,
   canvas,
+  variables = null,
 }: {
   readonly onAttach: (() => void) | null;
   readonly attachDisabled: boolean;
   readonly canvas: { readonly open: boolean; readonly onToggle: () => void } | null;
+  /** Adds a variable or secret to the chat's project, which its agents get in their shells. */
+  readonly variables?: { readonly projectName: string; readonly onAdd: () => void } | null;
 }) {
   const attachHint = useId();
   const canvasHint = useId();
+  const variableHint = useId();
   return (
     <Popover
       label="Add to message"
       className="chat-add-popover"
-      tip="Add files, images or a drawing"
+      tip={
+        variables ? "Add files, images, a drawing or a secret" : "Add files, images or a drawing"
+      }
       trigger={<Plus size={16} aria-hidden="true" />}
     >
       <fieldset className="picker-choices" aria-label="Add to message" onKeyDown={movePickerFocus}>
@@ -446,6 +540,26 @@ export function AddMenu({
               <strong>{canvas.open ? "Close the canvas" : "Canvas"}</strong>
               <small id={canvasHint}>
                 Draw it and talk it through, then add it to this message.
+              </small>
+            </span>
+          </button>
+        ) : null}
+        {variables ? (
+          <button
+            type="button"
+            data-testid="composer-variable"
+            aria-label="Variable or secret"
+            aria-describedby={variableHint}
+            onClick={(event) => {
+              closePopover(event.currentTarget);
+              variables.onAdd();
+            }}
+          >
+            <KeyRound size={16} aria-hidden="true" />
+            <span className="picker-choice-copy">
+              <strong>Variable or secret</strong>
+              <small id={variableHint}>
+                Saved to {variables.projectName}. Agents get it in their shells, never in the chat.
               </small>
             </span>
           </button>

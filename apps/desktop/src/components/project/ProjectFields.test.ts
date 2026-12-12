@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { defaultsNote } from "./ProjectDialog";
+import { defaultsNote } from "./ProjectFields";
 
 it("says what new chats in a project start with, in each of the three cases", () => {
   // No agent chosen: nothing about models, which no one was asked about.

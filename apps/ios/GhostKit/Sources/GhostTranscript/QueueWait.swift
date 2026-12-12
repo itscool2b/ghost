@@ -27,7 +27,8 @@ public enum HoldCause: String, LenientEnum {
 
 public enum QueueWait: Sendable, Hashable {
     case setup(state: WorktreeSetupState, detail: String?)
-    case starting
+    /// Starting or resuming, on the added account named `account` when the chat moves to one.
+    case starting(account: String?)
     case working
     case finishingTurn(since: Int64?, sendsAt: Int64?)
     case needsAnswer(question: Bool)
@@ -72,7 +73,7 @@ public enum QueueWait: Sendable, Hashable {
             self = .setup(
                 state: json["state"]?.string.flatMap(WorktreeSetupState.init(rawValue:)) ?? .fallback,
                 detail: json["detail"]?.string)
-        case "starting": self = .starting
+        case "starting": self = .starting(account: json["account"]?.string)
         case "working": self = .working
         case "finishing_turn":
             self = .finishingTurn(
@@ -157,8 +158,10 @@ public func queueWaitView(_ wait: QueueWait?, agent: String, context: QueueWaitC
             failed ? .setup : nil,
             "Your messages stay queued until setup succeeds.",
             failed)
-    case .starting:
-        return view("Starting \(agent)", nil, "Your message goes as soon as it is ready.")
+    case .starting(let account):
+        return view(
+            account.map { "Starting \(agent) on \($0)" } ?? "Starting \(agent)", nil,
+            "Your message goes as soon as it is ready.")
     case .working:
         return view(
             "\(agent) is still working",

@@ -52,6 +52,12 @@ fn auth_error(value: &Value) -> bool {
         .any(|variant| code[*variant]["httpStatusCode"] == 401)
 }
 
+/// Codex's own report that the account's usage limit is reached (`CodexErrorInfo::UsageLimitExceeded`
+/// in its app-server protocol).
+fn usage_limit_error(value: &Value) -> bool {
+    value["codexErrorInfo"] == "usageLimitExceeded"
+}
+
 fn native_version(user_agent: &str) -> Option<String> {
     let desktop = user_agent
         .strip_prefix("Codex Desktop/")
@@ -254,6 +260,7 @@ impl Session {
             return;
         }
         self.ready = true;
+        self.keep_offered_model();
         self.run_state(self.idle);
         self.options();
         self.outbox
@@ -329,6 +336,53 @@ impl Session {
             json!({"includeHidden":false}),
             Purpose::Models,
         );
+    }
+    /// A model Ghost asked for that Codex does not offer this account is left out with a notice,
+    /// as every saved choice is (`session::catalogs`): the first turn would fail on it. Codex's
+    /// advertised default runs instead, without a thinking level the default does not offer. A
+    /// model from Codex's own settings is never second-guessed: Ghost asked for none.
+    fn keep_offered_model(&mut self) {
+        let Some(ConfigValue::Choice { value: asked }) = self.setup.desired.get("model") else {
+            return;
+        };
+        if self.models.is_empty()
+            || self.model != *asked
+            || self
+                .models
+                .iter()
+                .any(|model| model.model == *asked || model.id == *asked)
+        {
+            return;
+        }
+        let defaults: Vec<&wire::Model> = self
+            .models
+            .iter()
+            .filter(|model| model.is_default)
+            .collect();
+        let [default] = defaults.as_slice() else {
+            return;
+        };
+        let asked = asked.clone();
+        let to = default.model.clone();
+        let fits = self.effort.as_ref().is_none_or(|effort| {
+            default
+                .supported_reasoning_efforts
+                .iter()
+                .any(|offered| offered.reasoning_effort == *effort)
+        });
+        if !fits {
+            self.effort = None;
+            self.setup.desired.remove("effort");
+        }
+        self.setup
+            .desired
+            .insert("model".into(), ConfigValue::Choice { value: to.clone() });
+        self.model = to.clone();
+        self.notice(format!(
+            "Codex does not offer {} to this account, so this chat runs on its default model, {}.",
+            asked.chars().take(256).collect::<String>(),
+            to.chars().take(256).collect::<String>()
+        ));
     }
     fn waiting_for_model_recovery(&self) -> bool {
         self.model_recovery
@@ -875,18 +929,33 @@ impl Session {
                 wire::TurnStatus::Interrupted => (StopReason::Cancelled, false),
                 _ => (StopReason::Error, true),
             };
+            let limited = failed && turn.error.as_ref().is_some_and(usage_limit_error);
+            let message = turn
+                .error
+                .as_ref()
+                .and_then(|e| e["message"].as_str())
+                .map(str::trim)
+                .filter(|message| !message.is_empty());
+            if limited {
+                let limit = self.usage_limit(message);
+                self.outbox.push_back(DriverEvent::UsageLimit(limit));
+            }
             self.outbox.push_back(DriverEvent::TurnEnded {
                 turn_id: active.aura_id,
                 stop_reason,
                 usage: active.usage,
                 error: failed.then(|| {
-                    error(
-                        ErrorKind::AgentError,
-                        turn.error
-                            .as_ref()
-                            .and_then(|e| e["message"].as_str())
-                            .unwrap_or("Codex failed this turn."),
-                    )
+                    if limited {
+                        error(
+                            ErrorKind::UsageLimit,
+                            message.unwrap_or("Codex's usage limit is reached."),
+                        )
+                    } else {
+                        error(
+                            ErrorKind::AgentError,
+                            message.unwrap_or("Codex failed this turn."),
+                        )
+                    }
                 }),
             });
         }
@@ -1388,6 +1457,82 @@ impl Session {
         }
         self.request("account/rateLimits/read", Value::Null, Purpose::Limits);
     }
+    /// The limit Codex reported, with the reset of the fullest window Ghost knows of the account's
+    /// shared allowance (or, failing that, any of its windows).
+    fn usage_limit(&self, message: Option<&str>) -> ghost_protocol::UsageLimit {
+        let windows = self.limit_windows();
+        let fullest = windows
+            .iter()
+            .filter(|window| window.kind != ghost_protocol::LimitKind::Model)
+            .max_by(|a, b| a.used_percent.total_cmp(&b.used_percent))
+            .or_else(|| {
+                windows
+                    .iter()
+                    .max_by(|a, b| a.used_percent.total_cmp(&b.used_percent))
+            });
+        ghost_protocol::UsageLimit {
+            message: crate::acp::options::truncate(
+                message.unwrap_or("Codex's usage limit is reached."),
+                240,
+            ),
+            resets_at: fullest.and_then(|window| window.resets_at),
+            kind: fullest.map(|window| window.kind),
+            model: fullest.and_then(|window| window.model.clone()),
+        }
+    }
+    /// The windows of every bucket Codex reported: a bucket for one model (`normalModelSlug`)
+    /// limits only that model; the account's own bucket limits every model, by its duration a
+    /// session (a day or less) or a week.
+    fn limit_windows(&self) -> Vec<LimitWindow> {
+        let mut windows = Vec::new();
+        for (key, bucket) in &self.limits {
+            let model = bucket["normalModelSlug"]
+                .as_str()
+                .filter(|slug| !slug.is_empty())
+                .map(str::to_owned);
+            for name in ["primary", "secondary"] {
+                let window = &bucket[name];
+                let Some(percent) = window["usedPercent"].as_f64().filter(|v| v.is_finite()) else {
+                    continue;
+                };
+                let minutes = window["windowDurationMins"].as_i64().filter(|v| *v > 0);
+                let duration = minutes
+                    .map(|v| format!("{v} min"))
+                    .unwrap_or_else(|| name.into());
+                let kind = match (&model, minutes) {
+                    (Some(_), _) => ghost_protocol::LimitKind::Model,
+                    (None, Some(minutes)) if minutes <= 24 * 60 => {
+                        ghost_protocol::LimitKind::Session
+                    }
+                    (None, Some(minutes)) if minutes >= 7 * 24 * 60 => {
+                        ghost_protocol::LimitKind::Week
+                    }
+                    _ => ghost_protocol::LimitKind::Other,
+                };
+                let reached = bucket["rateLimitReachedType"].is_string();
+                windows.push(LimitWindow {
+                    label: format!(
+                        "{} ({duration})",
+                        bucket["limitName"].as_str().unwrap_or(key)
+                    ),
+                    used_percent: percent.clamp(0.0, 100.0),
+                    resets_at: window["resetsAt"]
+                        .as_i64()
+                        .and_then(|seconds| seconds.checked_mul(1000)),
+                    kind,
+                    model: model.clone(),
+                    active: reached,
+                    // Codex grades nothing short of the limit; a reached window is used up.
+                    severity: if reached {
+                        ghost_protocol::LimitSeverity::Critical
+                    } else {
+                        ghost_protocol::LimitSeverity::Normal
+                    },
+                });
+            }
+        }
+        windows
+    }
     fn limits(&mut self, value: Value) {
         if let Some(buckets) = value["rateLimitsByLimitId"].as_object() {
             for (key, bucket) in buckets.iter().take(32) {
@@ -1398,30 +1543,7 @@ impl Session {
             let key = bucket["limitId"].as_str().unwrap_or("codex");
             self.merge_limit_bucket(key, bucket);
         }
-        let mut windows = Vec::new();
-        for (key, bucket) in &self.limits {
-            for name in ["primary", "secondary"] {
-                let window = &bucket[name];
-                let Some(percent) = window["usedPercent"].as_f64().filter(|v| v.is_finite()) else {
-                    continue;
-                };
-                let duration = window["windowDurationMins"]
-                    .as_i64()
-                    .filter(|v| *v > 0)
-                    .map(|v| format!("{v} min"))
-                    .unwrap_or_else(|| name.into());
-                windows.push(LimitWindow {
-                    label: format!(
-                        "{} ({duration})",
-                        bucket["limitName"].as_str().unwrap_or(key)
-                    ),
-                    used_percent: percent.clamp(0.0, 100.0),
-                    resets_at: window["resetsAt"]
-                        .as_i64()
-                        .and_then(|seconds| seconds.checked_mul(1000)),
-                });
-            }
-        }
+        let windows = self.limit_windows();
         if !windows.is_empty() {
             self.outbox.push_back(DriverEvent::Event {
                 turn: None,
@@ -1436,6 +1558,18 @@ impl Session {
         let current = self.limits.entry(key.into()).or_insert_with(|| json!({}));
         if let Some(name) = bucket["limitName"].as_str() {
             current["limitName"] = json!(name.chars().take(256).collect::<String>());
+        }
+        if let Some(slug) = bucket.get("normalModelSlug") {
+            current["normalModelSlug"] = match slug.as_str() {
+                Some(slug) => json!(slug.chars().take(128).collect::<String>()),
+                None => Value::Null,
+            };
+        }
+        if let Some(reached) = bucket.get("rateLimitReachedType") {
+            current["rateLimitReachedType"] = match reached.as_str() {
+                Some(reached) => json!(reached.chars().take(64).collect::<String>()),
+                None => Value::Null,
+            };
         }
         for name in ["primary", "secondary"] {
             if let Some(window) = bucket.get(name) {

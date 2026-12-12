@@ -36,6 +36,7 @@ import { NOT_TOURED, TOUR_STOPS } from "../lib/tour/stops";
 import { type WorkspaceApi, WorkspaceStore } from "../lib/workspace";
 import { worktreeRecoveryApi } from "../lib/worktreeRecovery";
 import { FixtureBrowser } from "./browserPreview";
+import { fakeCoordinator } from "./coordinatorFixture";
 import { fixtureFolderMatches } from "./folderMatches";
 import { FakeGame } from "./gameFixture";
 import { FakeMobile } from "./mobileFixture";
@@ -161,7 +162,8 @@ const saved = () => ({
     completed: true,
     first_project_id: "shop",
     tour_seen: [...seen],
-    general: { ...DEFAULT_GENERAL },
+    // Software Factory is on, so its row in the sidebar is flown to as well.
+    general: { ...DEFAULT_GENERAL, coordinated_projects: true },
   },
 });
 const setup: SetupApi = {
@@ -229,7 +231,12 @@ function Preview() {
       // The chat's folder has its shells, as every chat in the app does: the header's Terminal.
       projectTools: terminalPanelFixture(),
     });
-    return { transport: whole, app: new AppStore(whole), workspace: new WorkspaceStore(api) };
+    return {
+      transport: whole,
+      app: new AppStore(whole),
+      workspace: new WorkspaceStore(api),
+      coordinator: fakeCoordinator("empty"),
+    };
   });
   // Settings is not part of this fixture: its button only says it was pressed.
   const [request, setRequest] = useState(params.has("go") ? { id: "go" } : undefined);
@@ -238,6 +245,7 @@ function Preview() {
       app={fixture.app}
       transport={fixture.transport}
       workspace={fixture.workspace}
+      coordinator={fixture.coordinator}
       info={info}
       setup={setup}
       offersTour={params.has("offer")}

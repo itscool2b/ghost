@@ -11,9 +11,17 @@ export interface PaletteCommand {
   readonly id: string;
   readonly title: string;
   readonly detail: string;
+  /** Shown only once something typed finds it, so a list of many stays out of the empty view. */
+  readonly searchOnly?: boolean;
   readonly run: () => void;
 }
 type Scope = "All" | "Chats" | "Projects" | "Files" | "Commands";
+
+/** Whether a command shows for what is typed: its title or detail holds it, ignoring case. */
+export function commandMatches(command: PaletteCommand, query: string): boolean {
+  if (command.searchOnly && query.trim() === "") return false;
+  return `${command.title} ${command.detail}`.toLowerCase().includes(query.toLowerCase());
+}
 type Result = {
   id: string;
   title: string;
@@ -117,7 +125,7 @@ export function CommandPalette({
           (project): Result => ({
             id: `project:${project.id}`,
             title: project.name,
-            detail: "Overview, chats and variables",
+            detail: "Its page: overview, chats, variables and settings",
             kind: "project",
             run: () => {
               onProject(project.id);
@@ -139,9 +147,7 @@ export function CommandPalette({
       : []),
     ...(scope === "All" || scope === "Commands"
       ? commands
-          .filter((command) =>
-            `${command.title} ${command.detail}`.toLowerCase().includes(query.toLowerCase()),
-          )
+          .filter((command) => commandMatches(command, query))
           .map(
             (command): Result => ({
               ...command,

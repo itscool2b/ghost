@@ -40,6 +40,8 @@ export function Header({
   listed = null,
   project = null,
   folderLabel = null,
+  onProject,
+  onVariables,
   agent,
   resumable,
   onStart,
@@ -74,6 +76,10 @@ export function Header({
   readonly project?: string | null;
   /** Rust's selected folder label retains the managed worktree's branch and source. */
   readonly folderLabel?: string | null;
+  /** Opens the project's page: the project's name beside the title is its button. */
+  readonly onProject?: () => void;
+  /** Opens the project's variables and secrets, from the More menu. */
+  readonly onVariables?: () => void;
   /** The chat's agent as detection sees it, for the version that will run. */
   readonly agent: AgentEntry | null;
   /** There is an earlier session a start would continue. */
@@ -180,7 +186,22 @@ export function Header({
         <span className="chat-header-title" title={chat?.title ?? "New chat"}>
           {chat?.title ?? "New chat"}
         </span>
-        {chat ? (
+        {chat && onProject && projectLabel ? (
+          <button
+            type="button"
+            className="chat-header-folder chat-header-project"
+            title={`${chat.folder}\nOpen ${projectLabel}: its chats, variables and settings`}
+            data-testid="chat-header-project"
+            onClick={(event) => {
+              // WebKit does not focus a clicked button; the page hands focus back to it on close.
+              event.currentTarget.focus();
+              onProject();
+            }}
+          >
+            {location}
+            {folderState !== null ? <span className="chat-row-flag"> · {folderState}</span> : null}
+          </button>
+        ) : chat ? (
           <span className="chat-header-folder" title={chat.folder}>
             {location}
             {folderState !== null ? <span className="chat-row-flag"> · {folderState}</span> : null}
@@ -408,8 +429,18 @@ export function Header({
               </span>
             ) : null}
           </div>
-          {onGit || tools || onHistory || compact || onGame ? (
+          {onGit || tools || onHistory || compact || onGame || onVariables ? (
             <div className="chat-header-actions">
+              {onVariables ? (
+                <button
+                  type="button"
+                  className="g-menu-item"
+                  data-testid="chat-project-variables"
+                  onClick={item(onVariables)}
+                >
+                  Project variables
+                </button>
+              ) : null}
               {onGit ? (
                 <button type="button" className="g-menu-item" onClick={item(onGit)}>
                   Git workspace

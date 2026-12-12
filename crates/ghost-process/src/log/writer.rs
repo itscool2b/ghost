@@ -147,6 +147,9 @@ impl Writer {
         }
         self.failed = true;
         self.file = None;
+        // Over at once, before this batch's bytes are released: producers stop queueing, the
+        // log's path is gone, and whoever waits for the queue to empty finds it stopped.
+        self.shared.stop();
     }
 
     /// One record as one JSON line (without the newline), redacted and capped.

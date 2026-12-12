@@ -1,0 +1,70 @@
+/*
+ * Adding a variable or replacing one's value (VariableForm.tsx): a sheet with the name and the
+ * value side by side, a line about the name when it needs one, and a foot with the Secret switch
+ * and the answers. It opens on a project's Variables tab and in the dialog a chat opens.
+ */
+
+.project-variable-mono {
+  font-family: var(--g-mono);
+  font-variant-ligatures: none;
+}
+
+.project-variable-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--g-space-12);
+  padding: var(--g-space-16) var(--g-space-16) var(--g-space-12);
+}
+
+.project-variable-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.project-variable-value {
+  flex: 2 1 240px;
+  min-width: 0;
+}
+
+.project-variable-note {
+  margin: 0 var(--g-space-16) var(--g-space-12);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.project-variable-foot {
+  align-items: center;
+  gap: var(--g-space-8);
+}
+
+.project-variable-secret {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.project-variable-kind {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.project-variable-space {
+  flex: 1;
+}
+
+.project-variable-dialog {
+  display: grid;
+  gap: var(--g-space-12);
+}
+
+.project-variable-lead {
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}

@@ -14,6 +14,7 @@ struct Fixture {
 
 fn setup() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
+    super::model::PARENT_WALK_STOP.with_borrow_mut(|stop| *stop = Some(dir.path().to_path_buf()));
     let home = dir.path().join("home");
     let project = home.join("code").join("app");
     let state = dir.path().join("state");

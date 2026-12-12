@@ -25,6 +25,7 @@ import {
   FolderDrawing,
   RemoteDrawing,
 } from "../../../desktop/src/components/art/Drawings";
+import { type SentPrompt, sentPrompt } from "../../../desktop/src/lib/chat/projectEvent";
 import {
   type RenderedItem,
   type RenderedSegment,
@@ -1203,12 +1204,16 @@ const Turn = memo(function Turn({
         if (Array.isArray(row)) return <Steps key={row[0]?.key} tools={row} />;
         const item = row as Exclude<RenderedItem, Tool>;
         switch (item.kind) {
-          case "user":
-            return (
+          case "user": {
+            const sent = sentPrompt(item.text, item.origin);
+            return sent.kind === "person" ? (
               <p key={item.key} className="remote-user">
                 {ownWords(item.text)}
               </p>
+            ) : (
+              <GhostSent key={item.key} sent={sent} text={item.text} />
             );
+          }
           case "message":
             return <Markdown key={item.key} text={item.text} />;
           case "permission":
@@ -1261,6 +1266,30 @@ const Turn = memo(function Turn({
     </div>
   );
 });
+
+/**
+ * A prompt Ghost sent, not the person: a Software Factory event (a task, an assignment, a worker's
+ * report, a routine) or the carry-on after a usage limit. One quiet line at the right that opens
+ * what was sent, as the desktop shows it, never the person's bubble.
+ */
+function GhostSent({ sent, text }: { readonly sent: SentPrompt; readonly text: string }) {
+  const title =
+    sent.kind === "event"
+      ? sent.event.title === "Software Factory"
+        ? sent.event.title
+        : `Software Factory: ${sent.event.title}`
+      : "Carry on after the usage limit";
+  const body = sent.kind === "event" ? sent.event.body : text;
+  return (
+    <details className="remote-steps remote-sent">
+      <summary>
+        <Chevron />
+        <span className="remote-steps-name">{title}</span>
+      </summary>
+      {body ? <p className="remote-sent-body">{body}</p> : null}
+    </details>
+  );
+}
 
 function Steps({ tools }: { readonly tools: readonly Tool[] }) {
   const last = tools[tools.length - 1];

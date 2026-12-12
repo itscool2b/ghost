@@ -66,7 +66,7 @@ Everything below is macOS (WebKit), from hidden-window and engine-level runs on 
 |---|---|
 | Machine | MacBook Air 15" M3 (Mac15,13): 4 performance + 4 efficiency cores, 10-core GPU, 24 GB, fanless |
 | Display | built-in 2880 x 1864 Retina, 60 Hz; the window is 1440 x 900 points (2880 x 1800 pixels) |
-| Software | macOS 26.6.2 (25G83), WebKit 21624.5.1.11.3 (Safari 26.6.2), Tauri 2.12.5, wry 0.57.1, tao 0.37.2 |
+| Software | macOS 26.6.2 (25G83), WebKit 21624.5.1.11.3 (Safari 26.6.2), and the Tauri, wry and tao Cargo.lock locked that day: 2.12.5, 0.57.1 and 0.37.2 |
 | Power | on AC, battery full |
 | Builds | debug (the binary `tauri dev` builds, against the Vite dev server, React in development mode) and release (`tauri build --bundles app`, production React) |
 
@@ -259,7 +259,7 @@ idle and a 24-orb run with the window minimized; steps in
 [Windows](#windows-webview2-half-still-to-run). Two things are expected from the sources, for the
 run to confirm or refute:
 
-- **Minimizing probably stops nothing.** wry 0.57.1 hosts WebView2 as a child window and its
+- **Minimizing probably stops nothing.** wry 0.58.2 hosts WebView2 as a child window and its
   parent window procedure skips `WM_SIZE` with `SIZE_MINIMIZED` (`parent_subclass_proc` in
   `src/webview2/mod.rs`); the only path to `ICoreWebView2Controller::put_IsVisible(FALSE)` is
   `Webview::hide()` (`WebviewMessage::Hide` in tauri-runtime-wry), and nothing calls it on
@@ -348,7 +348,7 @@ painting.
    window's frame rate under WindowServer, ideally on a quiet machine.
 7. **Windows: hide the webview while the window is minimized** (pending the Windows run). If
    `idle-minimized` and `s24-minimized` confirm section D, the shell calls `Webview::hide()` when
-   the window is minimized and `show()` when it is restored; tauri 2.12.5 exposes both on the
+   the window is minimized and `show()` when it is restored; tauri 2.13.0 exposes both on the
    webview, and on Windows they set `IsVisible`, as Microsoft recommends. Without it,
    `document.hidden` may never become true on Windows and recommendation 3 does nothing there.
 

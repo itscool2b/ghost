@@ -83,6 +83,84 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Allow once"].firstMatch.waitForExistence(timeout: 15))
     }
 
+    /// What Ghost sent a Software Factory worker is one quiet line in the person's lane, never a
+    /// bubble of the person's words; it opens to what was sent, closes again, and what was sent
+    /// is copied from a press and hold. The pictures are kept.
+    func testFoldsWhatGhostSentAWorker() {
+        let app = launch(paired: true)
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Speed up the history page'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.swipeUp()
+        row.tap()
+        XCTAssertTrue(app.chatTitle("Speed up the history page").waitForExistence(timeout: 5))
+        let sent = app.buttons["Software Factory: Assignment for worker \"history\""]
+        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        XCTAssertFalse(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS '[auracode project event]'")).firstMatch.exists)
+        keep(app, "A worker's assignment, folded")
+        sent.tap()
+        let body = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Make the history page load faster.'")).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        keep(app, "A worker's assignment, open")
+        sent.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 5))
+        sent.tap()
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Copy"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A finished turn's work folds to one row; it opens, a thought in it opens and closes, and the
+    /// work folds again.
+    func testOpensAndClosesAThought() {
+        let app = launch(paired: true)
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Fix the login form'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.swipeUp()
+        row.tap()
+        XCTAssertTrue(app.chatTitle("Fix the login form").waitForExistence(timeout: 5))
+        let worked = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Worked for'")).firstMatch
+        XCTAssertTrue(worked.waitForExistence(timeout: 10))
+        worked.tap()
+        let fold = app.buttons["Fold the work"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 5))
+        let thought = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Thought for'")).firstMatch
+        XCTAssertTrue(thought.waitForExistence(timeout: 5))
+        thought.tap()
+        let words = app.staticTexts["Look at the submit handler first."]
+        XCTAssertTrue(words.waitForExistence(timeout: 5))
+        thought.tap()
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5))
+        fold.tap()
+        XCTAssertTrue(fold.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(worked.waitForExistence(timeout: 5))
+    }
+
+    /// An error's detail opens from its card and closes again.
+    func testShowsAndHidesAnErrorsDetail() {
+        let app = launch(paired: true)
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Speed up the history page'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.swipeUp()
+        row.tap()
+        XCTAssertTrue(app.chatTitle("Speed up the history page").waitForExistence(timeout: 5))
+        let show = app.buttons["Show the detail"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        let detail = app.staticTexts["exit status 137"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        app.buttons["Hide the detail"].tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testTheAppPassesTheAccessibilityAudit() throws {
         let app = launch(paired: true)
         // A first launch on a cold simulator takes longer.

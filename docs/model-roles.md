@@ -9,7 +9,7 @@ Each chat names its own Plan with and Build with, in the last part of its model 
 | Plan with | A model and thinking level of the chat's own agent | Plan is turned on in the chat, or it is chosen while the chat already plans | The chat's model and thinking level change to the role's. The picker shows the change as any other. If the chat has since moved to another agent, the old choice is left alone. |
 | Build with | Any ready agent, and optionally its model and thinking level | A plan is waiting for review | The plan card offers "Accept and build with <role>" before Accept plan. Accept plan still lets the chat's own agent implement it. |
 
-A coordinated project's coordinator is an ordinary chat, so it has both too: the workers it starts run on its Build with unless it names another agent or model for a task. The coordinator itself starts on the agent the person chose for it, else the project's default agent.
+A Software Factory coordinator is an ordinary chat, so it has both too, for itself only. Since 11 December 2026 the workers it starts are routed by kind of work (Settings > Software Factory; [software-factory.md](software-factory.md)), not started on its Build with, and the coordinator itself starts on what the Coordinator kind resolves to.
 
 ## Accept and build with
 
@@ -23,7 +23,7 @@ The offer needs the role's agent to be ready on this computer. If it stops being
 - The `chat_roles` table (migration `0020_chat_roles.sql`): one row a chat and role, only for a role that was chosen, removed with the chat. It stays on this device. A fork takes its source chat's rows.
 - `WorkspaceChat.roles` carries them to the window with the rest of the chat's organization; `chat_set_role(chat_id, role, choice)` sets or clears one (`crates/ghost-core/src/session/workspace.rs`). An agent is saved as the agent, not a connection of it, as the default agent is. The agent (128 bytes), model (256) and thinking level (128) must be non-empty and free of control characters; anything else is refused and nothing changes. Nothing runs when a role is saved.
 - The window applies them (`apps/desktop/src/lib/roles.ts`, `ChatView.tsx`, `RolePicker.tsx`) with only what the pickers and the agent switch already do: `chat_set_option`, `respond_permission`, `chat_stop`, `continuation_preview` and `continuation_apply`, `composer_send`. Starting a worker on another agent goes through the coordinator's own checks, which refuse an agent that is not ready.
-- Rust reads the coordinator chat's Build with when it starts a worker (`crates/ghost-core/src/session/coordinator.rs`).
+- Nothing outside the chat reads its roles: a Software Factory worker's agent, model and thinking level come from the router (`crates/ghost-core/src/factory/router.rs`).
 
 ## Limits
 

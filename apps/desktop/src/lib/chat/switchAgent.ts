@@ -33,6 +33,15 @@ export function switchWhen(status: SessionStatus, queued: number, requests: numb
   return "now";
 }
 
+/**
+ * Whether "After this turn" goes ahead: once nothing is under way. A turn a usage limit ended
+ * leaves its message held, and nothing is under way then either: the switch takes the message
+ * along, as "Continue with Codex" on the limit card does.
+ */
+export function switchLaterGoes(when: SwitchWhen, limited: boolean): boolean {
+  return when === "now" || (when === "queued" && limited);
+}
+
 export interface SwitchResult {
   readonly result: ContinuationResult;
   readonly preview: ContinuationPreview;
@@ -40,8 +49,10 @@ export interface SwitchResult {
 
 /**
  * Stops the chat's agent when it runs, prepares the handoff and saves it for the next message.
- * Nothing is sent to any agent. Throws with a sentence for the person when a step fails; the
- * chat is then as it was, apart from an agent that was stopped.
+ * Nothing new is sent; messages the person chose to take along ("Take them to Codex", "Continue
+ * with Codex" on a usage limit's card) go to the new agent at once, in order, the first with the
+ * handoff. Throws with a sentence for the person when a step fails; the chat is then as it was,
+ * apart from an agent that was stopped.
  */
 export async function switchAgent(options: {
   readonly api: Pick<ConversationTransport, "preview" | "apply">;

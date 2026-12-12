@@ -4,11 +4,14 @@ import { createRoot } from "react-dom/client";
 import type {
   AgentEntry,
   AppInfo,
+  FactoryKind,
   InstructionsTarget,
   LargerEvent,
+  RouteChoice,
   SetupSnapshot,
   UpdateStatus,
 } from "../bindings";
+import { withAction } from "../components/settings/preferences";
 import { type Page, SettingsScreen } from "../components/settings/SettingsScreen";
 import {
   getAppearancePreference,
@@ -18,7 +21,9 @@ import {
 } from "../lib/appearance";
 import { AppStore } from "../lib/chat/appStore";
 import { FakeTransport } from "../lib/chat/testing";
+import type { CoordinatorApi } from "../lib/coordinator";
 import type { DictationApi } from "../lib/dictation";
+import { FACTORY_KINDS, KIND_LABELS } from "../lib/factory";
 import { DEFAULT_GENERAL, type GeneralApi, type SetupApi } from "../lib/setup";
 import { speechPlayer } from "../lib/speech";
 import type { UpdatesApi } from "../lib/updates";
@@ -30,6 +35,12 @@ import { speechFixture } from "./speechFixture";
 
 // `?media=off`: Linux without GStreamer's plugins, where the window makes no sound.
 const mediaOff = new URLSearchParams(location.search).get("media") === "off";
+// `?factory`: the Software Factory experiment is on, so its page is offered. `&routes=fail`
+// cannot read what the router picks; `&routes=slow` is still reading it. `&agents=none`: no agent
+// is ready.
+const search = new URLSearchParams(location.search);
+const factoryOn = search.has("factory");
+const noAgents = search.get("agents") === "none";
 const info: AppInfo = {
   app_version: "0.1.0",
   tauri_version: "2.12.5",
@@ -65,7 +76,7 @@ const preferences: SetupSnapshot = {
     completed: true,
     first_project_id: null,
     tour_seen: [],
-    general: { ...DEFAULT_GENERAL },
+    general: { ...DEFAULT_GENERAL, coordinated_projects: factoryOn },
   },
 };
 const setup: SetupApi = {
@@ -118,6 +129,16 @@ const setup: SetupApi = {
     if (action.type === "automatic_updates") general.automatic_updates = action.enabled;
     if (action.type === "coordinated_projects") general.coordinated_projects = action.enabled;
     if (action.type === "speech_voice") general.speech_voice = action.voice;
+    // Software Factory's rules and router, and continuing on another account, as the window
+    // shows them (Rust checks them the same way: onboarding.rs).
+    if (
+      action.type === "continue_on_another_account" ||
+      action.type === "factory_mode" ||
+      action.type === "factory_route" ||
+      action.type === "factory_avoid_near_limit" ||
+      action.type === "factory_agent"
+    )
+      preferences.preferences = withAction(preferences.preferences, action);
     preferences.preferences.revision++;
     return structuredClone(preferences);
   },
@@ -138,8 +159,8 @@ const agent = (id: string, name: string, ready: boolean): AgentEntry => ({
 // Codex has reported its models in this run; Claude Code has not started a chat yet.
 const general: GeneralApi = {
   agents: async () => [
-    agent("claude", "Claude Code", true),
-    agent("codex", "Codex", true),
+    agent("claude", "Claude Code", !noAgents),
+    agent("codex", "Codex", !noAgents),
     agent("pi", "Pi", false),
   ],
   models: async (agentId) =>
@@ -161,6 +182,59 @@ const general: GeneralApi = {
       : [],
   // Cursor and Zed are installed; files open in Cursor until Settings picks another.
   editors: async () => ({ editors: ["cursor", "zed"], opens_in: "cursor" }),
+};
+/**
+ * What each kind runs on now, as Rust's router would say it for these agents: the person's rule
+ * when its agent is ready, else Auto (Codex for design and writing, Claude Code for the rest).
+ */
+const AGENT_NAMES: Readonly<Record<string, string>> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  pi: "Pi",
+};
+const MODEL_NAMES: Readonly<Record<string, string>> = {
+  "gpt-5.5-codex": "GPT-5.5 Codex",
+  "gpt-5.5-mini": "GPT-5.5 mini",
+};
+const factoryRoutes: CoordinatorApi["routes"] = async () => {
+  if (search.get("routes") === "fail")
+    throw new Error("The agents could not be read. Try again in a moment.");
+  if (search.get("routes") === "slow") await new Promise(() => {});
+  const factory = preferences.preferences.general.factory;
+  const auto = (kind: FactoryKind, before = ""): RouteChoice => {
+    const codex = kind === "design" || kind === "writing";
+    const mode = factory.mode.replace("_", " ");
+    const work = KIND_LABELS[kind].toLowerCase();
+    return {
+      kind,
+      agent: codex ? "codex" : "claude",
+      agent_name: codex ? "Codex" : "Claude Code",
+      model: codex ? "gpt-5.5-codex" : null,
+      model_name: codex ? "GPT-5.5 Codex" : null,
+      effort: factory.mode === "lowest_cost" ? "low" : "high",
+      effort_name: factory.mode === "lowest_cost" ? "Low" : "High",
+      source: "auto",
+      note: `${before}Auto, ${mode}: it rates highest for ${work}.`,
+    };
+  };
+  return FACTORY_KINDS.map((kind) => {
+    const rule = factory.routes[kind];
+    if (!rule) return auto(kind);
+    const name = AGENT_NAMES[rule.agent] ?? rule.agent;
+    if (rule.agent === "pi" || noAgents)
+      return auto(kind, `Your rule for ${kind} names ${name}, which is not ready here. `);
+    return {
+      kind,
+      agent: rule.agent,
+      agent_name: name,
+      model: rule.model,
+      model_name: rule.model ? (MODEL_NAMES[rule.model] ?? rule.model) : null,
+      effort: rule.effort,
+      effort_name: null,
+      source: "rule",
+      note: `Your rule for ${kind}.`,
+    };
+  });
 };
 let status: UpdateStatus = {
   channel: new URLSearchParams(location.search).has("staging") ? "staging" : "stable",
@@ -393,6 +467,7 @@ function Preview() {
       chatLabel={target.type === "chat" ? "Fixture chat folder" : undefined}
       services={customize.services}
       agents={agents}
+      factoryRoutes={factoryRoutes}
       reveal={async () => {
         calls.push("reveal");
       }}

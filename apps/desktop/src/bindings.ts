@@ -243,8 +243,13 @@ export const commands = {
 	coordinatorMembers: () => typedError<CoordinationMember[], AppError>(__TAURI_INVOKE("coordinator_members")),
 	/**  One Context file: as it reads now, or at one of its kept revisions. */
 	coordinatorFile: (projectId: string, path: string, revision: string | null) => typedError<ContextFile, AppError>(__TAURI_INVOKE("coordinator_file", { projectId, path, revision })),
-	/**  Starts a project's coordinator and sends it the brief. */
-	coordinatorStart: (input: CoordinatorStart) => typedError<CoordinatorSnapshot, AppError>(__TAURI_INVOKE("coordinator_start", { input })),
+	/**
+	 *  Gives a project's Software Factory a task: starts its coordinator on it when there is none,
+	 *  else sends it to the coordinator.
+	 */
+	factoryTask: (input: FactoryTaskInput) => typedError<CoordinatorSnapshot, AppError>(__TAURI_INVOKE("factory_task", { input })),
+	/**  What each kind of work runs on now: in the project's mode, or in Settings' without one. */
+	factoryRoutes: (projectId: string | null) => typedError<RouteChoice[], AppError>(__TAURI_INVOKE("factory_routes", { projectId })),
 	/**  One change from the project page; answers the project as it reads afterwards. */
 	coordinatorApply: (projectId: string, action: CoordinatorAction) => typedError<CoordinatorSnapshot, AppError>(__TAURI_INVOKE("coordinator_apply", { projectId, action })),
 	readProjectMemory: (projectId: string) => typedError<ProjectMemory, AppError>(__TAURI_INVOKE("read_project_memory", { projectId })),
@@ -962,6 +967,16 @@ export type AccountStatus = {
 	 *  the account already has its five computers, for one.
 	 */
 	problem: string | null,
+};
+
+/**  A continue on another account still to finish: the chat's next start signs in with it. */
+export type AccountSwitch = {
+	/**  The added account; `None`: the agent's own sign-in. */
+	account_id?: string | null,
+	/**  Its name, for an added account. */
+	name?: string | null,
+	/**  It waits for the turn under way (or the agent's background work) to end. */
+	waiting?: boolean,
 };
 
 /**
@@ -2139,6 +2154,11 @@ export type CoordinationMember = {
 	role: CoordinationRole,
 	/**  A worker's name; `coordinator` for the coordinator. */
 	name: string,
+	/**
+	 *  The kind of work a worker was started on; `None` for the coordinator and for workers
+	 *  started before Software Factory routed them.
+	 */
+	kind?: FactoryKind | null,
 };
 
 /**  What a chat is in its project's coordination. */
@@ -2150,6 +2170,8 @@ export type CoordinationRole =
 
 /**  One change to a project's coordination, from the project page or an agent's tool. */
 export type CoordinatorAction = { type: "pause"; paused: boolean } | { type: "brief"; text: string } | 
+/**  The router's mode for this project; `None` returns to the one in Settings. */
+{ type: "mode"; mode: FactoryMode | null } | 
 /**  Adds a task (`number: None`) or changes one. Absent fields keep their value. */
 { type: "task_save"; number: number | null; title: string | null; body: string | null; status: CoordinatorTaskStatus | null; tags: string[] | null; link: string | null } | 
 /**  Moves a task to a column, before the task `before` or to the column's end. */
@@ -2186,6 +2208,16 @@ export type CoordinatorDecision = {
 	created_at: number,
 };
 
+/**  The limits the page shows against what is typed ([`limits`]). */
+export type CoordinatorLimits = {
+	file_bytes: number,
+	decision_bytes: number,
+	brief_bytes: number,
+	task_bytes: number,
+	routine_min_minutes: number,
+	routine_max_minutes: number,
+};
+
 /**  A prompt the coordinator is sent again and again. */
 export type CoordinatorRoutine = {
 	id: string,
@@ -2197,13 +2229,23 @@ export type CoordinatorRoutine = {
 	last_at: number | null,
 };
 
-/**  Everything the project page shows. */
+/**  Everything the Software Factory shows of a project. */
 export type CoordinatorSnapshot = {
 	project_id: string,
 	/**  The coordinator's chat, while it exists and is not archived. */
 	coordinator_chat_id: string | null,
-	/**  What the project is for, as the person wrote it. */
+	/**  What the project is for, as the person wrote it. May be empty: a task is enough. */
 	brief: string,
+	/**  The router's mode for this project. `None`: the one in Settings. */
+	mode?: FactoryMode | null,
+	/**  The last task the person gave the factory, and when. */
+	last_task?: string | null,
+	last_task_at?: number | null,
+	/**
+	 *  What the coordinator runs on and why. `None` before it was first started, and for one
+	 *  started before routing (December 2026).
+	 */
+	coordinator_route?: RouteChoice | null,
 	/**  No worker starts, no routine fires and no report is passed on while this is set. */
 	paused: boolean,
 	/**  Why Ghost paused it by itself, if it did. */
@@ -2214,16 +2256,8 @@ export type CoordinatorSnapshot = {
 	/**  Newest first. */
 	decisions: CoordinatorDecision[],
 	routines: CoordinatorRoutine[],
-};
-
-/**  Starting a project's coordinator. */
-export type CoordinatorStart = {
-	project_id: string,
-	/**  The project folder the coordinator works from. */
-	folder_id: string,
-	/**  The agent to coordinate with. `None` takes the project's default agent, else the first ready. */
-	agent_id: string | null,
-	brief: string,
+	/**  What the person may write, for the page's meters. */
+	limits: CoordinatorLimits,
 };
 
 /**  One tracked task. `number` names it everywhere (`T-12`). */
@@ -2260,6 +2294,11 @@ export type CoordinatorWorker = {
 	closed: boolean,
 	created_at: number,
 	reported_at: number | null,
+	/**
+	 *  The kind of work it was given and what it runs on, and why. `None` for a worker started
+	 *  before Software Factory routed them.
+	 */
+	route?: RouteChoice | null,
 };
 
 export type Cost = {
@@ -2500,6 +2539,56 @@ export type EventBatch = {
 	chat_id: string,
 	seq_start: number,
 	events: GhostEvent[],
+};
+
+/**  A kind of work. The coordinator is routed as a kind of its own. */
+export type FactoryKind = "coordinator" | "logic" | "implementation" | "design" | "infrastructure" | "writing" | "review" | "research";
+
+/**  How the router weighs quality against cost. */
+export type FactoryMode = 
+/**  The cheapest model within three points of the best for the kind. */
+"lowest_cost" | 
+/**  The cheapest model within a point of the best. */
+"balanced" | 
+/**  The best model for the kind, whatever it costs. */
+"best_quality";
+
+/**  Settings > Software Factory. */
+export type FactoryPreferences = {
+	/**  The router's mode for a project that has not chosen its own. */
+	mode: FactoryMode,
+	/**  The person's rules, by kind ([`FactoryKind::as_str`]). A kind without one is routed by mode. */
+	routes: { [key in string]: FactoryRoute },
+	/**
+	 *  Skip an account whose limit for the model is all but used up, and rank one that is getting
+	 *  there lower.
+	 */
+	avoid_near_limit: boolean,
+	/**  Agents the router and the coordinator may not pick, by agent id. A rule may still name one. */
+	excluded_agents: string[],
+};
+
+/**
+ *  The person's rule for a kind of work: this agent, and optionally this model and thinking
+ *  level (`None`: the agent's or the model's own default).
+ */
+export type FactoryRoute = {
+	agent: string,
+	model: string | null,
+	effort: string | null,
+};
+
+/**
+ *  Giving the Software Factory a task: it starts the project's coordinator when there is none
+ *  (or the last one was archived), else the coordinator is sent the task.
+ */
+export type FactoryTaskInput = {
+	project_id: string,
+	/**  The project folder a new coordinator works from. `None`: the project's first folder. */
+	folder_id: string | null,
+	task: string,
+	/**  Saved as the project's mode. `None` keeps the project's (or Settings') mode. */
+	mode: FactoryMode | null,
 };
 
 /**  One feature of one agent. */
@@ -2917,6 +3006,18 @@ export type GeneralPreferences = {
 	 */
 	coordinated_projects: boolean,
 	/**
+	 *  When an agent account reaches its usage limit, the chat continues on the account with the
+	 *  most room by itself (Settings > Agents). Off: the chat stops at the limit card and the
+	 *  person chooses. Off by default, since a second account may be a work account.
+	 */
+	continue_on_another_account: boolean,
+	/**
+	 *  Settings > Software Factory (the coordinated projects experiment): the router's mode, the
+	 *  person's rule for each kind of work, and which agents it may pick. A file from before reads
+	 *  as the defaults, and a rule this build cannot read is dropped ([`fill_defaults`]).
+	 */
+	factory: FactoryPreferences,
+	/**
 	 *  The voice answers are read aloud in (owner, 22 November 2026): one of the voices bundled
 	 *  with the app, by the id the desktop's speech module gives it. `None`, or a voice a build
 	 *  no longer has: the voice model's own.
@@ -2927,29 +3028,34 @@ export type GeneralPreferences = {
 /**  One normalized event in a chat. */
 export type GhostEvent = 
 /**  The session actor started a turn for the queued prompt `prompt_id`. */
-({ type: "turn_started"; turn_id: string; prompt_id: string | null }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; usage?: never; windows?: never } | ({ type: "turn_ended"; turn_id: string; stop_reason: StopReason; usage: TokenUsage | null; duration_ms: number | null; 
+({ type: "turn_started"; turn_id: string; prompt_id: string | null; 
+/**
+ *  Who sent the prompt. Absent in rows written before December 2026, which the UI still
+ *  reads by their text; present, it is the only thing that marks a prompt as Ghost's own.
+ */
+origin?: PromptOrigin | null }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; usage?: never; windows?: never } | ({ type: "turn_ended"; turn_id: string; stop_reason: StopReason; usage: TokenUsage | null; duration_ms: number | null; 
 /**  Ended by recovery at startup: Ghost quit or crashed while the turn ran. */
-recovered: boolean }) & { answer?: never; by?: never; decision?: never; detail?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; request_id?: never; state?: never; step?: never; task_id?: never; text?: never; thought_id?: never; windows?: never } | 
+recovered: boolean }) & { answer?: never; by?: never; decision?: never; detail?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; request_id?: never; state?: never; step?: never; task_id?: never; text?: never; thought_id?: never; windows?: never } | 
 /**  The user's prompt text, as sent. The session actor emits it; drivers never do. */
-({ type: "user_message_delta"; message_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "steering_status"; message_id: string; state: SteeringState; detail: string | null }) & { answer?: never; by?: never; decision?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "message_delta"; message_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "message_completed"; message_id: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "thought_delta"; thought_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "thought_completed"; thought_id: string; duration_ms: number | null }) & { answer?: never; by?: never; decision?: never; detail?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; turn_id?: never; usage?: never; windows?: never } | {
+({ type: "user_message_delta"; message_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "steering_status"; message_id: string; state: SteeringState; detail: string | null }) & { answer?: never; by?: never; decision?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "message_delta"; message_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "message_completed"; message_id: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "thought_delta"; thought_id: string; text: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "thought_completed"; thought_id: string; duration_ms: number | null }) & { answer?: never; by?: never; decision?: never; detail?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; turn_id?: never; usage?: never; windows?: never } | {
 	type: "tool_call",
 } & ToolCall | {
 	type: "tool_update",
 } & ToolUpdate | {
 	type: "permission_requested",
-} & PermissionRequest | ({ type: "permission_resolved"; request_id: string; decision: PermissionDecision; by: ResolvedBy }) & { answer?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | {
+} & PermissionRequest | ({ type: "permission_resolved"; request_id: string; decision: PermissionDecision; by: ResolvedBy }) & { answer?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | {
 	type: "ui_request",
 } & UiRequest | 
 /**  The answer to a [`UiRequest`]; `None` when it was dismissed, withdrawn or closed. */
-({ type: "ui_resolved"; request_id: string; answer: UiAnswer | null; by: ResolvedBy }) & { decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "plan_updated"; entries: PlanEntry[] }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | 
+({ type: "ui_resolved"; request_id: string; answer: UiAnswer | null; by: ResolvedBy }) & { decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "plan_updated"; entries: PlanEntry[] }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | 
 /**  A background task's record: a subagent or a background command ([`tasks`]). */
 {
 	type: "task_updated",
 } & BackgroundTask | 
 /**  One step of a background task's work, added or replaced by its `step_id`. */
-({ type: "task_step"; task_id: string; step: TaskStep }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; stop_reason?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | {
+({ type: "task_step"; task_id: string; step: TaskStep }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; stop_reason?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | {
 	type: "usage_updated",
-} & UsageInfo | ({ type: "limits_updated"; windows: LimitWindow[] }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never } | 
+} & UsageInfo | ({ type: "limits_updated"; windows: LimitWindow[] }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; level?: never; message?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never } | 
 /**  Live header state; never stored. */
 {
 	type: "session_updated",
@@ -2962,9 +3068,11 @@ preview: string | null;
  *  Exact hold when queued or when a queued row's hold changes; absent for other states
  *  and older producers.
  */
-held?: boolean | null }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; kind?: never; level?: never; message?: never; message_id?: never; recoverable?: never; recovered?: never; request_id?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "notice"; level: NoticeLevel; message: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; message_id?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "error"; kind: ErrorKind; message: string; 
+held?: boolean | null; 
+/**  Who sent the prompt, sent with `Queued` when Ghost did ([`PromptOrigin`]). */
+origin?: PromptOrigin | null }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; kind?: never; level?: never; message?: never; message_id?: never; recoverable?: never; recovered?: never; request_id?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "notice"; level: NoticeLevel; message: string }) & { answer?: never; by?: never; decision?: never; detail?: never; duration_ms?: never; entries?: never; held?: never; kind?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recoverable?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never } | ({ type: "error"; kind: ErrorKind; message: string; 
 /**  More context, such as the agent's redacted stderr tail. */
-detail: string | null; recoverable: boolean }) & { answer?: never; by?: never; decision?: never; duration_ms?: never; entries?: never; held?: never; level?: never; message_id?: never; preview?: never; prompt_id?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never };
+detail: string | null; recoverable: boolean }) & { answer?: never; by?: never; decision?: never; duration_ms?: never; entries?: never; held?: never; level?: never; message_id?: never; origin?: never; preview?: never; prompt_id?: never; recovered?: never; request_id?: never; state?: never; step?: never; stop_reason?: never; task_id?: never; text?: never; thought_id?: never; turn_id?: never; usage?: never; windows?: never };
 
 export type GitFileState = {
 	path: string,
@@ -3426,11 +3534,46 @@ export type LaunchCache = {
  */
 export type LaunchMode = { type: "normal" } | { type: "smoke"; plan: SmokePlan } | { type: "stress"; config: StressConfig };
 
+/**  What a [`LimitWindow`] limits. */
+export type LimitKind = 
+/**  The short window every model shares (Claude's five hours, Codex's primary). */
+"session" | 
+/**  The weekly window every model shares. */
+"week" | 
+/**
+ *  A window of one model's own (Claude's Fable week, a Codex model's allowance): it limits
+ *  only that model.
+ */
+"model" | 
+/**  A window Ghost cannot place. */
+"other";
+
+/**  How near a [`LimitWindow`] is to stopping the account, as its agent grades it. */
+export type LimitSeverity = 
+/**  Not near, or the agent does not grade its windows. */
+"normal" | 
+/**  The agent warns that the window is filling. */
+"warning" | 
+/**  Nearly or wholly used up. */
+"critical";
+
 /**  One account rate-limit window (Claude's five-hour/weekly windows, Codex's primary/secondary). */
 export type LimitWindow = {
 	label: string,
 	used_percent: number | null,
 	resets_at: number | null,
+	/**  What the window limits. Windows saved before December 2026 read as `Other`. */
+	kind?: LimitKind,
+	/**  The model a model-only window limits, as the agent names it ("Fable"). */
+	model?: string | null,
+	/**  The agent says this window is the one holding the account back now. */
+	active?: boolean,
+	/**
+	 *  How near the agent grades this window to stopping the account. Claude grades every window;
+	 *  Codex says only when one is reached. Unsaid, and windows saved before December 2026, read
+	 *  as `Normal`, which is left off the wire.
+	 */
+	severity?: LimitSeverity,
 };
 
 /**  Lines one agent's edits changed in one quarter hour. */
@@ -4050,6 +4193,15 @@ export type PromptAck = {
 	queued: boolean,
 };
 
+/**  Who a prompt came from. */
+export type PromptOrigin = 
+/**  The person: typed, dictated, or sent in their name from their phone or a bot. */
+"person" | 
+/**  Ghost, for the chat's Software Factory: a task, an assignment, a report, a routine. */
+"project" | 
+/**  Ghost, to carry on the turn a usage limit stopped, on another account. */
+"continuation";
+
 /**  One piece of a prompt. M1a sends `Text` only; M2c adds images and mentions. */
 export type PromptPart = { type: "text"; text: string } | 
 /**  `blob` is the sha256 of the image in the profile's attachments. */
@@ -4140,8 +4292,11 @@ export type PushResult = {
  *  discard it, and every prompt queued behind it waits too ([`QueueWait::Held`]).
  */
 export type QueueWait = { reason: "setup"; state: WorktreeSetupState; detail: string | null } | 
-/**  The agent is starting or resuming its session. */
-{ reason: "starting" } | 
+/**
+ *  The agent is starting or resuming its session, on the added account named `account` when
+ *  it starts on one.
+ */
+{ reason: "starting"; account?: string | null } | 
 /**  The agent is working on a turn. */
 { reason: "working" } | 
 /**
@@ -4178,6 +4333,11 @@ export type QueuedPrompt = {
 	/**  Queued before a stop, error, crash or restart: sent only after the user says so. */
 	held: boolean,
 	created_at: number,
+	/**
+	 *  Who queued it, when Ghost did ([`crate::PromptOrigin`]): a Software Factory event or the
+	 *  continuation after a usage limit. Absent: the person.
+	 */
+	origin?: PromptOrigin | null,
 };
 
 /**  An automation, as Settings lists it. Its address is shown once, when it is made or renewed. */
@@ -4434,6 +4594,33 @@ export type RoleModel = {
 	effort: string | null,
 };
 
+/**  What a kind of work runs on and why, with names for people. */
+export type RouteChoice = {
+	kind: FactoryKind,
+	agent: string,
+	agent_name: string,
+	/**  `None`: the agent's own default model. */
+	model: string | null,
+	model_name: string | null,
+	/**  `None`: the model's own default thinking level. */
+	effort: string | null,
+	effort_name: string | null,
+	source: RouteSource,
+	/**  One line saying why, as the person and the coordinator read it. */
+	note: string,
+};
+
+/**  Why a chat runs on what it runs on. */
+export type RouteSource = 
+/**  The person's rule for the kind of work. */
+"rule" | 
+/**  The coordinator named the agent or model, as the person asked it to. */
+"coordinator" | 
+/**  The router chose by mode. */
+"auto" | 
+/**  Nothing else applied: the coordinator's own agent. */
+"fallback";
+
 /**  How much of a damaged database made it into the database that replaced it. */
 export type Salvage = 
 /**
@@ -4484,6 +4671,8 @@ export type SendingPrompt = {
 	text: string,
 	parts: PromptPart[],
 	created_at: number,
+	/**  Who sent it, when Ghost did, as on [`QueuedPrompt`]. Absent: the person. */
+	origin?: PromptOrigin | null,
 };
 
 export type SessionControl = {
@@ -4550,10 +4739,17 @@ export type SessionInfo = {
 	 */
 	account_id?: string | null,
 	/**
-	 *  The agent said its usage limit is reached. Cleared when a turn completes or the agent
-	 *  starts again, on another account or after the reset.
+	 *  The agent said its usage limit is reached. Cleared when a turn completes or the agent is
+	 *  ready again on another account. Boxed, as `account_switch` is: both are rare, and inline
+	 *  they would make every [`GhostEvent`] as large as this one.
 	 */
 	usage_limit?: UsageLimit | null,
+	/**
+	 *  The account the chat chose and its agent does not run on yet (a continue on another account
+	 *  on its way): the chip shows it as pending while the agent runs, and as the chat's account
+	 *  while it is stopped, since its next start signs in with it.
+	 */
+	account_switch?: AccountSwitch | null,
 };
 
 /**
@@ -4645,6 +4841,16 @@ export type SetupAction = { type: "visit"; step: SetupStep } | { type: "motion";
 { type: "automatic_updates"; enabled: boolean } | 
 /**  Turns the coordinated projects experiment on or off. */
 { type: "coordinated_projects"; enabled: boolean } | 
+/**  Turns on or off continuing on another account when one reaches its usage limit. */
+{ type: "continue_on_another_account"; enabled: boolean } | 
+/**  The Software Factory router's mode for projects that have not chosen one. */
+{ type: "factory_mode"; mode: FactoryMode } | 
+/**  The person's rule for a kind of work; `None` gives the kind back to the router. */
+{ type: "factory_route"; kind: FactoryKind; route: FactoryRoute | null } | 
+/**  Turns on or off skipping accounts near their limit when the router picks. */
+{ type: "factory_avoid_near_limit"; enabled: boolean } | 
+/**  Whether the router and the coordinator may pick an agent. */
+{ type: "factory_agent"; agent_id: string; allowed: boolean } | 
 /**  Chooses the voice answers are read aloud in; `None` returns to the model's own. */
 { type: "speech_voice"; voice: string | null };
 
@@ -5150,6 +5356,13 @@ export type UsageLimit = {
 	/**  The agent's own words ("You've hit your 5-hour limit · resets 5:30pm (America/New_York)"). */
 	message: string,
 	resets_at: number | null,
+	/**  Which window ran out, when the agent says or Ghost can tell. */
+	kind?: LimitKind | null,
+	/**
+	 *  The model whose own allowance ran out, when only that model's did ("Fable"): another model
+	 *  on the same account still works.
+	 */
+	model?: string | null,
 };
 
 /**  What a [`TokenUsage`] counts. */

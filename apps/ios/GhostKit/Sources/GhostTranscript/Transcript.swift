@@ -128,10 +128,14 @@ public struct UserItem: Sendable, Hashable, Codable {
     /// With `memory` or `handoff`: the whole saved message, which later pieces are appended to.
     public var sent: String?
     public var steering: Steering?
+    /// Who sent the prompt this message is, as its turn's start said (from December 2026): Ghost's
+    /// own (a Software Factory event, the continuation after a usage limit) or the person. Nil in
+    /// older turns, which are read by their text, and on messages typed while a turn ran.
+    public var origin: PromptOrigin?
 
     public init(
         key: String, text: String, memory: MemoryContext? = nil, memoryRepeat: Bool? = nil,
-        handoff: String? = nil, sent: String? = nil, steering: Steering? = nil
+        handoff: String? = nil, sent: String? = nil, steering: Steering? = nil, origin: PromptOrigin? = nil
     ) {
         self.key = key
         self.text = text
@@ -140,6 +144,7 @@ public struct UserItem: Sendable, Hashable, Codable {
         self.handoff = handoff
         self.sent = sent
         self.steering = steering
+        self.origin = origin
     }
 }
 
@@ -390,10 +395,12 @@ public struct Segment: Sendable, Hashable, Codable {
     public var usage: UsageInfo?
     /// Nil while the turn runs (and always for the events between turns).
     public var end: TurnEnd?
+    /// Who sent the prompt that started the turn, when its start said.
+    public var origin: PromptOrigin?
 
     public init(
         key: String, turnId: String?, promptId: String?, partial: Bool, itemKeys: [String] = [],
-        plan: [PlanEntry]? = nil, usage: UsageInfo? = nil, end: TurnEnd? = nil
+        plan: [PlanEntry]? = nil, usage: UsageInfo? = nil, end: TurnEnd? = nil, origin: PromptOrigin? = nil
     ) {
         self.key = key
         self.turnId = turnId
@@ -403,6 +410,7 @@ public struct Segment: Sendable, Hashable, Codable {
         self.plan = plan
         self.usage = usage
         self.end = end
+        self.origin = origin
     }
 }
 

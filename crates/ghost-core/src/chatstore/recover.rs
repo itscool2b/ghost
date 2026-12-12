@@ -552,6 +552,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: Some("p".into()),
+                        origin: None,
                     },
                 ),
                 event_row(1, Some("t1"), &delta("t1.m1", "Half an ")),
@@ -645,6 +646,7 @@ mod tests {
         let started = |turn: &str| GhostEvent::TurnStarted {
             turn_id: turn.into(),
             prompt_id: None,
+            origin: None,
         };
         let mut garbled = event_row(5, Some("t2"), &started("t2"));
         garbled.kind = "turn_ended";
@@ -746,6 +748,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: None,
+                        origin: None,
                     },
                 ),
                 event_row(1, Some("t1"), &permission("t1.p1")),
@@ -797,6 +800,7 @@ mod tests {
                 text: "next".into(),
                 held: false,
                 created_at: 1,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .expect("queue");
@@ -1001,6 +1005,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: turn.into(),
                         prompt_id: None,
+                        origin: None,
                     },
                 )],
             );
@@ -1061,6 +1066,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: Some("p".into()),
+                        origin: None,
                     },
                 ),
                 event_row(1, Some("t1"), &delta("t1.m1", "Half an answer")),
@@ -1149,6 +1155,7 @@ mod tests {
                         &GhostEvent::TurnStarted {
                             turn_id: "t1".into(),
                             prompt_id: Some("p".into()),
+                            origin: None,
                         },
                     ),
                     event_row(1, Some("t1"), &delta("t1.m1", "Done")),
@@ -1204,6 +1211,7 @@ mod tests {
             &GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: Some("p".into()),
+                origin: None,
             },
         )];
         rows.extend((1..40).map(|seq| event_row(seq, Some("t1"), &delta("t1.m1", "word "))));

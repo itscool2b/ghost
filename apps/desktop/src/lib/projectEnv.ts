@@ -120,7 +120,15 @@ function closingQuote(body: string): number {
   return -1;
 }
 
-/** "3 of 48 variables". */
-export function envCount(count: number, max: number): string {
-  return `${count} of ${max} ${max === 1 ? "variable" : "variables"}`;
+/**
+ * The cap on a project's variables, said once it is near: nothing while there is room for more
+ * than eight (a constant "3 of 48" read like a list cut short), then how many more fit, then full.
+ */
+export function envRoom(count: number, max: number): string | null {
+  const left = max - count;
+  if (left > 8) return null;
+  const holds = `a project holds up to ${max} ${max === 1 ? "variable" : "variables"}`;
+  return left <= 0
+    ? `Full: ${holds}. Delete one to add another.`
+    : `Room for ${left} more: ${holds}.`;
 }

@@ -1040,6 +1040,11 @@ pub enum Op {
         chat_id: String,
         record: Option<TerminalSessionRecord>,
     },
+    /// Keeps (or with `None`, forgets) the chat's own account and the usage limit that stopped it.
+    SaveChatAccount {
+        chat_id: String,
+        record: Option<ChatAccountRecord>,
+    },
     UpdateAgentSession {
         id: String,
         patch: AgentSessionPatch,
@@ -1177,6 +1182,31 @@ pub struct ChatLoad {
     /// The session this chat's terminal last used, for an agent whose Chat and terminal keep
     /// sessions apart (Cursor, Hermes): this device's own.
     pub terminal_session: Option<TerminalSessionRecord>,
+    /// The account this chat chose and the usage limit that stopped it: this device's own.
+    pub chat_account: Option<ChatAccountRecord>,
+}
+
+/// The account a chat continued on after a usage limit, and the limit that stopped it while it
+/// still applies, so both survive a restart of Ghost.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct ChatAccountRecord {
+    /// The account this chat chose; `None`: it follows its agent's.
+    #[serde(default)]
+    pub account: Option<crate::agent_accounts::ChatAccount>,
+    /// The added account's name when it was chosen, so the chat names it before it starts.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The agent's last report that the account's usage limit is reached.
+    #[serde(default)]
+    pub limit: Option<ghost_protocol::UsageLimit>,
+    /// The prompt that limit put back in the queue, held.
+    #[serde(default)]
+    pub held_prompt: Option<String>,
+}
+
+/// The device setting that keeps a chat's account choice and usage limit.
+pub(crate) fn chat_account_key(device: &str, chat_id: &str) -> String {
+    format!("device/{device}/chat-account/{chat_id}")
 }
 
 /// A terminal's own vendor session: the connection it ran through and the session's ID.
@@ -1292,6 +1322,8 @@ pub struct QueuedRow {
     /// Queued before a stop, error, crash or restart: sent only after the user says so.
     pub held: bool,
     pub created_at: Millis,
+    /// Who queued it: the person, or Ghost itself ([`ghost_protocol::PromptOrigin`]).
+    pub origin: ghost_protocol::PromptOrigin,
 }
 
 /// `chats.title_source`.
@@ -1850,6 +1882,7 @@ mod tests {
             text: "hello".into(),
             held: false,
             created_at: 1,
+            origin: ghost_protocol::PromptOrigin::Person,
         })
     }
 
@@ -1858,6 +1891,7 @@ mod tests {
         let started = GhostEvent::TurnStarted {
             turn_id: "t1".into(),
             prompt_id: Some("p1".into()),
+            origin: None,
         };
         Op::BeginTurn {
             turn: TurnRow {
@@ -2260,6 +2294,7 @@ mod tests {
                 text: "next".into(),
                 held: false,
                 created_at: 1,
+                origin: ghost_protocol::PromptOrigin::Person,
             }),
         )
         .await;
@@ -3089,6 +3124,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: Some("p1".into()),
+                        origin: None,
                     },
                 )],
             )
@@ -3121,6 +3157,7 @@ mod tests {
                     text: "hi".into(),
                     held: false,
                     created_at: 1,
+                    origin: ghost_protocol::PromptOrigin::Person,
                 },
             )
             .expect("queue");
@@ -3160,6 +3197,7 @@ mod tests {
                     text: format!("prompt {id}"),
                     held: false,
                     created_at,
+                    origin: ghost_protocol::PromptOrigin::Person,
                 }),
             )
             .await;
@@ -3185,6 +3223,7 @@ mod tests {
                     &GhostEvent::TurnStarted {
                         turn_id: "t1".into(),
                         prompt_id: Some("p1".into()),
+                        origin: None,
                     },
                 )],
             },

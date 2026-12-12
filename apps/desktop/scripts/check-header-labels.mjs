@@ -107,7 +107,8 @@ async function inspect(engine, launcher) {
           assert.equal(await row.getAttribute("aria-current"), "true", key);
           assert.equal(await page.locator(".chat-header-title").textContent(), item.title, key);
           assert.equal(await label.textContent(), item.label, key);
-          assert.equal(await label.getAttribute("title"), item.path, key);
+          // The path first, then what a click on the project does.
+          assert.equal((await label.getAttribute("title")).split("\n")[0], item.path, key);
           assert.equal(
             await page.getByRole("button", { name: "Changes", exact: true }).isVisible(),
             true,

@@ -165,26 +165,22 @@ pub(super) struct LaunchMcp {
 ///   server in it named like one of Ghost's tools would stand in for that tool unseen. Such a
 ///   chat starts with the agent's own servers only.
 pub(super) async fn prepare_launch(
-    context: &super::workspace_folders::LaunchFolders,
+    folder_id: Option<&str>,
+    folder: &std::path::Path,
     env: &ghost_process::ResolvedEnv,
     spec: &ghost_agents::AgentSpec,
     host: &ghost_protocol::agents::AgentHost,
     detector: &ghost_agents::Detector,
 ) -> LaunchMcp {
-    let roots = super::config_library::roots(
-        &env.vars,
-        Some((
-            context.chat.folder_id.as_deref().unwrap_or("active"),
-            &context.chat.folder,
-        )),
-    );
+    let roots =
+        super::config_library::roots(&env.vars, Some((folder_id.unwrap_or("active"), folder)));
     let provider = ghost_agents::agent_of(spec.id).to_owned();
     let compatible = matches!(
         provider.as_str(),
         "claude" | "codex" | "pi" | "opencode" | "cursor" | "grok" | "hermes" | "mock"
     );
     let variables = env.vars.clone();
-    let folder = context.chat.folder.clone();
+    let folder = folder.to_path_buf();
     // An agent that can say which servers it discovers is asked as well: its own settings, the
     // project's, and whatever else it has come to read (Grok Build reads Cursor's and Claude
     // Code's too, which Ghost's reading of its files never saw).
@@ -234,6 +230,36 @@ pub(super) async fn prepare_launch(
         ghost_tools,
         names: own.names,
     }
+}
+
+/// Whether Ghost's project tools could reach a start of `spec` on `host` anywhere: a
+/// connection that takes MCP servers, on this computer. Settings asks only this, before a project
+/// (and so a folder) is chosen.
+pub(super) fn tools_could_reach(
+    spec: &ghost_agents::AgentSpec,
+    host: &ghost_protocol::agents::AgentHost,
+) -> bool {
+    spec.kind != ghost_protocol::DriverKind::Headless
+        && *host == ghost_protocol::agents::AgentHost::Native
+}
+
+/// Whether Ghost's project tools would reach a coordinator or worker started on `spec` in
+/// `folder`, asked before there is a chat, so the Software Factory's router offers only a
+/// connection they reach. The conditions are a start's own (the actor grants the tools only then):
+/// [`tools_could_reach`], and [`prepare_launch`]'s answer for that folder on the same
+/// environment, less an added account's token, which no list of servers depends on.
+pub(super) async fn tools_would_reach(
+    folder_id: &str,
+    folder: &std::path::Path,
+    env: &ghost_process::ResolvedEnv,
+    spec: &ghost_agents::AgentSpec,
+    host: &ghost_protocol::agents::AgentHost,
+    detector: &ghost_agents::Detector,
+) -> bool {
+    tools_could_reach(spec, host)
+        && prepare_launch(Some(folder_id), folder, env, spec, host, detector)
+            .await
+            .ghost_tools
 }
 
 /// What Ghost read of an agent's files, joined with what the agent itself said it loads.
@@ -386,6 +412,63 @@ mod launch_tests {
         std::fs::write(folder.join(".cursor/mcp.json"), "{ not json").unwrap();
         let own = own_servers("cursor", true, Vec::new(), &folder, &env);
         assert!(own.user && !own.project);
+    }
+
+    /// The Software Factory's router asks a start's own question before the start: a project
+    /// whose own servers claim one of Ghost's names, or whose settings cannot be read whole, is
+    /// not offered a worker that would come up without Ghost's project tools.
+    #[tokio::test]
+    async fn the_routers_question_is_the_starts_own() {
+        use super::{tools_could_reach, tools_would_reach};
+        use ghost_protocol::agents::AgentHost;
+        let (root, folder, vars) = place();
+        let env = ghost_process::ResolvedEnv {
+            vars,
+            source: ghost_process::EnvSource::Fallback {
+                reason: "test".into(),
+            },
+            warnings: Vec::new(),
+            resolved_at_ms: 0,
+        };
+        let claude = ghost_agents::get("claude").unwrap().clone();
+        let detector = ghost_agents::Detector::fixed(Vec::new());
+        let native = AgentHost::Native;
+        let reach = |spec: &ghost_agents::AgentSpec, host: &AgentHost| {
+            let (spec, host) = (spec.clone(), host.clone());
+            let (folder, env, detector) = (folder.clone(), env.clone(), detector.clone());
+            async move { tools_would_reach("f", &folder, &env, &spec, &host, &detector).await }
+        };
+        // Nothing of the agent's own carries one of Ghost's names.
+        assert!(reach(&claude, &native).await);
+        std::fs::write(
+            folder.join(".mcp.json"),
+            r#"{"mcpServers":{"docs":{"command":"x"}}}"#,
+        )
+        .unwrap();
+        assert!(reach(&claude, &native).await, "another name is no matter");
+        // A server the project carries under the name of Ghost's project tools keeps them out.
+        std::fs::write(
+            folder.join(".mcp.json"),
+            r#"{"mcpServers":{"ghost-project":{"command":"x"}}}"#,
+        )
+        .unwrap();
+        assert!(!reach(&claude, &native).await);
+        // So does a project file Ghost cannot read whole.
+        std::fs::write(folder.join(".mcp.json"), "{ not json").unwrap();
+        assert!(!reach(&claude, &native).await);
+        std::fs::remove_file(folder.join(".mcp.json")).unwrap();
+        // Off this computer, or on a connection that takes no servers: never, folder or not.
+        let wsl = AgentHost::Wsl {
+            distro: "Ubuntu".into(),
+        };
+        let mut headless = claude.clone();
+        headless.kind = ghost_protocol::DriverKind::Headless;
+        assert!(!reach(&claude, &wsl).await);
+        assert!(!reach(&headless, &native).await);
+        assert!(tools_could_reach(&claude, &native));
+        assert!(!tools_could_reach(&claude, &wsl));
+        assert!(!tools_could_reach(&headless, &native));
+        drop(root);
     }
 
     #[test]

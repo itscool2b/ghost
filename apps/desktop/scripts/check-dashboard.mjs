@@ -51,7 +51,7 @@ export async function checkDashboard(browser, url, out, engine) {
         // A panel over the window, as wide as the window allows up to 1180px, its lanes side by
         // side (they once shrank to a 70px column, every word on its own line).
         const frame = await page.evaluate(() => {
-          const panel = document.querySelector(".dashboard-panel").getBoundingClientRect();
+          const panel = document.querySelector(".overlay-panel").getBoundingClientRect();
           const boxes = [...document.querySelectorAll('[data-testid="dashboard-lane"]')].map(
             (lane) => lane.getBoundingClientRect(),
           );
@@ -86,7 +86,7 @@ export async function checkDashboard(browser, url, out, engine) {
         ]);
         // Opened, focus is on the board; the button that opens it says it is open.
         assert.equal(
-          await page.evaluate(() => document.activeElement?.classList.contains("dashboard-page")),
+          await page.evaluate(() => document.activeElement?.classList.contains("overlay-page")),
           true,
         );
         assert.equal(

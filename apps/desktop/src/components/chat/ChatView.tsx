@@ -20,7 +20,7 @@ import type {
   WorktreeRecreatePreview,
   WorktreeRun,
 } from "../../bindings";
-import { takesAccounts } from "../../lib/agentAccounts";
+import { modelText, takesAccounts } from "../../lib/agentAccounts";
 import { browserPanels } from "../../lib/browser";
 import { ChatStore } from "../../lib/chat/chatStore";
 import { FileLinkContext, type FileLinks, FileResolver } from "../../lib/chat/fileLinks";
@@ -28,7 +28,7 @@ import { takeFirstMessage } from "../../lib/chat/firstMessage";
 import { errorActions, minutesLabel } from "../../lib/chat/present";
 import { queueWaitView } from "../../lib/chat/queueWait";
 import { useReviewComments } from "../../lib/chat/review";
-import { stepText, switchAgent, switchWhen } from "../../lib/chat/switchAgent";
+import { stepText, switchAgent, switchLaterGoes, switchWhen } from "../../lib/chat/switchAgent";
 import { newestTurnKey, shownTasks, taskDisplay, tasksByToolCall } from "../../lib/chat/tasks";
 import { hasProcess, hasTurns, lastErrorKey } from "../../lib/chat/transcript";
 import type { Transport } from "../../lib/chat/transport";
@@ -40,6 +40,7 @@ import { sameFolder } from "../../lib/gitWorkspace";
 import { useMediaQuery, usePageVisible } from "../../lib/hooks";
 import { inTauri } from "../../lib/ipc";
 import { devicePanels } from "../../lib/mobile";
+import type { ProjectTab } from "../../lib/projectTabs";
 import { editorName } from "../../lib/projectTools";
 import { buildOffer, buildPrompt, planRole, type RoleCatalog, roleChoice } from "../../lib/roles";
 import { generalApi } from "../../lib/setup";
@@ -108,6 +109,8 @@ export function ChatView({
   transport,
   listed,
   project = null,
+  projectId = null,
+  onProjectPage,
   folderLabel = null,
   storage,
   agents,
@@ -129,6 +132,10 @@ export function ChatView({
   readonly listed: ChatSummary | null;
   /** The name of the project the chat belongs to, when the workspace knows it. */
   readonly project?: string | null;
+  /** That project's id, for a variable added from the composer. */
+  readonly projectId?: string | null;
+  /** Opens the project's page on a tab: from the header, its More menu and the composer. */
+  readonly onProjectPage?: (tab: ProjectTab) => void;
   /** Rust's display label for the chat's selected project folder, including managed branches. */
   readonly folderLabel?: string | null;
   /** The polled storage status: a failed join retries, and an unsaved gap joins again, on change. */
@@ -1078,13 +1085,48 @@ export function ChatView({
     },
     [status, queued, waitingRequests, runSwitch],
   );
-  // "After this turn" runs as soon as nothing is under way, and is dropped if the chat's agent
-  // became that one some other way.
+  /**
+   * "Continue with Codex" on the limit card: the person chose to take what waits along, so the
+   * held message goes to that agent first, with the handoff. A turn or a question still under way
+   * asks first, as the agent menu does.
+   */
+  const continueWithAgent = useCallback(
+    (agentId: string) => {
+      const when = switchWhen(status, queued, waitingRequests);
+      if (when === "now" || when === "queued") void runSwitch(agentId);
+      else setAskSwitch(agentId);
+    },
+    [status, queued, waitingRequests, runSwitch],
+  );
+  /** "Continue on Opus 5.5": the chat's model changes, then the held turn carries on. */
+  const continueOnModel = useCallback(
+    async (optionId: string, value: string) => {
+      await store.setOption(optionId, { type: "choice", value });
+      await store.resumeQueue();
+    },
+    [store],
+  );
+  // The first other agent that is ready, offered on the limit card. Never the Demo agent.
+  const otherAgent = useMemo(() => {
+    const other = agents?.find(
+      (entry) =>
+        entry.id !== chatAgentId && entry.id !== "mock" && entry.availability.state === "ready",
+    );
+    return other ? { id: other.id, name: other.name } : null;
+  }, [agents, chatAgentId]);
+  // "After this turn" runs as soon as nothing is under way (a turn a usage limit ended counts,
+  // its held message going along), and is dropped if the chat's agent became that one some
+  // other way.
+  const limited = state.session?.usage_limit != null;
   useEffect(() => {
     if (switchLater === null || switching !== null) return;
-    if (chatAgentId === switchLater) setSwitchLater(null);
-    else if (switchWhen(status, queued, waitingRequests) === "now") void runSwitch(switchLater);
-  }, [switchLater, switching, chatAgentId, status, queued, waitingRequests, runSwitch]);
+    if (chatAgentId === switchLater) {
+      setSwitchLater(null);
+      return;
+    }
+    if (switchLaterGoes(switchWhen(status, queued, waitingRequests), limited))
+      void runSwitch(switchLater);
+  }, [switchLater, switching, chatAgentId, status, queued, waitingRequests, limited, runSwitch]);
   // The question answers itself when the turn ends while it is still open.
   useEffect(() => {
     if (askSwitch !== null && switchWhen(status, queued, waitingRequests) === "now")
@@ -1292,6 +1334,9 @@ export function ChatView({
               agentName={agent?.name ?? state.chat.agent_name}
               status={status}
               runningAccount={state.session?.account_id}
+              pending={state.session?.account_switch ?? null}
+              model={modelText(state.lists?.options)}
+              limits={state.limits}
               held={state.session?.queue_held ?? false}
               api={transport.accounts}
               onManage={onManageAccounts}
@@ -1305,6 +1350,8 @@ export function ChatView({
       transport.accounts,
       state.chat,
       state.session?.account_id,
+      state.session?.account_switch,
+      state.limits,
       state.session?.queue_held,
       onManageAccounts,
       agentPill,
@@ -1467,6 +1514,8 @@ export function ChatView({
             listed={listed}
             project={project}
             folderLabel={folderLabel}
+            onProject={onProjectPage ? () => onProjectPage("Overview") : undefined}
+            onVariables={onProjectPage ? () => onProjectPage("Variables") : undefined}
             agent={agent}
             resumable={resumable}
             onStart={startSession}
@@ -1771,6 +1820,9 @@ export function ChatView({
                         agentName={agent?.name ?? state.chat.agent_name}
                         accountId={state.session.account_id}
                         api={transport.accounts}
+                        status={status}
+                        pending={state.session.account_switch ?? null}
+                        model={modelText(state.lists?.options)}
                       />
                     ) : state.auth !== null ? (
                       <ChatAuthCard
@@ -1791,6 +1843,17 @@ export function ChatView({
                         agentName={agent?.name ?? state.chat.agent_name}
                         accountId={state.session.account_id ?? null}
                         api={takesAccounts(state.chat.agent_id) ? transport.accounts : undefined}
+                        status={status}
+                        pending={state.session.account_switch ?? null}
+                        model={modelText(state.lists?.options)}
+                        modelOption={
+                          state.lists?.options?.find((option) => option.category === "model") ??
+                          null
+                        }
+                        onModel={continueOnModel}
+                        otherAgent={conversation ? otherAgent : null}
+                        onOtherAgent={continueWithAgent}
+                        startError={status === "failed" ? (state.lastError?.message ?? null) : null}
                       />
                     ) : null}
                     {state.stillWorkingMinutes !== null ? (
@@ -1909,6 +1972,9 @@ export function ChatView({
                         chatId={chatId}
                         runningTasks={runningTasks}
                         contextApi={transport.composer}
+                        variables={
+                          projectId && project ? { projectId, projectName: project } : undefined
+                        }
                         agentName={agent?.name ?? state.chat.agent_name}
                         controls={controls}
                         status={status}
@@ -2007,6 +2073,7 @@ export function ChatView({
               <ChangesPanel
                 state={state}
                 composer={transport.composer}
+                accounts={transport.accounts}
                 agent={agent}
                 chatId={chatId}
                 api={transport.changes}
@@ -2068,6 +2135,13 @@ export function ChatView({
                 setAskSwitch(null);
               }}
               onStopAndSwitch={() => void runSwitch(askSwitch)}
+              onRemoveAndSwitch={() =>
+                void (async () => {
+                  for (const row of store.getSnapshot().queue)
+                    await store.cancelQueued(row.prompt_id);
+                  await runSwitch(askSwitch);
+                })()
+              }
               onClose={() => setAskSwitch(null)}
             />
           ) : null}

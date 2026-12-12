@@ -72,15 +72,24 @@ shape rule covers the rest. Commands never return a token, and errors never cont
 Claude Code's own sign-in (`/login`) is called **Main account** beside the added ones.
 
 **In the composer,** a Claude Code chat shows the account it runs on, between access and the
-model picker. Its menu lists Main account and every added account, each with the usage it last
-reported, then Add account and Manage (the Agents page).
+model picker. Its popover opens on that account's usage (below), then lists Main account and every
+added account, each with the window that limits this chat, then Add account and Manage (the Agents
+page).
 
-- **Choosing another account** starts the chat's agent again on it, resuming the same session, and
-  sends any held messages. A chat without a process only notes it, so its next start uses it.
-- **A running turn** keeps its account: the rows are disabled until it ends or is stopped.
-- **The choice is also the account new chats start on.** Ghost keeps one account per agent, not
-  one per chat: chats sync between devices, and accounts and tokens stay on this one. Other chats
-  keep the account they run on until they start again; after a restart they use the new choice.
+- **Choosing another account moves this chat to it.** The chat signs in with it from then on,
+  whichever account its agent's other chats use, and its agent starts again on it, resuming the same
+  session. A chat without a process only keeps the choice, so its next start uses it.
+- **A running turn keeps its account.** A choice made during one waits: the chip says "After this
+  turn" and the popover "Moves to Work when this turn ends." It applies as soon as the turn ends,
+  however it ends (completed, stopped, or the agent's process ended). A second choice while one is
+  on its way is refused.
+- **The chip shows the chosen account at once,** marked "Starting…" until the agent is ready.
+- **The chat is asked first.** Only once it accepts does the account also become the one the
+  agent's new chats start on; a refused choice changes nothing. Other chats keep theirs.
+- **A chat's own choice stays on this device.** It is kept per device and chat
+  (`device/<device>/chat-account/<chat>`, `chatstore::ChatAccountRecord`), with the limit that stopped
+  the chat and the prompt it held, so all three survive a restart of Ghost. Chats sync between
+  devices; accounts and tokens never leave this one.
 
 **On the Agents page,** Claude Code's details list Main account and the added accounts together.
 The one new chats start on says "Used by new chats"; the others have Use. Added accounts have
@@ -102,62 +111,119 @@ breaks a terminal copy adds are removed.
 ## Usage per account
 
 Agents report the limit windows of the account they run on: Claude Code's `get_usage` gives its
-session (5 hours), weekly and per-model weeks; Codex reports its primary and secondary windows. The
-session records each report in a usage book per agent and account, with when it came, so every
-account's usage shows, not only the one a chat runs on now.
+session (5 hours), its week for all models and a week for one model (Fable's); Codex reports its
+primary and secondary windows. The session records each report in a usage book per agent and
+account, with when it came, so every account's usage shows, not only the one a chat runs on now.
 
+- **Each window keeps what it limits** (`LimitWindow`: `kind` session, week, model or other, the
+  `model` a model week is for, and whether Claude marks it `active`) and how near its agent grades
+  it to its end (`severity`: normal, warning, critical). Claude grades every window, in its usage
+  reply (seen in December 2026: a warning in the 80s, critical from about 93%) and per window in its
+  stream (`allowed_warning` from 90% of the five hours, `rejected` when used up); Codex says only
+  that a window is reached, which reads as critical. Older records without them still read, as
+  normal. Claude's legacy reply is mapped only by keys Ghost knows; a spend cap it names by code is
+  left out.
+- **Reports merge by kind.** Claude's stream reports its two shared windows and `get_usage` every
+  one: a window a report names replaces the known one of the same kind and model, and one it leaves
+  out stays while its reset is ahead (`merge_limit_windows`). Fable's week no longer comes and goes.
+  Within one period a window only fills, so a report grading it lower than a known report of the
+  same period (reset times within a minute) keeps the higher grade: the stream warns later than the
+  usage reply, and the colour would flicker between the two.
+- **The binding window** (`binding_window`, TypeScript `bindingWindow`): the session and the
+  all-models week always bind; a model's own week binds only a chat on that model. The chip's ring,
+  its tooltip and its warning colour, the account rows and the order the limit card offers accounts
+  in all follow it, so Fable's full week does not make an account look full to a chat on Opus. The
+  warning colour shows once that window's agent grades it warning or critical, or it is full
+  (`windowWarns`), so a chat near its limit sees it before the limit stops it. The
+  chat's model is read from its Model option, including what Claude's `default` stands for.
 - The profile keeps the book in `agent-usage.json`: percentages and reset times only, never a
-  token, name or email.
-- A removed account's usage is removed with it.
-- The composer's account rows show one line of shares ("5 hours 42% · 7 days 81%"). The Agents page
-  shows each window as a meter with its share and reset, and when it was reported. A full window
-  shows in the warning colour. Agents without added accounts, such as Codex, show their own
-  sign-in's usage.
+  token, name or email. A removed account's usage is removed with it.
+- **Meters** (`AccountUsageMeters`): each window named for what it limits ("5-hour session",
+  "This week, all models", "This week, Fable only"), its share and reset, the binding one first, and
+  when it was reported. Only the binding window warns, and from its agent's own warning on. An
+  account row is one line: the binding window's share, or "Fable used up this week; other models
+  available". The account popover, the Agents page and the chat's details panel use them; the chip
+  reads them again whenever new limits arrive, and the details panel names the account and clears
+  on a switch. Agents without added accounts, such as Codex, show their own sign-in's usage.
 - An account no chat has run on yet shows no usage until one does. A usage check that starts
   Claude Code on an idle account is not built.
 
-**When Claude Code reports its usage limit,** the Claude driver passes it on as the limit with its
-reset time. Claude Code 2.1.316 marks both its own limit message and the turn's result with
-`"api_error": "usage_limit_reached"`. Then:
+**When an agent reports its usage limit,** its driver passes it on as `DriverEvent::UsageLimit` with
+its reset time. Claude Code 2.1.316 marks both its own limit message and the turn's result with
+`"api_error": "usage_limit_reached"`; Codex sends `codexErrorInfo: usageLimitExceeded`, and the
+reset is the fullest window Ghost knows for the account. A limit is read as the model's own
+(`kind: model`) when the stored week of the chat's model is full and the shared windows are not.
+Then:
 
-- **The prompt is held.** The failed prompt goes back into the queue, held (`usage_limit`).
-- **The process keeps running.** Waiting for the reset and sending the held prompt still works.
-- **No assistant message.** Claude Code's own limit text does not appear as one; the failed turn's
-  error card carries it.
-- **The chat shows a card** with Claude Code's words and:
-  - Continue with each other account, including the main account when the chat ran on an
-    added one.
-  - Add account.
+- **The prompt is held.** The prompt the limit stopped goes back into the queue, held
+  (`usage_limit`), and is listed there like any other, with the queue saying why it waits.
+- **The process keeps running.** Waiting for the reset and pressing Send in the queue still works,
+  and carries on where it stopped.
+- **No assistant message.** The agent's limit text does not appear as one; the card carries it.
+- **The chat shows the limit card**, which survives a restart of Ghost until the reset passes.
 
-**Continue with an account:**
+**The limit card** says the agent's words and when it resets, then the way on, in one click with
+nothing to type:
 
-1. Makes it the account Claude Code starts on.
-2. Starts this chat's agent again on it, resuming the same session.
-3. Releases the held prompts, which go once it is ready.
+- **Continue on {model}** (filled) when only the chat's model's own allowance ran out: the chat
+  moves to another model of the same agent and carries on.
+- **Continue on {account}** for each other account, the one with the most room first and filled;
+  the main account is one of them when the chat ran on an added one. "Every other account is at its
+  limit too" when they all are.
+- **Continue with {agent}** when another agent is ready: the conversation is handed to it, with
+  the held prompt as the first thing it is sent.
+- **Add account…**, which moves the chat to the new account once it is added.
 
-A switch never cuts a turn short. Other chats keep their account until they start again.
+While the agent starts again the card is one live line ("Starting Claude Code on Work…", or
+"Continues on Work when this turn ends."); a start that fails brings the card back with the reason,
+and Retry on that account is then its filled answer.
 
-A chosen account whose token cannot be read fails the start, and the error names the account. It
-never falls back to another account.
+**Continue on an account** (`chat_switch_account`, the chat actor's `ContinueOnAccount`):
+
+1. The chat takes the account as its own and starts its agent again on it, resuming the same
+   session. Every way a start comes back (a pending start, a wait for room, a start after a hold)
+   uses the chat's own account, never the one its agent's new chats use.
+2. The held prompt is swapped for a short continuation from Ghost ("Carry on with the request above
+   from where you stopped"), which the transcript shows as a quiet line, "Carry on after the usage
+   limit": Claude's limit result echoes the prompt's id, so the resumed session already holds the
+   request. If the agent comes back with a new session instead, the original prompt goes in the
+   continuation's place, so nothing is sent twice and nothing is lost.
+3. Messages typed meanwhile queue after it, listed.
+4. The limit is cleared once the agent is ready; a start that fails keeps it, and the card.
+
+A switch never cuts a turn short. A chosen account whose token cannot be read fails the start, and
+the error names the account. It never falls back to another account.
+
+**Continue on another account by itself** (Settings > Agents, Usage limits; off by default, since a
+second account may be a work account): when a limit is reached, Ghost moves the chat to the account
+with the most room, as the card's filled answer would, and says so in a quiet line. It runs in
+Rust, so a chat in the background and a Software Factory worker go on too. It stops at the card when
+every account's binding window is at 95% or more, or when only the chat's model ran out.
 
 **When Claude Code refuses an added account's token** (it expired a year after it was made, was
 revoked, or was mistyped), the usual sign-in card would be wrong: its vendor sign-in signs in
 Claude Code's own account. Instead:
 
 - The message names the refused account.
-- The card offers Continue with the other accounts, and Add account.
+- The card offers Continue on the other accounts, and Add account.
 - The failed prompt waits, held.
 
 The chat keeps the id of the account its last start used, so this works after the process stops.
 
+**Switching agent after a limit** (the agent picker, or the card's Continue with): queued and held
+messages go along. The dialog offers "Take them to Codex" (filled) or "Remove them". Carried messages
+go at once: the new agent starts, the first of them takes the handoff and the rest follow in order,
+with nothing more to type. The limit, the account, the hold and the old agent's status and windows
+are cleared on the new agent. "After this turn" goes ahead when the
+turn ends at a limit.
+
 ## Not covered
 
-- **Codex.** Codex keeps each sign-in's threads in that sign-in's home (`CODEX_HOME`). This
-  install's thread store is a database of about 1 GB. A second Codex account could not continue a
-  chat, so the Agents page says so. Handing the chat off to another agent is the way on there.
+- **Codex accounts.** Codex keeps each sign-in's threads in that sign-in's home (`CODEX_HOME`).
+  This install's thread store is a database of about 1 GB. A second Codex account could not
+  continue a chat, so the Agents page says so, and Codex's limit card offers another agent or the
+  reset.
 - **Other agents.** They have no documented per-process token, so they have no added accounts.
-- **Automatic switching.** Ghost never switches accounts on its own. Moving on to another
-  subscription at a limit is the person's choice, made in the card.
 
 ## Verification
 
@@ -165,22 +231,39 @@ The chat keeps the id of the account its last start used, so this works after th
   - The account store: add, choose, remove, a missing token, damaged and newer files.
   - Token entry names.
   - The cleanup's account ids.
-  - The Claude driver on the frames from a real 5-hour limit.
-  - Three session tests on scripted drivers:
-    - A limited chat holds its prompt, keeps its process, then continues on another account. The
-      restart has the token, has no `ANTHROPIC_API_KEY`, resumes the same session and resends the
-      prompt.
+  - The Claude driver on the frames from a real 5-hour limit; the usage reply's kinds, model
+    scopes and legacy keys; reports merged by kind; the Codex driver on `usageLimitExceeded`.
+  - `binding_window` and `roomiest_account` (`ghost-protocol`, `session::agent_accounts`).
+  - Session tests on scripted drivers (`crates/ghost-core/tests/session_accounts.rs`):
+    - A limited chat holds its prompt, listed, keeps its process, then continues on another
+      account: the restart has the token, has no `ANTHROPIC_API_KEY`, resumes the same session
+      and sends the continuation once, not the prompt.
+    - A new session after the switch gets the prompt itself.
+    - A continue chosen mid-turn waits for the turn to end.
+    - The limit card comes back after a restart of Ghost and continues from there.
+    - Continuing by itself picks the account with room, and waits for the person when none has
+      any.
+    - A limit of the model's own week names the model.
     - A refused token names the account and offers no vendor sign-in.
-    - A chosen account without its token never starts.
+    - A chosen account without its token never starts on another.
+    - A stopped chat takes its account without starting, and its next start uses it.
+    - Send after a limit continues where it stopped.
+    - A Codex usage limit is reported with its reset and ends the turn as one.
 - **`check-accounts.mjs`** runs the production components in Chromium and WebKit, light and dark,
   with axe:
-  - The composer's account picker: switching an idle chat, rows disabled during a turn, and each
-    account's usage line.
+  - The composer's account picker: switching an idle chat, a choice during a turn waiting for it,
+    the popover's meters and each account's line.
   - Add account from the composer: one Sign in, the wrapped token picked up, the chat moved to it.
   - The paste fallback: a refused API key and a token broken over two lines.
   - The Agents page list: usage meters, Use for new chats, and Remove.
-  - The limit card's switch, and the no-secure-storage case.
+  - The limit card: an account at its limit (Continue on Work filled, Continue with Codex and Add
+    account beside it), only the chat's model used up (Continue on Opus 5.5), the one live line
+    while the agent starts again, and without secure storage (another agent or the reset).
 - **Unit:** the token reader on wrapped, padded, redrawn and partial output; the shared accounts
-  state; the usage book's per-account records across restarts.
-- **Not covered:** no real token or Claude subscription was used. A real account switch is the
-  owner's to try.
+  state; the usage book's per-account records across restarts; `bindingWindow` and the meters'
+  words; the queue's wait words; the limit card's every state (`UsageLimitCard.test.tsx`: the
+  agent's words once, the reset, another model, another agent when no account can take over, the
+  live line, a failed start with its choices under the reason, the order of accounts).
+- **Not covered:** no real token or Claude subscription was used, and a real usage limit cannot be
+  made on demand: the switch is proven by the scripted session tests and the fixture checks. A real
+  account switch is the owner's to try.

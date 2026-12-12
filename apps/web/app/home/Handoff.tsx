@@ -1,6 +1,6 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
 import type { CSSProperties, ReactNode } from "react";
-import { Stat, Tool } from "./Mock";
+import { Icon, Stat, Tool } from "./Mock";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { SpriteMark } from "./Sprite";
 import { Words } from "./Words";
@@ -67,8 +67,9 @@ function Handed({ to }: { to: AgentBrandId }) {
 
 /**
  * Codex writes the plan, the chat is handed to Claude Code, and Claude Code builds it; then Claude
- * Code reaches its usage limit, the app's own card offers another account (UsageLimitCard.tsx in
- * the desktop app, its words), and the same conversation goes on there.
+ * Code reaches its usage limit, the app's own card offers another account in one click
+ * (UsageLimitCard.tsx in the desktop app, its words), Ghost sends the short carry-on, which the chat
+ * folds to one quiet line, and the same conversation goes on there.
  */
 const PARTS: readonly {
   id: string;
@@ -117,7 +118,7 @@ const PARTS: readonly {
     id: "limit",
     sketch: <LimitSketch />,
     title: "Past a usage limit, keep going.",
-    text: "When an account runs out, continue on another and the conversation carries on. Your message waits in the queue until it does.",
+    text: "When an account runs out, one click moves the chat to another and Claude Code picks up where it stopped. Nothing to type again.",
     beats: (
       <>
         <Beat holder="claude-code" mark="claude-code">
@@ -129,16 +130,22 @@ const PARTS: readonly {
         </Beat>
         <Beat holder="claude-code">
           <div className="limit">
-            <p className="limit-title">Usage limit reached.</p>
+            <p className="limit-title">{"You've hit your 5-hour limit · resets 5:30pm"}</p>
             <p className="limit-text">
-              Your message waits in the queue. Continue on another account and Claude Code picks up
-              the same conversation.
+              Continue on another account and Claude Code picks up where it stopped.
             </p>
             <p className="limit-actions">
-              <span className="limit-button is-primary">Continue with Work</span>
-              <span className="limit-button">Add account…</span>
+              <span className="limit-button is-primary">Continue on Work</span>
+              <span className="limit-button">Continue with Codex</span>
+              <span className="limit-button is-quiet">Add account…</span>
             </p>
           </div>
+        </Beat>
+        <Beat holder="claude-code">
+          <p className="m-sent">
+            Carry on after the usage limit
+            <Icon name="chevron" size={12} />
+          </p>
         </Beat>
         <Beat holder="claude-code" mark="claude-code">
           <Turn agent="claude-code">

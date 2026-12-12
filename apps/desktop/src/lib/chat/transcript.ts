@@ -6,6 +6,7 @@ import type {
   PermissionDecision,
   PermissionRequest,
   PlanEntry,
+  PromptOrigin,
   ResolvedBy,
   SessionStatus,
   SteeringState,
@@ -71,6 +72,12 @@ export interface UserItem {
   /** With `memory` or `handoff`: the whole saved message, which later pieces are appended to. */
   readonly sent?: string;
   readonly steering?: { readonly state: SteeringState; readonly detail: string | null };
+  /**
+   * Who sent the prompt this message is, as its turn's start said (from December 2026): Ghost's
+   * own (a Software Factory event, the continuation after a usage limit) or the person. Absent in
+   * older turns, which are read by their text, and on messages typed while a turn ran.
+   */
+  readonly origin?: PromptOrigin;
 }
 
 /** A pending delivery cannot be claimed after its turn ends or the session is recovered. */
@@ -190,6 +197,8 @@ export interface Segment {
   readonly usage: UsageInfo | null;
   /** `null` while the turn runs (and always for the events between turns). */
   readonly end: TurnEnd | null;
+  /** Who sent the prompt that started the turn, when its start said. */
+  readonly origin?: PromptOrigin;
 }
 
 export interface Transcript {
@@ -374,14 +383,13 @@ class Draft {
     switch (event.type) {
       case "turn_started": {
         // A turn whose end never arrived stays as it is; the new one starts after it.
-        this.#push(
-          turnSegment(
-            this.#freeKey(`turn:${event.turn_id}`, seq),
-            event.turn_id,
-            event.prompt_id,
-            false,
-          ),
+        const segment = turnSegment(
+          this.#freeKey(`turn:${event.turn_id}`, seq),
+          event.turn_id,
+          event.prompt_id,
+          false,
         );
+        this.#push(event.origin ? { ...segment, origin: event.origin } : segment);
         break;
       }
       case "turn_ended": {
@@ -414,6 +422,19 @@ class Draft {
         // The same revision is attached again each time the agent's process starts. Once in a
         // chat is worth a line; again is not, until the memory changes.
         const repeat = memory !== null && this.#memoryBefore(key) === memory.revision;
+        // The prompt that started the turn is its `.u` message, and only it carries the turn's
+        // origin. Any other message in a turn was typed while it ran, and is the person's whatever
+        // it says: Ghost queues what it sends, it never steers it into a turn.
+        const open = this.#openTurn();
+        const turn = open === null ? undefined : this.#segments[open];
+        const origin =
+          previous?.kind === "user" && previous.origin
+            ? previous.origin
+            : turn === undefined
+              ? undefined
+              : event.message_id === `${turn.turnId}.u`
+                ? turn.origin
+                : "person";
         this.#place(key, seq, {
           kind: "user",
           key,
@@ -426,6 +447,7 @@ class Draft {
           ...(previous?.kind === "user" && previous.steering
             ? { steering: previous.steering }
             : {}),
+          ...(origin ? { origin } : {}),
         });
         break;
       }

@@ -26,8 +26,14 @@ export interface Preferences {
   reload(): void;
 }
 
-/** One waiting change per setting: a later choice for it replaces the earlier one. */
+/**
+ * One waiting change per setting: a later choice for it replaces the earlier one. A Software
+ * Factory rule is a setting per kind of work, and an agent's place in the router one per agent, so
+ * two quick edits to different kinds never replace each other.
+ */
 function slot(action: SetupAction): string {
+  if (action.type === "factory_route") return `${action.type}:${action.kind}`;
+  if (action.type === "factory_agent") return `${action.type}:${action.agent_id}`;
   return action.type;
 }
 
@@ -106,6 +112,50 @@ export function withAction(preferences: SetupPreferences, action: SetupAction): 
       return { ...preferences, general: { ...general, automatic_updates: action.enabled } };
     case "coordinated_projects":
       return { ...preferences, general: { ...general, coordinated_projects: action.enabled } };
+    case "continue_on_another_account":
+      return {
+        ...preferences,
+        general: { ...general, continue_on_another_account: action.enabled },
+      };
+    case "factory_mode":
+      return {
+        ...preferences,
+        general: { ...general, factory: { ...general.factory, mode: action.mode } },
+      };
+    case "factory_route": {
+      const { [action.kind]: _replaced, ...routes } = general.factory.routes;
+      return {
+        ...preferences,
+        general: {
+          ...general,
+          factory: {
+            ...general.factory,
+            routes: action.route ? { ...routes, [action.kind]: action.route } : routes,
+          },
+        },
+      };
+    }
+    case "factory_avoid_near_limit":
+      return {
+        ...preferences,
+        general: {
+          ...general,
+          factory: { ...general.factory, avoid_near_limit: action.enabled },
+        },
+      };
+    case "factory_agent": {
+      const others = general.factory.excluded_agents.filter((agent) => agent !== action.agent_id);
+      return {
+        ...preferences,
+        general: {
+          ...general,
+          factory: {
+            ...general.factory,
+            excluded_agents: action.allowed ? others : [...others, action.agent_id],
+          },
+        },
+      };
+    }
     case "speech_voice":
       return { ...preferences, general: { ...general, speech_voice: action.voice } };
     default:

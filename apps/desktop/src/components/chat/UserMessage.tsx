@@ -1,15 +1,24 @@
-import { ArrowRightLeft, BookOpen, ChevronRight, History, Pencil, Workflow } from "lucide-react";
+import {
+  ArrowRightLeft,
+  BookOpen,
+  ChevronRight,
+  History,
+  Pencil,
+  RotateCw,
+  Workflow,
+} from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { ChatImageContext } from "../../bindings";
 import { parseHandoff } from "../../lib/chat/handoff";
 import { type MemoryContext, memoryParts } from "../../lib/chat/memoryContext";
-import { type ProjectEvent, projectEvent } from "../../lib/chat/projectEvent";
+import { type ProjectEvent, sentPrompt } from "../../lib/chat/projectEvent";
 import { steeringState, type UserItem } from "../../lib/chat/transcript";
 import { Answer } from "../Markdown";
 import { MessageImages } from "./ChatImages";
 import { CopyAction } from "./CopyAction";
 import { useDisclosure } from "./DisclosureMemory";
 import { HandoffView, handoffSummary } from "./HandoffView";
+import "./project-event.css";
 
 export function UserMessage({
   item,
@@ -26,7 +35,8 @@ export function UserMessage({
   readonly images?: ChatImageContext;
 }) {
   const delivery = steeringState(item, settled);
-  const event = projectEvent(item.text);
+  const sent = sentPrompt(item.text, item.origin);
+  const event = sent.kind === "event" ? sent.event : null;
   const [expanded, setExpanded] = useDisclosure(item.key, "prompt", false);
   const [long, setLong] = useState(() => item.text.split("\n").length > 12);
   const measure = useCallback((node: HTMLDivElement | null) => {
@@ -37,6 +47,17 @@ export function UserMessage({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  if (sent.kind === "continuation")
+    return (
+      <div className="chat-user-wrap" data-testid="item" data-test-kind="continuation">
+        <SentEvent
+          itemKey={item.key}
+          event={{ title: "Carry on after the usage limit", body: item.text }}
+          icon="continue"
+          testId="prompt-continuation"
+        />
+      </div>
+    );
   if (event)
     return (
       <div className="chat-user-wrap" data-testid="item" data-test-kind="project-event">
@@ -152,24 +173,43 @@ function SentHandoff({ itemKey, handoff }: { readonly itemKey: string; readonly 
 }
 
 /**
- * A prompt Ghost sent for the chat's coordinated project (a worker's report, an assignment, a
- * routine): one quiet line naming it, which opens what the agent was sent. The person did not
- * write it, so it is no bubble and offers no edit or rewind.
+ * A prompt Ghost sent, as one quiet line that opens what the agent was sent: a Software Factory
+ * event (a worker's report, an assignment, a routine), or the continuation Ghost sent after a
+ * usage limit stopped a turn. The person did not write it, so it is no bubble and offers no edit
+ * or rewind.
  */
-function SentEvent({ itemKey, event }: { readonly itemKey: string; readonly event: ProjectEvent }) {
+function SentEvent({
+  itemKey,
+  event,
+  icon = "factory",
+  testId = "project-event",
+}: {
+  readonly itemKey: string;
+  readonly event: ProjectEvent;
+  readonly icon?: "factory" | "continue";
+  readonly testId?: string;
+}) {
   const [open, setOpen] = useDisclosure(itemKey, "project-event", false);
   const body = useId();
   return (
-    <div className="chat-project-event" data-testid="project-event">
+    <div className="chat-project-event" data-testid={testId}>
       <button
         type="button"
         className="chat-project-event-toggle"
         aria-expanded={event.body ? open : undefined}
         aria-controls={event.body ? body : undefined}
-        title="Sent to the agent by Ghost for this project"
+        title={
+          icon === "continue"
+            ? "Sent to the agent by Ghost, so the turn the limit stopped carries on"
+            : "Sent to the agent by Ghost for this project's Software Factory"
+        }
         onClick={() => setOpen(!open)}
       >
-        <Workflow size={14} aria-hidden="true" />
+        {icon === "continue" ? (
+          <RotateCw size={14} aria-hidden="true" />
+        ) : (
+          <Workflow size={14} aria-hidden="true" />
+        )}
         <span>{event.title}</span>
         {event.body ? (
           <ChevronRight className="chat-disclosure" size={12} aria-hidden="true" />

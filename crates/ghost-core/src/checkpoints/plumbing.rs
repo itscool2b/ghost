@@ -295,7 +295,8 @@ pub(super) async fn write_tree(
     let tree = git::oid(
         &operation
             .git
-            .run(
+            .run_sized(
+                git::Work::Writes(tree_count(files.keys())),
                 &operation.repo,
                 root,
                 &operation.index,
@@ -305,6 +306,18 @@ pub(super) async fn write_tree(
             .await?,
     )?;
     Ok((files, tree))
+}
+
+/// The trees `write-tree` may have to write for these paths: the root and every folder above a
+/// file.
+fn tree_count<'a>(paths: impl IntoIterator<Item = &'a String>) -> usize {
+    let mut folders = std::collections::BTreeSet::new();
+    for path in paths {
+        for (end, _) in path.match_indices('/') {
+            folders.insert(&path[..end]);
+        }
+    }
+    folders.len() + 1
 }
 
 #[cfg(test)]
@@ -685,5 +698,33 @@ mod tests {
             !operation.index.exists(),
             "no index was published after object write failure"
         );
+    }
+
+    #[test]
+    fn a_helpers_time_limit_grows_with_the_objects_it_reads_or_writes() {
+        use std::time::Duration;
+        assert_eq!(git::Work::Fixed.timeout(), Duration::from_secs(20));
+        // A full batch of new objects gets a quarter second each beyond the fixed 20 seconds:
+        // about ten times what one takes on GitHub's Windows runners with nothing else running.
+        assert_eq!(
+            git::Work::Writes(OBJECTS_PER_BATCH).timeout(),
+            Duration::from_secs(84)
+        );
+        assert_eq!(
+            git::Work::Reads(4096).timeout(),
+            Duration::from_millis(20_000 + 4096 * 20)
+        );
+        // A count past u32 saturates instead of wrapping to a short limit.
+        assert!(git::Work::Writes(usize::MAX).timeout() > Duration::from_secs(1_000_000));
+    }
+
+    #[test]
+    fn write_tree_is_given_time_for_the_root_and_every_folder_above_a_file() {
+        let paths: Vec<String> = ["top.txt", "a/b/c.txt", "a/b/d.txt", "a/e.txt", "f/g.txt"]
+            .map(String::from)
+            .into();
+        // The root, a, a/b and f.
+        assert_eq!(tree_count(&paths), 4);
+        assert_eq!(tree_count(&Vec::new()), 1);
     }
 }

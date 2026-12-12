@@ -255,3 +255,29 @@ export function AgentsDrawing() {
     </Drawing>
   );
 }
+
+/** A project with no variables yet: a key, and the lines of a .env beside it. */
+export function KeysDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={ringPath(30, 36, 12)} i={0} />
+      <Line d="M42 36h36M66 36v10M74 36v7" i={1} />
+      <Line d="M88 22h22M88 32h16M88 42h20M88 52h12" i={2} className="faded" />
+      <path d={ringPath(30, 36, 2.4)} className="dot" style={turn(3)} />
+    </Drawing>
+  );
+}
+
+/** Software Factory with nothing to do yet: one plan, branching into three pieces of work. */
+export function FactoryDrawing() {
+  return (
+    <Drawing viewBox="0 0 120 72" boil="hover">
+      <Line d={boxPath(8, 24, 32, 24, 6)} i={0} />
+      <Line d="M40 36h14M54 16v40M54 16h12M54 36h12M54 56h12" i={1} className="faded" />
+      <Line d={boxPath(68, 8, 42, 16, 5)} i={2} />
+      <Line d={boxPath(68, 28, 42, 16, 5)} i={3} />
+      <Line d={boxPath(68, 48, 42, 16, 5)} i={4} className="faded" />
+      <path d={ringPath(24, 36, 2.4)} className="dot" style={turn(5)} />
+    </Drawing>
+  );
+}

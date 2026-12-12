@@ -4762,6 +4762,7 @@ async fn the_inbox_says_what_asks_what_works_and_what_finished() {
             GhostEvent::TurnStarted {
                 turn_id: "t1".into(),
                 prompt_id: None,
+                origin: None,
             },
         )
     };
@@ -6379,6 +6380,7 @@ fn turn_started(seq: u32) -> HistoryItem {
         GhostEvent::TurnStarted {
             turn_id: "t1".into(),
             prompt_id: None,
+            origin: None,
         },
     )
 }

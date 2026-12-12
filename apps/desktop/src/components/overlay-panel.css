@@ -1,0 +1,251 @@
+/*
+ * A surface over the window (OverlayPanel.tsx; docs/design/visual-language.md, Desktop
+ * composition): the Dashboard, a project's page and Software Factory. A native modal dialog fills
+ * the window and draws one panel in it, the pane's colour at 20px with a hairline and the shadow,
+ * 40px under the top and centred, over half the dialogs' scrim. The page scrolls inside the panel
+ * under a head that stays.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--g-space-40) var(--g-space-24);
+  border: 0;
+  background: transparent;
+  color: var(--g-fg-1);
+  overflow: hidden;
+}
+
+/* Half the dialogs' scrim: the chats stay in view behind a panel that is only passing. */
+.overlay::backdrop {
+  background-color: color-mix(in srgb, var(--g-scrim) 50%, transparent);
+  animation: ui-fade-in var(--g-dur-base) var(--g-ease-out) both;
+}
+
+.overlay[data-closing]::backdrop {
+  animation: overlay-fade-out var(--g-dur-exit) var(--g-ease-out) both;
+}
+
+.overlay-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(1180px, 100%);
+  max-height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--g-radius-20);
+  /* The pane's own colour, which the cards' greys are set against, solid in every theme. */
+  background-color: var(--ui-pane-fill);
+  box-shadow:
+    var(--g-shadow-pop),
+    inset 0 0 0 1px var(--g-glass-rim);
+  animation: overlay-in var(--g-dur-glide) var(--g-ease-glide) both;
+}
+
+/* A page of sections reads in a column, as Settings' pages do. */
+.overlay[data-size="page"] .overlay-panel {
+  width: min(880px, 100%);
+}
+
+/* Going, it rolls back up as it fades, faster than it came; a click meanwhile does nothing. */
+.overlay[data-closing] .overlay-panel {
+  animation: overlay-out var(--g-dur-exit) var(--g-ease-out) both;
+  pointer-events: none;
+}
+
+/*
+ * It unrolls from its head down, and rolls back up. A clip, never a transform: the cards inside
+ * animate their own moves from where they are measured, and a moving panel would throw those
+ * measures off while it opens.
+ */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 calc(100% - var(--g-space-64)) 0 round var(--g-radius-20));
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round var(--g-radius-20));
+  }
+}
+
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round var(--g-radius-20));
+  }
+
+  to {
+    opacity: 0;
+    clip-path: inset(0 0 calc(100% - var(--g-space-64)) 0 round var(--g-radius-20));
+  }
+}
+
+@keyframes overlay-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The head stays while the page scrolls: the title and its line at left, the actions at right. */
+.overlay-bar {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--g-space-16);
+  padding: var(--g-space-20) var(--g-space-20) var(--g-space-16) var(--g-space-32);
+  border-bottom: 1px solid var(--g-line-faint);
+}
+
+.overlay-head {
+  min-width: 0;
+}
+
+.overlay-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-title);
+  line-height: var(--g-leading-title);
+  font-weight: var(--g-weight-medium);
+  letter-spacing: var(--g-tracking-title);
+  overflow-wrap: anywhere;
+}
+
+.overlay-head p {
+  margin: var(--g-space-2) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.overlay-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-6);
+}
+
+/* A close the guard held back: what would be lost, and the two ways on, under the head. */
+.overlay-held {
+  flex: none;
+  margin: var(--g-space-12) var(--g-space-32) 0;
+}
+
+/* Tabs or a task box, under the head, which stay while the page scrolls. */
+.overlay-under {
+  flex: none;
+  padding: var(--g-space-12) var(--g-space-32) 0;
+}
+
+.overlay-page {
+  position: relative;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--g-space-24) var(--g-space-32) var(--g-space-32);
+  overflow-y: auto;
+  container-type: inline-size;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-line-strong) transparent;
+}
+
+/*
+ * The page holds focus to scroll by keys. Opened by a click it shows no ring; reached by the
+ * keyboard it shows the focus line inside its edge.
+ */
+.overlay-page:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.overlay-page:focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: -2px;
+}
+
+/* A project's colour, small: a spot before its name. */
+.overlay-spot {
+  flex: none;
+  width: var(--g-space-8);
+  height: var(--g-space-8);
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-fg-3);
+}
+
+.overlay-spot[data-tone="slate"] {
+  background-color: var(--g-project-slate);
+}
+
+.overlay-spot[data-tone="sand"] {
+  background-color: var(--g-project-sand);
+}
+
+.overlay-spot[data-tone="sage"] {
+  background-color: var(--g-project-sage);
+}
+
+.overlay-spot[data-tone="clay"] {
+  background-color: var(--g-project-clay);
+}
+
+/* A message over the page: what a press did, or why it failed. */
+.overlay-message {
+  margin: 0 0 var(--g-space-16);
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.overlay-message:empty {
+  display: none;
+}
+
+/* Below a narrow window the panel takes its width, and its head and page come in. */
+@media (max-width: 760px) {
+  .overlay {
+    padding: var(--g-space-24) var(--g-space-12);
+  }
+
+  .overlay-bar {
+    padding-inline-start: var(--g-space-20);
+  }
+
+  .overlay-held {
+    margin-inline: var(--g-space-20);
+  }
+
+  .overlay-under {
+    padding-inline: var(--g-space-20);
+  }
+
+  .overlay-page {
+    padding-inline: var(--g-space-20);
+  }
+}
+
+/* Where motion is not welcome it is simply there, and simply gone. */
+@media (prefers-reduced-motion: reduce) {
+  .overlay-panel,
+  .overlay[data-closing] .overlay-panel,
+  .overlay::backdrop,
+  .overlay[data-closing]::backdrop {
+    animation: none;
+  }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"]) :is(.overlay-panel, .overlay::backdrop) {
+  animation: none;
+}

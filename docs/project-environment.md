@@ -1,27 +1,49 @@
 # Project variables and secrets
 
 Each project keeps environment variables and secrets that its chats' agents and terminals get,
-set on the project's page (Environment). The owner asked for it on 5 December 2026: "open up the
-dashboard, add an env variable and live, it will give it to it". A change reaches agents without a
-new chat and without the person restarting anything.
+set on the project's page (Variables). The owner asked for it on 5 December 2026: "open up the
+dashboard, add an env variable and live, it will give it to it", and on 11 December asked for it to
+be "very accessible on the UI... intuitive". A change reaches agents without a new chat and without
+the person restarting anything.
 
 The sealing and the rules are `crates/ghost-core/src/project_env.rs`; storage is
 `chatstore/project_env.rs` (migration `0023_projects.sql`); how starts, changes and terminals get
-them is `session/project_env.rs` and the actor; the page is
-`apps/desktop/src/components/project/EnvironmentTab.tsx` with `lib/projectEnv.ts`.
+them is `session/project_env.rs` and the actor; the page's tab is
+`apps/desktop/src/components/project/VariablesTab.tsx` and the one form for a variable is
+`VariableForm.tsx`, with `lib/projectEnv.ts`.
+
+## Where to find them
+
+- **The sidebar:** a project heading's menu has Variables and secrets.
+- **The project's page:** its Variables tab, with the count of what is set.
+- **A chat:** its header's project name opens the page, and its More menu has Project variables.
+- **The message box:** its + menu has Add a variable or secret, a small dialog with the same form
+  that saves to the chat's project.
+- **The palette:** Project variables and secrets for the open chat's project; typing env, secret or
+  key finds a project's variables.
+- **A key pasted into the message box.** When what is pasted has the shape of a known key (a Claude
+  Code sign-in token; an Anthropic, OpenAI, Google or xAI API key; a GitHub, Slack or Hugging Face
+  token; a Stripe secret key; an AWS access key id), a notice over the box offers to keep it as the
+  project's secret instead (`lib/secretShapes.ts`: a prefix and a length each, nothing guessed from
+  the text around it). Save as a secret… opens the dialog with a suggested name and the key filled
+  in; saving takes the key out of the draft and puts the variable's name where it was. Keep in
+  message leaves the draft as it is. Nothing leaves the computer to decide.
 
 ## On the page
 
-- **The list.** Every variable by name. A plain value shows as it is; a secret shows as dots, with
-  Replace and no way to read it back.
-- **Add.** A name, a value and a Secret switch. The switch starts on when the name reads like a
+- **The list.** One section of rows: each variable's name in mono, its value, or dots for a secret
+  with no way to read it back, and its menu: Replace value, Delete.
+- **Add variable** is the view's one filled button and opens the form in place: a name, a value and
+  a Secret switch. The switch follows the name until it is touched: on when the name reads like a
   secret's (it holds KEY, TOKEN, SECRET, PASSWORD, PASSWD, CREDENTIAL or PRIVATE).
-- **Paste a .env.** Adds many at once: the person pastes the lines and presses Add. Lines are read
+- **Paste a .env file** folds under the list and adds many at once: the person pastes the lines and
+  presses Add. Lines are read
   as dotenv reads them: `NAME=value`, an optional `export `, `#` comments, single quotes as they
   are, double quotes with `\n`, `\t`, `\"` and `\\` (and running over lines), an unquoted value's
   trailing ` # comment` cut off. A name that cannot be used stops the whole paste; lines that held
   no variable are named afterwards. Names that read like a secret's are kept as secrets.
 - **Delete** asks first.
+- **Closing the page** with a variable half written or .env lines not added asks first.
 - **Coverage, in one line:** Claude Code and the agent terminal get a change at once; other agents
   before their next message.
 - **A short secret.** A secret under six characters is kept and given to agents, but a chat cannot
@@ -41,7 +63,8 @@ them is `session/project_env.rs` and the actor; the page is
   only commands, never an agent's own process. A project's `ANTHROPIC_API_KEY` never turns Claude
   Code onto that key.
 - At most 48 variables and 48 KB of names and values per project. Agents in WSL take at most 64
-  variables and 64 KB from Ghost in all, and this leaves room for Ghost's own.
+  variables and 64 KB from Ghost in all, and this leaves room for Ghost's own. The Variables tab
+  says how many more fit once eight or fewer remain, and that the project is full when it is.
 - A value cannot hold a null character.
 
 ## Where values are kept
@@ -135,4 +158,9 @@ characters while it streams.
 - `cargo test -p ghost-core agent_terminals`: commands get the variables at each call.
 - `corepack pnpm --filter @ghost/desktop test -- projectEnv`: names, the Secret switch, `.env`
   reading.
-- `?preview=project` in the desktop's dev server: the Environment tab in every state.
+- `corepack pnpm --filter @ghost/desktop test -- secretShapes`: each known key shape, built at run
+  time (GitGuardian), and ordinary text that is not one.
+- `node apps/desktop/scripts/check-project.mjs` (Chromium and WebKit, both appearances, axe): the
+  Variables tab (add, replace, delete, a .env pasted, no secure storage, one filled button at a
+  time), the header's and the heading's ways in, and the message box's + and pasted key.
+- `?preview=project` and `?preview=composer-variables` in the desktop's dev server.

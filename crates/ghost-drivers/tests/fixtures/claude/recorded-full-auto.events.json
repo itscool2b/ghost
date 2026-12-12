@@ -327,17 +327,27 @@
             {
               "label": "5 hours",
               "used_percent": 0.0,
-              "resets_at": null
+              "resets_at": null,
+              "kind": "session",
+              "model": null,
+              "active": false
             },
             {
               "label": "7 days",
               "used_percent": 100.0,
-              "resets_at": null
+              "resets_at": null,
+              "kind": "week",
+              "model": null,
+              "active": true,
+              "severity": "critical"
             },
             {
               "label": "7 days (Fable)",
               "used_percent": 0.0,
-              "resets_at": null
+              "resets_at": null,
+              "kind": "model",
+              "model": "Fable",
+              "active": false
             }
           ]
         }
@@ -879,12 +889,19 @@
             {
               "label": "5 hours",
               "used_percent": 0.0,
-              "resets_at": 1793010000000
+              "resets_at": 1793010000000,
+              "kind": "session",
+              "model": null,
+              "active": false
             },
             {
               "label": "7 days",
               "used_percent": 100.0,
-              "resets_at": 1793358000000
+              "resets_at": 1793358000000,
+              "kind": "week",
+              "model": null,
+              "active": true,
+              "severity": "critical"
             }
           ]
         }

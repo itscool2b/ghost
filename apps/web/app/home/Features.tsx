@@ -98,7 +98,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     text: "Add a variable once and every chat in the project gets it, with nothing to restart. Secrets stay sealed on your computer.",
     art: {
       picture: "environment",
-      alt: "A project's Environment tab: three variables, one of them a secret shown as dots, and the form to add another.",
+      alt: "A project's page on its Variables tab: three variables, one of them a secret shown as dots.",
       crop: { zoom: 2.11, x: 0.02, y: 0.03 },
       fade: "right",
     },

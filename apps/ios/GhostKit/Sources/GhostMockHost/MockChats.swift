@@ -85,7 +85,7 @@ enum Script {
                     "c1",
                     [
                         .turnStarted(turnId: "c1-t0", promptId: nil),
-                        .userMessageDelta(messageId: "c1-u", text: "Why does the login form submit empty emails?"),
+                        .userMessageDelta(messageId: "c1-t0.u", text: "Why does the login form submit empty emails?"),
                         .thoughtDelta(thoughtId: "c1-th", text: "Look at the submit handler first."),
                         .thoughtCompleted(thoughtId: "c1-th", durationMs: 2_400),
                         .toolCall(
@@ -119,7 +119,7 @@ enum Script {
                     "c2",
                     [
                         .turnStarted(turnId: "c2-t0", promptId: nil),
-                        .userMessageDelta(messageId: "c2-u", text: "Build the release and run every check."),
+                        .userMessageDelta(messageId: "c2-t0.u", text: "Build the release and run every check."),
                         .planUpdated(entries: [
                             PlanEntry(content: "Build the app", status: .completed, priority: .high),
                             PlanEntry(content: "Run the unit tests", status: .inProgress, priority: .high),
@@ -145,7 +145,7 @@ enum Script {
                     "c3",
                     [
                         .turnStarted(turnId: "c3-t0", promptId: nil),
-                        .userMessageDelta(messageId: "c3-u", text: "Make every changelog line short and plain."),
+                        .userMessageDelta(messageId: "c3-t0.u", text: "Make every changelog line short and plain."),
                         .toolCall(
                             ToolCall(toolCallId: "c3-t1", kind: .read, title: "Read CHANGELOG.md", status: .completed)),
                         .messageDelta(messageId: "c3-m", text: "I shortened 14 lines. Before I commit, I want to run the linter."),
@@ -160,8 +160,11 @@ enum Script {
                 events: history(
                     "c4",
                     [
-                        .turnStarted(turnId: "c4-t0", promptId: nil),
-                        .userMessageDelta(messageId: "c4-u", text: "Make the history page load faster."),
+                        // A Software Factory worker: Ghost sent its assignment, not the person.
+                        .turnStarted(turnId: "c4-t0", promptId: nil, origin: .project),
+                        .userMessageDelta(
+                            messageId: "c4-t0.u",
+                            text: "[auracode project event] Assignment for worker \"history\"\n\nMake the history page load faster. Report what you changed when you finish."),
                         .error(kind: .agentExited, message: "The agent stopped unexpectedly.", detail: "exit status 137", recoverable: true),
                         .turnEnded(turnId: "c4-t0", stopReason: .error, usage: nil, durationMs: 41_000, recovered: false),
                     ], turn: "c4-t0")),
@@ -207,7 +210,7 @@ enum Script {
             ])
         let before: [GhostEvent] = [
             .turnStarted(turnId: turn, promptId: nil),
-            .userMessageDelta(messageId: "\(turn)-u", text: text),
+            .userMessageDelta(messageId: "\(turn).u", text: text),
             .messageDelta(messageId: "\(turn)-m1", text: "Looking at the **login form** now."),
             .messageCompleted(messageId: "\(turn)-m1"),
             .toolCall(ToolCall(toolCallId: "\(turn)-read", kind: .read, title: "Read src/login.ts", status: .completed)),

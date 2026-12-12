@@ -388,6 +388,7 @@ export function App({
             onAutomations={() => openSettings("remote", { setting: "New automation" })}
             onRemote={() => openSettings("remote")}
             onTheme={() => openSettings("appearance", { setting: "Theme" })}
+            onFactorySettings={() => openSettings("factory")}
             dashboardOpen={dashboardOpen}
             onDashboard={() => setDashboardOpen((open) => !open)}
             onCustomize={(projectId) => openSettings("plugins", { projectId })}

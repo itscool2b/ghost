@@ -1,9 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  type AccountSwitch,
   type AccountUsage,
   type AgentAccounts,
   type AgentUsage,
+  type ConfigOption,
   commands,
+  type LimitWindow,
   type SessionStatus,
 } from "../bindings";
 import { errorMessage } from "./errors";
@@ -198,22 +201,26 @@ export function switchWaits(status: SessionStatus): boolean {
 }
 
 /**
- * The account a chat is on: the one its process started with while it has one, otherwise the one
- * its next start uses.
+ * The account a chat is on: the one it chose and does not run on yet (a continue on its way, or a
+ * stopped chat's own choice), else the one its process started with while it has one, else the
+ * one its next start uses: its last start's added account, or the agent's.
  */
 export function chatAccount(
   accounts: AgentAccounts | null,
   status: SessionStatus,
   running: string | null | undefined,
+  pending?: AccountSwitch | null,
 ): string | null {
+  if (pending) return pending.account_id ?? null;
   const live = status === "starting" || status === "ready" || switchWaits(status);
-  return live ? (running ?? null) : (accounts?.active ?? null);
+  return live ? (running ?? null) : (running ?? accounts?.active ?? null);
 }
 
 /**
- * Moves a chat to an account. A chat with a process, or with messages held for an account, starts
- * again on it and resumes the same conversation; a stopped one starts on it next time. Either way
- * it becomes the account new chats use.
+ * Moves a chat to an account, which then becomes the account new chats use. The chat keeps it as
+ * its own: one with a process starts again on it and resumes the same conversation (after the
+ * turn under way, if one is), and so does one with messages held for an account; a stopped one
+ * starts on it when it next starts (Rust decides: `continue_on_account`).
  */
 export function chooseChatAccount(
   cache: AccountsCache,
@@ -225,11 +232,8 @@ export function chooseChatAccount(
   },
   accountId: string | null,
 ): Promise<AgentAccounts> {
-  const restart = chat.status === "starting" || chat.status === "ready" || chat.held;
   return cache.change(chat.agentId, () =>
-    restart
-      ? cache.api.switchChat(chat.chatId, chat.agentId, accountId)
-      : cache.api.use(chat.agentId, accountId),
+    cache.api.switchChat(chat.chatId, chat.agentId, accountId),
   );
 }
 
@@ -246,4 +250,137 @@ export function seenText(at: number, now = Date.now()): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** A model name's words, lower case, as Rust's `model_matches` reads them. */
+const modelWords = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter(Boolean);
+
+/**
+ * Whether the model a window names ("Fable", "Opus 5.5") is the model a chat runs (`fable`,
+ * "Fable 5.2"): every word of the window's name that holds a letter is a word of the chat's
+ * model. As Rust's `model_matches` (ghost-protocol), so the window and Rust agree.
+ */
+export function modelMatches(limited: string, model: string): boolean {
+  const named = modelWords(limited).filter((word) => /[a-z]/u.test(word));
+  if (named.length === 0) return false;
+  const words = new Set(modelWords(model));
+  return named.every((word) => words.has(word));
+}
+
+/**
+ * Whether a window limits a chat on `model` (`null`: unknown). Windows every model shares always
+ * do; a model's own window only for a chat on that model, so Fable's full week does not stop a
+ * chat on Opus. As Rust's `LimitWindow::binds`.
+ */
+export function binds(window: LimitWindow, model: string | null): boolean {
+  if (window.kind !== "model") return true;
+  return window.model != null && model !== null && modelMatches(window.model, model);
+}
+
+/** A window whose reset has passed since it was reported counts as empty, and its grade with it. */
+export function liveWindows(windows: readonly LimitWindow[], now = Date.now()): LimitWindow[] {
+  return windows.map((window) =>
+    window.resets_at !== null && window.resets_at <= now
+      ? { ...window, used_percent: 0, severity: "normal" }
+      : window,
+  );
+}
+
+/**
+ * Whether a window says it is nearly or wholly used up: full, or graded so by its agent (Claude
+ * warns as a window fills; Codex only once one is reached). Only the window that limits the chat
+ * takes the warning colour for it ([`bindingWindow`]).
+ */
+export function windowWarns(window: LimitWindow): boolean {
+  return (window.used_percent ?? 0) >= 100 || (window.severity ?? "normal") !== "normal";
+}
+
+/**
+ * The window that limits a chat on `model` the most, of those that bind it: the one the account's
+ * ring, its tooltip and its warning follow. As Rust's `binding_window`.
+ */
+export function bindingWindow(
+  windows: readonly LimitWindow[],
+  model: string | null,
+): LimitWindow | null {
+  let most: LimitWindow | null = null;
+  for (const window of windows) {
+    if (!binds(window, model)) continue;
+    if (most === null || (window.used_percent ?? 0) > (most.used_percent ?? 0)) most = window;
+  }
+  return most;
+}
+
+/**
+ * What a chat's model is called, for `binds`: the Model option's value and its choice's name, and
+ * for Claude's `default` (an alias) its description too, which names the model it stands for.
+ * As Rust's `model_text`. `null` without a Model option.
+ */
+export function modelText(options: readonly ConfigOption[] | null | undefined): string | null {
+  const option = options?.find((entry) => entry.category === "model");
+  if (!option || option.kind.type !== "select") return null;
+  const { current, choices } = option.kind;
+  const choice = choices.find((entry) => entry.value === current);
+  if (!choice) return current;
+  return [current, choice.name, current === "default" ? choice.description : null]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const RANK: Readonly<Record<string, number>> = { session: 0, week: 1, model: 2, other: 3 };
+
+/**
+ * What a window limits, in words: "5-hour session", "This week, all models", "This week, Fable
+ * only". A window Ghost cannot place keeps the agent's label.
+ */
+export function windowWords(window: LimitWindow): string {
+  const minutes = /\((\d+) min\)/u.exec(window.label)?.[1];
+  const hours =
+    /(\d+) hours?/u.exec(window.label)?.[1] ?? (minutes ? String(Number(minutes) / 60) : null);
+  const weekly = /7 days|10080 min/u.test(window.label);
+  switch (window.kind) {
+    case "session":
+      return hours && Number.isInteger(Number(hours)) ? `${hours}-hour session` : "Session";
+    case "week":
+      return "This week, all models";
+    case "model":
+      return window.model
+        ? weekly
+          ? `This week, ${window.model} only`
+          : `${window.model} only`
+        : window.label;
+    default:
+      return window.label;
+  }
+}
+
+/**
+ * An account's windows as its meters list them: the one binding a chat on `model` first, then
+ * sessions, weeks, models' own and the rest.
+ */
+export function meterOrder(windows: readonly LimitWindow[], model: string | null): LimitWindow[] {
+  const binding = bindingWindow(windows, model);
+  return [...windows].sort((a, b) => {
+    if (a === binding) return -1;
+    if (b === binding) return 1;
+    return (RANK[a.kind ?? "other"] ?? 3) - (RANK[b.kind ?? "other"] ?? 3);
+  });
+}
+
+/**
+ * The model whose own window is used up while the windows every model shares are not: another
+ * model on the same account still works ("Fable used up this week; other models available").
+ */
+export function modelUsedUp(windows: readonly LimitWindow[], model: string | null): string | null {
+  const shared = windows.filter((window) => window.kind !== "model");
+  if (shared.some((window) => (window.used_percent ?? 0) >= 100)) return null;
+  const full = windows.find(
+    (window) =>
+      window.kind === "model" && (window.used_percent ?? 0) >= 100 && !binds(window, model),
+  );
+  return full?.model ?? null;
 }

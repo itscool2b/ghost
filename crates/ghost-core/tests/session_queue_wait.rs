@@ -115,8 +115,11 @@ async fn a_prompt_sent_while_the_agent_starts_waits_for_it_then_goes() {
         .await
         .expect("send");
     assert!(ack.queued);
-    live_wait(&sink, Some(QueueWait::Starting)).await;
-    assert_eq!(wait_now(&h, &chat.id).await, Some(QueueWait::Starting));
+    live_wait(&sink, Some(QueueWait::Starting { account: None })).await;
+    assert_eq!(
+        wait_now(&h, &chat.id).await,
+        Some(QueueWait::Starting { account: None })
+    );
     handle.emit(DriverEvent::Ready(ready_info("n1")));
     prompt_turn(&handle).await;
     assert_eq!(prompts(&handle), ["hello"]);

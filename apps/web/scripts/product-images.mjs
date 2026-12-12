@@ -118,20 +118,20 @@ const SHOTS = [
   {
     name: "project",
     viewport: { width: 1280, height: 800 },
-    target: ".dashboard-panel",
+    target: ".overlay-panel",
     async stage(page) {
       await open(page, "preview=project", { composer: false });
-      await page.locator(".dashboard-panel").waitFor();
+      await page.locator(".overlay-panel").waitFor();
       await page.waitForTimeout(600);
     },
   },
   {
     name: "environment",
     viewport: { width: 1280, height: 800 },
-    target: ".dashboard-panel",
+    target: ".overlay-panel",
     async stage(page) {
-      await open(page, "preview=project&tab=environment", { composer: false });
-      await page.locator(".dashboard-panel").waitFor();
+      await open(page, "preview=project&tab=variables", { composer: false });
+      await page.locator(".overlay-panel").waitFor();
       await page.waitForTimeout(600);
     },
   },
@@ -139,10 +139,10 @@ const SHOTS = [
     name: "dashboard",
     // Tall enough that the board and its year of line edits fit whole.
     viewport: { width: 1440, height: 1120 },
-    target: ".dashboard-panel",
+    target: ".overlay-panel",
     async stage(page) {
       await open(page, "preview=dashboard", { composer: false });
-      await page.locator(".dashboard-panel").waitFor();
+      await page.locator(".overlay-panel").waitFor();
       await page.waitForTimeout(600);
     },
   },

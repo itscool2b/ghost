@@ -9,6 +9,7 @@ import {
 } from "../bindings";
 import { applySetupAppearance } from "./appearance";
 import { applyStepsPreference } from "./chat/stepsPreference";
+import { DEFAULT_FACTORY } from "./factory";
 import { agentsList, settle } from "./ipc";
 
 async function withAppearance(result: ReturnType<typeof commands.setupSnapshot>) {
@@ -83,5 +84,7 @@ export const DEFAULT_GENERAL: GeneralPreferences = {
   terminal_opens: true,
   automatic_updates: true,
   coordinated_projects: false,
+  continue_on_another_account: false,
+  factory: DEFAULT_FACTORY,
   speech_voice: null,
 };

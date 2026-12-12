@@ -934,6 +934,24 @@
   color: var(--m-on-ink);
 }
 
+/* Add account… is the card's ghost: no fill, the second ink. */
+.limit-button.is-quiet {
+  background-color: transparent;
+  color: var(--g-fg-2);
+}
+
+/* A prompt Ghost sent for the person (the carry-on after a usage limit): one quiet line at the
+   right with the chevron that opens what was sent, never the person's bubble. */
+.m-sent {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 4px;
+  color: var(--g-fg-3);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+
 /* The permission card (PermissionCard.tsx in the desktop app): the command, where, the options. */
 .approval {
   gap: 10px;

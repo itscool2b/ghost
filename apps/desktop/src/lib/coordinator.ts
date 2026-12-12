@@ -6,18 +6,21 @@ import {
   type CoordinatorAction,
   type CoordinatorChanged,
   type CoordinatorSnapshot,
-  type CoordinatorStart,
   type CoordinatorTask,
   type CoordinatorTaskStatus,
   commands,
+  type FactoryMode,
+  type FactoryTaskInput,
+  type RouteChoice,
 } from "../bindings";
 import { errorMessage } from "./errors";
 import { inTauri, settle } from "./ipc";
 
 /**
- * Coordinated projects (an experiment), as Rust exposes them (src-tauri/src/coordinator_commands.rs).
- * Everything here is the person acting in the window. A coordinator's or a worker's own changes
- * come through its chat's tools instead, and reach the page through `subscribe`.
+ * Software Factory (an experiment; stored as "coordinated projects"), as Rust exposes it
+ * (src-tauri/src/coordinator_commands.rs). Everything here is the person acting in the window. A
+ * coordinator's or a worker's own changes come through its chat's tools instead, and reach the
+ * window through `subscribe`.
  */
 export interface CoordinatorApi {
   snapshot(projectId: string): Promise<CoordinatorSnapshot>;
@@ -25,7 +28,13 @@ export interface CoordinatorApi {
   members(): Promise<CoordinationMember[]>;
   /** One Context file: as it reads now, or at one of its kept revisions. */
   file(projectId: string, path: string, revision: string | null): Promise<ContextFile>;
-  start(input: CoordinatorStart): Promise<CoordinatorSnapshot>;
+  /**
+   * Gives the project's factory a task: starts its coordinator on it when there is none (or the
+   * last one was archived), else sends it to the coordinator. Answers the project afterwards.
+   */
+  task(input: FactoryTaskInput): Promise<CoordinatorSnapshot>;
+  /** What each kind of work runs on now: in the project's mode, or in Settings' without one. */
+  routes(projectId: string | null): Promise<RouteChoice[]>;
   /** One change; answers the project as it reads afterwards. */
   apply(projectId: string, action: CoordinatorAction): Promise<CoordinatorSnapshot>;
   /** Calls `changed` after every committed change, the page's or an agent's. */
@@ -58,17 +67,11 @@ export const coordinatorApi: CoordinatorApi = {
   snapshot: (projectId) => settle(commands.coordinatorSnapshot(projectId)),
   members: () => settle(commands.coordinatorMembers()),
   file: (projectId, path, revision) => settle(commands.coordinatorFile(projectId, path, revision)),
-  start: (input) => settle(commands.coordinatorStart(input)),
+  task: (input) => settle(commands.factoryTask(input)),
+  routes: (projectId) => settle(commands.factoryRoutes(projectId)),
   apply: (projectId, action) => settle(commands.coordinatorApply(projectId, action)),
   subscribe: subscribeCoordinator,
 };
-
-/** The limits Rust holds every writer to (`ghost_protocol::coordinator::limits`), for the page's meters. */
-export const CONTEXT_FILE_BYTES = 64 * 1024;
-export const DECISION_BYTES = 2 * 1024;
-export const BRIEF_BYTES = 8 * 1024;
-export const ROUTINE_MIN_MINUTES = 5;
-export const ROUTINE_MAX_MINUTES = 7 * 24 * 60;
 
 export const TASK_COLUMNS: readonly { status: CoordinatorTaskStatus; name: string }[] = [
   { status: "todo", name: "To do" },
@@ -120,13 +123,17 @@ export interface ProjectCoordination {
   readonly busy: boolean;
   /** Applies one change and shows the project as it reads afterwards. False when it was refused. */
   readonly apply: (action: CoordinatorAction) => Promise<boolean>;
-  readonly start: (input: Omit<CoordinatorStart, "project_id">) => Promise<boolean>;
+  /** Gives the factory a task (it starts the coordinator when there is none). */
+  readonly give: (
+    task: string,
+    options?: { readonly mode?: FactoryMode | null; readonly folderId?: string | null },
+  ) => Promise<boolean>;
   readonly clearError: () => void;
 }
 
 /**
- * A project's coordination as its page follows it: read when the page opens, again after every
- * committed change to this project (an agent's included), and when the window regains focus.
+ * A project's factory as the window follows it: read when it opens, again after every committed
+ * change to this project (an agent's included), and when the window regains focus.
  */
 export function useProjectCoordination(
   api: CoordinatorApi,
@@ -187,13 +194,23 @@ export function useProjectCoordination(
     (action: CoordinatorAction) => run(() => api.apply(projectId, action)),
     [api, projectId, run],
   );
-  const start = useCallback(
-    (input: Omit<CoordinatorStart, "project_id">) =>
-      run(() => api.start({ ...input, project_id: projectId })),
+  const give = useCallback(
+    (
+      task: string,
+      options: { readonly mode?: FactoryMode | null; readonly folderId?: string | null } = {},
+    ) =>
+      run(() =>
+        api.task({
+          project_id: projectId,
+          folder_id: options.folderId ?? null,
+          task,
+          mode: options.mode ?? null,
+        }),
+      ),
     [api, projectId, run],
   );
   const clearError = useCallback(() => setError(null), []);
-  return { snapshot, error, busy, apply, start, clearError };
+  return { snapshot, error, busy, apply, give, clearError };
 }
 
 /** Every coordinator and worker chat by id, kept current, for the sidebar. Empty while off. */

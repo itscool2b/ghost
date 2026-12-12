@@ -47,36 +47,48 @@ describe("the tour's stops", () => {
 
 describe("what the tour offers", () => {
   it("offers the whole tour to a profile that never met it", () => {
-    const offer = tourOffer([], true);
+    const offer = tourOffer([], true, true);
     expect(offer?.kind).toBe("full");
     expect(offer?.stops.map((stop) => stop.id)).toEqual(ids);
     expect(offerWords(offer ?? { kind: "full", stops: [] }).title).toBe("Want the tour?");
   });
   it("keeps the stops inside a chat for when there is a chat", () => {
-    const offer = tourOffer([], false);
+    const offer = tourOffer([], false, true);
     expect(offer?.kind).toBe("full");
     expect(offer?.stops.map((stop) => stop.id)).toEqual(outside);
-    expect(reachable(TOUR_STOPS, false).map((stop) => stop.id)).toEqual(outside);
+    expect(reachable(TOUR_STOPS, false, true).map((stop) => stop.id)).toEqual(outside);
     // Having seen the rest, a first chat brings the stops inside it within reach.
-    expect(tourOffer(outside, false)).toBeNull();
-    const later = tourOffer(outside, true);
+    expect(tourOffer(outside, false, true)).toBeNull();
+    const later = tourOffer(outside, true, true);
     expect(later?.kind).toBe("more");
     expect(later?.stops.map((stop) => stop.id)).toEqual(inside);
     expect(offerWords(later ?? { kind: "more", stops: [] }).title).toBe("More to see");
   });
   it("offers only a stop added since, by name, and nothing once all are seen", () => {
     const allButOne = ids.filter((id) => id !== "dashboard");
-    const offer = tourOffer(allButOne, true);
+    const offer = tourOffer(allButOne, true, true);
     expect(offer?.kind).toBe("more");
     expect(offer?.stops.map((stop) => stop.id)).toEqual(["dashboard"]);
     const words = offerWords(offer ?? { kind: "more", stops: [] });
     expect(words.title).toBe("One more thing to see");
     expect(words.body).toContain("Dashboard");
     expect(words.take).toBe("Show me");
-    expect(tourOffer(ids, true)).toBeNull();
+    expect(tourOffer(ids, true, true)).toBeNull();
     // A name this build does not know (a stop a newer build added) changes nothing.
-    expect(tourOffer([...ids, "from-the-future"], true)).toBeNull();
-    expect(tourOffer(["from-the-future"], true)?.kind).toBe("full");
+    expect(tourOffer([...ids, "from-the-future"], true, true)).toBeNull();
+    expect(tourOffer(["from-the-future"], true, true)?.kind).toBe("full");
+  });
+  it("keeps an experiment's stop for while the experiment is on", () => {
+    const off = ids.filter((id) => id !== "software-factory");
+    expect(off.length).toBe(ids.length - 1);
+    expect(tourOffer([], true)?.stops.map((stop) => stop.id)).toEqual(off);
+    expect(reachable(TOUR_STOPS, true).map((stop) => stop.id)).toEqual(off);
+    // Having seen the rest, nothing is offered until the experiment is turned on; then only it.
+    expect(tourOffer(off, true)).toBeNull();
+    const on = tourOffer(off, true, true);
+    expect(on?.kind).toBe("more");
+    expect(on?.stops.map((stop) => stop.id)).toEqual(["software-factory"]);
+    expect(offerWords(on ?? { kind: "more", stops: [] }).body).toContain("Software Factory");
   });
   it("records the stops reached when a flight finishes, and every stop after a no", () => {
     expect(seenAfter("finished", ["projects", "search"])).toEqual(["projects", "search"]);

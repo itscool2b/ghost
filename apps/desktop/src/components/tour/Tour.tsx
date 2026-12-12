@@ -192,14 +192,26 @@ export function Tour({
   const stops = state.phase === "flight" ? state.stops : null;
   const stop = stops?.[index] ?? null;
 
+  // The control the ring is on carries `data-tour-on`, so a control shown only under the hand
+  // (a project's plus and dots) shows while its stop names it.
+  const marked = useRef<HTMLElement | null>(null);
+  const mark = useCallback((node: HTMLElement | null) => {
+    if (marked.current === node) return;
+    marked.current?.removeAttribute("data-tour-on");
+    node?.setAttribute("data-tour-on", "");
+    marked.current = node;
+  }, []);
+  useEffect(() => () => mark(null), [mark]);
+
   const end = useCallback(
     (outcome: "finished" | "stopped") => {
+      mark(null);
       setShown(null);
       setSettled(false);
       setLeaving(true);
       fly(homePose(), FLIGHT_MS, () => calls.current.onEnd(outcome, visited.current));
     },
-    [fly],
+    [fly, mark],
   );
   const move = useCallback(
     (by: 1 | -1) => {
@@ -221,6 +233,7 @@ export function Tour({
         ? { width: card.current.offsetWidth, height: card.current.offsetHeight }
         : { width: 320, height: 160 };
       const placed = place(box, at.side, size, { width: innerWidth, height: innerHeight });
+      mark(node);
       setShown({ stop: at.id, card: placed.card, ring: ringOf(node) });
       if (glideThere) {
         setSettled(false);
@@ -231,7 +244,7 @@ export function Tour({
         setSettled(true);
       }
     },
-    [draw, fly],
+    [draw, fly, mark],
   );
 
   // A stop: bring its place into view, wait for its control, then fly to it. A control that
@@ -241,6 +254,7 @@ export function Tour({
     if (phase !== "flight" || !stop || leaving) return;
     let live = true;
     let seeking = 0;
+    mark(null);
     setShown(null);
     calls.current.onPrepare(stop);
     const started = performance.now();

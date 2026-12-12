@@ -16,6 +16,34 @@ use super::{CheckpointError, Result};
 /// Keep checkpoint batches within `ghost_process::run_helper_input`'s unlogged input limit.
 pub(super) const INPUT_LIMIT: usize = 1024 * 1024;
 
+/// What a helper is asked to do, which sets how long it may run before it counts as hung and is
+/// stopped. Twenty seconds notices a hung Git quickly, but a batch's work grows with its objects:
+/// on GitHub's Windows runners one `add` of 256 new objects took 8 seconds on average and up to 10
+/// with nothing else running (docs/benchmarks/checkpoint-latency-2026-10-31), and beside the
+/// workspace's other tests it went past 20 (1 and 12 December 2026). A capture that times out holds
+/// the prompt, so each object read or written adds to the limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Work {
+    /// A fixed amount: a ref, a commit, a listing.
+    Fixed,
+    /// Reading about this many objects.
+    Reads(usize),
+    /// Writing about this many objects durably.
+    Writes(usize),
+}
+
+impl Work {
+    pub(super) fn timeout(self) -> Duration {
+        let (objects, each) = match self {
+            Work::Fixed => (0, Duration::ZERO),
+            Work::Reads(objects) => (objects, Duration::from_millis(20)),
+            Work::Writes(objects) => (objects, Duration::from_millis(250)),
+        };
+        let objects = u32::try_from(objects).unwrap_or(u32::MAX);
+        Duration::from_secs(20).saturating_add(each.saturating_mul(objects))
+    }
+}
+
 #[derive(Clone, Copy)]
 struct ObjectDirectory<'a> {
     path: &'a Path,
@@ -121,7 +149,21 @@ impl Git {
         args: Vec<OsString>,
         max_stdout: usize,
     ) -> Result<Vec<u8>> {
-        self.run_inner(repo, cwd, index, cwd, args, None, max_stdout, None)
+        self.run_sized(Work::Fixed, repo, cwd, index, args, max_stdout)
+            .await
+    }
+
+    /// [`Git::run`] for a helper whose work grows with the objects it reads or writes.
+    pub(super) async fn run_sized(
+        &self,
+        work: Work,
+        repo: &Path,
+        cwd: &Path,
+        index: &Path,
+        args: Vec<OsString>,
+        max_stdout: usize,
+    ) -> Result<Vec<u8>> {
+        self.run_inner(repo, cwd, index, cwd, args, None, max_stdout, None, work)
             .await
     }
 
@@ -138,8 +180,26 @@ impl Git {
         input: Vec<u8>,
         max_stdout: usize,
     ) -> Result<Vec<u8>> {
-        self.run_input_at(repo, worktree, index, worktree, args, input, max_stdout)
+        self.run_input_sized(Work::Fixed, repo, worktree, index, args, input, max_stdout)
             .await
+    }
+
+    /// [`Git::run_input`] for a helper whose work grows with the objects it reads or writes.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn run_input_sized(
+        &self,
+        work: Work,
+        repo: &Path,
+        worktree: &Path,
+        index: &Path,
+        args: Vec<OsString>,
+        input: Vec<u8>,
+        max_stdout: usize,
+    ) -> Result<Vec<u8>> {
+        self.run_input_at(
+            repo, worktree, index, worktree, args, input, max_stdout, work,
+        )
+        .await
     }
 
     /// Relative input names resolve in `cwd`; Git still uses only the explicit private repo,
@@ -154,6 +214,7 @@ impl Git {
         args: Vec<OsString>,
         input: Vec<u8>,
         max_stdout: usize,
+        work: Work,
     ) -> Result<Vec<u8>> {
         if input.len() > INPUT_LIMIT {
             return Err(CheckpointError::Message(
@@ -169,6 +230,7 @@ impl Git {
             Some(input),
             max_stdout,
             None,
+            work,
         )
         .await
     }
@@ -197,6 +259,8 @@ impl Git {
             path: objects,
             batch_fsync,
         });
+        // Each NUL ends one pathspec, and each pathspec is one object to write.
+        let written = input.iter().filter(|byte| **byte == 0).count();
         self.run_inner(
             staging_repo,
             copies,
@@ -211,6 +275,7 @@ impl Git {
             Some(input),
             4096,
             directory,
+            Work::Writes(written),
         )
         .await?;
         self.run_inner(
@@ -222,6 +287,7 @@ impl Git {
             None,
             max_stdout,
             directory,
+            Work::Fixed,
         )
         .await
     }
@@ -237,6 +303,7 @@ impl Git {
         input: Option<Vec<u8>>,
         max_stdout: usize,
         object_directory: Option<ObjectDirectory<'_>>,
+        work: Work,
     ) -> Result<Vec<u8>> {
         let operation = args
             .first()
@@ -315,7 +382,7 @@ impl Git {
             env: HelperEnv::Resolved(Arc::clone(&self.env)),
             set,
             new_session: true,
-            timeout: Duration::from_secs(20),
+            timeout: work.timeout(),
             max_stdout,
         };
         let output = match input {
@@ -327,9 +394,9 @@ impl Git {
             CheckpointError::Message(format!("Checkpoint Git helper could not start: {error}"))
         })?;
         if output.timed_out {
-            return Err(CheckpointError::Message(
-                "Checkpoint Git helper timed out.".into(),
-            ));
+            return Err(CheckpointError::Message(format!(
+                "Checkpoint Git {operation} timed out. The working folder and user index were left unchanged."
+            )));
         }
         if output.stdout_truncated {
             return Err(CheckpointError::Message(

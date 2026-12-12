@@ -1,9 +1,11 @@
-//! Coordinated projects (an experiment), as the project page reaches them. Every command here is
-//! the person acting in the window: the session layer treats it as theirs, and an agent's own
-//! changes come through its chat's project grant instead (`ghost_core::coordinator_service`).
-//! Writes keep the active-profile lease until the writer has answered.
+//! Software Factory (an experiment; stored as coordinated projects), as the window reaches it.
+//! Every command here is the person acting in the window: the session layer treats it as theirs,
+//! and an agent's own changes come through its chat's project grant instead
+//! (`ghost_core::coordinator_service`). Writes keep the active-profile lease until the writer has
+//! answered.
 use crate::{error::AppError, state::AppState};
 use ghost_protocol::coordinator::*;
+use ghost_protocol::factory::{FactoryTaskInput, RouteChoice};
 use tauri::{Emitter, Manager, State};
 
 /// Sent with a [`CoordinatorChanged`] after every committed change to a project's coordination,
@@ -73,14 +75,25 @@ pub async fn coordinator_file(
         .await?)
 }
 
-/// Starts a project's coordinator and sends it the brief.
+/// Gives a project's Software Factory a task: starts its coordinator on it when there is none,
+/// else sends it to the coordinator.
 #[tauri::command]
 #[specta::specta]
-pub async fn coordinator_start(
+pub async fn factory_task(
     state: State<'_, AppState>,
-    input: CoordinatorStart,
+    input: FactoryTaskInput,
 ) -> Result<CoordinatorSnapshot, AppError> {
-    Ok(state.sessions()?.coordinator_start(input).await?)
+    Ok(state.sessions()?.factory_task(input).await?)
+}
+
+/// What each kind of work runs on now: in the project's mode, or in Settings' without one.
+#[tauri::command]
+#[specta::specta]
+pub async fn factory_routes(
+    state: State<'_, AppState>,
+    project_id: Option<String>,
+) -> Result<Vec<RouteChoice>, AppError> {
+    Ok(state.sessions()?.factory_routes(project_id).await?)
 }
 
 /// One change from the project page; answers the project as it reads afterwards.

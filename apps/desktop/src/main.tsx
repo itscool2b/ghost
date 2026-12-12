@@ -119,6 +119,10 @@ void appearanceReady.then((setUp) => {
         void import("./dev/agentMarksPreview").then(({ mountAgentMarksPreview }) =>
           mountAgentMarksPreview(container),
         );
+      else if (mode === "composer-variables")
+        void import("./dev/composerVariablesPreview").then(({ mountComposerVariablesPreview }) =>
+          mountComposerVariablesPreview(container),
+        );
       else if (mode === "accounts")
         void import("./dev/accountsPreview").then(({ mountAccountsPreview }) =>
           mountAccountsPreview(container),
@@ -131,15 +135,15 @@ void appearanceReady.then((setUp) => {
         void import("./dev/questionsPreview").then(({ mountQuestionsPreview }) =>
           mountQuestionsPreview(container),
         );
-      else if (mode === "coordinator")
-        void import("./dev/coordinatorPreview").then(({ mountCoordinatorPreview }) =>
-          mountCoordinatorPreview(container),
+      else if (mode === "factory")
+        void import("./dev/factoryPreview").then(({ mountFactoryPreview }) =>
+          mountFactoryPreview(container),
         );
       else if (mode === "dashboard")
         void import("./dev/dashboardPreview").then(({ mountDashboardPreview }) =>
           mountDashboardPreview(container),
         );
-      else if (mode === "project")
+      else if (mode === "project" || mode === "project-settings")
         void import("./dev/projectPreview").then(({ mountProjectPreview }) =>
           mountProjectPreview(container),
         );
@@ -218,7 +222,6 @@ void appearanceReady.then((setUp) => {
         mode === "agents" ||
         mode === "agents-installing" ||
         mode === "new-project" ||
-        mode === "project-settings" ||
         mode === "clone" ||
         mode === "clone-running" ||
         mode === "clone-error"

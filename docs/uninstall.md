@@ -175,6 +175,10 @@ Quiet uninstalls show no dialogs:
 - `uninstall.exe /S` and `/P` delete the data and keep worktrees with unsaved work.
 - Adding `/KEEPDATA` keeps everything.
 
+Tauri's own `/DELETEAPPDATA` asks for the deletion a quiet uninstall already does. Given to an
+uninstall with the confirm page, it ticks the box beforehand, and the box reads "Keep my Ghost
+data", so the data is kept unless it is unticked: what happens is always what the page shows.
+
 Updates (`/UPDATE`) keep everything. So does the uninstall a newer installer runs before installing
 ("Uninstall before installing"): that installer runs the uninstaller in place, and the hook treats
 it as an upgrade.

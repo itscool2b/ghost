@@ -3,6 +3,7 @@
  * defaults. Covers what the Instructions, Project memory and Customize previews change.
  */
 import type { GeneralPreferences, SetupSnapshot } from "../bindings";
+import { withAction } from "../components/settings/preferences";
 import {
   getAppearancePreference,
   getTextSizePreference,
@@ -46,6 +47,14 @@ export function createSetupFixture(): SetupApi & { readonly general: () => Gener
         snapshot.preferences.general.automatic_updates = action.enabled;
       if (action.type === "coordinated_projects")
         snapshot.preferences.general.coordinated_projects = action.enabled;
+      if (
+        action.type === "continue_on_another_account" ||
+        action.type === "factory_mode" ||
+        action.type === "factory_route" ||
+        action.type === "factory_avoid_near_limit" ||
+        action.type === "factory_agent"
+      )
+        snapshot.preferences = withAction(snapshot.preferences, action);
       snapshot.preferences.revision++;
       return structuredClone(snapshot);
     },

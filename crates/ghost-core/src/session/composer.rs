@@ -226,6 +226,7 @@ impl SessionManager {
         self.ask(chat_id, |reply| ChatMsg::Send {
             text: text.clone(),
             parts: parts.clone(),
+            origin: ghost_protocol::PromptOrigin::Person,
             reply,
         })
         .await

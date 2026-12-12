@@ -156,6 +156,22 @@ fn brightness(png: &[u8]) -> Option<f64> {
     (count > 0).then(|| sum as f64 / count as f64)
 }
 
+/// The screen's brightness once `drawn` holds of it, looked at every two seconds for up to 30:
+/// what it was at the last look when it never does.
+async fn brightness_when(manager: &Manager, drawn: impl Fn(f64) -> bool) -> Option<f64> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let level = Box::pin(manager.screenshot(CHAT))
+            .await
+            .ok()
+            .and_then(|png| brightness(&png));
+        if level.is_some_and(&drawn) || Instant::now() >= deadline {
+            return level;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
 /// The ref of the first line of an outline that names `name`.
 fn ref_of(outline: &str, name: &str) -> Option<String> {
     outline
@@ -418,18 +434,15 @@ async fn drive() {
     // A system app's log, for the record: its program may not be one simctl names.
     run.tool("mobile_logs", json!({ "lines": 20 })).await;
 
-    // Dark and large, then back.
+    // Dark and large, then back. A slow Mac draws the change seconds after the setting took (on
+    // 12 December 2026 an Xcode 26 runner still showed light 5 seconds on): look until it shows.
     run.ok(
         "mobile_settings",
         json!({ "appearance": "dark", "text_scale": 1.3 }),
     )
     .await;
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    let dark = brightness_when(&manager, |level| level < 90.0).await;
     run.screenshot("settings-dark-large").await;
-    let dark = Box::pin(manager.screenshot(CHAT))
-        .await
-        .ok()
-        .and_then(|png| brightness(&png));
     run.note(&format!("brightness in dark mode: {dark:?}"));
     assert!(
         dark.is_some_and(|level| level < 90.0),
@@ -440,11 +453,7 @@ async fn drive() {
         json!({ "appearance": "light", "text_scale": 1.0 }),
     )
     .await;
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    let light = Box::pin(manager.screenshot(CHAT))
-        .await
-        .ok()
-        .and_then(|png| brightness(&png));
+    let light = brightness_when(&manager, |level| level > 160.0).await;
     run.note(&format!("brightness in light mode: {light:?}"));
     assert!(
         light.is_some_and(|level| level > 160.0),
