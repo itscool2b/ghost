@@ -91,12 +91,11 @@ extension Transcript {
             var repeated = false
             if let memory, let before = memoryBefore(key) { repeated = before.same(as: memory.revision) }
             // The prompt that started the turn is its `.u` message, and only it carries the turn's
-            // origin: a message typed while the turn ran is the person's whatever the turn was.
+            // origin. Any other message in a turn was typed while it ran, and is the person's
+            // whatever it says: Ghost queues what it sends, it never steers it into a turn.
             var origin = previous?.origin
-            if origin == nil, let open = openTurn(), let turn = segments[open].origin,
-                let turnId = segments[open].turnId, messageId.same(as: "\(turnId).u")
-            {
-                origin = turn
+            if origin == nil, let open = openTurn(), let turnId = segments[open].turnId {
+                origin = messageId.same(as: "\(turnId).u") ? segments[open].origin : .person
             }
             place(
                 key, seq: seq,

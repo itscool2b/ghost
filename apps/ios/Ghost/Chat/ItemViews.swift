@@ -146,7 +146,7 @@ struct SentEventRow: View {
                     .ghostFont(.chat)
                     .foregroundStyle(style.fg3)
                     .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
+                    .copyMenu(sent)
                     .transition(.opacity)
             }
         }
@@ -165,6 +165,15 @@ private struct MessageView: View {
 }
 
 extension View {
+    /// Copy on a press and hold, for words a control just above opens and closes. Not
+    /// `.textSelection(.enabled)`: on iOS 27 selectable text takes the taps near it, so the control
+    /// above could open the words and never close them again.
+    fileprivate func copyMenu(_ text: String) -> some View {
+        contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        }
+    }
+
     /// Redraws only when `value` changes.
     fileprivate func equatable<V: Equatable>(_ value: V) -> some View {
         EquatableBox(value: value, content: self).equatable()
@@ -207,7 +216,7 @@ struct ThoughtRow: View {
                 Text(thought.text)
                     .ghostFont(.chat)
                     .foregroundStyle(style.fg3)
-                    .textSelection(.enabled)
+                    .copyMenu(thought.text)
                     .transition(.opacity)
             }
         }
@@ -385,7 +394,7 @@ struct ErrorCard: View {
                     .foregroundStyle(style.fg3)
                     .buttonStyle(.plain)
                 if open {
-                    Text(detail).ghostFont(.mono(12)).foregroundStyle(style.fg2).textSelection(.enabled)
+                    Text(detail).ghostFont(.mono(12)).foregroundStyle(style.fg2).copyMenu(detail)
                 }
             }
         }
