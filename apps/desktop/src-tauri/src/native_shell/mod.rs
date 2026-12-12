@@ -343,8 +343,8 @@ fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, QUIT, "Quit Ghost", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
     let tray = TrayIconBuilder::with_id(TRAY)
-        .icon(tray_icon())
-        .icon_as_template(cfg!(target_os = "macos"))
+        // A template on macOS, so the menu bar draws it in its own colour; the icon elsewhere.
+        .icon_templated(tray_icon())
         .menu(&menu)
         .tooltip("Ghost")
         .show_menu_on_left_click(false)

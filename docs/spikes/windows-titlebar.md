@@ -8,23 +8,24 @@ every item in [Verification](#verification) is still open.
 
 ## Versions checked
 
-The cited behaviour was read in the sources of the versions Cargo.lock locks: tauri 2.12.5,
-tauri-utils 2.10.2, tauri-runtime-wry 2.12.3, tao 0.37.2, wry 0.57.1, window-vibrancy 0.8.1 and
-windows-version 0.1.7. The first draft of this doc was checked against the previous patch release
-of tauri, tao and wry; every claim was re-read in the locked sources, and the patch releases change
-none of them:
+The cited behaviour was read in the sources of the versions Cargo.lock locks: tauri 2.13.0,
+tauri-utils 2.11.0, tauri-runtime-wry 2.13.0, tao 0.38.0, wry 0.58.2, window-vibrancy 0.8.1 and
+windows-version 0.1.7. The decision was drawn from the Tauri, tao and wry releases Cargo.lock
+locked on 24 October 2026. On 11 December 2026 Ghost moved to Tauri 2.13, whose Linux side needs
+the newer GTK libraries; every claim was re-read in the new sources, and none of them changes:
 
-- tao 0.37.2 changes two things on Windows: how undecorated windows size their client area
-  (`WM_NCCALCSIZE`, both forms; this window is decorated), and that a hidden window whose
-  maximized state changes no longer gets `ShowWindow(SW_RESTORE)`, which used to make it appear.
-  The second one helps here, since the window starts hidden while the window-state plugin
-  restores its size and maximized state. The dark caption code
-  (`platform_impl/windows/dark_mode.rs`) is unchanged.
-- wry 0.57.1 moves to Rust edition 2024, logs `eval` errors and fixes Android, macOS and Linux
-  issues. `IsNonClientRegionSupportEnabled` and the windowed controller are where they were
-  (`src/webview2/mod.rs`).
-- tauri 2.12.5 only rewords the Linux resource directory docs; tauri-runtime-wry 2.12.3 only
-  touches Linux resizing of undecorated windows.
+- tao 0.38.0 changes three things on Windows: an event sent to the event loop is queued before
+  the loop is woken, an undecorated window with shadows counts its hidden borders against its
+  minimum and maximum size (this window is decorated), and a window drag starts on the window's
+  own thread, one at a time. The dark caption code (`platform_impl/windows/dark_mode.rs`) is
+  unchanged.
+- wry 0.58.2 changes how WebView2 is cleaned up and registered (drop targets are revoked before
+  their windows go; the container's window class is registered under wry's own module), and
+  moving the window no longer blurs and refocuses the page. `IsNonClientRegionSupportEnabled` and
+  the windowed controller are where they were (`src/webview2/mod.rs`).
+- tauri 2.13.0 leaves `src/vibrancy/windows.rs` and `src/vibrancy/macos.rs` as they were, and
+  tauri-utils 2.11.0 documents the effects (`blur`, `acrylic`) and `macOSPrivateApi` word for
+  word as before.
 
 ## Decision
 
@@ -116,7 +117,7 @@ Only worth building if the design truly needs content in the caption row.
    into it (`DwmExtendFrameIntoClientArea` plus a `WM_NCCALCSIZE` handler), which keeps DWM's
    shadow and resize borders.
 2. Drag regions: `data-tauri-drag-region`, or CSS `app-region: drag`. The CSS route works because
-   wry 0.57.1 enables WebView2's `IsNonClientRegionSupportEnabled`, so drag regions also
+   wry 0.58.2 enables WebView2's `IsNonClientRegionSupportEnabled`, so drag regions also
    double-click to maximize and right-click for the system menu.
 3. Snap Layouts: a native child window placed exactly over the HTML maximize button, whose window
    procedure returns `HTMAXBUTTON` from `WM_NCHITTEST`, maximizes on click, forwards hover and

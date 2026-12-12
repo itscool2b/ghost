@@ -8,6 +8,9 @@
 ; - The confirm page's checkbox reads "Keep my Ghost data" (windows/English.nsh). Unticked,
 ;   which is the default, Ghost deletes its data. A quiet uninstall (/S or /P) deletes it too,
 ;   without dialogs, and keeps worktrees with unsaved work; /KEEPDATA keeps everything.
+; - Tauri's /DELETEAPPDATA asks for that deletion. A quiet uninstall does it anyway. On the confirm
+;   page Tauri ticks the box beforehand, and the box reads Keep, so the data is kept unless the
+;   person unticks it: what happens is what the page shows.
 ; - An update (/UPDATE) keeps everything, and so does the uninstall a newer installer runs before
 ;   installing: it runs this uninstaller in place (`_?=`), so $EXEDIR is the install folder, while
 ;   an uninstall started from Settings runs from a temporary copy.
@@ -42,7 +45,11 @@ Var GhostCleanupLater
 !macro NSIS_HOOK_PREUNINSTALL
   StrCpy $GhostDeleteData 1
   StrCpy $GhostCleanupLater 0
-  ${If} $DeleteAppDataCheckboxState = 1
+  ; Ticked keeps. Without the confirm page (passive mode skips it, silent mode shows none) the box's
+  ; state only says /DELETEAPPDATA was passed, which asks for the deletion done there anyway.
+  ${If} $PassiveMode <> 1
+  ${AndIfNot} ${Silent}
+  ${AndIf} $DeleteAppDataCheckboxState = 1
     StrCpy $GhostDeleteData 0
   ${EndIf}
   ; Tauri's own step removes both data folders whole; the cleanup does it around kept worktrees.
