@@ -2,6 +2,7 @@ import catalog from "#release-catalog";
 import { counted } from "../counted";
 import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
+import { usePlatform } from "../platform";
 import { REPOSITORY } from "../repo";
 import { Arrow, Page } from "../ui";
 import { DownloadSketch } from "./sketches";
@@ -76,6 +77,8 @@ function UnsignedSteps({ downloads }: { downloads: readonly { kind: string; file
 
 export default function Download() {
   const release = catalog.release;
+  // Only the universal installer covers every architecture on its system.
+  const platform = usePlatform();
   // Two different signatures. An updater signature lets an installed copy update itself, and
   // every published build has one. A publisher's signature is what an operating system trusts;
   // without it each system warns before the installer runs, and the page says how to open it.
@@ -139,7 +142,15 @@ export default function Download() {
                   </div>
                 </dl>
                 <div className="download-action">
-                  <a className="btn btn-primary btn-lg" href={counted(download.url)} rel="nofollow">
+                  <a
+                    className={
+                      platform === "macOS" && download.kind === "macos_universal_dmg"
+                        ? "btn btn-primary btn-lg"
+                        : "btn btn-quiet btn-lg"
+                    }
+                    href={counted(download.url)}
+                    rel="nofollow"
+                  >
                     Download {download.label}
                   </a>
                 </div>
