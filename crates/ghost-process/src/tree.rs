@@ -673,4 +673,22 @@ mod tests {
         // A root whose own start cannot be read claims nothing.
         assert!(win::descendants(&entries, 10, |_| None).is_empty());
     }
+
+    /// The walk above leans on reading a real start: if it never could, an agent's children that
+    /// left its job would silently drop out of the list.
+    #[cfg(windows)]
+    #[test]
+    fn a_running_process_start_is_read_and_the_idle_process_start_is_not() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("after 1970")
+            .as_millis() as u64;
+        let own = win::started_ms(std::process::id());
+        assert!(
+            own.is_some_and(|start| start <= now + 1_000 && now - start.min(now) < 86_400_000),
+            "this test's own start, {own:?}, should be in the last day before {now}"
+        );
+        // Windows refuses to open the System Idle Process (id 0).
+        assert_eq!(win::started_ms(0), None);
+    }
 }
