@@ -36,10 +36,11 @@ export function TaskBox({
   const hint = useId();
   const first = !snapshot?.coordinator_chat_id;
   const mode = snapshot?.mode ?? defaultMode;
-  const limit = snapshot?.limits.task_bytes ?? 8 * 1024;
+  // The core says how long a task may be; until its snapshot arrives nothing is sent anyway.
+  const limit = snapshot?.limits.task_bytes ?? null;
   const bytes = bytesOf(text);
   const typed = text.trim() !== "";
-  const over = bytes > limit;
+  const over = limit !== null && bytes > limit;
   // What is typed holds the overlay open and the project in place from the change that typed it,
   // not an effect later: the switcher never reads a render behind the text.
   const edit = (value: string) => {
@@ -99,7 +100,7 @@ export function TaskBox({
       />
       <div className="g-sheet-foot factory-task-foot">
         <span id={hint} className="factory-task-hint" role="status">
-          {over
+          {over && limit !== null
             ? `A task holds at most ${limit.toLocaleString()} bytes. Put the detail in a Context file and name it.`
             : first && noFolder
               ? `${project.name} has no folder on this computer. Add one in its settings first.`
