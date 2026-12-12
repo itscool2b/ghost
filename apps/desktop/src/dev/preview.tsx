@@ -1547,8 +1547,9 @@ function Preview() {
     };
     const context = withPreviewContext(
       new FakeTransport({
-        // Claude Code chats show the account picker: one added account beside the main one.
-        accounts: createAccountsFixture(["Work"]),
+        // Claude Code chats show the account picker: one added account beside the main one, the
+        // main one a third used (all of it in `queue-limited`, which stopped at its limit).
+        accounts: createAccountsFixture(["Work"], { mainSession: queued?.limit ? 100 : 34 }),
         lists: async () => choices,
         setControl: async (_chatId, change) => {
           if (currentStatus !== "ready" || queue.length > 0)

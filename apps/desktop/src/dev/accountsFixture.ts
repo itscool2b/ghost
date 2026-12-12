@@ -22,6 +22,11 @@ export function createAccountsFixture(
      * it waits at "Paste code here" until Enter reaches the terminal, then prints the token.
      */
     tokenOutput?: "wrapped" | "missing" | "code";
+    /**
+     * How much of the main account's five hours is used, in percent: all of it unless said (the
+     * accounts check's chat at its limit); a chat at work shows some, as the website's pictures do.
+     */
+    mainSession?: number;
   } = {},
 ): AccountsFixture {
   const calls: string[] = [];
@@ -131,8 +136,8 @@ export function createAccountsFixture(
       return answer();
     },
     async usage(agentId) {
-      // The main account at its five hours, the first added one with room but its Fable week used
-      // up: Claude's three windows, as get_usage reports them.
+      // The main account at its five hours (unless `mainSession` says less), the first added one
+      // with room but its Fable week used up: Claude's three windows, as get_usage reports them.
       const hour = 3_600_000;
       const now = Date.now();
       return {
@@ -143,7 +148,7 @@ export function createAccountsFixture(
             windows: [
               {
                 label: "5 hours",
-                used_percent: 100,
+                used_percent: options.mainSession ?? 100,
                 resets_at: now + hour,
                 kind: "session" as const,
                 model: null,
