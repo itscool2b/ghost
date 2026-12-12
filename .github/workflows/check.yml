@@ -237,8 +237,12 @@ jobs:
           done
           exit "$failed"
 
+      # Evidence only, so an upload that fails does not fail a job whose checks passed: on 12
+      # December 2026 GitHub's Macs twice lost DNS mid-upload (ENOTFOUND) after every check had
+      # passed. A failed check still fails its own step.
       - name: Keep smoke and browser evidence
         if: ${{ !cancelled() && (steps.app.outcome == 'success' || env.BROWSER != 'none') }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: check-${{ runner.os }}-${{ github.run_id }}

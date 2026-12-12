@@ -1187,12 +1187,35 @@ async function sidebarRail(page, engine, theme) {
   await rows.first().waitFor();
 }
 
+// Chromium now and then strands one of this check's rapid same-site navigations: the page leaves
+// its renderer for a new one that never takes it, no crash is reported and `load` never comes,
+// though the server sent every byte (a NetLog showed it) and nothing of the app ran in the new page
+// (12 December 2026, about once a run on Windows; macOS once timed out the same way). The same
+// navigation once more on the same page goes through, so a navigation that times out is tried once
+// more, and the check says so. A page that cannot load twice still fails.
+const navigatesTwice = new WeakSet();
+function retryStrandedNavigation(page) {
+  if (navigatesTwice.has(page)) return;
+  navigatesTwice.add(page);
+  const navigate = page.goto.bind(page);
+  page.goto = async (target, options) => {
+    try {
+      return await navigate(target, options);
+    } catch (error) {
+      if (error?.name !== "TimeoutError") throw error;
+      console.log(`${target} did not load in time; navigating to it once more`);
+      return navigate(target, options);
+    }
+  };
+}
+
 async function inspect(engine, launcher) {
   const browser = await launcher.launch({ headless: true });
   const errors = [];
   const results = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    context.on("page", retryStrandedNavigation);
     await context.addInitScript(() => {
       window.__chatFrames = 0;
       Object.defineProperty(navigator, "clipboard", {
@@ -1212,6 +1235,7 @@ async function inspect(engine, launcher) {
         });
     });
     const page = await context.newPage();
+    retryStrandedNavigation(page);
     // WebKit reports a ResizeObserver callback that changes layout again within its frame as an
     // error event, and delivers the remaining notifications next frame. That is the spec's notice,
     // not a fault (it failed main about half its runs on 2026-11-05); every other error counts.
