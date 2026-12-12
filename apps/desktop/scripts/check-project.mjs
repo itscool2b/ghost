@@ -246,7 +246,11 @@ try {
         const panel = page.getByTestId("project-panel");
         await panel.waitFor();
         assert.equal(await words(panel.locator(".overlay-head h2")), "ghost");
-        assert.equal(await panel.locator(".overlay-spot").count(), 1, "the project's colour");
+        assert.equal(
+          await panel.locator(".overlay-head .overlay-spot").count(),
+          1,
+          "the project's colour",
+        );
         await page.getByTestId("project-overview").waitFor();
         assert.equal(
           await page.getByTestId("project-tab-overview").getAttribute("aria-selected"),
@@ -402,7 +406,8 @@ try {
         // A project with no colour and no folders.
         await page.goto(`${origin}/?preview=project&case=bare&tab=settings&theme=${scheme}`);
         await page.getByTestId("project-settings").waitFor();
-        assert.equal(await page.locator(".overlay-spot").count(), 0);
+        // No spot by the title (the colour choices below are spots too).
+        assert.equal(await page.locator(".overlay-head .overlay-spot").count(), 0);
         await page.getByTestId("project-settings-no-folders").waitFor();
         await axe(page, `${engine} ${scheme}: a bare project's settings`);
 
