@@ -86,7 +86,7 @@ impl Snapshot {
                 return Vec::new();
             }
             let joined = control.job_members().unwrap_or_default();
-            let chained = win::descendants(&self.entries, root);
+            let chained = win::descendants(&self.entries, root, win::started_ms);
             for pid in joined.into_iter().chain(chained) {
                 if running.contains(&pid) && seen.insert(pid) {
                     pids.push(pid);
@@ -385,14 +385,33 @@ mod win {
         Ok(found)
     }
 
-    /// Every process whose parent chain in `entries` leads to `root`, nearest first.
-    pub(crate) fn descendants(entries: &[Entry], root: u32) -> Vec<u32> {
+    /// Every process whose parent chain in `entries` leads to `root`, nearest first, by `started`
+    /// (a process's start, ms since 1970). Windows keeps a process's parent id after that parent
+    /// exits and soon hands the id to a new process, so a process that started before the one its
+    /// parent id now names is not that one's child, and neither is a process whose start cannot be
+    /// read. Without this an agent given a recycled id owned an older stranger and everything under
+    /// it, to list and to stop (on 12 December 2026 a CI runner's own test process showed up as its
+    /// agent's).
+    pub(crate) fn descendants(
+        entries: &[Entry],
+        root: u32,
+        started: impl Fn(u32) -> Option<u64>,
+    ) -> Vec<u32> {
+        let mut starts = std::collections::HashMap::new();
+        let mut start = |pid: u32| *starts.entry(pid).or_insert_with(|| started(pid));
         let mut found = Vec::new();
         let mut frontier = vec![root];
         let mut seen = std::collections::HashSet::from([root]);
         while let Some(parent) = frontier.pop() {
+            let Some(parent_start) = start(parent) else {
+                continue;
+            };
             for entry in entries.iter().filter(|entry| entry.ppid == parent) {
-                if entry.pid != 0 && seen.insert(entry.pid) {
+                if entry.pid == 0 || seen.contains(&entry.pid) {
+                    continue;
+                }
+                if start(entry.pid).is_some_and(|child_start| child_start >= parent_start) {
+                    seen.insert(entry.pid);
                     found.push(entry.pid);
                     frontier.insert(0, entry.pid);
                 }
@@ -493,15 +512,41 @@ mod win {
         let measured =
             unsafe { K32GetProcessMemoryInfo(raw(&process), &mut memory, memory.cb) }.as_bool();
         Facts {
-            // FILETIME counts 100 ns since 1601.
-            started_ms: times
-                .then(|| ticks(created).checked_sub(116_444_736_000_000_000))
-                .flatten()
-                .map(|since_1970| since_1970 / 10_000),
+            started_ms: times.then(|| since_1970_ms(created)).flatten(),
             cpu_ms: times.then(|| (ticks(kernel) + ticks(user)) / 10_000),
             memory_bytes: measured.then_some(memory.WorkingSetSize as u64),
             command: command_line(&process),
         }
+    }
+
+    /// FILETIME counts 100 ns since 1601; this is ms since 1970.
+    fn since_1970_ms(time: FILETIME) -> Option<u64> {
+        ticks(time)
+            .checked_sub(116_444_736_000_000_000)
+            .map(|since_1970| since_1970 / 10_000)
+    }
+
+    /// When `pid` started, ms since 1970: [`facts`]' first fact alone, for the parent chain.
+    pub(crate) fn started_ms(pid: u32) -> Option<u64> {
+        // SAFETY: plain Win32 call; the handle is owned at once.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+        let process = owned(handle);
+        let mut created = FILETIME::default();
+        let mut exited = FILETIME::default();
+        let mut kernel = FILETIME::default();
+        let mut user = FILETIME::default();
+        // SAFETY: four valid FILETIME out-pointers.
+        unsafe {
+            GetProcessTimes(
+                raw(&process),
+                &mut created,
+                &mut exited,
+                &mut kernel,
+                &mut user,
+            )
+        }
+        .ok()?;
+        since_1970_ms(created)
     }
 
     fn command_line(process: &OwnedHandle) -> Option<String> {
@@ -587,13 +632,16 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_parent_chain_lists_descendants_nearest_first_and_ignores_cycles() {
+    fn the_parent_chain_lists_descendants_nearest_first_and_ignores_cycles_and_strangers() {
         let entry = |pid, ppid| win::Entry {
             pid,
             ppid,
             name: format!("p{pid}.exe"),
         };
         // 10 -> 11 -> 13, 10 -> 12; 20 is unrelated; 30 and 31 claim each other as parent.
+        // 40 names 10 as its parent but started before 10: its parent was an earlier process
+        // given the id 10, so 40 and 41 under it are strangers to 10. 50 names 10 too, but its
+        // start cannot be read, so it is not taken for 10's either.
         let entries = [
             entry(10, 4),
             entry(11, 10),
@@ -602,9 +650,27 @@ mod tests {
             entry(20, 4),
             entry(30, 31),
             entry(31, 30),
+            entry(40, 10),
+            entry(41, 40),
+            entry(50, 10),
         ];
-        assert_eq!(win::descendants(&entries, 10), vec![11, 12, 13]);
-        assert_eq!(win::descendants(&entries, 30), vec![31]);
-        assert!(win::descendants(&entries, 20).is_empty());
+        let started = |pid: u32| match pid {
+            10 => Some(100),
+            11 => Some(110),
+            12 => Some(100),
+            13 => Some(130),
+            20 => Some(50),
+            30 => Some(300),
+            31 => Some(310),
+            40 => Some(90),
+            41 => Some(95),
+            _ => None,
+        };
+        assert_eq!(win::descendants(&entries, 10, started), vec![11, 12, 13]);
+        assert_eq!(win::descendants(&entries, 30, started), vec![31]);
+        assert!(win::descendants(&entries, 31, started).is_empty());
+        assert!(win::descendants(&entries, 20, started).is_empty());
+        // A root whose own start cannot be read claims nothing.
+        assert!(win::descendants(&entries, 10, |_| None).is_empty());
     }
 }
