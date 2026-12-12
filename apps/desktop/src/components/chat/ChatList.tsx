@@ -22,9 +22,9 @@ import type {
 } from "../../bindings";
 import { folderStateLabel, shortAgo, statusWord } from "../../lib/chat/present";
 import { memberWords } from "../../lib/factory";
-import type { ProjectTab } from "../../lib/projectTabs";
+import { type ProjectTab, projectMenuItems } from "../../lib/projectTabs";
 import { useDashboardButton } from "../dashboard/useDashboardButton";
-import { RowMenu, type RowMenuHandle, type RowMenuItem } from "../RowMenu";
+import { RowMenu, type RowMenuHandle } from "../RowMenu";
 import { commandKey, Keys } from "./Keys";
 
 export function projectsOf(
@@ -473,7 +473,11 @@ export function ChatList({
           <button
             type="button"
             className="chat-nav-action"
-            onClick={() => onFactory(selectedProject)}
+            onClick={(event) => {
+              // WebKit does not focus a clicked button; the factory hands focus back to it.
+              event.currentTarget.focus();
+              onFactory(selectedProject);
+            }}
             data-testid="factory-button"
             data-tour="software-factory"
             aria-haspopup="dialog"
@@ -788,38 +792,13 @@ function ProjectHeading({
 }) {
   const menu = useRef<RowMenuHandle>(null);
   const page = project && onOpen ? (tab?: ProjectTab) => onOpen(project, tab) : null;
-  const items: RowMenuItem[] = [];
-  if (page) {
-    items.push({ label: "Open project", testId: "project-menu-open", onSelect: () => page() });
-    if (!archived)
-      items.push({
-        label: "Variables and secrets",
-        testId: "project-menu-variables",
-        onSelect: () => page("Variables"),
-      });
-  }
-  if (!archived && onFactory && project)
-    items.push({
-      label: "Software Factory",
-      testId: "project-menu-factory",
-      onSelect: () => onFactory(project),
-    });
-  if (page)
-    items.push({
-      label: "Project settings",
-      testId: "project-menu-settings",
-      onSelect: () => page("Settings"),
-    });
-  if (!archived && project && onRemove)
-    items.push(
-      { label: "remove", separator: true },
-      {
-        label: "Remove project…",
-        testId: "project-menu-remove",
-        danger: true,
-        onSelect: () => onRemove(project),
-      },
-    );
+  const items = projectMenuItems({
+    project,
+    archived,
+    open: page,
+    factory: onFactory,
+    remove: onRemove,
+  });
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a right-click opens what the heading's own menu button opens, and the keyboard reaches that button.
     <div
@@ -855,7 +834,12 @@ function ProjectHeading({
         aria-expanded={page ? undefined : open}
         data-testid="project-open"
         data-tour={archived ? undefined : "project-page"}
-        onClick={() => (page ? page() : onFold(open))}
+        onClick={(event) => {
+          // WebKit does not focus a clicked button; the page hands focus back to it on close.
+          event.currentTarget.focus();
+          if (page) page();
+          else onFold(open);
+        }}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" && open) {
             event.preventDefault();

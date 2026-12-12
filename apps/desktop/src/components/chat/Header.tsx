@@ -192,7 +192,11 @@ export function Header({
             className="chat-header-folder chat-header-project"
             title={`${chat.folder}\nOpen ${projectLabel}: its chats, variables and settings`}
             data-testid="chat-header-project"
-            onClick={onProject}
+            onClick={(event) => {
+              // WebKit does not focus a clicked button; the page hands focus back to it on close.
+              event.currentTarget.focus();
+              onProject();
+            }}
           >
             {location}
             {folderState !== null ? <span className="chat-row-flag"> · {folderState}</span> : null}

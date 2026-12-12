@@ -115,7 +115,13 @@ On the owner's machine, Check's smoke runs and browser checks come first (see "H
 GitHub"). Build here only for what needs real data.
 
 - **The UI:** the browser fixtures first (`check:*` scripts, `?preview=` modes). They need no
-  native window and touch no data.
+  native window and touch no data. Each surface has its own check, in Chromium and WebKit, both
+  appearances, with an accessibility audit: a project's heading, page, variables and settings
+  `check-project.mjs` (`?preview=project`, `composer-variables`, `header-labels`); Software
+  Factory `check-factory.mjs` (`?preview=factory`); accounts, usage and the limit card
+  `check-accounts.mjs` (`?preview=accounts`, `agents`); Settings `check-settings.mjs --part 1|2|3`;
+  the tour `check-tour.mjs`. A new surface gets a check of its own and a step in one of the
+  browser groups of `.github/workflows/ci.yml`, or CI never runs it.
 - **The native app:** `tauri build --debug --no-bundle`, then `target\debug\ghost.exe`. It
   opens the development folder. For a throwaway first launch, set `GHOST_DATA_DIR` to a new
   folder. `pnpm dev` works too, but its Vite port (1420) is fixed, so only one worktree can run it

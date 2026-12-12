@@ -61,7 +61,9 @@ const settled = (page) =>
       .getAnimations()
       .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
   );
-const axe = async (page, what) =>
+// Contrast is read on what has finished drawing: a page still rolling up is part transparent.
+const axe = async (page, what) => {
+  await settled(page);
   assert.deepEqual(
     (
       await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
@@ -69,6 +71,7 @@ const axe = async (page, what) =>
     [],
     what,
   );
+};
 const words = async (locator) => (await locator.textContent()).replace(/\s+/g, " ").trim();
 const dataset = (page, key) => page.evaluate((name) => document.body.dataset[name] ?? null, key);
 /** The test id of what has focus, or its tag. */
@@ -446,7 +449,7 @@ try {
         await box.waitFor();
         const fixture = () => page.evaluate(() => window.composerFixture.variables());
         // "+" adds a variable to the chat's project.
-        await page.getByRole("button", { name: "Add to message" }).click();
+        await page.locator('summary[aria-label="Add to message"]').click();
         await page.getByTestId("composer-variable").waitFor();
         await axe(page, `${engine} ${scheme}: the message box's + menu`);
         await page.getByTestId("composer-variable").click();
