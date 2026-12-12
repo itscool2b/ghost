@@ -7,6 +7,7 @@ import {
   resetText,
   seenText,
   usedText,
+  windowWarns,
   windowWords,
 } from "../../lib/agentAccounts";
 import "./accounts.css";
@@ -16,7 +17,8 @@ import "./accounts.css";
  * thin meter named for what it limits ("5-hour session", "This week, all models", "This week,
  * Fable only"), with its share used and its reset, the one that limits a chat on `model` first, and
  * when the report came. Only that window warns: Fable's full week does not make an account on Opus
- * look full. `compact` is one line for an account's row: the binding window's share, or what is
+ * look full. It warns once its agent says it is filling (Claude grades every window) or it is used
+ * up. `compact` is one line for an account's row: the binding window's share, or what is
  * used up and what still works. `seen` false leaves out when the report came, for windows a
  * running agent keeps current.
  */
@@ -41,10 +43,15 @@ export function AccountUsageMeters({
   const windows = liveWindows(usage.windows, now);
   const binding = bindingWindow(windows, model);
   const bindingFull = (binding?.used_percent ?? 0) >= 100;
+  const bindingWarns = binding !== null && windowWarns(binding);
   if (compact) {
     const elsewhere = modelUsedUp(windows, model);
     return (
-      <small className="account-usage-line" data-full={bindingFull || undefined}>
+      <small
+        className="account-usage-line"
+        data-full={bindingFull || undefined}
+        data-warns={bindingWarns || undefined}
+      >
         {binding
           ? bindingFull
             ? `${windowWords(binding)} used up`
@@ -58,15 +65,17 @@ export function AccountUsageMeters({
   return (
     <div className="account-usage" data-testid="account-usage">
       {meterOrder(windows, model).map((window) => {
-        const full = (window.used_percent ?? 0) >= 100;
-        const warns = full && window === binding;
+        const binds = window === binding;
+        const full = binds && (window.used_percent ?? 0) >= 100;
+        const warns = binds && windowWarns(window);
         const words = windowWords(window);
         return (
           <div
             key={`${window.kind ?? "other"}:${window.model ?? ""}:${window.label}`}
             className="account-usage-window"
-            data-full={warns || undefined}
-            data-binding={window === binding || undefined}
+            data-full={full || undefined}
+            data-warns={warns || undefined}
+            data-binding={binds || undefined}
             data-testid="account-usage-window"
           >
             <span className="account-usage-label">{words}</span>

@@ -13,8 +13,8 @@ use ghost_process::{
 use ghost_protocol::session::{AuthCommand, AuthPrompt, ConfigValue};
 use ghost_protocol::{
     AutoAnswer, Autonomy, AutonomyState, Capabilities, ErrorKind, GhostEvent, LimitKind,
-    LimitWindow, NoticeLevel, PermissionOption, PermissionOptionKind, PermissionRequest,
-    StopReason, UsageInfo,
+    LimitSeverity, LimitWindow, NoticeLevel, PermissionOption, PermissionOptionKind,
+    PermissionRequest, StopReason, UsageInfo,
 };
 use ghost_protocol::{UiAnswer, UiPrompt, UiQuestion, UiQuestionOption, UiRequest};
 use serde_json::{Value, json};
@@ -127,7 +127,8 @@ fn reset_millis(value: &Value) -> Option<i64> {
 }
 /// The account's windows from `get_usage`: each with what it limits (`kind`: `session`,
 /// `weekly_all`, or `weekly_scoped` with the model in `scope.model.display_name`) and whether
-/// Claude says it is the one holding the account back now (`is_active`).
+/// Claude says it is the one holding the account back now (`is_active`), and how near Claude grades
+/// it to stopping the account (`severity`: `normal`, `warning`, `critical`).
 fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
     let limits = &payload["rate_limits"];
     if let Some(windows) = limits["limits"].as_array() {
@@ -138,6 +139,9 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                     .as_f64()
                     .filter(|number| number.is_finite())?;
                 let active = window["is_active"].as_bool().unwrap_or(false);
+                let severity = window["severity"]
+                    .as_str()
+                    .map_or(LimitSeverity::Normal, LimitSeverity::from_wire);
                 let (kind, model, label) = match window["kind"].as_str()? {
                     "weekly_scoped" => {
                         let model = window["scope"]["model"]["display_name"]
@@ -170,6 +174,7 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                     kind,
                     model,
                     active,
+                    severity,
                 })
             })
             .take(16)
@@ -192,6 +197,7 @@ fn usage_limits(payload: &Value) -> Vec<LimitWindow> {
                         kind,
                         model,
                         active: false,
+                        severity: LimitSeverity::Normal,
                     })
                 })
                 .take(16)
@@ -2460,6 +2466,32 @@ mod tests {
         let serialized = serde_json::to_string(&windows).expect("serialize");
         assert!(!serialized.contains("subscription"));
         assert!(!serialized.contains("account"));
+    }
+
+    /// Claude grades every window itself; Ghost keeps the grade, and a grade it does not know or a
+    /// window without one reads as normal.
+    #[test]
+    fn get_usage_keeps_claudes_grade_of_each_window() {
+        let windows = usage_limits(&json!({"rate_limits":{"limits":[
+            {"kind":"session","percent":12,"severity":"normal"},
+            {"kind":"weekly_all","percent":86,"severity":"warning"},
+            {"kind":"weekly_scoped","percent":95,"severity":"critical","scope":{"model":{"display_name":"Fable"}}},
+            {"kind":"session","percent":5,"severity":"dire"},
+            {"kind":"weekly_all","percent":5}
+        ]}}));
+        assert_eq!(
+            windows
+                .iter()
+                .map(|window| window.severity)
+                .collect::<Vec<_>>(),
+            [
+                LimitSeverity::Normal,
+                LimitSeverity::Warning,
+                LimitSeverity::Critical,
+                LimitSeverity::Normal,
+                LimitSeverity::Normal
+            ]
+        );
     }
 
     /// A model's own week without a name is shown but binds no chat; a kind Ghost does not know

@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ghost_protocol::session::{ConfigCategory, ConfigChoice, ConfigKind, ConfigOption};
 use ghost_protocol::{
-    Cost, GhostEvent, LimitKind, LimitWindow, NoticeLevel, PlanEntry, PlanStatus, SlashCommand,
-    TokenUsage, ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus, ToolUpdate, UsageInfo,
-    UsageScope,
+    Cost, GhostEvent, LimitKind, LimitSeverity, LimitWindow, NoticeLevel, PlanEntry, PlanStatus,
+    SlashCommand, TokenUsage, ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus,
+    ToolUpdate, UsageInfo, UsageScope,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -1145,7 +1145,8 @@ pub(crate) fn named_window(name: &str) -> Option<(LimitKind, Option<String>, Str
 
 /// Stream limits use fractions and Unix seconds, unlike the `get_usage` control response. Only the
 /// windows every model shares come this way, so they are merged into the full set by kind, never
-/// put in its place.
+/// put in its place. Each window's `status` grades it: `allowed_warning` as it nears its end (from
+/// 90% on the five hours), `rejected` once it is used up.
 pub fn rate_limits(frame: &Value) -> Vec<LimitWindow> {
     let info = frame.get("rate_limit_info").unwrap_or(frame);
     let Some(windows) = info.get("unifiedWindows").and_then(Value::as_object) else {
@@ -1159,6 +1160,7 @@ pub fn rate_limits(frame: &Value) -> Vec<LimitWindow> {
                 .and_then(Value::as_f64)
                 .filter(|value| value.is_finite())?;
             let (kind, model, label) = named_window(name)?;
+            let status = value.get("status").and_then(Value::as_str);
             Some(LimitWindow {
                 label,
                 used_percent: (fraction * 100.0).clamp(0.0, 100.0),
@@ -1168,7 +1170,12 @@ pub fn rate_limits(frame: &Value) -> Vec<LimitWindow> {
                     .and_then(|seconds| seconds.checked_mul(1000)),
                 kind,
                 model,
-                active: value.get("status").and_then(Value::as_str) == Some("rejected"),
+                active: status == Some("rejected"),
+                severity: match status {
+                    Some("rejected") => LimitSeverity::Critical,
+                    Some("allowed_warning") => LimitSeverity::Warning,
+                    _ => LimitSeverity::Normal,
+                },
             })
         })
         .take(16)
@@ -1957,6 +1964,26 @@ mod tests {
         };
         assert_eq!(windows.len(), 4);
         assert!(windows.iter().all(|window| window.active));
+        assert!(
+            windows
+                .iter()
+                .all(|window| window.severity == LimitSeverity::Critical)
+        );
+        let graded = rate_limits(&json!({"rate_limit_info":{"unifiedWindows":{
+            "five_hour":{"utilization":0.92,"resetsAt":1,"status":"allowed_warning"},
+            "seven_day":{"utilization":0.4,"resetsAt":1,"status":"allowed"}
+        }}}));
+        let grade = |kind| {
+            graded
+                .iter()
+                .find(|window| window.kind == kind)
+                .map(|window| (window.severity, window.active))
+        };
+        assert_eq!(
+            grade(LimitKind::Session),
+            Some((LimitSeverity::Warning, false))
+        );
+        assert_eq!(grade(LimitKind::Week), Some((LimitSeverity::Normal, false)));
         let fable = windows
             .iter()
             .find(|window| {

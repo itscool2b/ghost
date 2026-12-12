@@ -1,12 +1,14 @@
 /**
- * Added agent accounts (docs/agent-accounts.md) in the production components, on synthetic
- * commands only: the composer's account picker, Add account with its automatic token pick-up and
- * paste fallback, the Accounts list in Claude Code's details with Use and Remove, and a chat's
+ * Added agent accounts (docs/agent-accounts.md) in the production components, on synthetic commands
+ * only: the composer's account picker, Add account with its automatic token pick-up and paste
+ * fallback, the Accounts list in Claude Code's details with Use and Remove, and a chat's
  * usage-limit card in its states (an account at its limit, only the chat's model used up, the agent
- * starting again), the ring of a chat's account chip, and in a chat itself (`?preview=queue-limited`
- * and `queue-held`): the held message listed first, Continue with Codex taking it along at once,
- * and a switch of agent with messages queued (Take them to Codex, Remove them). Chromium and WebKit,
- * light and dark. No native call is made and no real token exists here.
+ * starting again), the ring of a chat's account chip, a chat near its limit
+ * (`?preview=settled&usage=near`: the ring and the meter of the window that limits it warn before
+ * it is used up), and in a chat itself (`?preview=queue-limited` and `queue-held`): the held
+ * message listed first, Continue with Codex taking it along at once, and a switch of agent with
+ * messages queued (Take them to Codex, Remove them). Chromium and WebKit, light and dark. No native
+ * call is made and no real token exists here.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -176,6 +178,41 @@ try {
             .count(),
           1,
         );
+
+        // Near its limit: Claude grades the main account's five hours (92% used) a warning, so the
+        // chip's ring and that window's meter take the warning colour before it is used up, and
+        // the words say how much is used.
+        await page.goto(`${origin}/?preview=settled&usage=near`);
+        await page.locator('[data-test-phase="live"]').waitFor();
+        const nearChip = page.locator(".chat-composer").getByLabel("Account: Main account");
+        await page.waitForFunction(() =>
+          document
+            .querySelector(".chat-composer .chat-account-popover summary")
+            ?.getAttribute("data-tip")
+            ?.includes("used"),
+        );
+        assert.equal(
+          await nearChip.getAttribute("data-tip"),
+          "Account: Main account · 5-hour session 92% used",
+        );
+        const nearRing = page.locator(".chat-composer .chat-account-avatar");
+        assert.equal(await nearRing.getAttribute("data-warns"), "", "the ring warns near its end");
+        assert.equal(await nearRing.getAttribute("data-full"), null, "and is not yet full");
+        await nearChip.click();
+        const nearMeter = page.locator(".chat-account-usage .account-usage-window").first();
+        await nearMeter.waitFor();
+        assert.equal(await nearMeter.getAttribute("data-binding"), "");
+        assert.equal(await nearMeter.getAttribute("data-warns"), "");
+        assert.equal(await nearMeter.getAttribute("data-full"), null);
+        assert.equal(await nearMeter.locator("progress").getAttribute("data-tone"), "amber");
+        assert.equal(
+          await page.locator(".chat-account-usage .account-usage-window[data-warns]").count(),
+          1,
+          "only the window that limits the chat warns",
+        );
+        await axe(page, ".chat-account-popover");
+        await shot("near-limit");
+        await page.keyboard.press("Escape");
 
         // In a chat at its limit: the queue lists the held message first and says why it waits.
         // Continue with Codex on the card takes it along at once, with nothing to answer, and the
@@ -425,7 +462,7 @@ try {
         await context.close();
       }
       console.log(
-        `${engine}: the account picker, Add account, the Accounts list, the limit card, the chip's ring, a chat at its limit and a switch with messages queued passed`,
+        `${engine}: the account picker, Add account, the Accounts list, the limit card, the chip's ring, a chat near and at its limit and a switch with messages queued passed`,
       );
     } finally {
       await browser.close();

@@ -281,11 +281,22 @@ export function binds(window: LimitWindow, model: string | null): boolean {
   return window.model != null && model !== null && modelMatches(window.model, model);
 }
 
-/** A window whose reset has passed since it was reported counts as empty. */
+/** A window whose reset has passed since it was reported counts as empty, and its grade with it. */
 export function liveWindows(windows: readonly LimitWindow[], now = Date.now()): LimitWindow[] {
   return windows.map((window) =>
-    window.resets_at !== null && window.resets_at <= now ? { ...window, used_percent: 0 } : window,
+    window.resets_at !== null && window.resets_at <= now
+      ? { ...window, used_percent: 0, severity: "normal" }
+      : window,
   );
+}
+
+/**
+ * Whether a window says it is nearly or wholly used up: full, or graded so by its agent (Claude
+ * warns as a window fills; Codex only once one is reached). Only the window that limits the chat
+ * takes the warning colour for it ([`bindingWindow`]).
+ */
+export function windowWarns(window: LimitWindow): boolean {
+  return (window.used_percent ?? 0) >= 100 || (window.severity ?? "normal") !== "normal";
 }
 
 /**

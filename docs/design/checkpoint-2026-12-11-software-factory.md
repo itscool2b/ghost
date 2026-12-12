@@ -38,7 +38,7 @@ These were mine to make; the owner may overrule any of them.
 7. Before routing, Ghost asks whether its project tools would reach each agent the way a start asks it, reading the agent's own servers for the project's folder. That can run the agent's CLI for up to 5 seconds, so the agents are asked side by side and each answer is kept for 10 minutes per connection and folder. Auto never picks an agent they would not reach. A rule can still name one, and the coordinator is told that a worker there has no project tools and reports in its last message.
 8. The factory stays off the website while it is an experiment.
 9. A prompt Ghost sent sits at the right, where the person's messages do, on the desktop, the iPhone and the remote page alike. On the two phone surfaces its line reads "Software Factory: Worker report", since a phone has no tooltip to say whose it is; the desktop shows the title with its mark and says the rest in the tooltip.
-10. Only the window that limits the chat's model turns amber. A full "This week, Fable only" meter stays ink beside the others, and the account's line says "Fable used up this week; other models available".
+10. Only the window that limits the chat's model turns amber, and it does so at Claude's own warning (in the 80s on its usage reply, from 90% of the five hours on its stream), not only at 100%. A full "This week, Fable only" meter stays ink beside the others, and the account's line says "Fable used up this week; other models available". The two reports grade a window differently, so within one period the higher grade stands until the window resets, rather than the colour flickering.
 
 ## Not verified
 

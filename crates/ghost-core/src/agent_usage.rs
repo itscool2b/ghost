@@ -179,6 +179,7 @@ mod tests {
             kind: ghost_protocol::LimitKind::Session,
             model: None,
             active: false,
+            severity: ghost_protocol::LimitSeverity::Normal,
         }
     }
 

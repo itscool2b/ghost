@@ -172,7 +172,8 @@
   line-height: var(--g-leading-meta);
 }
 
-.account-usage-window[data-full] .account-usage-value {
+/* The window that limits the chat is nearly or wholly used up: its agent says so, or it is full. */
+.account-usage-window[data-warns] .account-usage-value {
   color: var(--g-warning);
 }
 
@@ -185,6 +186,6 @@
   padding-bottom: var(--g-space-8);
 }
 
-.account-usage-line[data-full] {
+.account-usage-line[data-warns] {
   color: var(--g-warning);
 }

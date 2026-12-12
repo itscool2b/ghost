@@ -633,6 +633,7 @@ async fn a_limit_of_the_models_own_week_names_the_model() {
         kind,
         model: model.map(str::to_owned),
         active: false,
+        severity: ghost_protocol::LimitSeverity::Normal,
     };
     let model = ghost_protocol::session::ConfigOption {
         id: "model".into(),
@@ -692,6 +693,11 @@ fn limits(used: f64) -> DriverEvent {
                 kind: LimitKind::Session,
                 model: None,
                 active: used >= 100.0,
+                severity: if used >= 100.0 {
+                    ghost_protocol::LimitSeverity::Critical
+                } else {
+                    ghost_protocol::LimitSeverity::Normal
+                },
             }],
         },
     }

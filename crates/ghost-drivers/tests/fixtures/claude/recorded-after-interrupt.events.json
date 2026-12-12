@@ -338,7 +338,8 @@
               "resets_at": null,
               "kind": "week",
               "model": null,
-              "active": true
+              "active": true,
+              "severity": "critical"
             },
             {
               "label": "7 days (Fable)",
@@ -633,7 +634,8 @@
               "resets_at": 1793358000000,
               "kind": "week",
               "model": null,
-              "active": true
+              "active": true,
+              "severity": "critical"
             }
           ]
         }

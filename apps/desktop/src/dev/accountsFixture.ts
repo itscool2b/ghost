@@ -1,7 +1,17 @@
 /** In-memory added accounts for the browser fixtures. No token reaches anything native. */
-import type { AgentAccounts } from "../bindings";
+import type { AgentAccounts, LimitSeverity } from "../bindings";
 import type { AgentAccountsApi } from "../lib/agentAccounts";
 import type { TerminalTransport } from "../lib/terminal";
+
+/**
+ * How Claude grades a window in its usage reply, roughly as recorded in December 2026: a warning
+ * once it fills, critical near and at its end. Normal is left off, as on the wire.
+ */
+function graded(used: number): { severity?: LimitSeverity } {
+  if (used >= 93) return { severity: "critical" };
+  if (used >= 84) return { severity: "warning" };
+  return {};
+}
 
 /** A made-up token with the shape `claude setup-token` prints. It signs in to nothing. */
 export const FIXTURE_TOKEN = `sk-ant-oat01-${"fixtureToken".repeat(8)}-AA`;
@@ -24,7 +34,8 @@ export function createAccountsFixture(
     tokenOutput?: "wrapped" | "missing" | "code";
     /**
      * How much of the main account's five hours is used, in percent: all of it unless said (the
-     * accounts check's chat at its limit); a chat at work shows some, as the website's pictures do.
+     * accounts check's chat at its limit); a chat at work shows some, as the website's pictures do,
+     * and a chat near its limit most (graded as Claude grades it).
      */
     mainSession?: number;
   } = {},
@@ -152,7 +163,8 @@ export function createAccountsFixture(
                 resets_at: now + hour,
                 kind: "session" as const,
                 model: null,
-                active: true,
+                active: (options.mainSession ?? 100) >= 100,
+                ...graded(options.mainSession ?? 100),
               },
               {
                 label: "7 days",
@@ -193,6 +205,7 @@ export function createAccountsFixture(
                       kind: "model" as const,
                       model: "Fable",
                       active: false,
+                      ...graded(100),
                     },
                   ],
                   observed_at: now - 2 * hour,

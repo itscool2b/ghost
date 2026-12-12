@@ -1461,6 +1461,7 @@ impl Session {
                     }
                     _ => ghost_protocol::LimitKind::Other,
                 };
+                let reached = bucket["rateLimitReachedType"].is_string();
                 windows.push(LimitWindow {
                     label: format!(
                         "{} ({duration})",
@@ -1472,7 +1473,13 @@ impl Session {
                         .and_then(|seconds| seconds.checked_mul(1000)),
                     kind,
                     model: model.clone(),
-                    active: bucket["rateLimitReachedType"].is_string(),
+                    active: reached,
+                    // Codex grades nothing short of the limit; a reached window is used up.
+                    severity: if reached {
+                        ghost_protocol::LimitSeverity::Critical
+                    } else {
+                        ghost_protocol::LimitSeverity::Normal
+                    },
                 });
             }
         }

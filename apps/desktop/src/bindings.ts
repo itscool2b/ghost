@@ -3548,6 +3548,15 @@ export type LimitKind =
 /**  A window Ghost cannot place. */
 "other";
 
+/**  How near a [`LimitWindow`] is to stopping the account, as its agent grades it. */
+export type LimitSeverity = 
+/**  Not near, or the agent does not grade its windows. */
+"normal" | 
+/**  The agent warns that the window is filling. */
+"warning" | 
+/**  Nearly or wholly used up. */
+"critical";
+
 /**  One account rate-limit window (Claude's five-hour/weekly windows, Codex's primary/secondary). */
 export type LimitWindow = {
 	label: string,
@@ -3559,6 +3568,12 @@ export type LimitWindow = {
 	model?: string | null,
 	/**  The agent says this window is the one holding the account back now. */
 	active?: boolean,
+	/**
+	 *  How near the agent grades this window to stopping the account. Claude grades every window;
+	 *  Codex says only when one is reached. Unsaid, and windows saved before December 2026, read
+	 *  as `Normal`, which is left off the wire.
+	 */
+	severity?: LimitSeverity,
 };
 
 /**  Lines one agent's edits changed in one quarter hour. */

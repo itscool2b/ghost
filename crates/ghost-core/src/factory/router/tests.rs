@@ -94,6 +94,7 @@ fn window(kind: LimitKind, model: Option<&str>, used: f64) -> LimitWindow {
         kind,
         model: model.map(str::to_owned),
         active: false,
+        severity: ghost_protocol::LimitSeverity::Normal,
     }
 }
 

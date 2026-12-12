@@ -116,26 +116,35 @@ primary and secondary windows. The session records each report in a usage book p
 account, with when it came, so every account's usage shows, not only the one a chat runs on now.
 
 - **Each window keeps what it limits** (`LimitWindow`: `kind` session, week, model or other, the
-  `model` a model week is for, and whether Claude marks it `active`). Older records without them
-  still read. Claude's legacy reply is mapped only by keys Ghost knows; a spend cap it names by code
-  is left out.
+  `model` a model week is for, and whether Claude marks it `active`) and how near its agent grades
+  it to its end (`severity`: normal, warning, critical). Claude grades every window, in its usage
+  reply (seen in December 2026: a warning in the 80s, critical from about 93%) and per window in its
+  stream (`allowed_warning` from 90% of the five hours, `rejected` when used up); Codex says only
+  that a window is reached, which reads as critical. Older records without them still read, as
+  normal. Claude's legacy reply is mapped only by keys Ghost knows; a spend cap it names by code is
+  left out.
 - **Reports merge by kind.** Claude's stream reports its two shared windows and `get_usage` every
   one: a window a report names replaces the known one of the same kind and model, and one it leaves
   out stays while its reset is ahead (`merge_limit_windows`). Fable's week no longer comes and goes.
+  Within one period a window only fills, so a report grading it lower than a known report of the
+  same period (reset times within a minute) keeps the higher grade: the stream warns later than the
+  usage reply, and the colour would flicker between the two.
 - **The binding window** (`binding_window`, TypeScript `bindingWindow`): the session and the
   all-models week always bind; a model's own week binds only a chat on that model. The chip's ring,
   its tooltip and its warning colour, the account rows and the order the limit card offers accounts
   in all follow it, so Fable's full week does not make an account look full to a chat on Opus. The
+  warning colour shows once that window's agent grades it warning or critical, or it is full
+  (`windowWarns`), so a chat near its limit sees it before the limit stops it. The
   chat's model is read from its Model option, including what Claude's `default` stands for.
 - The profile keeps the book in `agent-usage.json`: percentages and reset times only, never a
   token, name or email. A removed account's usage is removed with it.
 - **Meters** (`AccountUsageMeters`): each window named for what it limits ("5-hour session",
   "This week, all models", "This week, Fable only"), its share and reset, the binding one first, and
-  when it was reported. Only the binding window warns. An account row is one line: the binding
-  window's share, or "Fable used up this week; other models available". The account popover, the
-  Agents page and the chat's details panel use them; the chip reads them again whenever new limits
-  arrive, and the details panel names the account and clears on a switch. Agents without added
-  accounts, such as Codex, show their own sign-in's usage.
+  when it was reported. Only the binding window warns, and from its agent's own warning on. An
+  account row is one line: the binding window's share, or "Fable used up this week; other models
+  available". The account popover, the Agents page and the chat's details panel use them; the chip
+  reads them again whenever new limits arrive, and the details panel names the account and clears
+  on a switch. Agents without added accounts, such as Codex, show their own sign-in's usage.
 - An account no chat has run on yet shows no usage until one does. A usage check that starts
   Claude Code on an idle account is not built.
 

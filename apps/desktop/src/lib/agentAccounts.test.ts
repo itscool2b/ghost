@@ -16,6 +16,7 @@ import {
   nextAccountName,
   resetText,
   takesAccounts,
+  windowWarns,
   windowWords,
 } from "./agentAccounts";
 
@@ -146,6 +147,19 @@ describe("usage windows", () => {
     );
     expect(passed?.used_percent).toBe(0);
     expect(coming?.used_percent).toBe(40);
+    const [reset] = liveWindows(
+      [{ ...window("session", 95, null, "5 hours", 1_000), severity: "critical" }],
+      5_000,
+    );
+    expect(reset && windowWarns(reset)).toBe(false);
+  });
+
+  it("warn when the agent grades a window filling, or it is full", () => {
+    expect(windowWarns(window("session", 40))).toBe(false);
+    expect(windowWarns({ ...window("session", 86), severity: "warning" })).toBe(true);
+    expect(windowWarns({ ...window("week", 95), severity: "critical" })).toBe(true);
+    expect(windowWarns({ ...window("week", 97), severity: "normal" })).toBe(false);
+    expect(windowWarns(window("week", 100))).toBe(true);
   });
 
   it("name what each window limits, and list the binding one first", () => {

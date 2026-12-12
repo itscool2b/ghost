@@ -12,6 +12,7 @@ import {
   MAIN_ACCOUNT,
   switchWaits,
   useAgentAccounts,
+  windowWarns,
   windowWords,
 } from "../../lib/agentAccounts";
 import { errorMessage } from "../../lib/errors";
@@ -40,21 +41,27 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 /**
  * The chip's face: the account's initial in a disc, ringed by the usage window that limits the
  * chat, so the composer says which account answers and how much of it is left without spelling
- * either out.
+ * either out. The ring takes the warning colour once that window's agent says it is filling, or it
+ * is full.
  */
 export function AccountAvatar({
   name,
   peak,
+  warns = false,
 }: {
   readonly name: string;
   readonly peak: number | null;
+  /** The window that limits the chat is nearly or wholly used up ([`windowWarns`]). */
+  readonly warns?: boolean;
 }) {
   const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "?";
   const share = peak === null ? null : Math.min(1, Math.max(0, peak / 100));
+  const full = share !== null && share >= 1;
   return (
     <span
       className="chat-account-avatar"
-      data-full={share !== null && share >= 1 ? "" : undefined}
+      data-full={full ? "" : undefined}
+      data-warns={full || (share !== null && warns) ? "" : undefined}
       aria-hidden="true"
     >
       <svg
@@ -178,7 +185,11 @@ export function AccountPicker({
         }}
         trigger={
           <>
-            <AccountAvatar name={name} peak={switching ? null : peak} />
+            <AccountAvatar
+              name={name}
+              peak={switching ? null : peak}
+              warns={binding !== null && windowWarns(binding)}
+            />
             {busy ? (
               <span className="chat-control-pending">Switching…</span>
             ) : switching ? (

@@ -650,6 +650,11 @@ pub struct LimitWindow {
     /// The agent says this window is the one holding the account back now.
     #[serde(default)]
     pub active: bool,
+    /// How near the agent grades this window to stopping the account. Claude grades every window;
+    /// Codex says only when one is reached. Unsaid, and windows saved before December 2026, read
+    /// as `Normal`, which is left off the wire.
+    #[serde(default, skip_serializing_if = "LimitSeverity::is_normal")]
+    pub severity: LimitSeverity,
 }
 
 lenient_enum! {
@@ -669,6 +674,34 @@ lenient_enum! {
         Other = "other",
     }
     fallback = Other;
+}
+
+lenient_enum! {
+    /// How near a [`LimitWindow`] is to stopping the account, as its agent grades it.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Type)]
+    #[serde(rename_all = "snake_case")]
+    pub enum LimitSeverity {
+        /// Not near, or the agent does not grade its windows.
+        #[default]
+        Normal = "normal",
+        /// The agent warns that the window is filling.
+        Warning = "warning",
+        /// Nearly or wholly used up.
+        Critical = "critical",
+    }
+    fallback = Normal;
+}
+
+impl LimitSeverity {
+    /// Whether the agent has nothing to warn about (serde leaves the field out then).
+    pub fn is_normal(&self) -> bool {
+        *self == Self::Normal
+    }
+
+    /// Whether the agent warns about the window: it is filling or used up.
+    pub fn warns(self) -> bool {
+        self != Self::Normal
+    }
 }
 
 impl LimitWindow {
@@ -734,12 +767,19 @@ pub fn model_text(options: &[session::ConfigOption]) -> Option<String> {
     Some(text)
 }
 
+/// How far apart two reports' reset times may be and still name one period: Claude's stream says
+/// seconds and its usage reply milliseconds.
+const SAME_RESET_MILLIS: u64 = 60_000;
+
 /// Merges a report of an account's limit windows into the windows known for it. A report may name
 /// only some of them (Claude's stream reports its two shared windows; `get_usage` every one): a
 /// window it names replaces the known one of the same kind (and model); a known session, week or
 /// model window it leaves out stays while its reset is still ahead, so a model's own week does not
 /// vanish between full reports. Windows Ghost cannot place last only as long as the report that
-/// named them. Ordered session, week, model, other.
+/// named them. Within one period a window only fills, so its grade only rises: a report grading a
+/// window lower than a known one of the same period keeps the known grade (Claude's stream warns
+/// later than its usage reply), and the colour does not flicker between the two. Ordered session,
+/// week, model, other.
 pub fn merge_limit_windows(
     known: &[LimitWindow],
     report: &[LimitWindow],
@@ -756,7 +796,26 @@ pub fn merge_limit_windows(
                 LimitKind::Session | LimitKind::Week => true,
             }
     };
-    let mut merged = report.to_vec();
+    let mut merged: Vec<LimitWindow> = report
+        .iter()
+        .map(|reported| {
+            let mut window = reported.clone();
+            let same_period = |earlier: &&LimitWindow| {
+                same(earlier, reported)
+                    && match (earlier.resets_at, reported.resets_at) {
+                        (Some(earlier_at), Some(reported_at)) => {
+                            earlier_at > now
+                                && earlier_at.abs_diff(reported_at) <= SAME_RESET_MILLIS
+                        }
+                        _ => false,
+                    }
+            };
+            if let Some(earlier) = known.iter().find(same_period) {
+                window.severity = window.severity.max(earlier.severity);
+            }
+            window
+        })
+        .collect();
     for window in known {
         if window.kind != LimitKind::Other
             && window.resets_at.is_some_and(|at| at > now)
@@ -1109,6 +1168,7 @@ mod tests {
             kind,
             model: model.map(str::to_owned),
             active: false,
+            severity: LimitSeverity::Normal,
         }
     }
 
@@ -1233,6 +1293,46 @@ mod tests {
         assert_eq!(merge_limit_windows(&[], &stream, 200).len(), 2);
     }
 
+    /// A report grading a window lower than a known report of the same period keeps the higher
+    /// grade; a higher grade wins, and a new period takes the report's own.
+    #[test]
+    fn a_window_keeps_its_higher_grade_until_it_resets() {
+        let graded = |used, resets, severity| LimitWindow {
+            resets_at: Some(resets),
+            severity,
+            ..window(LimitKind::Week, None, used)
+        };
+        let known = vec![graded(86.0, 900_000, LimitSeverity::Warning)];
+        // The stream says "allowed" at 87%, in seconds: the usage reply's warning stands.
+        let stream = vec![graded(87.0, 930_000, LimitSeverity::Normal)];
+        let merged = merge_limit_windows(&known, &stream, 200);
+        assert_eq!(merged[0].used_percent, 87.0);
+        assert_eq!(merged[0].severity, LimitSeverity::Warning);
+        let used_up = vec![graded(100.0, 900_000, LimitSeverity::Critical)];
+        assert_eq!(
+            merge_limit_windows(&known, &used_up, 200)[0].severity,
+            LimitSeverity::Critical
+        );
+        // The reset moved: another period, the report's grade.
+        let next = vec![graded(3.0, 1_500_000, LimitSeverity::Normal)];
+        assert_eq!(
+            merge_limit_windows(&known, &next, 200)[0].severity,
+            LimitSeverity::Normal
+        );
+        // The known period is over.
+        assert_eq!(
+            merge_limit_windows(&known, &stream, 950_000)[0].severity,
+            LimitSeverity::Normal
+        );
+        // Normal stays off the wire; a grade is written and read back.
+        let text = serde_json::to_string(&stream[0]).unwrap();
+        assert!(!text.contains("severity"));
+        let warned: LimitWindow =
+            serde_json::from_str(&serde_json::to_string(&known[0]).unwrap()).unwrap();
+        assert_eq!(warned.severity, LimitSeverity::Warning);
+        assert!(warned.severity.warns() && !LimitSeverity::Normal.warns());
+    }
+
     /// Windows and limits saved before kinds existed still read, as `Other` with no model.
     #[test]
     fn limit_windows_from_before_kinds_still_read() {
@@ -1243,6 +1343,7 @@ mod tests {
         assert_eq!(old.kind, LimitKind::Other);
         assert_eq!(old.model, None);
         assert!(!old.active);
+        assert_eq!(old.severity, LimitSeverity::Normal);
         assert!(old.binds(Some("fable")));
         let limit: UsageLimit = serde_json::from_value(serde_json::json!({
             "message": "limit", "resets_at": null
@@ -1688,6 +1789,7 @@ mod tests {
                     kind: LimitKind::Model,
                     model: Some("Fable".into()),
                     active: true,
+                    severity: LimitSeverity::Critical,
                 }],
             },
             GhostEvent::SessionUpdated(SessionInfo {
@@ -1903,6 +2005,11 @@ mod tests {
             PromptOrigin::as_str,
         );
         check_lenient(LimitKind::ALL, LimitKind::Other, LimitKind::as_str);
+        check_lenient(
+            LimitSeverity::ALL,
+            LimitSeverity::Normal,
+            LimitSeverity::as_str,
+        );
         check_lenient(
             factory::FactoryKind::ALL,
             factory::FactoryKind::Implementation,

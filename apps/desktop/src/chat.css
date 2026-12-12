@@ -4431,8 +4431,9 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   stroke: var(--g-fg-2);
   stroke-linecap: round;
 }
-/* The window that limits this chat is used up: the warning colour, as on its meter. */
-.chat-account-avatar[data-full] .chat-account-ring {
+/* The window that limits this chat is nearly or wholly used up: the warning colour, as on its
+   meter. */
+.chat-account-avatar[data-warns] .chat-account-ring {
   stroke: var(--g-warning);
 }
 .chat-account-popover > .chat-popover-panel {
