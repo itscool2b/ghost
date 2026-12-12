@@ -156,7 +156,7 @@ const OTHER_MODES = [
   "accounts",
   "images",
   "questions",
-  "coordinator",
+  "factory",
   "dashboard",
   "project",
   "opening",

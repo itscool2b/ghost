@@ -208,7 +208,10 @@
             {
               "label": "5 hours",
               "used_percent": 25.0,
-              "resets_at": 1792834799749
+              "resets_at": 1792834799749,
+              "kind": "session",
+              "model": null,
+              "active": false
             }
           ]
         }

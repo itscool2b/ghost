@@ -826,7 +826,8 @@ pub struct SessionInfo {
     #[serde(default)]
     pub usage_limit: Option<Box<UsageLimit>>,
     /// The account the chat chose and its agent does not run on yet (a continue on another account
-    /// on its way): the chip shows it as pending.
+    /// on its way): the chip shows it as pending while the agent runs, and as the chat's account
+    /// while it is stopped, since its next start signs in with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_switch: Option<Box<AccountSwitch>>,
 }

@@ -1,11 +1,10 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
   Bot,
-  ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
   Ellipsis,
-  KanbanSquare,
+  Factory,
   LayoutDashboard,
   Pin,
   Plus,
@@ -13,7 +12,6 @@ import {
   SlidersHorizontal,
   SquarePen,
   Webhook,
-  Workflow,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
@@ -23,7 +21,10 @@ import type {
   WorkspaceSnapshot,
 } from "../../bindings";
 import { folderStateLabel, shortAgo, statusWord } from "../../lib/chat/present";
+import { memberWords } from "../../lib/factory";
+import type { ProjectTab } from "../../lib/projectTabs";
 import { useDashboardButton } from "../dashboard/useDashboardButton";
+import { RowMenu, type RowMenuHandle, type RowMenuItem } from "../RowMenu";
 import { commandKey, Keys } from "./Keys";
 
 export function projectsOf(
@@ -225,17 +226,17 @@ export function ChatList({
   onNewProject,
   onProjectNewChat,
   onProjectOpen,
+  onProjectRemove,
   onCustomize,
   dashboardOpen = false,
   onDashboard,
   onAutomations,
-  onProjectSettings,
   onChatOptions,
   archived = false,
   onShowArchived,
   onSearch,
-  onProjectBoard,
-  boardProject = null,
+  onFactory,
+  factoryOpen = false,
   members,
   opening = false,
   onRetry,
@@ -262,8 +263,13 @@ export function ChatList({
   readonly organization?: WorkspaceSnapshot | null;
   readonly onNewProject?: () => void;
   readonly onProjectNewChat?: (project: ProjectSummary) => void;
-  /** Opens the project's page: its overview, its chats and its variables. */
-  readonly onProjectOpen?: (project: ProjectSummary) => void;
+  /**
+   * Opens the project's page on a tab: its overview, its chats, its variables and secrets, its
+   * settings. Its name opens it; its menu opens each tab.
+   */
+  readonly onProjectOpen?: (project: ProjectSummary, tab?: ProjectTab) => void;
+  /** Removes a project from the workspace (its menu's last entry). */
+  readonly onProjectRemove?: (project: ProjectSummary) => void;
   readonly onCustomize?: () => void;
   /**
    * Opens the Dashboard; the row counts the chats whose agent works now, after a volt dot while
@@ -274,18 +280,17 @@ export function ChatList({
   readonly dashboardOpen?: boolean;
   /** Opens the automations: tasks a webhook from GitHub, CI or a monitor starts (Settings > Remote). */
   readonly onAutomations?: () => void;
-  readonly onProjectSettings?: (project: ProjectSummary) => void;
   readonly onChatOptions?: (chat: ChatSummary) => void;
   readonly archived?: boolean;
   readonly onShowArchived?: () => void;
   readonly onSearch?: () => void;
   /**
-   * Coordinated projects (an experiment): opens a project's page, with its board, agents and
-   * Context. Absent while the experiment is off, and then nothing of it shows here.
+   * Software Factory (an experiment): opens it over the window, on a project or, from its own row,
+   * on the open chat's. Absent while the experiment is off, and then nothing of it shows here.
    */
-  readonly onProjectBoard?: (project: ProjectSummary) => void;
-  /** The project whose page is open. */
-  readonly boardProject?: string | null;
+  readonly onFactory?: (project: ProjectSummary | null) => void;
+  /** Software Factory is open over the window (its row says so to assistive technology). */
+  readonly factoryOpen?: boolean;
   /** Coordinator and worker chats, by chat: each wears its part's mark before its title. */
   readonly members?: ReadonlyMap<string, CoordinationMember>;
 }) {
@@ -293,6 +298,14 @@ export function ChatList({
   const [searching, setSearching] = useState(false);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [sectionFolded, setSectionFolded] = useState(false);
+  const fold = (folder: string, folded: boolean) =>
+    setFolded((current) => {
+      if (current.has(folder) === folded) return current;
+      const next = new Set(current);
+      if (folded) next.add(folder);
+      else next.delete(folder);
+      return next;
+    });
   const search = useRef<HTMLInputElement>(null);
   const dashboardButton = useDashboardButton(dashboardOpen);
   const now = useMinute();
@@ -378,6 +391,15 @@ export function ChatList({
   ]
     .filter(Boolean)
     .join(", ");
+  // Software Factory's row counts its coordinators and workers at work, as the Dashboard's does.
+  const factoryBusy = all.filter((chat) => members?.has(chat.id) && working(chat)).length;
+  const factoryWords =
+    factoryBusy > 0 ? `Software Factory, ${factoryBusy} working` : "Software Factory";
+  // The project the open chat is in: Software Factory's row opens on it.
+  const selectedProject =
+    organization?.projects.find(
+      (project) => project.id === membership.get(selected ?? "")?.project_id,
+    ) ?? null;
   return (
     <nav aria-label="Chats" className="chat-navigation" data-testid="chat-list">
       <div className="chat-nav-actions">
@@ -443,6 +465,27 @@ export function ChatList({
               <span className="chat-nav-count" aria-hidden="true">
                 {needing > 0 ? <StatusDot tone="volt" /> : null}
                 {busy > 0 ? busy : null}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
+        {onFactory ? (
+          <button
+            type="button"
+            className="chat-nav-action"
+            onClick={() => onFactory(selectedProject)}
+            data-testid="factory-button"
+            data-tour="software-factory"
+            aria-haspopup="dialog"
+            aria-expanded={factoryOpen}
+            aria-label={factoryWords}
+            data-tip={factoryWords}
+          >
+            <Factory size={16} />
+            <span>Software Factory</span>
+            {factoryBusy > 0 ? (
+              <span className="chat-nav-count" aria-hidden="true">
+                {factoryBusy}
               </span>
             ) : null}
           </button>
@@ -597,85 +640,19 @@ export function ChatList({
                   const open = !folded.has(project.folder);
                   return (
                     <li key={project.folder}>
-                      <div className="chat-project-heading">
-                        <button
-                          type="button"
-                          className="chat-project-toggle"
-                          title={project.folder}
-                          aria-expanded={open}
-                          onClick={() =>
-                            setFolded((current) => {
-                              const next = new Set(current);
-                              if (next.has(project.folder)) next.delete(project.folder);
-                              else next.add(project.folder);
-                              return next;
-                            })
-                          }
-                        >
-                          {/* A neutral square: project colours never reach the chrome. */}
-                          <span className="chat-project-swatch" aria-hidden="true">
-                            <ChevronRight size={12} />
-                          </span>
-                          <span>{project.name}</span>
-                          {open ? null : <FoldedState chats={project.chats} />}
-                        </button>
-                        {onProjectOpen && project.project && !archived ? (
-                          <button
-                            type="button"
-                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-open"
-                            aria-label={`Open ${project.name}`}
-                            title={`${project.name}: overview, chats and variables`}
-                            data-testid="project-open"
-                            data-tour="project-page"
-                            onClick={() => {
-                              if (project.project) onProjectOpen(project.project);
-                            }}
-                          >
-                            <ChartNoAxesColumn size={14} />
-                          </button>
-                        ) : null}
-                        {onProjectBoard && project.project && !archived ? (
-                          <button
-                            type="button"
-                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-board"
-                            aria-label={`Board for ${project.name}`}
-                            title={`${project.name}: board, agents and Context`}
-                            aria-pressed={boardProject === project.project.id}
-                            data-testid="project-board-button"
-                            onClick={() => {
-                              if (project.project) onProjectBoard(project.project);
-                            }}
-                          >
-                            <KanbanSquare size={14} />
-                          </button>
-                        ) : null}
-                        {onProjectNewChat && project.project && !archived ? (
-                          <button
-                            type="button"
-                            className="g-button g-button-ghost g-button-icon g-button-24 chat-project-new"
-                            aria-label={`New chat in ${project.name}`}
-                            title={`New chat in ${project.name}`}
-                            data-testid="project-new-chat"
-                            onClick={() => {
-                              if (project.project) onProjectNewChat(project.project);
-                            }}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        ) : null}
-                        {onProjectSettings && project.project ? (
-                          <button
-                            type="button"
-                            className="g-button g-button-ghost g-button-icon g-button-24 chat-row-menu"
-                            aria-label={`Settings for ${project.name}`}
-                            onClick={() => {
-                              if (project.project) onProjectSettings(project.project);
-                            }}
-                          >
-                            <Ellipsis size={14} />
-                          </button>
-                        ) : null}
-                      </div>
+                      <ProjectHeading
+                        name={project.name}
+                        folder={project.folder}
+                        project={project.project}
+                        chats={project.chats}
+                        open={open}
+                        archived={archived}
+                        onFold={(folded) => fold(project.folder, folded)}
+                        onOpen={onProjectOpen}
+                        onNewChat={onProjectNewChat}
+                        onRemove={onProjectRemove}
+                        onFactory={onFactory}
+                      />
                       {open ? (
                         <ul className="chat-chats">
                           {project.chats.map((chat) => (
@@ -778,7 +755,148 @@ function RailChat({
 }
 
 /**
- * A folded project says what its chats are doing where its chevron sits: a volt square while one
+ * A project's heading in the sidebar: the chevron folds its chats, its name opens its page, and on
+ * the hand or focus New chat and its menu (Open project, Variables and secrets, Software Factory,
+ * Project settings, Remove project) show at its end. Left and Right on the name fold and unfold;
+ * a right-click opens the menu.
+ */
+function ProjectHeading({
+  name,
+  folder,
+  project,
+  chats,
+  open,
+  archived,
+  onFold,
+  onOpen,
+  onNewChat,
+  onRemove,
+  onFactory,
+}: {
+  readonly name: string;
+  readonly folder: string;
+  /** The project, where the workspace is read; without it the heading only folds. */
+  readonly project: ProjectSummary | null;
+  readonly chats: readonly ChatSummary[];
+  readonly open: boolean;
+  readonly archived: boolean;
+  readonly onFold: (folded: boolean) => void;
+  readonly onOpen?: (project: ProjectSummary, tab?: ProjectTab) => void;
+  readonly onNewChat?: (project: ProjectSummary) => void;
+  readonly onRemove?: (project: ProjectSummary) => void;
+  readonly onFactory?: (project: ProjectSummary | null) => void;
+}) {
+  const menu = useRef<RowMenuHandle>(null);
+  const page = project && onOpen ? (tab?: ProjectTab) => onOpen(project, tab) : null;
+  const items: RowMenuItem[] = [];
+  if (page) {
+    items.push({ label: "Open project", testId: "project-menu-open", onSelect: () => page() });
+    if (!archived)
+      items.push({
+        label: "Variables and secrets",
+        testId: "project-menu-variables",
+        onSelect: () => page("Variables"),
+      });
+  }
+  if (!archived && onFactory && project)
+    items.push({
+      label: "Software Factory",
+      testId: "project-menu-factory",
+      onSelect: () => onFactory(project),
+    });
+  if (page)
+    items.push({
+      label: "Project settings",
+      testId: "project-menu-settings",
+      onSelect: () => page("Settings"),
+    });
+  if (!archived && project && onRemove)
+    items.push(
+      { label: "remove", separator: true },
+      {
+        label: "Remove project…",
+        testId: "project-menu-remove",
+        danger: true,
+        onSelect: () => onRemove(project),
+      },
+    );
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a right-click opens what the heading's own menu button opens, and the keyboard reaches that button.
+    <div
+      className="chat-project-heading"
+      data-open={open ? "" : undefined}
+      onContextMenu={
+        items.length > 0
+          ? (event) => {
+              event.preventDefault();
+              menu.current?.open();
+            }
+          : undefined
+      }
+    >
+      {/* The fold square first, where it is seen: a neutral dot that turns into the chevron. */}
+      <button
+        type="button"
+        className="chat-project-fold"
+        aria-label={`Chats in ${name}`}
+        aria-expanded={open}
+        data-tip={open ? "Fold" : "Unfold"}
+        data-testid="project-fold"
+        onClick={() => onFold(open)}
+      >
+        <span className="chat-project-swatch" aria-hidden="true">
+          <ChevronRight size={12} />
+        </span>
+      </button>
+      <button
+        type="button"
+        className="chat-project-name"
+        title={page ? `Open ${name}` : folder}
+        aria-expanded={page ? undefined : open}
+        data-testid="project-open"
+        data-tour={archived ? undefined : "project-page"}
+        onClick={() => (page ? page() : onFold(open))}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" && open) {
+            event.preventDefault();
+            onFold(true);
+          } else if (event.key === "ArrowRight" && !open) {
+            event.preventDefault();
+            onFold(false);
+          }
+        }}
+      >
+        <span className="chat-project-label">{name}</span>
+        {open ? null : <FoldedState chats={chats} />}
+      </button>
+      {onNewChat && project && !archived ? (
+        <button
+          type="button"
+          className="g-button g-button-ghost g-button-icon g-button-24 chat-project-new"
+          aria-label={`New chat in ${name}`}
+          data-tip={`New chat in ${name}`}
+          data-testid="project-new-chat"
+          onClick={() => onNewChat(project)}
+        >
+          <Plus size={14} />
+        </button>
+      ) : null}
+      {items.length > 0 ? (
+        <RowMenu
+          label={`${name}: more`}
+          items={items}
+          size={24}
+          className="chat-project-menu"
+          testId="project-menu"
+          handle={menu}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A folded project says what its chats are doing at the end of its name: a volt square while one
  * needs you, the loader while one works, a red square when one failed. Otherwise it is quiet.
  */
 function FoldedState({ chats }: { readonly chats: readonly ChatSummary[] }) {
@@ -820,7 +938,7 @@ function ChatRow({
   readonly chat: ChatSummary;
   readonly selected: boolean;
   readonly onSelect: (chatId: string) => void;
-  /** The chat's part in a coordinated project, if it has one. */
+  /** The chat's part in a project's Software Factory, if it has one. */
   readonly member?: CoordinationMember;
   /** The row's place among the visible chats: the first nine open with Ctrl+1 to Ctrl+9. */
   readonly shortcut?: number;
@@ -839,7 +957,7 @@ function ChatRow({
       type="button"
       className="chat-row"
       aria-current={selected}
-      title={`${member ? `${member.role === "coordinator" ? "Coordinator" : "Worker"} · ` : ""}${chat.agent_name} · ${label}\n${chat.folder}`}
+      title={`${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${label}\n${chat.folder}`}
       data-test-role={member?.role}
       data-testid="chat-row"
       data-test-chat-id={chat.id}
@@ -859,7 +977,7 @@ function ChatRow({
       <span className="chat-row-title" data-testid="chat-row-title">
         {member ? (
           <span className="chat-row-role" aria-hidden="true">
-            {member.role === "coordinator" ? <Workflow size={12} /> : <Bot size={12} />}
+            {member.role === "coordinator" ? <Factory size={12} /> : <Bot size={12} />}
           </span>
         ) : null}
         {chat.title ?? "New chat"}

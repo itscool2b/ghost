@@ -388,10 +388,10 @@ jobs:
         timeout-minutes: 10
         run: pnpm --filter @ghost/desktop exec node scripts/check-whats-new.mjs
 
-      - name: Check coordinated projects
+      - name: Check the Software Factory
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}
         timeout-minutes: 10
-        run: pnpm --filter @ghost/desktop exec node scripts/check-coordinator.mjs
+        run: pnpm --filter @ghost/desktop exec node scripts/check-factory.mjs
 
       - name: Check New chat's worktree choice
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'fixtures-3' }}

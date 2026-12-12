@@ -939,7 +939,7 @@ details.setup-install-review[open] > summary::before {
  */
 .chat-nav-action,
 .chat-attention-row,
-.chat-project-toggle,
+.chat-project-name,
 .chat-row,
 .chat-rail-chat,
 .chat-see-all {
@@ -957,13 +957,7 @@ details.setup-install-review[open] > summary::before {
   transition: color var(--g-dur-micro) var(--g-ease);
 }
 
-:is(
-  .chat-nav-action,
-  .chat-attention-row,
-  .chat-project-toggle,
-  .chat-row,
-  .chat-rail-chat
-)::before {
+:is(.chat-nav-action, .chat-attention-row, .chat-project-name, .chat-row, .chat-rail-chat)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1006,20 +1000,14 @@ details.setup-install-review[open] > summary::before {
 }
 
 @media (hover: hover) {
-  :is(
-    .chat-nav-action,
-    .chat-attention-row,
-    .chat-project-toggle,
-    .chat-row,
-    .chat-rail-chat
-  ):hover {
+  :is(.chat-nav-action, .chat-attention-row, .chat-project-name, .chat-row, .chat-rail-chat):hover {
     color: var(--g-fg-1);
   }
 
   :is(
     .chat-nav-action,
     .chat-attention-row,
-    .chat-project-toggle,
+    .chat-project-name,
     .chat-row,
     .chat-rail-chat
   ):hover::before {
@@ -1039,7 +1027,7 @@ details.setup-install-review[open] > summary::before {
 :is(
   .chat-nav-action,
   .chat-attention-row,
-  .chat-project-toggle,
+  .chat-project-name,
   .chat-row,
   .chat-rail-chat
 ):active::before {
@@ -1053,7 +1041,7 @@ details.setup-install-review[open] > summary::before {
 :is(
   .chat-nav-action,
   .chat-attention-row,
-  .chat-project-toggle,
+  .chat-project-name,
   .chat-row,
   .chat-rail-chat,
   .chat-see-all
@@ -1365,44 +1353,95 @@ details.setup-install-review[open] > summary::before {
   position: relative;
 }
 
-.chat-project-toggle {
-  padding-right: var(--g-space-64);
+/*
+ * A project's heading (ChatList.tsx, ProjectHeading): its fold square at the left, on the chats'
+ * gutter axis; its name as the row, which opens the project's page; and New chat with the menu at
+ * its end, shown under the hand or the keyboard. The name stands in ink, a step above its chats.
+ */
+.chat-project-name {
+  padding-left: calc(var(--g-space-8) * 2 + 16px);
   color: var(--g-fg-1);
   font-weight: var(--g-weight-medium);
 }
 
-.chat-project-new,
-.chat-project-open,
-.chat-project-board {
-  position: absolute;
-  top: 3px;
-  right: 32px;
-  color: var(--g-fg-3);
+/* While New chat and the menu show, the name ends before them instead of running under them. */
+.chat-project-heading:is(:hover, :focus-within):has(> .chat-project-menu) > .chat-project-name {
+  padding-right: var(--g-space-32);
 }
 
-/* Right to left: the menu, New chat, the project's page, then the experiment's board. */
-.chat-project-open {
-  right: 56px;
+.chat-project-heading:is(:hover, :focus-within):has(> .chat-project-new) > .chat-project-name {
+  padding-right: calc(var(--g-space-32) + var(--g-space-24));
 }
 
-.chat-project-board {
-  right: 80px;
-}
-
-.chat-project-heading:has(> .chat-project-open) > .chat-project-toggle {
-  padding-right: var(--g-space-96);
-}
-
-.chat-project-heading:has(> .chat-project-board) > .chat-project-toggle {
-  padding-right: var(--g-space-128);
-}
-
-.chat-project-toggle > span:nth-child(2) {
+.chat-project-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The fold square, over the start of the name's row: its own button, with its own fill. */
+.chat-project-fold {
+  position: absolute;
+  top: calc((var(--g-row) - 24px) / 2);
+  left: var(--g-space-4);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--g-radius-8);
+  background-color: transparent;
+  color: var(--g-fg-3);
+  cursor: pointer;
+  transition:
+    background-color var(--g-dur-micro) var(--g-ease),
+    color var(--g-dur-micro) var(--g-ease);
+}
+
+.chat-project-fold:focus-visible {
+  outline-offset: -2px;
+}
+
+/* New chat and the menu, right to left, quiet until the heading is under the hand or focused. */
+.chat-project-new,
+.chat-project-menu {
+  position: absolute;
+  top: calc((var(--g-row) - 24px) / 2);
+  color: var(--g-fg-3);
+  opacity: 0;
+  transition:
+    opacity var(--g-dur-micro) var(--g-ease),
+    background-color var(--g-dur-micro) var(--g-ease),
+    color var(--g-dur-micro) var(--g-ease);
+}
+
+.chat-project-menu {
+  right: var(--g-space-4);
+}
+
+.chat-project-new {
+  right: calc(var(--g-space-4) + 24px + var(--g-space-4));
+}
+
+/* An archived project's heading has no New chat; with no menu either, New chat takes its place. */
+.chat-project-heading:not(:has(> .chat-project-menu)) > .chat-project-new {
+  right: var(--g-space-4);
+}
+
+.chat-project-heading:is(:hover, :focus-within) > :is(.chat-project-new, .chat-project-menu),
+.chat-project-menu[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  :is(.chat-project-fold, .chat-project-new, .chat-project-menu):hover:not(:disabled) {
+    background-color: var(--g-glass-control-active);
+    color: var(--g-fg-1);
+  }
 }
 
 .chat-project-state {
@@ -1414,7 +1453,10 @@ details.setup-install-review[open] > summary::before {
   height: 12px;
 }
 
-/* A neutral 6px dot marks a project; folded projects and hovered ones show the chevron. */
+/*
+ * A neutral 6px dot marks a project. It turns into the chevron while the project is folded, and
+ * while its heading is under the hand or the keyboard, where folding is one press away.
+ */
 .chat-project-swatch {
   position: relative;
   display: grid;
@@ -1443,25 +1485,31 @@ details.setup-install-review[open] > summary::before {
     transform var(--g-dur-base) var(--g-ease);
 }
 
-.chat-project-toggle[aria-expanded="true"] .chat-project-swatch > svg {
+.chat-project-fold[aria-expanded="true"] .chat-project-swatch > svg {
   transform: rotate(90deg);
 }
 
-.chat-project-toggle[aria-expanded="false"] .chat-project-swatch::before {
+.chat-project-fold[aria-expanded="false"] .chat-project-swatch::before,
+.chat-project-heading:focus-within .chat-project-swatch::before {
   opacity: 0;
 }
 
-.chat-project-toggle[aria-expanded="false"] .chat-project-swatch > svg {
+.chat-project-fold[aria-expanded="false"] .chat-project-swatch > svg,
+.chat-project-heading:focus-within .chat-project-swatch > svg {
   opacity: 1;
 }
 
 @media (hover: hover) {
-  .chat-project-toggle:hover .chat-project-swatch::before {
+  .chat-project-heading:hover .chat-project-swatch::before {
     opacity: 0;
   }
 
-  .chat-project-toggle:hover .chat-project-swatch > svg {
+  .chat-project-heading:hover .chat-project-swatch > svg {
     opacity: 1;
+  }
+
+  .chat-project-fold:hover .chat-project-swatch > svg {
+    color: var(--g-fg-1);
   }
 }
 
@@ -1504,7 +1552,7 @@ details.setup-install-review[open] > summary::before {
   :is(
     .chat-nav-action,
     .chat-attention-row,
-    .chat-project-toggle,
+    .chat-project-name,
     .chat-row,
     .chat-rail-chat
   )::before {
@@ -1548,7 +1596,6 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
-.chat-project-heading:is(:hover, :focus-within) > .chat-row-menu,
 .chat-row-container:is(:hover, :focus-within) > .chat-row-menu {
   opacity: 1;
 }
@@ -2724,7 +2771,7 @@ details.setup-install-review[open] > summary::before {
   }
 }
 
-/* The folders read as a field: the same quiet label, then what it holds. */
+/* The folder reads as a field: the same quiet label, then what it holds. */
 .chat-project-folders {
   display: flex;
   flex-direction: column;
@@ -2735,63 +2782,6 @@ details.setup-install-review[open] > summary::before {
   margin: 0;
   color: var(--g-fg-2);
   font-weight: var(--g-weight-regular);
-}
-
-.project-folder-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border-radius: var(--g-radius-10);
-  background-color: var(--g-glass-card);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  list-style: none;
-}
-
-/* A folder: its name with what can be done to it on one line, where it is under them. */
-.project-folder-list > li {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--g-space-2) var(--g-space-8);
-  padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-12);
-}
-
-.project-folder-list > li + li {
-  box-shadow: inset 0 1px 0 var(--g-glass-rim);
-}
-
-.project-folder-list > li > svg {
-  color: var(--g-fg-3);
-}
-
-.project-folder-list strong {
-  overflow: hidden;
-  font-weight: var(--g-weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-folder-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--g-space-2);
-}
-
-.project-folder-list small {
-  grid-column: 2 / -1;
-  padding-right: var(--g-space-4);
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  overflow-wrap: anywhere;
-}
-
-/* Only a path is set in mono; words about the folder stay in the interface's face. */
-.project-folder-list small.project-folder-path {
-  font-family: var(--g-mono);
-  font-variant-ligatures: none;
 }
 
 /* A new project's folder, once chosen: where it is, as a field that cannot be typed in. */
@@ -2828,7 +2818,6 @@ details.setup-install-review[open] > summary::before {
   gap: var(--g-space-8);
 }
 
-.project-folder-list + .project-folder-add,
 .project-folder-chosen + .project-folder-add {
   margin-top: var(--g-space-2);
 }
@@ -2859,46 +2848,7 @@ details.setup-install-review[open] > summary::before {
   text-align: right;
 }
 
-/* Removing this project, and the worktrees it left behind: a quiet block under the fields. */
-.project-removal {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--g-space-8);
-  padding-top: var(--g-space-16);
-  box-shadow: inset 0 1px 0 var(--g-line);
-}
-
-.project-removal > :is(section, p) {
-  align-self: stretch;
-}
-
-/* Worktrees kept from chats that are gone: the same quiet label as Folders, one line under it. */
-.project-removal > .new-chat-more {
-  padding: 0;
-}
-
-.project-removal > .new-chat-more > h2 {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-  font-weight: var(--g-weight-regular);
-}
-
-.project-removal > .new-chat-more > p {
-  margin: var(--g-space-2) 0 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.project-removal .git-worktrees {
-  margin-top: var(--g-space-8);
-}
-
 /* A ghost's words start on the form's edge, its fill reaching past it under the hand. */
-.project-removal > .g-button,
 .project-removed {
   margin-left: calc(var(--g-space-8) * -1 - var(--g-space-2));
 }
@@ -3697,4 +3647,13 @@ details.setup-install-review[open] > summary::before {
 
 .app-update-action {
   align-self: flex-start;
+}
+
+/* A Software Factory coordinator's or worker's mark before its chat's title. */
+.chat-row-role {
+  display: inline-flex;
+  flex: none;
+  margin-right: var(--g-space-6);
+  color: var(--g-fg-3);
+  vertical-align: -2px;
 }

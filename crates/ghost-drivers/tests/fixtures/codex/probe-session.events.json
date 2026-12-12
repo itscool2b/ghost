@@ -916,7 +916,10 @@
             {
               "label": "codex (10080 min)",
               "used_percent": 25.0,
-              "resets_at": 1800000000000
+              "resets_at": 1800000000000,
+              "kind": "week",
+              "model": null,
+              "active": false
             }
           ]
         }

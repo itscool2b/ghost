@@ -20,7 +20,7 @@ import type {
   WorktreeRecreatePreview,
   WorktreeRun,
 } from "../../bindings";
-import { takesAccounts } from "../../lib/agentAccounts";
+import { modelText, takesAccounts } from "../../lib/agentAccounts";
 import { browserPanels } from "../../lib/browser";
 import { ChatStore } from "../../lib/chat/chatStore";
 import { FileLinkContext, type FileLinks, FileResolver } from "../../lib/chat/fileLinks";
@@ -1078,6 +1078,35 @@ export function ChatView({
     },
     [status, queued, waitingRequests, runSwitch],
   );
+  /**
+   * "Continue with Codex" on the limit card: the person chose to take what waits along, so the
+   * held message goes to that agent first, with the handoff. A turn or a question still under way
+   * asks first, as the agent menu does.
+   */
+  const continueWithAgent = useCallback(
+    (agentId: string) => {
+      const when = switchWhen(status, queued, waitingRequests);
+      if (when === "now" || when === "queued") void runSwitch(agentId);
+      else setAskSwitch(agentId);
+    },
+    [status, queued, waitingRequests, runSwitch],
+  );
+  /** "Continue on Opus 5.5": the chat's model changes, then the held turn carries on. */
+  const continueOnModel = useCallback(
+    async (optionId: string, value: string) => {
+      await store.setOption(optionId, { type: "choice", value });
+      await store.resumeQueue();
+    },
+    [store],
+  );
+  // The first other agent that is ready, offered on the limit card. Never the Demo agent.
+  const otherAgent = useMemo(() => {
+    const other = agents?.find(
+      (entry) =>
+        entry.id !== chatAgentId && entry.id !== "mock" && entry.availability.state === "ready",
+    );
+    return other ? { id: other.id, name: other.name } : null;
+  }, [agents, chatAgentId]);
   // "After this turn" runs as soon as nothing is under way, and is dropped if the chat's agent
   // became that one some other way.
   useEffect(() => {
@@ -1292,6 +1321,9 @@ export function ChatView({
               agentName={agent?.name ?? state.chat.agent_name}
               status={status}
               runningAccount={state.session?.account_id}
+              pending={state.session?.account_switch ?? null}
+              model={modelText(state.lists?.options)}
+              limits={state.limits}
               held={state.session?.queue_held ?? false}
               api={transport.accounts}
               onManage={onManageAccounts}
@@ -1305,6 +1337,8 @@ export function ChatView({
       transport.accounts,
       state.chat,
       state.session?.account_id,
+      state.session?.account_switch,
+      state.limits,
       state.session?.queue_held,
       onManageAccounts,
       agentPill,
@@ -1771,6 +1805,9 @@ export function ChatView({
                         agentName={agent?.name ?? state.chat.agent_name}
                         accountId={state.session.account_id}
                         api={transport.accounts}
+                        status={status}
+                        pending={state.session.account_switch ?? null}
+                        model={modelText(state.lists?.options)}
                       />
                     ) : state.auth !== null ? (
                       <ChatAuthCard
@@ -1791,6 +1828,17 @@ export function ChatView({
                         agentName={agent?.name ?? state.chat.agent_name}
                         accountId={state.session.account_id ?? null}
                         api={takesAccounts(state.chat.agent_id) ? transport.accounts : undefined}
+                        status={status}
+                        pending={state.session.account_switch ?? null}
+                        model={modelText(state.lists?.options)}
+                        modelOption={
+                          state.lists?.options?.find((option) => option.category === "model") ??
+                          null
+                        }
+                        onModel={continueOnModel}
+                        otherAgent={conversation ? otherAgent : null}
+                        onOtherAgent={continueWithAgent}
+                        startError={status === "failed" ? (state.lastError?.message ?? null) : null}
                       />
                     ) : null}
                     {state.stillWorkingMinutes !== null ? (
@@ -2068,6 +2116,13 @@ export function ChatView({
                 setAskSwitch(null);
               }}
               onStopAndSwitch={() => void runSwitch(askSwitch)}
+              onRemoveAndSwitch={() =>
+                void (async () => {
+                  for (const row of store.getSnapshot().queue)
+                    await store.cancelQueued(row.prompt_id);
+                  await runSwitch(askSwitch);
+                })()
+              }
               onClose={() => setAskSwitch(null)}
             />
           ) : null}

@@ -1,0 +1,403 @@
+/*
+ * Software Factory (docs/design/visual-language.md, Desktop composition): over the window in the
+ * shared frame (overlay-panel.css), the Dashboard's. Under its head the task box and the tabs stay
+ * while the page scrolls: the board's lanes, then the agents, the Context, the decisions and the
+ * routines as sections of cards and rows. It is built from the Dashboard's lanes and flat cards and
+ * the shared card, sheet and empty well, so it wears every theme as they do. Nothing glows.
+ */
+
+.factory .overlay-under {
+  display: grid;
+  gap: var(--g-space-12);
+}
+
+.factory-page {
+  container-type: inline-size;
+}
+
+/* ------------------------------------------------------------------------------ the task box */
+
+.factory-task {
+  margin: 0;
+}
+
+.factory-task-textarea {
+  min-height: 72px;
+  max-height: 200px;
+  resize: vertical;
+}
+
+.factory-task-foot {
+  flex-wrap: wrap;
+  gap: var(--g-space-8);
+}
+
+.factory-task-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  overflow-wrap: anywhere;
+}
+
+.factory-select {
+  width: auto;
+  min-width: 132px;
+  height: var(--g-control);
+}
+
+.factory-project {
+  width: auto;
+  min-width: 160px;
+  max-width: 260px;
+  height: var(--g-control);
+}
+
+.factory-summary[data-paused] {
+  color: var(--g-warning);
+}
+
+.factory-error {
+  margin: 0;
+}
+
+.factory-loading,
+.factory-note {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.factory-note {
+  margin-top: var(--g-space-8);
+}
+
+/* ------------------------------------------------------------------------------ the board */
+
+.factory-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--g-space-24);
+}
+
+@container (min-width: 620px) {
+  .factory-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--g-space-16);
+    align-items: start;
+  }
+}
+
+@container (min-width: 980px) {
+  .factory-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* A lane a task is being dragged over takes the control fill, so the drop has a place. */
+.factory-lane {
+  padding: var(--g-space-8);
+  border-radius: var(--g-radius-16);
+  transition: background-color var(--g-dur-micro) var(--g-ease);
+}
+
+.factory-lane[data-over] {
+  background-color: var(--g-glass-control);
+}
+
+.factory-card {
+  cursor: grab;
+}
+
+.factory-card-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--g-space-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.factory-card-open:focus-visible {
+  outline: 2px solid var(--g-outline);
+  outline-offset: 6px;
+  border-radius: var(--g-radius-6);
+}
+
+.factory-number {
+  flex: none;
+  color: var(--g-fg-3);
+  font-family: var(--g-mono);
+  font-size: var(--g-text-key);
+  line-height: var(--g-leading-key);
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-card-title {
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.factory-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-4) var(--g-space-8);
+  margin: var(--g-space-8) 0 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-key);
+  line-height: var(--g-leading-key);
+}
+
+.factory-card-worker,
+.factory-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-4);
+}
+
+.factory-card-link {
+  color: var(--g-fg-2);
+  text-decoration: none;
+}
+
+.factory-card-link:hover {
+  color: var(--g-fg-1);
+  text-decoration: underline;
+}
+
+.factory-tag {
+  padding: 0 var(--g-space-6);
+  border-radius: var(--g-radius-pill);
+  background-color: var(--g-glass-control);
+  color: var(--g-fg-2);
+}
+
+/* ------------------------------------------------------------------------------ dialogs */
+
+.factory-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-12);
+}
+
+.factory-form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--g-space-12);
+}
+
+.factory-form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+}
+
+.factory-space {
+  flex: 1;
+}
+
+.factory-danger {
+  color: var(--g-red);
+}
+
+/* ------------------------------------------------------------------------------ rows */
+
+/* A row's state: a mark (a working loader, a dot that wants the person) and its words. */
+.factory-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-6);
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-route {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-4) var(--g-space-6);
+}
+
+.factory-route-mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.factory-report {
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.factory-more {
+  justify-self: start;
+  margin-top: var(--g-space-8);
+}
+
+/* ------------------------------------------------------------------------------ context */
+
+.factory-brief-text {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.factory-context-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--g-space-16);
+  align-items: start;
+  margin-top: var(--g-space-12);
+}
+
+@container (min-width: 820px) {
+  .factory-context-grid {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
+
+.factory-files {
+  display: grid;
+  align-content: start;
+}
+
+.factory-file-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.factory-file {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--g-space-8);
+  width: 100%;
+  padding: var(--g-space-8) var(--g-space-12);
+  border: 0;
+  border-radius: var(--g-radius-10);
+  background: none;
+  color: var(--g-fg-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.factory-file > svg {
+  flex: none;
+  margin-top: var(--g-space-2);
+  color: var(--g-fg-3);
+}
+
+.factory-file:hover:not(:disabled) {
+  background-color: var(--g-glass-control);
+}
+
+.factory-file[aria-current="true"] {
+  background-color: var(--g-glass-control-hover);
+  color: var(--g-fg-1);
+}
+
+.factory-file:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.factory-file:focus-visible {
+  outline: 2px solid var(--g-outline);
+  outline-offset: -2px;
+}
+
+.factory-file-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.factory-file-name {
+  font-family: var(--g-mono);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.factory-file-text > small {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-key);
+  line-height: var(--g-leading-key);
+}
+
+.factory-new-file {
+  display: flex;
+  gap: var(--g-space-8);
+  margin-top: var(--g-space-8);
+}
+
+.factory-new-file > .g-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.factory-sheet {
+  margin-top: 0;
+}
+
+.factory-file-area {
+  min-height: 320px;
+  font-family: var(--g-mono);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-ui);
+  resize: vertical;
+}
+
+.factory-sheet-status {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------------ decisions */
+
+.factory-decision-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--g-space-8);
+  margin-top: var(--g-space-12);
+}
+
+.factory-decision-form > .g-textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+
+.factory-decision-text {
+  margin: 0;
+  color: var(--g-fg-1);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.factory-decision[data-retracted] .factory-decision-text {
+  color: var(--g-fg-3);
+  text-decoration: line-through;
+}
+
+@container (max-width: 560px) {
+  .factory-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

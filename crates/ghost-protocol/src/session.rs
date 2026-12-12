@@ -355,6 +355,9 @@ pub struct SendingPrompt {
     pub text: String,
     pub parts: Vec<crate::PromptPart>,
     pub created_at: Millis,
+    /// Who sent it, when Ghost did, as on [`QueuedPrompt`]. Absent: the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<crate::PromptOrigin>,
 }
 
 /// The error a chat last showed, for the snapshot.

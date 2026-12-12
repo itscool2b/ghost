@@ -1,18 +1,33 @@
 import type { AccountUsage } from "../../bindings";
-import { resetText, seenText, usedText } from "../../lib/agentAccounts";
+import {
+  bindingWindow,
+  liveWindows,
+  meterOrder,
+  modelUsedUp,
+  resetText,
+  seenText,
+  usedText,
+  windowWords,
+} from "../../lib/agentAccounts";
 import "./accounts.css";
 
 /**
- * What an account last reported about its usage limits (docs/agent-accounts.md): each window
- * ("5 hours", "7 days", a model's own week) as a thin meter with its share used and reset, and
- * when the report came. `compact` is one line of shares, for the composer's account rows.
+ * What an account last reported about its usage limits (docs/agent-accounts.md): each window as a
+ * thin meter named for what it limits ("5-hour session", "This week, all models", "This week,
+ * Fable only"), with its share used and its reset, the one that limits a chat on `model` first, and
+ * when the report came. Only that window warns: Fable's full week does not make an account on Opus
+ * look full. `compact` is one line for an account's row: the binding window's share, or what is
+ * used up and what still works.
  */
 export function AccountUsageMeters({
   usage,
+  model = null,
   compact = false,
   now = Date.now(),
 }: {
   readonly usage: AccountUsage | null;
+  /** The chat's model ([`modelText`]), for the window that limits it; `null` when unknown. */
+  readonly model?: string | null;
   readonly compact?: boolean;
   readonly now?: number;
 }) {
@@ -20,38 +35,54 @@ export function AccountUsageMeters({
     return compact ? null : (
       <p className="account-usage-none">No usage reported yet. It shows once a chat runs on it.</p>
     );
-  const full = usage.windows.some((window) => (window.used_percent ?? 0) >= 100);
-  if (compact)
+  const windows = liveWindows(usage.windows, now);
+  const binding = bindingWindow(windows, model);
+  const bindingFull = (binding?.used_percent ?? 0) >= 100;
+  if (compact) {
+    const elsewhere = modelUsedUp(windows, model);
     return (
-      <small className="account-usage-line" data-full={full || undefined}>
-        {usage.windows
-          .slice(0, 3)
-          .map((window) => `${window.label} ${usedText(window.used_percent)}`)
-          .join(" · ")}
+      <small className="account-usage-line" data-full={bindingFull || undefined}>
+        {binding
+          ? bindingFull
+            ? `${windowWords(binding)} used up`
+            : `${windowWords(binding)} ${usedText(binding.used_percent)}`
+          : null}
+        {binding && elsewhere ? " · " : null}
+        {elsewhere ? `${elsewhere} used up this week; other models available` : null}
       </small>
     );
+  }
   return (
     <div className="account-usage" data-testid="account-usage">
-      {usage.windows.map((window) => (
-        <div
-          key={window.label}
-          className="account-usage-window"
-          data-full={(window.used_percent ?? 0) >= 100 || undefined}
-        >
-          <span className="account-usage-label">{window.label}</span>
-          <progress
-            className="g-meter"
-            data-tone={(window.used_percent ?? 0) >= 100 ? "amber" : undefined}
-            max={100}
-            value={Math.max(0, Math.min(100, window.used_percent ?? 0))}
-            aria-label={`${window.label} used`}
-          />
-          <span className="account-usage-value">
-            {usedText(window.used_percent)}
-            {window.resets_at ? ` · ${resetText(window.resets_at, now)?.replace(/\.$/, "")}` : ""}
-          </span>
-        </div>
-      ))}
+      {meterOrder(windows, model).map((window) => {
+        const full = (window.used_percent ?? 0) >= 100;
+        const warns = full && window === binding;
+        const words = windowWords(window);
+        return (
+          <div
+            key={`${window.kind ?? "other"}:${window.model ?? ""}:${window.label}`}
+            className="account-usage-window"
+            data-full={warns || undefined}
+            data-binding={window === binding || undefined}
+            data-testid="account-usage-window"
+          >
+            <span className="account-usage-label">{words}</span>
+            <progress
+              className="g-meter"
+              data-tone={warns ? "amber" : undefined}
+              max={100}
+              value={Math.max(0, Math.min(100, window.used_percent ?? 0))}
+              aria-label={`${words} used`}
+            />
+            <span className="account-usage-value">
+              {usedText(window.used_percent)}
+              {window.resets_at && window.resets_at > now
+                ? ` · ${resetText(window.resets_at, now)?.replace(/\.$/, "")}`
+                : ""}
+            </span>
+          </div>
+        );
+      })}
       <small className="account-usage-seen">As of {seenText(usage.observed_at, now)}</small>
     </div>
   );

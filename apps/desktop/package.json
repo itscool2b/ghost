@@ -16,6 +16,8 @@
     "check:header-labels": "node scripts/check-header-labels.mjs",
     "check:layout": "node scripts/check-layout.mjs --sizes 1440x900,960x640 --focus-steps 120",
     "check:setup": "node scripts/check-setup.mjs",
+    "check:accounts": "node scripts/check-accounts.mjs",
+    "check:factory": "node scripts/check-factory.mjs",
     "check:settings": "node scripts/check-settings.mjs",
     "tauri": "tauri",
     "bundle": "node scripts/bundle.mjs",

@@ -46,7 +46,7 @@
         "preset": "recommended",
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["Select"] }
+          "options": { "inputComponents": ["Select", "DefaultModelControl"] }
         }
       }
     }

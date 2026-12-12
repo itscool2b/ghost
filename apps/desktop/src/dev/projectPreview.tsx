@@ -1,39 +1,97 @@
 /**
  * Scripted project page fixture (`?preview=project`): a project's page open over an empty inset
  * pane, as it opens over the chats in the app, with a button to open it again once closed.
- * `&tab=chats` or `&tab=environment` opens on that tab; `&case=empty` is a project with no chats,
- * `&case=error` fails its overview, `&case=loading` never answers, `&case=unavailable` has no
- * secure storage for variables. Variables live in the page only, and secrets are never returned,
- * as the core does.
+ * `&tab=chats`, `&tab=variables` or `&tab=settings` opens on that tab; `&case=empty` is a
+ * project with no chats, `&case=error` fails its overview, `&case=loading` never answers,
+ * `&case=unavailable` has no secure storage for variables, `&case=bare` has no colour, no
+ * defaults and no folders. `&factory` turns Software Factory on, with a coordinator and two
+ * workers here. `?preview=project-settings` is the Settings tab with a worktree to review.
+ * Variables and settings live in the page only, and secrets are never returned, as the core does.
  */
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type {
   ActivityBucket,
+  AgentEntry,
   ChatSummary,
+  CoordinationMember,
+  ManagedWorktree,
   ProjectEnvEntry,
   ProjectEnvironment,
+  ProjectFolder,
   ProjectOverview,
   ProjectSummary,
 } from "../bindings";
-import { ProjectPanel, type ProjectTab } from "../components/project/ProjectPanel";
+import { ProjectPanel } from "../components/project/ProjectPanel";
 import type { AppStore } from "../lib/chat/appStore";
+import type { Transport } from "../lib/chat/transport";
 import type { ProjectEnvApi } from "../lib/projectEnv";
 import type { ProjectOverviewApi } from "../lib/projectOverview";
-import type { WorkspaceStore } from "../lib/workspace";
+import type { ProjectTab } from "../lib/projectTabs";
+import { WorkspaceStore } from "../lib/workspace";
+import { type WorktreeRecoveryApi, worktreeRecoveryApi } from "../lib/worktreeRecovery";
+import { fixtureFolderMatches } from "./folderMatches";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-const PROJECT: ProjectSummary = {
-  id: "project-ghost",
-  name: "ghost",
-  color: null,
-  default_agent: null,
-  default_model: null,
-  folders: [],
-  created_at: Date.now() - 90 * DAY,
-  updated_at: Date.now() - DAY,
+const folder = (id: string, name: string, path: string | null): ProjectFolder => ({
+  id,
+  project_id: "project-ghost",
+  display_name: name,
+  path,
+  folder_state: path ? "ok" : "missing",
+  unavailable_reason: path ? null : "This folder has not been found on this device.",
+  kind: path ? "git" : "local",
+  git_remote_url: null,
+  git_default_branch: path ? "main" : null,
+});
+
+function projectOf(kind: string | null): ProjectSummary {
+  const bare = kind === "bare";
+  return {
+    id: "project-ghost",
+    name: "ghost",
+    color: bare ? null : "#8c9c88",
+    default_agent: bare ? null : "codex",
+    default_model: bare ? null : "gpt-5.5-codex",
+    folders: bare
+      ? []
+      : [
+          folder("folder-ghost", "ghost", "C:\\work\\ghost"),
+          folder("folder-docs", "ghost-docs", null),
+        ],
+    created_at: Date.now() - 90 * DAY,
+    updated_at: Date.now() - DAY,
+  };
+}
+
+const AGENTS = [
+  { id: "claude", name: "Claude Code" },
+  { id: "codex", name: "Codex" },
+  { id: "grok", name: "Grok Build" },
+] as unknown as AgentEntry[];
+
+/** Codex has listed its models, as an agent does once a chat of it has run; the others have not. */
+const listedModels = (agentId: string) =>
+  agentId === "codex"
+    ? Promise.resolve([
+        { value: "gpt-5.5-codex", name: "GPT-5.5 Codex", description: null, group: null },
+        { value: "gpt-5.5", name: "GPT-5.5", description: null, group: null },
+      ])
+    : Promise.reject(new Error("not listed"));
+
+/** A worktree whose merge stopped half way, kept for review (`?preview=project-settings`). */
+const RETAINED: ManagedWorktree = {
+  id: "worktree-retained",
+  chat_id: "chat-gone",
+  source: "C:/work/ghost",
+  path: "C:/work/worktrees/ghost-sidebar",
+  branch: "ghost/sidebar-scan",
+  base_commit: "0000000000000000000000000000000000000000",
+  state: "recovery_required",
+  detail: "A merge into main stopped before it finished.",
+  created_at: 0,
 };
 
 const summary = (
@@ -91,7 +149,7 @@ function overviewOf(kind: string | null, chats: readonly ChatSummary[]): Project
   }
   const turns = activity.reduce((sum, bucket) => sum + bucket.turns, 0);
   return {
-    project_id: PROJECT.id,
+    project_id: "project-ghost",
     chats: chats.length,
     active_this_week: kind === "empty" ? 0 : 4,
     turns,
@@ -137,7 +195,7 @@ function envOf(kind: string | null): ProjectEnvApi {
     ["NODE_ENV", { value: "development", secret: false, at: Date.now() - 9 * DAY }],
   ]);
   const read = (): ProjectEnvironment => ({
-    project_id: PROJECT.id,
+    project_id: "project-ghost",
     entries: [...values]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(
@@ -200,15 +258,20 @@ function ProjectPreview({
   workspace,
   overviewApi,
   envApi,
+  recoveryApi,
+  members,
   tab,
 }: {
   readonly app: AppStore;
   readonly workspace: WorkspaceStore;
   readonly overviewApi: ProjectOverviewApi;
   readonly envApi: ProjectEnvApi;
+  readonly recoveryApi: WorktreeRecoveryApi;
+  readonly members: ReadonlyMap<string, CoordinationMember> | null;
   readonly tab: ProjectTab;
 }) {
   const [open, setOpen] = useState(true);
+  const project = workspace.getSnapshot().data?.projects[0] ?? projectOf(null);
   return (
     <div className="pane-shell g-root">
       <main
@@ -232,59 +295,129 @@ function ProjectPreview({
         <ProjectPanel
           app={app}
           workspace={workspace}
-          project={PROJECT}
+          project={project}
+          transport={TRANSPORT}
+          agents={AGENTS}
           overviewApi={overviewApi}
           envApi={envApi}
+          models={listedModels}
+          recoveryApi={recoveryApi}
+          members={members ?? undefined}
           initialTab={tab}
           onClose={() => setOpen(false)}
           onOpenChat={(id) => {
             document.body.dataset.openedChat = id;
           }}
-          onNewChat={(project) => {
-            document.body.dataset.newChatIn = project.id;
+          onNewChat={(chosen) => {
+            document.body.dataset.newChatIn = chosen.id;
           }}
-          onSettings={(project) => {
-            document.body.dataset.settingsFor = project.id;
+          onInstructions={(folderId) => {
+            document.body.dataset.instructionsFor = folderId;
           }}
+          onFactory={
+            members
+              ? (chosen, task) => {
+                  document.body.dataset.factoryFor = `${chosen.id}${task ? ":task" : ""}`;
+                }
+              : undefined
+          }
         />
       ) : null}
     </div>
   );
 }
 
+/** Picking a folder in the preview picks this one. */
+const TRANSPORT = {
+  pickFolder: async () => "C:\\work\\ghost-site",
+} as unknown as Transport;
+
+const unsupported = async (): Promise<never> => {
+  throw new Error("Unavailable in this UI fixture.");
+};
+
+/** The workspace the page reads and its Settings tab changes, in memory. */
+function workspaceOf(project: ProjectSummary, chats: readonly ChatSummary[]): WorkspaceStore {
+  const projects = [project];
+  const snapshot = () => ({
+    projects: projects.map((entry) => ({ ...entry, folders: [...entry.folders] })),
+    chats: chats.map((chat) => ({
+      chat,
+      project_id: project.id,
+      folder_id: "folder-ghost",
+      pinned: false,
+      archived: chat.id === "chat-old",
+    })),
+  });
+  return new WorkspaceStore({
+    snapshot: async () => snapshot(),
+    folderMatches: fixtureFolderMatches(snapshot),
+    createProject: unsupported,
+    updateProject: async (id, input) => {
+      await new Promise((done) => setTimeout(done, 200));
+      const at = projects.findIndex((entry) => entry.id === id);
+      const current = projects[at];
+      if (!current) throw new Error("This project is gone.");
+      const next = { ...current, ...input, updated_at: Date.now() };
+      projects[at] = next;
+      return next;
+    },
+    addFolder: async (id, path) => {
+      const current = projects.find((entry) => entry.id === id);
+      if (!current) throw new Error("This project is gone.");
+      if (current.folders.some((entry) => entry.path === path))
+        throw new Error("This folder is already in the project.");
+      const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+      const added = folder(`folder-${current.folders.length + 1}`, name, path);
+      current.folders.push(added);
+      return added;
+    },
+    rename: unsupported,
+    pin: unsupported,
+    setRole: unsupported,
+    archive: unsupported,
+    move: unsupported,
+    preview: unsupported,
+    createChat: unsupported,
+  });
+}
+
+/** Software Factory with a coordinator and two workers in this project, one of them working. */
+const MEMBERS: ReadonlyMap<string, CoordinationMember> = new Map(
+  [
+    { chat_id: "chat-review", role: "coordinator" as const, name: "coordinator" },
+    { chat_id: "chat-billing", role: "worker" as const, name: "billing" },
+    { chat_id: "chat-site", role: "worker" as const, name: "site" },
+  ].map((member) => [member.chat_id, { ...member, project_id: "project-ghost" }]),
+);
+
+const TABS: Record<string, ProjectTab> = {
+  overview: "Overview",
+  chats: "Chats",
+  variables: "Variables",
+  environment: "Variables",
+  settings: "Settings",
+};
+
 export function mountProjectPreview(container: HTMLElement) {
   const params = new URLSearchParams(location.search);
+  const settingsPage = params.get("preview") === "project-settings";
   const kind = params.get("case");
   const chats = chatsOf(kind);
   const overview = overviewOf(kind, chats);
-  const organization = {
-    data: {
-      projects: [PROJECT],
-      chats: chats.map((chat) => ({
-        chat,
-        project_id: PROJECT.id,
-        folder_id: "folder-ghost",
-        pinned: false,
-        archived: chat.id === "chat-old",
-        roles: [],
-      })),
-    },
-    error: null,
-    cached: false,
-    pending: 0,
-  };
-  const workspace = {
-    subscribe: () => () => {},
-    getSnapshot: () => organization,
-  } as unknown as WorkspaceStore;
+  const workspace = workspaceOf(projectOf(kind), chats);
+  void workspace.refresh();
   const state = { chats };
   const app = {
     subscribe: () => () => {},
     getSnapshot: () => state,
   } as unknown as AppStore;
-  const tabParam = params.get("tab");
-  const tab: ProjectTab =
-    tabParam === "chats" ? "Chats" : tabParam === "environment" ? "Environment" : "Overview";
+  const recoveryApi: WorktreeRecoveryApi = {
+    ...worktreeRecoveryApi,
+    list: async () => (settingsPage ? [RETAINED] : []),
+    open: async () => {},
+  };
+  const tab = settingsPage ? "Settings" : (TABS[params.get("tab") ?? ""] ?? "Overview");
   container.style.height = "100vh";
   createRoot(container).render(
     <StrictMode>
@@ -293,6 +426,8 @@ export function mountProjectPreview(container: HTMLElement) {
         workspace={workspace}
         overviewApi={overviewApiOf(kind, overview)}
         envApi={envOf(kind)}
+        recoveryApi={recoveryApi}
+        members={params.has("factory") ? MEMBERS : null}
         tab={tab}
       />
     </StrictMode>,

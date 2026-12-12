@@ -2592,6 +2592,7 @@ impl ChatActor {
                 text: row.text.clone(),
                 parts: row.parts.clone(),
                 created_at: row.created_at,
+                origin: ghost_origin(row.origin),
             })
     }
 
@@ -2606,6 +2607,13 @@ impl ChatActor {
     fn resume_queue(&mut self) {
         if self.require_workspace().is_err() {
             return;
+        }
+        // The prompt a usage limit stopped is already in the session the agent holds: Send goes
+        // on with the short continuation in its place, as a continue on another account does (on
+        // another model, or after the reset), and a new session gets the prompt itself back.
+        if self.limit_held.is_some() {
+            self.continuing = self.driver.is_none() && self.usage_limit.is_some();
+            self.swap_in_continuation();
         }
         for row in &mut self.queue {
             row.held = false;
@@ -2684,8 +2692,13 @@ impl ChatActor {
         }
         let row = self.queue.remove(0);
         if row.origin == PromptOrigin::Continuation {
-            // The agent is on: whatever it resumed, the continuation is what goes now.
+            // The agent is on: whatever it resumed, the continuation is what goes now, and the
+            // limit's card goes with it (a limit met again brings it back).
             self.continued_from = None;
+            if self.usage_limit.take().is_some() {
+                self.info_dirty = true;
+                self.save_chat_account();
+            }
         }
         if self.limit_held.as_deref() == Some(row.id.as_str()) {
             // The person sent the held prompt on as it was.
@@ -3588,6 +3601,17 @@ impl ChatActor {
         self.chosen_name = name;
         self.info_dirty = true;
         self.save_chat_account();
+        // A stopped chat with nothing a limit or a stop held starts on it next time, when the
+        // person starts it: choosing an account is not a start.
+        if self.driver.is_none()
+            && self.usage_limit.is_none()
+            && !self.queue.iter().any(|row| row.held)
+            && matches!(self.status, SessionStatus::Stopped | SessionStatus::Failed)
+        {
+            self.account_restart = false;
+            self.schedule_flush();
+            return Ok(());
+        }
         if running_on_it && self.usage_limit.is_none() {
             self.account_restart = false;
             self.schedule_flush();
@@ -7414,6 +7438,11 @@ The person continues this conversation here, in your terminal. Reply only that y
         self.terminal_grant = None;
         self.coordinator_grant = None;
         self.release_if_idle();
+        // A continue past a usage limit that did not start: the limit's card comes back with its
+        // choices, under the reason.
+        if std::mem::take(&mut self.continuing) {
+            self.info_dirty = true;
+        }
         let message = self.error_text(&message, false);
         self.last_error = Some(ErrorInfo {
             kind,
@@ -8410,11 +8439,18 @@ The person continues this conversation here, in your terminal. Reply only that y
     }
 
     /// The account the chat chose and its agent does not run on yet: the next start signs in with
-    /// it. `waiting` while it waits for the turn (or the agent's background work) to end.
+    /// it. `waiting` while it waits for the turn (or the agent's background work) to end. A
+    /// stopped chat names its choice too, since its next start signs in with it whatever account
+    /// the agent's new chats use; only an agent ready on it has nothing on its way (a continue
+    /// past a usage limit is on its way until the agent is ready).
     fn account_switch(&self) -> Option<ghost_protocol::AccountSwitch> {
         let chosen = self.chosen_account.as_ref()?;
         let running = self.account.as_ref().map(|(id, _)| id.as_str());
-        if chosen.id() == running && !self.account_restart {
+        if self.driver.is_some()
+            && chosen.id() == running
+            && !self.account_restart
+            && !self.continuing
+        {
             return None;
         }
         Some(ghost_protocol::AccountSwitch {

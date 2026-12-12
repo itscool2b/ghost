@@ -680,6 +680,37 @@ describe("the session's live state", () => {
     ]);
   });
 
+  it("lists a prompt a usage limit put back first, ahead of what was typed during its turn", async () => {
+    const fake = new FakeTransport();
+    const store = await opened(fake);
+    const channel = fake.lastAttach();
+    channel.onFrame(
+      frame(CHAT, 0, [
+        ev.lifecycle("p1", "started"),
+        ev.turnStarted("t1", "p1"),
+        ev.session({ status: "running" }),
+      ]),
+    );
+    channel.onFrame(
+      frame(CHAT, 2, [ev.lifecycle("p2", "queued", "typed meanwhile"), ev.session({ status: "running" })]),
+    );
+    // The limit ends the turn and puts its prompt back, held, where the core keeps it: first.
+    channel.onFrame(
+      frame(CHAT, 4, [
+        ev.turnEnded("t1", "error"),
+        ev.lifecycle("p1", "queued", "the request", true),
+        ev.session({ status: "ready", queue_held: true }),
+      ]),
+    );
+    expect(store.getSnapshot().queue.map((row) => [row.prompt_id, row.held])).toEqual([
+      ["p1", true],
+      ["p2", true],
+    ]);
+    await settled();
+    expect(fake.callsOf("attach"), "the snapshot confirms the order").toHaveLength(2);
+    store.close();
+  });
+
   it("shows a message whose checkpoint saves as sending, in full, never as queued", async () => {
     const fake = new FakeTransport();
     const store = await opened(fake);

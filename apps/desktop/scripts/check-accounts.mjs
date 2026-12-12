@@ -2,7 +2,9 @@
  * Added agent accounts (docs/agent-accounts.md) in the production components, on synthetic
  * commands only: the composer's account picker, Add account with its automatic token pick-up and
  * paste fallback, the Accounts list in Claude Code's details with Use and Remove, and a chat's
- * usage-limit card, in Chromium and WebKit, light and dark. No native call is made and no real token exists here.
+ * usage-limit card in its states (an account at its limit, only the chat's model used up, the agent
+ * starting again), in Chromium and WebKit, light and dark. No native call is made and no real token
+ * exists here.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -79,18 +81,41 @@ try {
         const shot = (name) =>
           page.screenshot({ path: resolve(images, `${engine}-${theme}-${name}.png`) });
 
-        // A chat at its limit continues on another account: the switch names the chat and account.
+        // A chat at its limit continues on the account with the most room, its one filled answer;
+        // another agent and a new account are there too. The switch names the chat and account.
         await page.goto(`${origin}/?preview=accounts`);
-        const card = page.getByTestId("usage-limit-card");
-        await card.getByRole("button", { name: "Continue with Work" }).waitFor();
+        const card = page.getByTestId("limit-account").getByTestId("usage-limit-card");
+        const onWork = card.getByRole("button", { name: "Continue on Work" });
+        await onWork.waitFor();
         assert.match(
           await card.getByTestId("usage-limit-message").textContent(),
           /hit your 5-hour limit/,
         );
         assert.equal(await card.getByText("Resets at").count(), 0, "the agent's words say it");
+        assert.match(await onWork.getAttribute("class"), /g-button-primary/);
+        assert.equal(await card.locator(".g-button-primary").count(), 1, "one filled answer");
+        await card.getByRole("button", { name: "Continue with Codex" }).waitFor();
+        await card.getByRole("button", { name: "Add account…" }).waitFor();
         await axe(page);
         await shot("accounts");
-        await card.getByRole("button", { name: "Continue with Work" }).click();
+        // Only the chat's model used up: another model of the same account is the filled answer.
+        const fable = page.getByTestId("limit-model").getByTestId("usage-limit-card");
+        await fable.getByText("Only Fable's own allowance is used up.", { exact: false }).waitFor();
+        const onOpus = fable.getByRole("button", { name: "Continue on Opus 5.5" });
+        assert.match(await onOpus.getAttribute("class"), /g-button-primary/);
+        assert.equal(await fable.locator(".g-button-primary").count(), 1, "one filled answer");
+        await onOpus.click();
+        await page.waitForFunction(() => window.accountsFixture.asked().includes("model:opus"));
+        // While the agent starts again on the chosen account, the card is one live line.
+        const starting = page.getByTestId("limit-switching");
+        assert.equal(
+          (await starting.getByTestId("usage-limit-switching").textContent()).trim(),
+          "Starting Claude Code on Work…",
+        );
+        assert.equal(await starting.getByRole("button").count(), 0);
+        await card.getByRole("button", { name: "Continue with Codex" }).click();
+        assert.ok((await page.evaluate(() => window.accountsFixture.asked())).includes("agent:codex"));
+        await onWork.click();
         await page.waitForFunction(() => window.accountsFixture.switched() === "fixture-1");
         assert.ok((await calls()).includes("switch:chat-limited:claude:fixture-1"));
 
@@ -105,9 +130,17 @@ try {
           await idle.getByRole("button", { name: /^Main account/ }).getAttribute("aria-pressed"),
           "true",
         );
-        // Each account's usage as it last reported it: one line in the composer, meters on the page.
-        await idle.getByText("5 hours 42% · 7 days 81%").waitFor();
-        await idle.getByText("5 hours 100% · 7 days 18%").waitFor();
+        // The menu opens on the account's usage, the window that limits this chat first. Each
+        // account's row names that window, and what is used up of a model the chat does not run:
+        // Fable's full week does not make Work look full to a chat on Opus.
+        assert.deepEqual(
+          await idle.locator(".chat-account-usage .account-usage-label").allInnerTexts(),
+          ["5-hour session", "This week, all models"],
+        );
+        await idle.getByText("5-hour session used up", { exact: true }).waitFor();
+        await idle
+          .getByText("This week, all models 18% · Fable used up this week; other models available")
+          .waitFor();
         const page_ = page.getByTestId("agent-accounts");
         assert.equal(await page_.getByTestId("account-usage").count(), 2);
         await page_.getByText("As of 5 min ago").waitFor();
@@ -118,11 +151,20 @@ try {
         await page.waitForFunction(() =>
           window.accountsFixture.calls().includes("switch:chat-idle:claude:fixture-1"),
         );
+        // Mid-turn a choice is taken and waits for the turn's end; once made it shows at once, as
+        // pending, and takes no other meanwhile.
         const running = page.getByTestId("composer-running");
         await running.getByLabel(/^Account: /).click();
-        await running.getByText("Switch after this turn finishes", { exact: false }).waitFor();
+        await running.getByText("Switching waits for this turn to end", { exact: false }).waitFor();
         for (const row of await running.getByTestId("picker-account-choice").all())
-          assert.equal(await row.isDisabled(), true, "a running turn is never cut short");
+          assert.equal(await row.isDisabled(), false, "a choice made mid-turn waits for its end");
+        await page.keyboard.press("Escape");
+        const waiting = page.getByTestId("composer-waiting");
+        assert.equal(await waiting.getByTestId("account-pending").textContent(), "After this turn");
+        await waiting.getByLabel("Account: Work").click();
+        await waiting.getByText("Moves to Work when this turn ends.").waitFor();
+        for (const row of await waiting.getByTestId("picker-account-choice").all())
+          assert.equal(await row.isDisabled(), true, "no second switch meanwhile");
         await page.keyboard.press("Escape");
 
         // Add account from the composer: one Sign in, the token picked up off the terminal, and
@@ -218,7 +260,7 @@ try {
         ]);
 
         // Without secure storage nothing can be added, the composer shows no picker, and the
-        // card says to wait for the reset.
+        // card offers another agent or the reset.
         await page.goto(`${origin}/?preview=accounts&accounts=unavailable`);
         const unavailable = page.getByTestId("agent-accounts");
         await unavailable.getByText("no secure storage", { exact: false }).waitFor();
@@ -226,11 +268,11 @@ try {
           await unavailable.getByRole("button", { name: "Add account", exact: true }).isDisabled(),
           true,
         );
-        await page
-          .getByTestId("usage-limit-card")
-          .getByText("Send it again once the limit resets.", { exact: false })
+        const noAccounts = page.getByTestId("limit-account").getByTestId("usage-limit-card");
+        await noAccounts
+          .getByText("Continue with Codex, or wait for the reset", { exact: false })
           .waitFor();
-        assert.equal(await page.getByRole("button", { name: /^Continue with/ }).count(), 0);
+        assert.equal(await noAccounts.getByRole("button", { name: /^Continue on/ }).count(), 0);
         assert.equal(await page.getByLabel(/^Account: /).count(), 0);
         await axe(page);
 

@@ -824,3 +824,85 @@ async fn a_chosen_account_without_its_token_never_starts_on_another() {
     let accounts = h.manager.agent_accounts("mock").await.expect("list");
     assert!(accounts.unavailable.is_some());
 }
+
+/// Choosing an account for a stopped chat with nothing held is not a start: the choice is saved
+/// and nothing starts until the chat does, and then it signs in with that account.
+#[tokio::test(start_paused = true)]
+async fn a_stopped_chat_takes_its_account_without_starting() {
+    let (driver, _handle) = ScriptedDriver::new(script(ready_step("n1"), Vec::new()));
+    let h = Harness::with(vec![driver], options());
+    let vault = Arc::new(Vault::default());
+    let work = with_work(&h, &vault).await;
+    let chat = h.chat_with("claude").await;
+
+    h.manager
+        .switch_chat_account(&chat.id, "claude", Some(work.clone()))
+        .await
+        .expect("chosen");
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert!(
+        h.factory.setups().is_empty(),
+        "choosing an account is not a start"
+    );
+
+    h.manager
+        .attach(&chat.id, Sink::new("open"))
+        .await
+        .expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    assert_eq!(
+        variable(&h.factory.setups()[0], "CLAUDE_CODE_OAUTH_TOKEN").as_deref(),
+        Some(TOKEN),
+        "its start signs in with the account it chose"
+    );
+}
+
+/// Send in the queue after a limit (once it resets, or with another model chosen) goes on where
+/// the turn stopped, on the same process: the short continuation goes in the prompt's place, since
+/// the session holds the prompt, the limit's card goes with it and nothing starts again.
+#[tokio::test(start_paused = true)]
+async fn send_after_a_limit_continues_where_it_stopped() {
+    let (first, handle) = ScriptedDriver::new(
+        script(ready_step("n1"), limit_turn())
+            .into_iter()
+            .chain(done_turn())
+            .collect(),
+    );
+    let h = Harness::with(vec![first], options());
+    let chat = h.chat_with("claude").await;
+    let sink = Sink::new("main");
+    h.manager
+        .attach(&chat.id, sink.clone())
+        .await
+        .expect("attach");
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let ack = h
+        .manager
+        .send(&chat.id, "hello".into())
+        .await
+        .expect("send");
+    let snapshot = held(&h, &chat.id).await;
+    assert!(snapshot.session.usage_limit.is_some());
+    let first_try = prompt_text(&command(&handle, CommandMatch::Prompt).await);
+    assert!(first_try.contains("hello"), "{first_try}");
+    h.manager.resume_queue(&chat.id).await.expect("Send queued");
+    let text = prompt_text(&command(&handle, CommandMatch::Prompt).await);
+    assert!(text.contains(CONTINUATION), "{text}");
+    assert!(
+        !text.contains("hello"),
+        "the prompt is not asked twice: {text}"
+    );
+    sink.wait_for("the continuation's turn", |event| {
+        matches!(event, GhostEvent::TurnStarted { prompt_id: Some(id), origin: Some(PromptOrigin::Continuation), .. } if *id == ack.prompt_id)
+    })
+    .await;
+    h.status(&chat.id, SessionStatus::Ready).await;
+    let after = h
+        .manager
+        .attach(&chat.id, Sink::new("after"))
+        .await
+        .expect("attach");
+    assert_eq!(after.snapshot.session.usage_limit, None);
+    assert!(after.snapshot.queue.is_empty());
+    assert_eq!(h.factory.setups().len(), 1, "nothing started again");
+}

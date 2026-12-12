@@ -1,48 +1,19 @@
 /*
  * A project's page (ProjectPanel.tsx; docs/design/visual-language.md, Desktop composition): the
- * Dashboard's frame (dashboard.css) with the project's name, its actions and three tabs under a
- * header that stays. Overview is five figures over two flat cards, its agents with share bars and
- * its last 30 days as bars; Chats is a searchable list; Environment is the project's variables.
- * The theme's own ink only: nothing glows, no project colour reaches the chrome.
+ * shared surface over the window (OverlayPanel, overlay-panel.css) with the project's name, its
+ * colour as a small spot, New chat and four tabs under a head that stays. Overview is five figures
+ * over two flat cards, its agents with share bars and its last 30 days as bars; Chats is a
+ * searchable list; Variables and Settings are sections of rows. The theme's own ink only: nothing
+ * glows, and the project's colour stays in its spot.
  */
 
-.project-panel .dashboard-panel {
-  width: min(960px, 100%);
-}
-
-.project-panel-bar {
-  align-items: center;
-}
-
-.project-panel-head {
+.project-panel-name {
   min-width: 0;
-}
-
-.project-panel-head h2 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-panel-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--g-space-4);
-}
-
-.project-panel-tabs {
-  flex: none;
-  padding: var(--g-space-8) var(--g-space-24) 0 var(--g-space-24);
-}
-
-.project-panel-page {
-  padding-top: var(--g-space-20);
 }
 
 /* ------------------------------------------------------------------------------- states */
 
-.project-state {
+.project-panel-state {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -53,26 +24,39 @@
   line-height: var(--g-leading-ui);
 }
 
-.project-state p {
+.project-panel-state p {
   margin: 0;
 }
 
-.project-state-title {
+.project-panel-state-title {
   color: var(--g-fg-1);
   font-size: var(--g-text-heading);
   line-height: var(--g-leading-heading);
 }
 
-.project-card-empty {
+.project-panel-card-empty {
   margin: 0;
   color: var(--g-fg-3);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }
 
+/* A quiet line: what a press did, how many there are. Empty, it takes no room. */
+.project-panel-quiet {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.project-panel-quiet:empty {
+  display: none;
+}
+
 /* ------------------------------------------------------------------------------- overview */
 
-.project-stats {
+.project-panel-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--g-space-20) var(--g-space-24);
@@ -80,24 +64,24 @@
 }
 
 @container (min-width: 560px) {
-  .project-stats {
+  .project-panel-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (min-width: 800px) {
-  .project-stats {
+  .project-panel-stats {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-.project-stats dt {
+.project-panel-stats dt {
   color: var(--g-fg-3);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
 }
 
-.project-stats dd {
+.project-panel-stats dd {
   margin: var(--g-space-4) 0 0;
   color: var(--g-fg-1);
   font-size: var(--g-text-title);
@@ -107,7 +91,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.project-stats .project-stat-note {
+.project-panel-stats .project-panel-stat-note {
   margin-top: var(--g-space-2);
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -115,7 +99,7 @@
   letter-spacing: normal;
 }
 
-.project-sections {
+.project-panel-cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--g-space-16);
@@ -123,19 +107,19 @@
 }
 
 @container (min-width: 720px) {
-  .project-sections {
+  .project-panel-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.project-card {
+.project-panel-card {
   min-width: 0;
   padding: var(--g-space-20) var(--g-space-24);
   border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
+  background-color: var(--g-glass-card);
 }
 
-.project-card-title {
+.project-panel-card-title {
   margin: 0 0 var(--g-space-16);
   color: var(--g-fg-1);
   font-size: var(--g-text-heading);
@@ -143,7 +127,16 @@
   font-weight: var(--g-weight-regular);
 }
 
-.project-agents {
+/* Software Factory sits under the figures and the cards, a section of its own. */
+.project-panel-overview > .g-section {
+  margin-top: var(--g-space-40);
+}
+
+.project-panel-overview > .project-panel-state + .g-section {
+  margin-top: var(--g-space-8);
+}
+
+.project-panel-agents {
   display: flex;
   flex-direction: column;
   gap: var(--g-space-12);
@@ -152,7 +145,7 @@
   list-style: none;
 }
 
-.project-agent {
+.project-panel-agent {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -162,7 +155,7 @@
   line-height: var(--g-leading-ui);
 }
 
-.project-agent-mark {
+.project-panel-agent-mark {
   display: inline-flex;
   grid-row: 1 / 3;
   grid-column: 1;
@@ -170,7 +163,7 @@
   padding-top: var(--g-space-2);
 }
 
-.project-agent-name {
+.project-panel-agent-name {
   grid-row: 1;
   grid-column: 2;
   overflow: hidden;
@@ -179,21 +172,21 @@
   white-space: nowrap;
 }
 
-.project-agent-facts {
+.project-panel-agent-facts {
   grid-row: 2;
   grid-column: 2 / 4;
   color: var(--g-fg-3);
   font-variant-numeric: tabular-nums;
 }
 
-.project-agent-share {
+.project-panel-agent-share {
   grid-row: 1;
   grid-column: 3;
   color: var(--g-fg-2);
   font-variant-numeric: tabular-nums;
 }
 
-.project-agent-bar {
+.project-panel-agent-bar {
   display: block;
   grid-row: 3;
   grid-column: 2 / 4;
@@ -204,14 +197,14 @@
   background-color: var(--g-glass-control-hover);
 }
 
-.project-agent-bar > span {
+.project-panel-agent-bar > span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background-color: var(--g-fg-2);
 }
 
-.project-activity-total {
+.project-panel-activity-total {
   margin: 0 0 var(--g-space-12);
   color: var(--g-fg-3);
   font-size: var(--g-text-ui);
@@ -219,7 +212,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.project-activity-strip {
+.project-panel-activity-strip {
   position: relative;
   display: grid;
   grid-template-columns: repeat(30, minmax(0, 1fr));
@@ -228,13 +221,13 @@
   height: 96px;
 }
 
-.project-activity-day {
+.project-panel-activity-day {
   display: flex;
   align-items: flex-end;
   height: 100%;
 }
 
-.project-activity-bar {
+.project-panel-activity-bar {
   display: block;
   width: 100%;
   min-height: 2px;
@@ -243,23 +236,23 @@
   transition: background-color var(--g-dur-fast) var(--g-ease);
 }
 
-.project-activity-bar[data-empty] {
+.project-panel-activity-bar[data-empty] {
   height: 2px;
   border-radius: var(--g-radius-pill);
   background-color: var(--g-glass-control-hover);
 }
 
 @media (hover: hover) {
-  .project-activity-day:hover > .project-activity-bar:not([data-empty]) {
+  .project-panel-activity-day:hover > .project-panel-activity-bar:not([data-empty]) {
     background-color: var(--g-fg-1);
   }
 
-  .project-activity-day:hover > .project-activity-bar[data-empty] {
+  .project-panel-activity-day:hover > .project-panel-activity-bar[data-empty] {
     background-color: var(--g-line-strong);
   }
 }
 
-.project-activity-tip {
+.project-panel-activity-tip {
   position: absolute;
   bottom: 100%;
   z-index: 2;
@@ -269,7 +262,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.project-activity-axis {
+.project-panel-activity-axis {
   display: flex;
   justify-content: space-between;
   margin-top: var(--g-space-8);
@@ -280,7 +273,7 @@
 
 /* ------------------------------------------------------------------------------- chats */
 
-.project-chats-bar {
+.project-panel-chats-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -288,13 +281,13 @@
   margin-bottom: var(--g-space-12);
 }
 
-.project-chats-search {
+.project-panel-chats-search {
   flex: 1 1 240px;
   min-width: 0;
   max-width: 360px;
 }
 
-.project-chats-archived {
+.project-panel-chats-archived {
   display: inline-flex;
   align-items: center;
   gap: var(--g-space-8);
@@ -303,7 +296,7 @@
   line-height: var(--g-leading-ui);
 }
 
-.project-chats {
+.project-panel-chats {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -311,7 +304,7 @@
   list-style: none;
 }
 
-.project-chat {
+.project-panel-chat {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
@@ -329,31 +322,31 @@
 }
 
 @media (hover: hover) {
-  .project-chat:hover {
+  .project-panel-chat:hover {
     background-color: var(--g-glass-control);
   }
 
-  .project-chat:hover .project-chat-go {
+  .project-panel-chat:hover .project-panel-chat-go {
     color: var(--g-fg-1);
   }
 }
 
-.project-chat:focus-visible {
+.project-panel-chat:focus-visible {
   outline: 2px solid var(--g-focus);
   outline-offset: -2px;
 }
 
-.project-chat-mark {
+.project-panel-chat-mark {
   display: inline-flex;
 }
 
-.project-chat-text {
+.project-panel-chat-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.project-chat-title {
+.project-panel-chat-title {
   display: flex;
   align-items: center;
   gap: var(--g-space-8);
@@ -364,7 +357,7 @@
   white-space: nowrap;
 }
 
-.project-chat-tag {
+.project-panel-chat-tag {
   flex: none;
   padding: 0 var(--g-space-6);
   border-radius: var(--g-radius-pill);
@@ -374,7 +367,7 @@
   line-height: var(--g-leading-meta);
 }
 
-.project-chat-meta {
+.project-panel-chat-meta {
   overflow: hidden;
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
@@ -383,11 +376,11 @@
   white-space: nowrap;
 }
 
-.project-chat-status {
+.project-panel-chat-status {
   display: inline-flex;
 }
 
-.project-chat-turns {
+.project-panel-chat-turns {
   color: var(--g-fg-3);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
@@ -395,91 +388,38 @@
   white-space: nowrap;
 }
 
-.project-chat-go {
+.project-panel-chat-go {
   color: var(--g-fg-3);
   transition: color var(--g-dur-fast) var(--g-ease);
 }
 
-/* ------------------------------------------------------------------------------- environment */
+/* ------------------------------------------------------------------------------- variables */
 
 .project-env {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-16);
-  max-width: 760px;
-}
-
-.project-env-lead {
-  margin: 0;
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.project-env-message {
-  margin: 0;
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.project-env-message:empty {
-  display: none;
-}
-
-.project-env-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--g-radius-16);
-  background-color: var(--ui-card-flat);
-  list-style: none;
-}
-
-.project-env-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--g-space-12);
-  min-height: var(--g-row);
-  padding: var(--g-space-8) var(--g-space-12) var(--g-space-8) var(--g-space-20);
-}
-
-.project-env-row + .project-env-row {
-  border-top: 1px solid var(--g-line-faint);
-}
-
-.project-env-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--g-space-2) var(--g-space-16);
   min-width: 0;
 }
 
-.project-env-name {
-  color: var(--g-fg-1);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-code);
-  word-break: break-all;
+/* The last change, said once, between the heading and the card. */
+.project-env-message {
+  margin-top: var(--g-space-12);
 }
 
+.project-env .g-sheet {
+  margin-top: var(--g-space-12);
+}
+
+/* A variable's value, or its dots, then how long ago it changed. */
 .project-env-value {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
   gap: var(--g-space-6);
   min-width: 0;
-  color: var(--g-fg-3);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-code);
-  line-height: var(--g-leading-code);
 }
 
 .project-env-plain {
   overflow: hidden;
-  max-width: 40ch;
+  max-width: 48ch;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -490,112 +430,116 @@
 
 .project-env-unreadable {
   color: var(--g-warning);
-  font-family: inherit;
 }
 
 .project-env-when {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+  flex: none;
   white-space: nowrap;
 }
 
-.project-env-actions,
-.project-env-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-4);
-}
-
 .project-env-confirm > span {
-  margin-right: var(--g-space-4);
   color: var(--g-fg-2);
   font-size: var(--g-text-ui);
   line-height: var(--g-leading-ui);
-}
-
-.project-env-form,
-.project-env-paste {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-8);
-}
-
-.project-env-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--g-space-12);
-}
-
-.project-env-field {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 200px;
-  gap: var(--g-space-6);
-  min-width: 0;
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.project-env-field-value {
-  flex-grow: 2;
-}
-
-.project-env-input {
-  font-family: var(--g-mono);
-}
-
-.project-env-secret {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-8);
-  height: var(--g-control);
-  color: var(--g-fg-2);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
-}
-
-.project-env-submit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--g-space-6);
-}
-
-.project-env-problem {
-  margin: 0;
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-}
-
-.project-env-paste-text {
-  font-family: var(--g-mono);
-}
-
-.project-env-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--g-space-12);
 }
 
 .project-env-count {
-  color: var(--g-fg-3);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
-  font-variant-numeric: tabular-nums;
+  margin-top: var(--g-space-8);
+}
+
+.project-env-paste {
+  margin-top: var(--g-space-24);
+}
+
+.project-env-paste .ui-field {
+  margin-top: var(--g-space-12);
+  padding-left: var(--g-fold-indent);
+}
+
+.project-env-paste-text {
+  resize: vertical;
+}
+
+.project-env-paste-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--g-space-12);
+  margin-top: var(--g-space-8);
+  padding-left: var(--g-fold-indent);
+}
+
+/* ------------------------------------------------------------------------------- settings */
+
+.project-settings {
+  display: grid;
+  min-width: 0;
+}
+
+.project-settings > * + * {
+  margin-top: var(--g-space-40);
+}
+
+.project-settings > .g-notice {
+  margin-top: var(--g-space-16);
+}
+
+.project-settings-form {
+  display: grid;
+  min-width: 0;
+}
+
+.project-settings-form > .g-notice {
+  margin-top: var(--g-space-16);
+}
+
+.project-settings-name {
+  width: min(280px, 100%);
+}
+
+.project-settings-agent,
+.project-settings-model {
+  width: min(260px, 100%);
+}
+
+/* The colours as the segmented control, each with its spot before its name. */
+.project-settings-colors .overlay-spot {
+  margin-left: calc(var(--g-space-2) * -1);
+}
+
+.project-settings-path {
+  font-family: var(--g-mono);
+  font-variant-ligatures: none;
+}
+
+.project-settings-problem {
+  color: var(--g-warning);
+}
+
+/* Save and Discard, under the fields they keep; folders and removal act at once. */
+.project-settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--g-space-8);
+  margin-top: var(--g-space-16);
+}
+
+.project-settings-foot > .project-panel-quiet {
+  margin-right: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .project-chat,
-  .project-chat-go,
-  .project-activity-bar {
+  .project-panel-chat,
+  .project-panel-chat-go,
+  .project-panel-activity-bar {
     transition: none;
   }
 }
 
 :root:is([data-motion="reduced"], [data-motion="off"])
-  :is(.project-chat, .project-chat-go, .project-activity-bar) {
+  :is(.project-panel-chat, .project-panel-chat-go, .project-panel-activity-bar) {
   transition: none;
 }

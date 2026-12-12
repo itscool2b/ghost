@@ -9,7 +9,9 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "
 
 /**
  * Asked only when a switch cannot simply happen: the agent is working, waiting for an answer, or
- * has messages queued. An idle chat switches at once and offers Undo instead (ChatView).
+ * has messages queued. Queued messages go along to the new agent in order, the first with the
+ * summary of this chat, or are removed first. An idle chat switches at once and offers Undo
+ * instead (ChatView).
  */
 export function SwitchAgentDialog({
   from,
@@ -18,6 +20,7 @@ export function SwitchAgentDialog({
   queued,
   onLater,
   onStopAndSwitch,
+  onRemoveAndSwitch,
   onClose,
 }: {
   /** The names, as the agents list has them. */
@@ -28,6 +31,8 @@ export function SwitchAgentDialog({
   /** Switch when the turn under way ends. */
   readonly onLater: () => void;
   readonly onStopAndSwitch: () => void;
+  /** Removes what is queued, then switches. */
+  readonly onRemoveAndSwitch?: () => void;
   readonly onClose: () => void;
 }) {
   return (
@@ -38,7 +43,7 @@ export function SwitchAgentDialog({
           : when === "waiting"
             ? `${from} is waiting for your answer. Answer it first, or stop ${from} and switch now.`
             : when === "queued"
-              ? `${plural(queued, "message")} ${queued === 1 ? "is" : "are"} queued for ${from}. Send or remove ${queued === 1 ? "it" : "them"} first, so nothing goes to the wrong agent.`
+              ? `${plural(queued, "message")} ${queued === 1 ? "is" : "are"} queued for ${from}. ${to} can take ${queued === 1 ? "it" : "them"} on, the first with a summary of this chat, or you can remove ${queued === 1 ? "it" : "them"}.`
               : "The chat is starting or stopping. Try again in a moment."}
       </p>
       {when === "turn" || when === "waiting" ? (
@@ -73,6 +78,28 @@ export function SwitchAgentDialog({
               onClick={onStopAndSwitch}
             >
               Stop and switch
+            </button>
+          </>
+        ) : when === "queued" ? (
+          <>
+            {onRemoveAndSwitch ? (
+              <button
+                type="button"
+                className="g-button"
+                data-testid="switch-agent-remove"
+                onClick={onRemoveAndSwitch}
+              >
+                {queued === 1 ? "Remove it" : "Remove them"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="g-button g-button-primary"
+              data-autofocus
+              data-testid="switch-agent-take"
+              onClick={onStopAndSwitch}
+            >
+              {queued === 1 ? `Take it to ${to}` : `Take them to ${to}`}
             </button>
           </>
         ) : (

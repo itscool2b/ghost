@@ -131,7 +131,8 @@ export function createAccountsFixture(
       return answer();
     },
     async usage(agentId) {
-      // The main account near its week, the first added one at its session limit.
+      // The main account at its five hours, the first added one with room but its Fable week used
+      // up: Claude's three windows, as get_usage reports them.
       const hour = 3_600_000;
       const now = Date.now();
       return {
@@ -140,8 +141,22 @@ export function createAccountsFixture(
           {
             account_id: null,
             windows: [
-              { label: "5 hours", used_percent: 42, resets_at: now + 2 * hour },
-              { label: "7 days", used_percent: 81, resets_at: now + 50 * hour },
+              {
+                label: "5 hours",
+                used_percent: 100,
+                resets_at: now + hour,
+                kind: "session" as const,
+                model: null,
+                active: true,
+              },
+              {
+                label: "7 days",
+                used_percent: 64,
+                resets_at: now + 50 * hour,
+                kind: "week" as const,
+                model: null,
+                active: false,
+              },
             ],
             observed_at: now - 5 * 60_000,
           },
@@ -150,8 +165,30 @@ export function createAccountsFixture(
                 {
                   account_id: state.accounts[0].id,
                   windows: [
-                    { label: "5 hours", used_percent: 100, resets_at: now + hour },
-                    { label: "7 days", used_percent: 18, resets_at: now + 120 * hour },
+                    {
+                      label: "5 hours",
+                      used_percent: 12,
+                      resets_at: now + 3 * hour,
+                      kind: "session" as const,
+                      model: null,
+                      active: false,
+                    },
+                    {
+                      label: "7 days",
+                      used_percent: 18,
+                      resets_at: now + 120 * hour,
+                      kind: "week" as const,
+                      model: null,
+                      active: false,
+                    },
+                    {
+                      label: "7 days (Fable)",
+                      used_percent: 100,
+                      resets_at: now + 70 * hour,
+                      kind: "model" as const,
+                      model: "Fable",
+                      active: false,
+                    },
                   ],
                   observed_at: now - 2 * hour,
                 },
