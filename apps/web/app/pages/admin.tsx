@@ -65,7 +65,7 @@ export default function Admin() {
             </button>
           </div>
         ) : state === null ? (
-          <p className="note admin-note" role="status">
+          <p className="note admin-note script-loading" role="status">
             Opening…
           </p>
         ) : state.signedIn ? (

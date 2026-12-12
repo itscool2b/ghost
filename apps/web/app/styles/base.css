@@ -493,6 +493,12 @@ svg {
   overflow: hidden;
 }
 
+@media (scripting: none) {
+  .script-loading {
+    display: none;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

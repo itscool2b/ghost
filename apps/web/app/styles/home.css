@@ -326,7 +326,7 @@
   }
 
   html.js .hue details[open] .hue-art {
-    animation: hue-rise var(--d-arrive) var(--s-out) 80ms both;
+    animation: hue-rise var(--d-swap) var(--s-out) both;
   }
 }
 
@@ -340,7 +340,7 @@
 @keyframes hue-rise {
   from {
     opacity: 0;
-    transform: translateY(36px);
+    transform: translateY(var(--sp-3));
   }
 }
 
@@ -375,6 +375,16 @@
   border-radius: var(--r-card);
   background-color: var(--s-card);
   box-shadow: inset 0 0 0 1px var(--s-line);
+}
+
+/* Without the script a reader can fold the last open part even on a wide screen. */
+html:not(.js) .viewer:not(:has(.feat[open])) {
+  display: block;
+  min-height: 0;
+}
+
+html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
+  display: none;
 }
 
 .feat-art {
@@ -590,12 +600,16 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.js .feat[open] .feat-text {
+  html.js .viewer:not([data-swapped]) .feat[open] .feat-text {
     animation: arrive-soft var(--d-soft) var(--s-out) 80ms both;
   }
 
-  html.js .feat[open] .feat-shot {
+  html.js .viewer:not([data-swapped]) .feat[open] .feat-shot {
     animation: shot-in var(--d-arrive) var(--s-out) both;
+  }
+
+  html.js .viewer[data-swapped] .feat[open] :is(.feat-text, .feat-art) {
+    animation: part-in var(--d-base) var(--s-out) both;
   }
 
   html.js .viewer[data-auto][data-revealed] .feat[open] .feat-progress {
@@ -605,6 +619,30 @@
   /* Held, the time stops running out: this has to outweigh the shorthand above, which sets it running. */
   html.js .viewer[data-auto][data-revealed][data-held] .feat[open] .feat-progress {
     animation-play-state: paused;
+  }
+}
+
+/* Keep the outgoing picture in the shared frame for the duration of the dissolve. Only
+   the open description takes space, and the native disclosures still keep just one open. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html.js .feat::details-content {
+    transition: content-visibility var(--d-base) allow-discrete;
+  }
+
+  html.js .feat:not([open]) :is(.feat-text, .feat-progress) {
+    display: none;
+  }
+
+  html.js .feat:not([open]) .feat-art {
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--d-base) var(--s-out);
+  }
+}
+
+@keyframes part-in {
+  from {
+    opacity: 0;
   }
 }
 
