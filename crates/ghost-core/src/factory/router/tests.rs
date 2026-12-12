@@ -403,8 +403,10 @@ fn the_demo_agent_tool_less_and_excluded_agents_are_left_out() {
         "claude"
     );
     // Every agent excluded: the coordinator's own agent, saying so.
-    let mut excluded = FactoryPreferences::default();
-    excluded.excluded_agents = vec!["claude".into(), "codex".into()];
+    let excluded = FactoryPreferences {
+        excluded_agents: vec!["claude".into(), "codex".into()],
+        ..FactoryPreferences::default()
+    };
     let pick = route(
         &ask(FactoryKind::Design, FactoryMode::Balanced, &excluded),
         &[claude(), codex()],
@@ -442,7 +444,7 @@ fn unknown_models_and_unreported_ones_still_route() {
                 FactoryMode::BestQuality,
                 &preferences
             ),
-            &[hermes.clone()]
+            std::slice::from_ref(&hermes)
         )
         .1,
         Some("acme-coder-2-max".into())

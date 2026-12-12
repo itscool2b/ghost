@@ -465,7 +465,8 @@ pub(crate) fn route(ask: &Ask<'_>, candidates: &[Candidate]) -> Result<RouteChoi
         FactoryMode::LowestCost => 3,
     };
     // The top option is always in its own band, so a top score always has a pick.
-    let best = options.iter().map(|option| option.score).max().and_then(|top| {
+    let top = options.iter().map(|option| option.score).max();
+    let best = top.and_then(|top| {
         options
             .iter()
             .filter(|option| option.score >= top - band)

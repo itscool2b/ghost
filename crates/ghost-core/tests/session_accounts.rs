@@ -148,6 +148,7 @@ fn options() -> Options {
 }
 
 /// Gives the harness an accounts store on `vault` and adds Work; returns Work's id.
+#[cfg(test)]
 async fn with_work(h: &Harness, vault: &Arc<Vault>) -> String {
     let shared: Arc<dyn TokenVault> = vault.clone();
     h.manager
@@ -165,6 +166,7 @@ async fn with_work(h: &Harness, vault: &Arc<Vault>) -> String {
 }
 
 /// The snapshot once the usage limit holds the prompt.
+#[cfg(test)]
 async fn held(h: &Harness, chat: &str) -> ghost_protocol::session::ChatSnapshot {
     loop {
         let attach = h
@@ -292,22 +294,27 @@ async fn a_limited_chat_continues_on_another_account_where_it_stopped() {
             .contains(TOKEN),
         "logs never keep the token"
     );
-    // The continuation is Ghost's, never the person's words.
-    let started = sink
-        .wait_for("the continuation's turn", |event| {
-            matches!(event, GhostEvent::TurnStarted { prompt_id: Some(id), .. } if *id == ack.prompt_id)
-        })
-        .await;
-    assert!(
-        matches!(
-            started,
+    // The continuation is Ghost's, never the person's words: the prompt's turns are the person's
+    // first try, then Ghost's continuation, and nothing else.
+    sink.wait_for("the continuation's turn", |event| {
+        matches!(event, GhostEvent::TurnStarted { prompt_id: Some(id), origin: Some(PromptOrigin::Continuation), .. } if *id == ack.prompt_id)
+    })
+    .await;
+    let origins: Vec<_> = sink
+        .events()
+        .into_iter()
+        .filter_map(|(_, event)| match event {
             GhostEvent::TurnStarted {
-                origin: Some(PromptOrigin::Continuation),
+                prompt_id: Some(id),
+                origin,
                 ..
-            }
-        ),
-        "{started:?}"
-    );
+            } if id == ack.prompt_id => Some(origin),
+            _ => None,
+        })
+        .collect();
+    let person = Some(PromptOrigin::Person);
+    let continuation = Some(PromptOrigin::Continuation);
+    assert_eq!(origins, [person, continuation]);
     sink.wait_for("where it went on", |event| {
         matches!(event, GhostEvent::Notice { message, .. } if message == "Continued on Work after the usage limit.")
     })
