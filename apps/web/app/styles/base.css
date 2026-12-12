@@ -556,7 +556,8 @@ svg {
  * Wabi and Venice all set theirs in one). A second sentence takes its own line (.title-line).
  * Medium, tight, standing on their own; no label above them.
  */
-.title {
+.title,
+.page-title {
   color: var(--s-ink);
   font-size: var(--t-7);
   line-height: var(--l-7);
@@ -565,8 +566,10 @@ svg {
   text-wrap: balance;
 }
 
-.title-line {
+.title-line,
+.page-title > span {
   display: block;
+  text-wrap: balance;
 }
 
 /* A part's heading at the section size, left on its column. */
@@ -588,8 +591,9 @@ svg {
 }
 
 /* The line under a heading: one grey paragraph. */
-.lead {
-  max-width: 680px;
+.lead,
+.page-lead {
+  max-width: var(--s-text);
   color: var(--s-soft);
   font-size: var(--t-4);
   line-height: var(--l-4);

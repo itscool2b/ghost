@@ -5,7 +5,7 @@
  */
 .page {
   position: relative;
-  padding: var(--sp-24) 0 var(--s-section);
+  padding-top: var(--sp-24);
 }
 
 .page-column {
@@ -35,7 +35,8 @@
 }
 
 /* A page's drawing made by hand (pages/sketches.tsx), in the page's white line beside its title. */
-.download-sketch {
+.download-sketch,
+.changelog-sketch {
   width: 208px;
 }
 
@@ -43,25 +44,8 @@
   width: 300px;
 }
 
-.page-title {
-  color: var(--s-ink);
-  font-size: var(--t-7);
-  line-height: var(--l-7);
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-.page-title > span {
-  display: block;
-}
-
 .page-lead {
   max-width: 560px;
-  color: var(--s-soft);
-  font-size: var(--t-4);
-  line-height: var(--l-4);
-  text-wrap: pretty;
 }
 
 .page-lead .text-link {
@@ -198,7 +182,9 @@
   display: grid;
   /* One column no wider than the panel: a long label wraps rather than pushing it out. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  /* Neighbours share the heights of their heads, their facts and their final rows. */
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   gap: var(--sp-6);
   padding: var(--sp-8);
 }
@@ -220,6 +206,7 @@
 
 .data-rows {
   display: grid;
+  align-content: start;
 }
 
 .data-row {
@@ -242,13 +229,17 @@
   color: var(--s-ink);
 }
 
-/* A phone breaks "Download macOS · Apple silicon and Intel" over two lines; it stays one elsewhere. */
+.download-action {
+  display: grid;
+}
+
 .download-action .btn {
   width: 100%;
   height: auto;
-  min-height: 44px;
+  min-height: var(--s-target);
   padding-block: var(--sp-3);
   white-space: normal;
+  text-wrap: balance;
   text-align: center;
 }
 
@@ -261,6 +252,14 @@
 }
 
 /* --------------------------------------------------------------------------------- plus */
+
+.plan-grid .data-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.plan-grid dd {
+  text-align: end;
+}
 
 /* A plan's price: the figure in ink at a heading's size, what it buys in grey on its line. */
 .plan-price {
@@ -327,6 +326,7 @@
   display: grid;
   align-content: start;
   gap: var(--sp-1);
+  font-variant-numeric: tabular-nums;
   color: var(--s-soft);
   font-size: var(--t-2);
   line-height: var(--l-2);
@@ -350,12 +350,13 @@
 /* A change: what it is in ink, why in grey, and its pull request at the row's end. */
 .change {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, var(--s-text)) max-content;
   align-items: baseline;
   gap: var(--sp-6);
 }
 
 .change p {
+  overflow-wrap: anywhere;
   color: var(--s-soft);
   font-size: var(--t-3);
   line-height: var(--l-3);
@@ -380,14 +381,21 @@
   font-family: var(--g-mono);
   font-size: var(--t-2);
   line-height: var(--l-3);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--s-faint);
+  text-underline-offset: 3px;
   transition: color var(--d-fast) var(--s-swift);
 }
 
 .change-pull:hover {
   color: var(--s-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .change-pull {
+    transition: none;
+  }
 }
 
 /* -------------------------------------------------------------------------------- error */
@@ -419,15 +427,30 @@
     padding-top: var(--sp-16);
   }
 
-  .page-title {
-    font-size: var(--t-6);
-    line-height: var(--l-6);
-    letter-spacing: -0.03em;
+  .page-head-art {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-art {
+    display: none;
   }
 
   .release-entry {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-4);
+  }
+
+  .release-meta {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+}
+
+/* Two 400px panels, one gap and the tablet gutters. Short plan facts can stay paired. */
+@media (max-width: 863px) {
+  .download-grid:not(.plan-grid) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -436,21 +459,8 @@
     padding-top: var(--sp-12);
   }
 
-  .page-lead {
-    font-size: var(--t-3);
-    line-height: var(--l-3);
-  }
-
   .page-head {
     margin-bottom: var(--sp-10);
-  }
-
-  .page-head-art {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .page-art {
-    display: none;
   }
 
   .download-grid {
@@ -469,7 +479,19 @@
     gap: var(--sp-1);
   }
 
-  .data-row {
+  .change-pull {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-width: var(--s-target);
+    min-height: var(--s-target);
+  }
+
+  .download-action .btn {
+    padding-inline: var(--sp-4);
+  }
+
+  .download-grid:not(.plan-grid) .data-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }

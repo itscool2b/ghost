@@ -49,7 +49,7 @@ export default function Plus() {
       tone="More remote connections."
       lead="Ghost is free and stays free. Remote access through Ghost's relay comes with 2 connections, and Ghost Plus raises that to 25."
     >
-      <div className="download-grid">
+      <div className="download-grid plan-grid">
         {PLANS.map((plan) => (
           <article className="download-cell" key={plan.name}>
             <div>
