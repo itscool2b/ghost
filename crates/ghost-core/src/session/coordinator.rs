@@ -386,13 +386,16 @@ impl SessionManager {
             .map_err(failed)?
         {
             Reply::Snapshot(mut snapshot) => {
-                if snapshot.workers.iter().any(|worker| worker.route.is_some()) {
+                if snapshot.coordinator_route.is_some()
+                    || snapshot.workers.iter().any(|worker| worker.route.is_some())
+                {
                     let agents = self.agents(false).await;
-                    for route in snapshot
-                        .workers
-                        .iter_mut()
-                        .filter_map(|worker| worker.route.as_mut())
-                    {
+                    for route in snapshot.coordinator_route.iter_mut().chain(
+                        snapshot
+                            .workers
+                            .iter_mut()
+                            .filter_map(|worker| worker.route.as_mut()),
+                    ) {
                         self.name_route(route, &agents);
                     }
                 }
@@ -606,6 +609,7 @@ impl SessionManager {
                 brief: None,
                 task: task.to_owned(),
                 mode: input.mode,
+                route: Some(route.clone()),
             })
             .await
         {
@@ -616,13 +620,14 @@ impl SessionManager {
         self.shared().coordination.forget(&input.project_id);
         let _ = self.chat_rename(&chat_id, "Coordinator").await;
         // Its model and thinking level are set before its first turn; one it cannot take
-        // leaves the agent's own, which its model picker shows.
-        if let Some(model) = &route.model {
-            let _ = self.choose_model(&chat_id, model).await;
-        }
-        if let Some(effort) = &route.effort {
+        // leaves the agent's own, and the route records that.
+        let (applied, _) = self.apply_route(&chat_id, &route).await;
+        if applied != route {
             let _ = self
-                .choose_option(&chat_id, ConfigCategory::Effort, effort)
+                .coordination_store(Command::CoordinatorRoute {
+                    project_id: input.project_id.clone(),
+                    route: applied,
+                })
                 .await;
         }
         let snapshot = self.coordinator_snapshot(&input.project_id).await?;
@@ -640,6 +645,40 @@ impl SessionManager {
         self.send_from(&chat_id, prompt, ghost_protocol::PromptOrigin::Project)
             .await
             .map(|_| ())
+    }
+
+    /// Sets a new chat's model and thinking level to its route's, before its first turn. Answers
+    /// what it runs on (the agent's own model or the model's own level where one could not be
+    /// set, with the reason added to the route's line) and those reasons alone.
+    async fn apply_route(&self, chat_id: &str, route: &RouteChoice) -> (RouteChoice, String) {
+        let mut notes = String::new();
+        let mut applied = route.clone();
+        if let Some(model) = &route.model
+            && let Err(error) = self.choose_model(chat_id, model).await
+        {
+            notes.push_str(&format!(
+                " Its model was left at the agent's default: {error}"
+            ));
+            applied.model = None;
+            applied.model_name = None;
+            applied.effort = None;
+            applied.effort_name = None;
+        }
+        if let Some(effort) = &applied.effort
+            && let Err(error) = self
+                .choose_option(chat_id, ConfigCategory::Effort, effort)
+                .await
+        {
+            notes.push_str(&format!(
+                " Its thinking level was left at the model's default: {error}"
+            ));
+            applied.effort = None;
+            applied.effort_name = None;
+        }
+        if !notes.is_empty() {
+            applied.note = format!("{}{notes}", route.note);
+        }
+        (applied, notes)
     }
 
     /// The router's mode for a project: its own, else the one in Settings.
@@ -1413,32 +1452,8 @@ impl SessionManager {
         let _ = self.chat_rename(&chat_id, &name).await;
         // Its model and thinking level, before its first turn. What it could not take is said,
         // and the route records what it runs on instead.
-        let mut notes = String::new();
-        let mut applied = route.clone();
-        if let Some(model) = &route.model
-            && let Err(error) = self.choose_model(&chat_id, model).await
-        {
-            notes.push_str(&format!(
-                " Its model was left at the agent's default: {error}"
-            ));
-            applied.model = None;
-            applied.model_name = None;
-            applied.effort = None;
-            applied.effort_name = None;
-        }
-        if let Some(effort) = &applied.effort
-            && let Err(error) = self
-                .choose_option(&chat_id, ConfigCategory::Effort, effort)
-                .await
-        {
-            notes.push_str(&format!(
-                " Its thinking level was left at the model's default: {error}"
-            ));
-            applied.effort = None;
-            applied.effort_name = None;
-        }
+        let (applied, notes) = self.apply_route(&chat_id, &route).await;
         if applied != route {
-            applied.note = format!("{}{notes}", route.note);
             let _ = self
                 .coordination_store(Command::WorkerRoute {
                     chat_id: chat_id.clone(),

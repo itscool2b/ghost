@@ -2,13 +2,19 @@
 //! routed worker with its tool and is sent the worker's report when the worker's turn ends; a
 //! second task reaches the same coordinator. And the refusals: a worker's, a chat's with no part,
 //! a paused project's, and the experiment turned off; a report recorded while it was off, a pause
-//! a task clears, and an archived coordinator replaced.
+//! a task clears, and an archived coordinator replaced. And what each chat starts on: the model and
+//! thinking level its route names, kept on the board, or the agent's own with the reason.
 use super::*;
 use crate::coordinator_service::{NO_PART, TURNED_OFF};
 use ghost_drivers::driver::LoggedCommand;
 use ghost_protocol::PromptPart;
 use ghost_protocol::coordinator::*;
-use ghost_protocol::factory::{FactoryKind, FactoryTaskInput};
+use ghost_protocol::factory::{
+    FactoryKind, FactoryPreferences, FactoryRoute, FactoryTaskInput, RouteSource,
+};
+use ghost_protocol::session::{
+    ConfigCategory, ConfigChoice, ConfigKind, ConfigOption, ConfigValue,
+};
 use ghost_protocol::workspace::WorkspaceFilter;
 use serde_json::json;
 
@@ -515,4 +521,251 @@ async fn typed_text_with_the_event_marker_stays_the_persons() {
         })
         .collect();
     assert_eq!(origins, [Some(ghost_protocol::PromptOrigin::Person)]);
+}
+
+type Starts = Arc<Mutex<Vec<(Option<ConfigValue>, Option<ConfigValue>)>>>;
+
+/// Records the model and thinking level each driver is started with, in order.
+struct Observed {
+    inner: ScriptedDriver,
+    starts: Starts,
+}
+
+impl AgentDriver for Observed {
+    fn run(self: Box<Self>, ctx: DriverContext) -> BoxFuture<'static, DriverExit> {
+        lock(&self.starts).push((
+            ctx.setup.desired.get("model").cloned(),
+            ctx.setup.desired.get("effort").cloned(),
+        ));
+        Box::new(self.inner).run(ctx)
+    }
+}
+
+/// Hands out its drivers in order; a start past the last fails.
+struct Queue(Mutex<std::collections::VecDeque<Box<dyn AgentDriver>>>);
+
+impl DriverFactory for Queue {
+    fn create(&self, _kind: ghost_protocol::DriverKind) -> Box<dyn AgentDriver> {
+        lock(&self.0).pop_front().unwrap_or_else(|| {
+            Box::new(
+                ScriptedDriver::new(vec![Step::Exit(DriverExit::StartFailed(
+                    ghost_drivers::driver::DriverError {
+                        kind: ghost_protocol::ErrorKind::Internal,
+                        message: "The test has no driver left for this start.".into(),
+                        detail: None,
+                    },
+                ))])
+                .0,
+            )
+        })
+    }
+}
+
+fn select(id: &str, category: ConfigCategory, current: &str, values: &[&str]) -> ConfigOption {
+    ConfigOption {
+        id: id.into(),
+        name: id.into(),
+        description: None,
+        category,
+        kind: ConfigKind::Select {
+            current: current.into(),
+            choices: values
+                .iter()
+                .map(|value| ConfigChoice {
+                    value: (*value).into(),
+                    name: value.to_uppercase(),
+                    description: None,
+                    group: None,
+                })
+                .collect(),
+        },
+        pending: None,
+    }
+}
+
+fn picked(value: &str) -> Option<ConfigValue> {
+    Some(ConfigValue::Choice {
+        value: value.into(),
+    })
+}
+
+/// The person's rules route the coordinator and each worker: every chat's first start asks its
+/// agent for the model and thinking level its route names, and the board keeps what it runs on.
+/// A rule naming a model the agent never reported leaves the agent's own, and says why, to the
+/// coordinator and on the board.
+#[tokio::test]
+async fn the_coordinator_and_its_workers_start_on_their_routed_model_and_level() {
+    let starts: Starts = Arc::default();
+    let observed = |steps: Vec<Step>| -> Box<dyn AgentDriver> {
+        Box::new(Observed {
+            inner: ScriptedDriver::new(steps).0,
+            starts: Arc::clone(&starts),
+        })
+    };
+    let models = ["small", "large"];
+    // A plain chat makes the project and tells Ghost the agent's models and each one's levels.
+    let plain = observed(vec![
+        Step::Spawn(launch()),
+        ready_step("plain-native"),
+        Step::Emit(DriverEvent::Options(vec![
+            select("model", ConfigCategory::Model, "small", &models),
+            select("effort", ConfigCategory::Effort, "low", &["low", "high"]),
+        ])),
+        Step::Emit(DriverEvent::Options(vec![
+            select("model", ConfigCategory::Model, "large", &models),
+            select(
+                "effort",
+                ConfigCategory::Effort,
+                "high",
+                &["low", "high", "max"],
+            ),
+        ])),
+        Step::Hang,
+    ]);
+    let waits = || {
+        vec![
+            ready_step("routed-native"),
+            Step::Expect(CommandMatch::Prompt),
+            Step::Hang,
+        ]
+    };
+    let rig = rig_with(
+        Arc::new(Queue(Mutex::new(
+            [
+                plain,
+                observed(waits()),
+                observed(waits()),
+                observed(waits()),
+            ]
+            .into(),
+        ))),
+        WriterConfig::STANDARD,
+        Knobs::STANDARD,
+    );
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    eventually("the agent lists the large model's levels", || {
+        !rig.manager
+            .reported_thinking("mock", Some("large"))
+            .is_empty()
+    })
+    .await;
+    let (project_id, folder_id) = place(&rig, &chat.id).await;
+    let rule = |model: &str, effort: Option<&str>| FactoryRoute {
+        agent: "mock".into(),
+        model: Some(model.into()),
+        effort: effort.map(str::to_owned),
+    };
+    rig.manager.set_factory_preferences(FactoryPreferences {
+        routes: [
+            ("coordinator".to_owned(), rule("large", Some("max"))),
+            ("review".to_owned(), rule("small", Some("low"))),
+            ("design".to_owned(), rule("huge", None)),
+        ]
+        .into(),
+        ..FactoryPreferences::default()
+    });
+    rig.manager.set_coordination(true);
+
+    let snapshot = rig
+        .manager
+        .factory_task(FactoryTaskInput {
+            project_id: project_id.clone(),
+            folder_id: Some(folder_id),
+            task: "Move billing off the old queue.".into(),
+            mode: None,
+        })
+        .await
+        .unwrap();
+    let coordinator_chat = snapshot.coordinator_chat_id.expect("a coordinator");
+    // The coordinator's own route is kept, with the names its agent gave.
+    let route = snapshot.coordinator_route.expect("the coordinator's route");
+    assert_eq!(
+        (
+            route.kind,
+            route.agent.as_str(),
+            route.model.as_deref(),
+            route.model_name.as_deref(),
+            route.effort.as_deref(),
+            route.effort_name.as_deref(),
+            route.source,
+        ),
+        (
+            FactoryKind::Coordinator,
+            "mock",
+            Some("large"),
+            Some("LARGE"),
+            Some("max"),
+            Some("MAX"),
+            RouteSource::Rule
+        )
+    );
+    eventually("the coordinator started", || lock(&starts).len() == 2).await;
+    assert_eq!(lock(&starts)[1], (picked("large"), picked("max")));
+
+    let start = |kind: &str, name: &str| {
+        rig.manager.coordinator_tool(
+            &coordinator_chat,
+            "project_worker_start",
+            &json!({"name": name, "assignment": "Do the part.", "kind": kind, "isolated": false}),
+        )
+    };
+    let review = start("review", "Contract tests").await;
+    assert!(!review.error, "{}", review.text);
+    assert!(
+        review
+            .text
+            .contains(", SMALL, LOW: Your rule for review and tests."),
+        "{}",
+        review.text
+    );
+    eventually("the review worker started", || lock(&starts).len() == 3).await;
+    assert_eq!(lock(&starts)[2], (picked("small"), picked("low")));
+
+    // A model the agent never reported: the worker starts on the agent's own, and is told why.
+    let design = start("design", "Checkout page").await;
+    assert!(!design.error, "{}", design.text);
+    assert!(
+        design
+            .text
+            .contains("Its model was left at the agent's default: It has no model called huge."),
+        "{}",
+        design.text
+    );
+    eventually("the design worker started", || lock(&starts).len() == 4).await;
+    assert_eq!(lock(&starts)[3], (None, None));
+
+    let snapshot = rig.manager.coordinator_snapshot(&project_id).await.unwrap();
+    let route_of = |name: &str| {
+        snapshot
+            .workers
+            .iter()
+            .find(|worker| worker.name == name)
+            .and_then(|worker| worker.route.clone())
+            .expect("a worker's route")
+    };
+    let review = route_of("contract-tests");
+    assert_eq!(
+        (
+            review.kind,
+            review.model.as_deref(),
+            review.effort.as_deref(),
+            review.source
+        ),
+        (
+            FactoryKind::Review,
+            Some("small"),
+            Some("low"),
+            RouteSource::Rule
+        )
+    );
+    let design = route_of("checkout-page");
+    assert_eq!((design.model, design.effort), (None, None));
+    assert!(
+        design
+            .note
+            .starts_with("Your rule for design. Its model was left at the agent's default: "),
+        "{}",
+        design.note
+    );
 }

@@ -17,3 +17,10 @@ ALTER TABLE coordinator_workers ADD COLUMN route_note TEXT;
 ALTER TABLE coordinator_projects ADD COLUMN mode TEXT;
 ALTER TABLE coordinator_projects ADD COLUMN last_task TEXT;
 ALTER TABLE coordinator_projects ADD COLUMN last_task_at INTEGER;
+-- What the coordinator itself runs on and why, as for a worker (its kind is always the
+-- coordinator). A new coordinator replaces the last one's.
+ALTER TABLE coordinator_projects ADD COLUMN route_agent TEXT;
+ALTER TABLE coordinator_projects ADD COLUMN route_model TEXT;
+ALTER TABLE coordinator_projects ADD COLUMN route_effort TEXT;
+ALTER TABLE coordinator_projects ADD COLUMN route_source TEXT;
+ALTER TABLE coordinator_projects ADD COLUMN route_note TEXT;

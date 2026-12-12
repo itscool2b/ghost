@@ -159,6 +159,7 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
       ? null
       : "Move the billing service off the old queue. Keep every consumer running while it moves.",
     last_task_at: empty ? null : now - 190 * MINUTE,
+    coordinator_route: empty ? null : (routeTable("balanced")[0] ?? null),
     limits: {
       file_bytes: 64 * 1024,
       decision_bytes: 2 * 1024,
@@ -624,6 +625,10 @@ export function fakeCoordinator(kind: string | null): CoordinatorApi {
       state = {
         ...state,
         coordinator_chat_id: state.coordinator_chat_id ?? COORDINATOR_CHAT,
+        // A new coordinator is routed as the coordinator, in the mode it starts in.
+        coordinator_route: state.coordinator_chat_id
+          ? state.coordinator_route
+          : (routeTable(input.mode ?? state.mode ?? "balanced")[0] ?? null),
         // Giving a task resumes a paused factory, as Rust does.
         paused: false,
         pause_reason: null,

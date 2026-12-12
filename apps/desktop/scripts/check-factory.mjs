@@ -238,7 +238,11 @@ try {
           ["Coordinator", "api-tests", "docs"],
           "a dismissed worker stays off the list",
         );
-        assert.match(await words(agents.nth(0)), /Idle · Claude Code/);
+        assert.match(
+          await words(agents.nth(0)),
+          /Coordinator.*Idle · Claude Code, Opus 5\.5, High.*Auto, balanced/,
+          "the coordinator says what it runs on and why",
+        );
         assert.match(
           await words(agents.nth(1)),
           /api-tests\s*Review and tests.*Working · Codex, GPT-6\.3 Sol, High · T-2 · 0 turns finished.*Auto, balanced/,

@@ -2241,6 +2241,11 @@ export type CoordinatorSnapshot = {
 	/**  The last task the person gave the factory, and when. */
 	last_task?: string | null,
 	last_task_at?: number | null,
+	/**
+	 *  What the coordinator runs on and why. `None` before it was first started, and for one
+	 *  started before routing (December 2026).
+	 */
+	coordinator_route?: RouteChoice | null,
 	/**  No worker starts, no routine fires and no report is passed on while this is set. */
 	paused: boolean,
 	/**  Why Ghost paused it by itself, if it did. */

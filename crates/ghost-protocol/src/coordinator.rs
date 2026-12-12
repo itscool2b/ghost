@@ -170,6 +170,10 @@ pub struct CoordinatorSnapshot {
     #[serde(default)]
     #[specta(type = Option<specta_typescript::Number>)]
     pub last_task_at: Option<i64>,
+    /// What the coordinator runs on and why. `None` before it was first started, and for one
+    /// started before routing (December 2026).
+    #[serde(default)]
+    pub coordinator_route: Option<RouteChoice>,
     /// No worker starts, no routine fires and no report is passed on while this is set.
     pub paused: bool,
     /// Why Ghost paused it by itself, if it did.

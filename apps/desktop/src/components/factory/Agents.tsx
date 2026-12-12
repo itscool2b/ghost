@@ -57,8 +57,7 @@ export function Agents({
                 name="Coordinator"
                 chatId={snapshot.coordinator_chat_id}
                 chat={live.get(snapshot.coordinator_chat_id)}
-                // What it runs on is its chat's: the route below is for the next coordinator.
-                route={null}
+                route={snapshot.coordinator_route ?? null}
                 mode={mode}
                 worker={null}
                 coordination={coordination}
@@ -164,8 +163,11 @@ function AgentRow({
   readonly onOpenChat: (chatId: string) => void;
 }) {
   const state = chatState(chat);
+  // The route says what the chat was started on and why. Once its agent was switched in the chat,
+  // the chat's own agent shows instead.
+  const runs = route && (!chat || chat.agent_id === route.agent) ? route : null;
   const facts = [
-    route ? routeWords(route) : chat?.agent_name,
+    runs ? routeWords(runs) : chat?.agent_name,
     worker?.task ? `T-${worker.task}` : null,
     worker ? `${worker.turns} ${worker.turns === 1 ? "turn" : "turns"} finished` : null,
   ].filter(Boolean);
@@ -178,8 +180,8 @@ function AgentRow({
     >
       <div className="g-card-text">
         <span className="g-tile-mark" aria-hidden="true">
-          {route ? (
-            <AgentMark agent={route.agent} size={16} />
+          {runs ? (
+            <AgentMark agent={runs.agent} size={16} />
           ) : chat ? (
             <AgentMark agent={chat.agent_id} size={16} />
           ) : (
@@ -199,9 +201,9 @@ function AgentRow({
             <StateMark tone={state.tone} label={state.word} />
             {[state.word, ...facts].join(" · ")}
           </span>
-          {route ? (
-            <span className="g-card-line" title={route.note}>
-              {sourceWords(route.source, mode)}
+          {runs ? (
+            <span className="g-card-line" title={runs.note}>
+              {sourceWords(runs.source, mode)}
             </span>
           ) : null}
         </div>

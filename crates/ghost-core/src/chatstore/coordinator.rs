@@ -51,14 +51,20 @@ pub(crate) enum Command {
         action: CoordinatorAction,
         actor: Actor,
     },
-    /// Records the project's coordinator chat, the task it starts on, and the brief and mode when
-    /// given. A start clears an earlier pause.
+    /// Records the project's coordinator chat, the task it starts on, what it was routed to, and
+    /// the brief and mode when given. A start clears an earlier pause.
     Setup {
         project_id: String,
         chat_id: String,
         brief: Option<String>,
         task: String,
         mode: Option<FactoryMode>,
+        route: Option<RouteChoice>,
+    },
+    /// What the coordinator runs on after its model and thinking level were applied.
+    CoordinatorRoute {
+        project_id: String,
+        route: RouteChoice,
     },
     /// The person gave the factory a task: it is kept as the last task, the mode when given is
     /// saved, and a paused project resumes. Answers the coordinator's chat, empty when there is
@@ -180,12 +186,19 @@ impl Command {
                 CoordinatorAction::RoutineSave { prompt, .. } => prompt.len(),
                 _ => 0,
             },
-            Self::Setup { brief, task, .. } => brief.as_ref().map_or(0, String::len) + task.len(),
+            Self::Setup {
+                brief, task, route, ..
+            } => {
+                brief.as_ref().map_or(0, String::len)
+                    + task.len()
+                    + route.as_ref().map_or(0, |route| route.note.len())
+            }
             Self::TaskGiven { task, .. } => task.len(),
             Self::WorkerAdd {
                 route: Some(route), ..
             }
-            | Self::WorkerRoute { route, .. } => route.note.len(),
+            | Self::WorkerRoute { route, .. }
+            | Self::CoordinatorRoute { route, .. } => route.note.len(),
             Self::WorkerFile { report, .. } => report.len(),
             Self::WorkerTurnEnded { fallback, .. } => fallback.as_ref().map_or(0, String::len),
             _ => 0,
@@ -461,10 +474,13 @@ pub(crate) fn snapshot(
         Option<String>,
         Option<String>,
         Option<i64>,
+        Option<RouteChoice>,
     );
-    let (brief, paused, pause_reason, mode, last_task, last_task_at): Row = conn
+    let (brief, paused, pause_reason, mode, last_task, last_task_at, coordinator_route): Row = conn
         .query_row(
-            "SELECT brief,paused,pause_reason,mode,last_task,last_task_at FROM coordinator_projects WHERE project_id=?1",
+            "SELECT brief,paused,pause_reason,mode,last_task,last_task_at,\
+             'coordinator',route_agent,route_model,route_effort,route_source,route_note \
+             FROM coordinator_projects WHERE project_id=?1",
             [project_id],
             |r| {
                 Ok((
@@ -474,6 +490,7 @@ pub(crate) fn snapshot(
                     r.get(3)?,
                     r.get(4)?,
                     r.get(5)?,
+                    route(r, 6)?,
                 ))
             },
         )
@@ -486,6 +503,7 @@ pub(crate) fn snapshot(
         mode: mode.as_deref().map(FactoryMode::from_wire),
         last_task,
         last_task_at,
+        coordinator_route,
         paused,
         pause_reason,
         workers: workers(conn, project_id)?,
@@ -1229,6 +1247,7 @@ fn check_task(task: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn setup(
     conn: &Connection,
     project_id: &str,
@@ -1236,6 +1255,7 @@ fn setup(
     brief: Option<&str>,
     task: &str,
     mode: Option<FactoryMode>,
+    route: Option<&RouteChoice>,
     now: i64,
 ) -> rusqlite::Result<()> {
     ensure(conn, project_id, now)?;
@@ -1268,6 +1288,26 @@ fn setup(
             task.trim(),
             now,
             mode.map(FactoryMode::as_str)
+        ],
+    )?;
+    save_coordinator_route(conn, project_id, route)
+}
+
+/// Keeps the coordinator's route, or clears the last one's when the new one has none.
+fn save_coordinator_route(
+    conn: &Connection,
+    project_id: &str,
+    route: Option<&RouteChoice>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE coordinator_projects SET route_agent=?2,route_model=?3,route_effort=?4,route_source=?5,route_note=?6 WHERE project_id=?1",
+        params![
+            project_id,
+            route.map(|route| route.agent.as_str()),
+            route.and_then(|route| route.model.as_deref()),
+            route.and_then(|route| route.effort.as_deref()),
+            route.map(|route| route.source.as_str()),
+            route.map(|route| cut(&route.note, 1024))
         ],
     )?;
     Ok(())
@@ -1562,6 +1602,7 @@ pub(crate) fn execute_tracked(
     let named = match &command {
         Command::Apply { project_id, .. }
         | Command::Setup { project_id, .. }
+        | Command::CoordinatorRoute { project_id, .. }
         | Command::TaskGiven { project_id, .. }
         | Command::WorkerAdd { project_id, .. }
         | Command::AutoPause { project_id, .. } => Some(project_id.clone()),
@@ -1618,9 +1659,23 @@ pub(crate) fn execute(conn: &Connection, command: Command, now: i64) -> rusqlite
             brief,
             task,
             mode,
+            route,
         } => {
-            setup(conn, &project_id, &chat_id, brief.as_deref(), &task, mode, now)?;
+            setup(
+                conn,
+                &project_id,
+                &chat_id,
+                brief.as_deref(),
+                &task,
+                mode,
+                route.as_ref(),
+                now,
+            )?;
             Ok(Reply::Text("The coordinator is set up.".into()))
+        }
+        Command::CoordinatorRoute { project_id, route } => {
+            save_coordinator_route(conn, &project_id, Some(&route))?;
+            Ok(Reply::Text(String::new()))
         }
         Command::TaskGiven {
             project_id,
@@ -2098,6 +2153,7 @@ mod tests {
                 brief: Some("Ship it".into()),
                 task: "Ship it".into(),
                 mode: None,
+                route: None,
             },
             1,
         )
@@ -2527,6 +2583,7 @@ mod tests {
                 brief: None,
                 task: "Build it".into(),
                 mode: None,
+                route: None,
             },
             1,
         )
@@ -2648,6 +2705,7 @@ mod tests {
                     brief: None,
                     task: "Build it".into(),
                     mode: None,
+                    route: None,
                 },
                 1,
             )
@@ -2769,6 +2827,7 @@ mod tests {
                 brief: None,
                 task: "Build it".into(),
                 mode: None,
+                route: None,
             },
             1,
         )
