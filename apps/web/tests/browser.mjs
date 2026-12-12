@@ -694,6 +694,24 @@ try {
       assertSpectrum(await spectrum(page), "320px");
       await settled(page);
       await audit(page, "the home page at 320px");
+      // Word arrivals must still allow a long word to wrap at twice the text size.
+      for (const title of await page.locator(".hero-title, .close-title, #handoff-title").all()) {
+        const fits = await title.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const size = parseFloat(style.fontSize);
+          const line = parseFloat(style.lineHeight);
+          element.style.fontSize = `${size * 2}px`;
+          element.style.lineHeight = `${line * 2}px`;
+          const column = element.closest(".wrap");
+          return (
+            element.scrollWidth <= column.clientWidth &&
+            [...element.querySelectorAll(".hero-line .word-in")].every(
+              (word) => word.offsetHeight <= line * 2 + 1,
+            )
+          );
+        });
+        assert.ok(fits, `fits with enlarged text: ${await title.textContent()}`);
+      }
       // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
       // a link to its pull request, and it holds at the narrowest width.
       await page.goto(`${base}/changelog`);

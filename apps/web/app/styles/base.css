@@ -67,6 +67,7 @@
   /* The display face: Source Serif 4 at its display optical size, for two statements only. */
   --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --s-serif-display: "opsz" 60;
+  --s-serif-tight: -0.04em;
 
   /*
    * The drawn app, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
@@ -1020,9 +1021,13 @@ svg {
   }
 }
 
-/* A heading's words, each its own box so it can arrive on its own (Words.tsx). */
+/* Each word arrives on its own (Words.tsx). At large text sizes a single word can exceed
+   the column, so let the letters wrap inside its box too. */
 .word-in {
   display: inline-block;
+  max-width: 100%;
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */

@@ -1590,6 +1590,18 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
     font-variation-settings: var(--s-serif-display);
   }
 
+  /* At double text size the column can be only four em wide. Keep the full stop
+     with "ecosystem" before falling back to wrapping inside the word. */
+  .hero-title {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 4.5em) {
+    .hero-line {
+      letter-spacing: var(--s-serif-tight);
+    }
+  }
+
   .hero {
     padding-top: var(--sp-14);
   }
