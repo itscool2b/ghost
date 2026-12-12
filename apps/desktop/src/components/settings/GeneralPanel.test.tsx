@@ -27,7 +27,7 @@ const agent = (id: string, availability: AgentEntry["availability"] = ready): Ag
 });
 
 describe("Settings' General defaults", () => {
-  it("keeps full auto, background services, worktree instruction copies, agents' memory edits and Browser use with saved passwords on, with automatic checkpoints off", () => {
+  it("keeps full auto, background services, worktree instruction copies, agents' memory edits and Browser use with saved passwords on, with automatic checkpoints, Software Factory and continuing on another account off", () => {
     expect(DEFAULT_GENERAL).toEqual({
       default_agent: null,
       default_model: null,
@@ -50,6 +50,8 @@ describe("Settings' General defaults", () => {
       terminal_opens: true,
       automatic_updates: true,
       coordinated_projects: false,
+      continue_on_another_account: false,
+      factory: { mode: "balanced", routes: {}, avoid_near_limit: true, excluded_agents: [] },
       speech_voice: null,
     });
   });

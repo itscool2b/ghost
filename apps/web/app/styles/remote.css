@@ -578,6 +578,19 @@
   color: var(--g-red);
 }
 
+/* A prompt Ghost sent (a Software Factory event, the carry-on after a usage limit): the steps'
+   quiet line at the right, where the person's own words would be, but never their bubble. */
+.remote-sent {
+  justify-self: end;
+  max-width: 85%;
+}
+
+.remote-sent-body {
+  margin: 2px 0 4px 28px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* The working line: a dot that breathes, a verb and the time, as the desktop's tail. */
 .remote-working {
   display: flex;

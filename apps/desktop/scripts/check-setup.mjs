@@ -492,13 +492,14 @@ try {
         `${engine} new project accessibility`,
       );
       // A saved model the agent no longer lists is kept in the list, not dropped.
+      // An existing project is set on its page's Settings tab now, not in a dialog.
       await page.goto(`${url}/?preview=project-settings`);
-      const saved = page.getByRole("dialog", { name: "Project settings" });
+      const saved = page.getByTestId("project-settings");
       // Until the agent's models arrive the field is a typed one: wait for the list itself.
       const savedModel = saved.locator('[data-testid="project-default-model"][role="combobox"]');
       await savedModel.waitFor();
       assert.equal(await chosen(savedModel), "gpt-5.5-codex");
-      assert.equal(await saved.getByTestId("project-needs").count(), 0);
+      assert.equal(await saved.getByTestId("project-settings-save").isDisabled(), true);
       assert.deepEqual(errors, [], `${engine} page errors`);
       console.log(
         `${engine}: setup persistence, restart/skip, storage retry without duplicate project, retired-step resume, centred layout, clone by keyboard into a first project, Agents menu keyboard, one row per agent with its Connection setting, local demo, passive detection and accessibility passed`,

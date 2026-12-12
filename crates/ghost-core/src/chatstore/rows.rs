@@ -216,8 +216,17 @@ pub(crate) fn load_chat(
         )
         .optional()?
         .and_then(|value| serde_json::from_str(&value).ok());
+    let chat_account = conn
+        .query_row(
+            "SELECT value FROM settings WHERE key=?1",
+            [super::chat_account_key(device_id, chat_id)],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|value| serde_json::from_str(&value).ok());
     Ok(Some(ChatLoad {
         terminal_session,
+        chat_account,
         worktree_setup: super::setup_attempt::read(conn, device_id, chat_id)?,
         initial_model,
         remote_history: remote_history(conn, chat_id)?,
@@ -304,7 +313,7 @@ fn parse_session_host(value: &str) -> ghost_protocol::agents::AgentHost {
 /// The chat's queued prompts, oldest first.
 pub(crate) fn queued(conn: &Connection, chat_id: &str) -> rusqlite::Result<Vec<QueuedRow>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT id, chat_id, text, held, created_at, parts_json FROM queued_prompts WHERE chat_id = ?1 ORDER BY created_at, id",
+        "SELECT id, chat_id, text, held, created_at, parts_json, origin FROM queued_prompts WHERE chat_id = ?1 ORDER BY created_at, id",
     )?;
     let rows = stmt.query_map(params![chat_id], |row| {
         Ok(QueuedRow {
@@ -320,6 +329,11 @@ pub(crate) fn queued(conn: &Connection, chat_id: &str) -> rusqlite::Result<Vec<Q
             text: row.get(2)?,
             held: row.get::<_, i64>(3)? != 0,
             created_at: row.get(4)?,
+            origin: row
+                .get::<_, Option<String>>(6)?
+                .map_or(ghost_protocol::PromptOrigin::Person, |origin| {
+                    ghost_protocol::PromptOrigin::from_wire(&origin)
+                }),
         })
     })?;
     rows.collect()
@@ -615,8 +629,8 @@ pub(crate) fn queue_put(
     row: &QueuedRow,
 ) -> rusqlite::Result<()> {
     conn.prepare_cached(
-        "INSERT OR REPLACE INTO queued_prompts (id, chat_id, text, held, created_at, device_id, parts_json) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT OR REPLACE INTO queued_prompts (id, chat_id, text, held, created_at, device_id, parts_json, origin) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
     )?
     .execute(params![
         row.id,
@@ -626,6 +640,7 @@ pub(crate) fn queue_put(
         row.created_at,
         device_id,
         serde_json::to_string(&row.parts).map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
+        row.origin.is_ghost().then(|| row.origin.as_str()),
     ])?;
     Ok(())
 }
@@ -666,6 +681,31 @@ pub(crate) fn insert_attachment(
         "INSERT OR IGNORE INTO attachments (sha256, mime, size, created_at) VALUES (?1, ?2, ?3, ?4)",
     )?
     .execute(params![sha256, mime, i64::try_from(size).unwrap_or(i64::MAX), now])?;
+    Ok(())
+}
+
+/// Keeps the account a chat chose and the usage limit that stopped it, as this device's setting
+/// (or forgets them).
+pub(crate) fn save_chat_account(
+    conn: &Connection,
+    device_id: &str,
+    chat_id: &str,
+    record: Option<&super::ChatAccountRecord>,
+) -> rusqlite::Result<()> {
+    let key = super::chat_account_key(device_id, chat_id);
+    match record {
+        Some(record) => {
+            let value = serde_json::to_string(record)
+                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+            conn.execute(
+                "INSERT INTO settings(key,value,updated_at) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
+                params![key, value, crate::time::now_millis()],
+            )?;
+        }
+        None => {
+            conn.execute("DELETE FROM settings WHERE key=?1", [key])?;
+        }
+    }
     Ok(())
 }
 
@@ -911,6 +951,7 @@ pub(crate) mod tests {
                 &ghost_protocol::GhostEvent::TurnStarted {
                     turn_id: "t1".into(),
                     prompt_id: Some("p1".into()),
+                    origin: None,
                 },
             )],
         )
@@ -949,6 +990,7 @@ pub(crate) mod tests {
                 text: "later".into(),
                 held: false,
                 created_at: 9,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .expect("queue");
@@ -962,6 +1004,7 @@ pub(crate) mod tests {
                 text: "first".into(),
                 held: true,
                 created_at: 8,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .expect("queue");
@@ -1134,6 +1177,7 @@ pub(crate) mod tests {
                     text: "x".into(),
                     held: false,
                     created_at: 1,
+                    origin: ghost_protocol::PromptOrigin::Person,
                 },
             )
             .expect("put");

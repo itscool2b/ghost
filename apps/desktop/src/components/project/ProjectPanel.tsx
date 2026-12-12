@@ -1,23 +1,21 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
-import { ChevronRight, Plus, Settings2 } from "lucide-react";
-import {
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { createPortal } from "react-dom";
-import type { ProjectOverview, ProjectSummary } from "../../bindings";
+import { ChevronRight, Plus } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import type {
+  AgentEntry,
+  ConfigChoice,
+  CoordinationMember,
+  ProjectOverview,
+  ProjectSummary,
+} from "../../bindings";
 import type { AppStore } from "../../lib/chat/appStore";
+import type { Transport } from "../../lib/chat/transport";
 import { stateLine } from "../../lib/dashboard";
 import { errorMessage } from "../../lib/errors";
 import { formatCount } from "../../lib/format";
 import { agentLabel } from "../../lib/lineEdits";
 import { ago } from "../../lib/plugins/format";
+import { projectTone } from "../../lib/projectColors";
 import { type ProjectEnvApi, projectEnvApi } from "../../lib/projectEnv";
 import {
   type ActivityDay,
@@ -33,73 +31,131 @@ import {
   projectChats,
   projectOverviewApi,
 } from "../../lib/projectOverview";
-import { EMPTY_WORKSPACE, type WorkspaceStore } from "../../lib/workspace";
+import type { ProjectTab } from "../../lib/projectTabs";
+import type { WorkspaceStore } from "../../lib/workspace";
+import type { WorktreeRecoveryApi } from "../../lib/worktreeRecovery";
 import { useClock } from "../chat/BackgroundTasks";
-import { DialogClose, showDialog } from "../chat/Modal";
-import { EnvironmentTab } from "./EnvironmentTab";
-import "../dashboard/dashboard.css";
+import { type OverlayHandle, OverlayPanel } from "../OverlayPanel";
+import { Card, Row, Section } from "../settings/SettingsRow";
+import { panelId, Tabs, tabId } from "../Tabs";
+import { ProjectSettingsTab } from "./ProjectSettingsTab";
+import { VariablesTab } from "./VariablesTab";
+import "../settings/settings.css";
 import "./project-panel.css";
 
-export type ProjectTab = "Overview" | "Chats" | "Environment";
-const TABS: readonly ProjectTab[] = ["Overview", "Chats", "Environment"];
+/** What would be lost on each tab that holds an edit, in a sentence, or null. */
+interface Unsaved {
+  settings: string | null;
+  variables: string | null;
+}
 
-const noSubscribe = () => () => {};
-const emptyWorkspace = () => EMPTY_WORKSPACE;
+/** Software Factory's line on a project's Overview: who is at work, or what it does. */
+export function factoryLine(
+  projectId: string,
+  members: ReadonlyMap<string, CoordinationMember>,
+  working: (chatId: string) => boolean,
+): string {
+  const own = [...members.values()].filter((member) => member.project_id === projectId);
+  const coordinator = own.find((member) => member.role === "coordinator");
+  if (!coordinator)
+    return "Give it a task: a coordinator plans it, hands the work to worker chats and reports back.";
+  const workers = own.filter((member) => member.role === "worker");
+  const busy = workers.filter((member) => working(member.chat_id)).length;
+  const lead = working(coordinator.chat_id)
+    ? "The coordinator is at work"
+    : "A coordinator plans this project's work";
+  const crew =
+    workers.length === 0
+      ? "no workers yet"
+      : `${workers.length} ${workers.length === 1 ? "worker" : "workers"}${busy > 0 ? `, ${busy} working` : ""}`;
+  return `${lead}: ${crew}.`;
+}
 
 /**
  * A project's page (owner, 5 December 2026: "centralized dashboarding on every project ... every
- * chat that you made in that project, your most used harnesses. Just basic analytics"), and its
- * variables. It opens over the window in the Dashboard's frame and goes again, as the Dashboard
- * does (owner, 26 November 2026): the chats stay where they were behind it. Escape, its close
- * button, a click beside it or opening a chat close it; focus goes back to what opened it.
+ * chat that you made in that project, your most used harnesses. Just basic analytics"), its
+ * variables and its settings: four tabs over the window in the shared frame (OverlayPanel), as the
+ * Dashboard opens (owner, 26 November 2026), so the chats stay where they were behind it. Escape,
+ * its close button, a click beside it or opening a chat close it; focus goes back to what opened
+ * it. With a setting or a variable half written, closing asks first.
  */
 export function ProjectPanel({
   app,
   workspace,
   project,
+  transport,
+  agents,
   overviewApi = projectOverviewApi,
   envApi = projectEnvApi,
+  models,
+  recoveryApi,
+  profileId,
+  members,
   initialTab = "Overview",
   onClose,
   onOpenChat,
   onNewChat,
-  onSettings,
+  onLocated,
+  onInstructions,
+  onFactory,
 }: {
   readonly app: AppStore;
-  readonly workspace?: WorkspaceStore;
+  readonly workspace: WorkspaceStore;
   readonly project: ProjectSummary;
+  readonly transport: Transport;
+  /** The agents a project's new chats can start with, for its Settings tab. */
+  readonly agents: readonly AgentEntry[] | null;
   readonly overviewApi?: ProjectOverviewApi;
   readonly envApi?: ProjectEnvApi;
+  readonly models?: (agentId: string) => Promise<ConfigChoice[]>;
+  readonly recoveryApi?: WorktreeRecoveryApi;
+  readonly profileId?: string;
+  /** Software Factory's coordinators and workers, by chat; empty while it is off. */
+  readonly members?: ReadonlyMap<string, CoordinationMember>;
   readonly initialTab?: ProjectTab;
   /** Called once the panel has gone; the caller then unmounts it. */
   readonly onClose: () => void;
   readonly onOpenChat: (chatId: string) => void;
   readonly onNewChat: (project: ProjectSummary) => void;
-  readonly onSettings: (project: ProjectSummary) => void;
+  /** A folder was found, or a removed one came back: the chats are read again. */
+  readonly onLocated?: () => Promise<void>;
+  /** Opens a folder's agent instructions in Settings. */
+  readonly onInstructions?: (folderId: string) => void;
+  /** Opens Software Factory on this project; `task` puts the cursor in its task box. Absent while the experiment is off. */
+  readonly onFactory?: (project: ProjectSummary, task: boolean) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const [closing, setClosing] = useState(false);
+  const overlay = useRef<OverlayHandle | null>(null);
+  const base = useId();
   const [tab, setTab] = useState<ProjectTab>(initialTab);
+  // Settings mounts the first time it is opened, then stays, as Variables does from the start,
+  // so a half-typed edit survives a look at another tab.
+  const [settingsOpened, setSettingsOpened] = useState(initialTab === "Settings");
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [envCount, setEnvCount] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    if (!node) return;
-    if (!node.open) showDialog(node);
-    return () => node.close();
+  const unsaved = useRef<Unsaved>({ settings: null, variables: null });
+  const removed = useRef(false);
+  const choose = (next: ProjectTab) => {
+    setTab(next);
+    if (next === "Settings") setSettingsOpened(true);
+  };
+  // Leaving for a chat, a new chat, Settings or the factory goes through the overlay's own close,
+  // so nothing typed is lost unasked.
+  const leaveFor = (then: () => void) => overlay.current?.close(then);
+  const guard = () => {
+    if (removed.current) return null;
+    const { settings, variables } = unsaved.current;
+    // The question is asked where the edit is.
+    if (settings !== null) choose("Settings");
+    else if (variables !== null) choose("Variables");
+    return settings ?? variables;
+  };
+  const onSettingsDirty = useCallback((words: string | null) => {
+    unsaved.current.settings = words;
   }, []);
-  const close = () => {
-    const panel = dialog.current?.querySelector(".dashboard-panel");
-    const moving = panel ? getComputedStyle(panel).animationName !== "none" : false;
-    if (moving) setClosing(true);
-    else onClose();
-  };
-  const leave = (then: () => void) => {
-    then();
-    onClose();
-  };
+  const onVariablesDirty = useCallback((words: string | null) => {
+    unsaved.current.variables = words;
+  }, []);
 
   const read = useCallback(async () => {
     setError(null);
@@ -115,10 +171,18 @@ export function ProjectPanel({
 
   const listed = useSyncExternalStore(app.subscribe, app.getSnapshot).chats;
   const organization = useSyncExternalStore(
-    workspace?.subscribe ?? noSubscribe,
-    workspace?.getSnapshot ?? emptyWorkspace,
-    workspace?.getSnapshot ?? emptyWorkspace,
+    workspace.subscribe,
+    workspace.getSnapshot,
+    workspace.getSnapshot,
   ).data;
+  // Removed from its own Settings tab (or anywhere else): the page has nothing left to show.
+  const exists =
+    organization === null || organization.projects.some((entry) => entry.id === project.id);
+  useEffect(() => {
+    if (exists) return;
+    removed.current = true;
+    overlay.current?.close();
+  }, [exists]);
   const chats = projectChats(project.id, organization, listed, overview);
   const now = useClock(true);
   const live = chats.filter((entry) => !entry.archived);
@@ -126,140 +190,159 @@ export function ProjectPanel({
     overview === null
       ? `${formatWhole(live.length)} ${live.length === 1 ? "chat" : "chats"}`
       : overviewSummary(overview.chats, overview.active_this_week);
+  const tone = projectTone(project.color);
+  const running = new Set(
+    (listed ?? []).filter((chat) => chat.status === "running").map((chat) => chat.id),
+  );
 
-  const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    const index =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? TABS.length - 1
-          : (TABS.indexOf(tab) + (event.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
-    event.preventDefault();
-    setTab(TABS[index] ?? "Overview");
-    event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[index]?.focus();
-  };
-
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="g-root dashboard project-panel"
-      data-testid="project-panel"
-      data-closing={closing ? "" : undefined}
-      aria-labelledby={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-      onClose={() => {
-        if (!dialog.current?.open) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <div
-        className="dashboard-panel project-panel-frame"
-        onAnimationEnd={(event) => {
-          if (closing && event.target === event.currentTarget) onClose();
-        }}
-      >
-        <header className="dashboard-bar project-panel-bar">
-          <div className="dashboard-head project-panel-head">
-            <h2 id={title}>{project.name}</h2>
-            <p data-testid="project-summary">{summary}</p>
-          </div>
-          <div className="project-panel-actions">
-            <button
-              type="button"
-              className="g-button g-button-outline g-button-28"
-              data-testid="project-panel-new-chat"
-              onClick={() => leave(() => onNewChat(project))}
-            >
-              <Plus size={14} aria-hidden="true" />
-              New chat
-            </button>
-            <button
-              type="button"
-              className="g-button g-button-ghost g-button-icon g-button-28"
-              aria-label={`Settings for ${project.name}`}
-              title="Project settings"
-              onClick={() => leave(() => onSettings(project))}
-            >
-              <Settings2 size={16} aria-hidden="true" />
-            </button>
-            <DialogClose label={`Close ${project.name}`} onClick={close} />
-          </div>
-        </header>
-        <div className="project-panel-tabs">
-          <div
-            className="context-panel-tabs"
-            role="tablist"
-            aria-label={project.name}
-            onKeyDown={onTabKey}
-          >
-            {TABS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                role="tab"
-                id={`${title}-${item}`}
-                aria-controls={`${title}-page`}
-                aria-selected={tab === item}
-                tabIndex={tab === item ? 0 : -1}
-                data-testid={`project-tab-${item.toLowerCase()}`}
-                onClick={() => setTab(item)}
-              >
-                {item}
-                {item === "Chats" && live.length > 0 ? <small>{live.length}</small> : null}
-                {item === "Environment" && envCount ? <small>{envCount}</small> : null}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div
-          className="dashboard-page project-panel-page"
-          id={`${title}-page`}
-          role="tabpanel"
-          aria-labelledby={`${title}-${tab}`}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users must be able to scroll the tab's page.
-          tabIndex={0}
-          data-autofocus=""
+  return (
+    <OverlayPanel
+      className="project-panel"
+      testId="project-panel"
+      size="page"
+      title={
+        <>
+          {tone ? <span className="overlay-spot" data-tone={tone} aria-hidden="true" /> : null}
+          <span className="project-panel-name">{project.name}</span>
+        </>
+      }
+      summary={summary}
+      summaryTestId="project-summary"
+      closeLabel={`Close ${project.name}`}
+      guard={guard}
+      handle={overlay}
+      actions={
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-28"
+          data-testid="project-panel-new-chat"
+          onClick={() => leaveFor(() => onNewChat(project))}
         >
-          {tab === "Overview" ? (
-            <OverviewTab
-              overview={overview}
-              error={error}
-              now={now}
-              onRetry={() => void read()}
-              onNewChat={() => leave(() => onNewChat(project))}
-              names={new Map((listed ?? []).map((chat) => [chat.agent_id, chat.agent_name]))}
-              archived={chats.length - live.length}
-            />
-          ) : tab === "Chats" ? (
-            <ChatsTab
-              chats={chats}
-              now={now}
-              onOpen={(chatId) => leave(() => onOpenChat(chatId))}
-              onNewChat={() => leave(() => onNewChat(project))}
-            />
-          ) : null}
-          {/* Kept while other tabs show, so a half-typed variable survives a look at the chats. */}
-          <div hidden={tab !== "Environment"}>
-            <EnvironmentTab
-              projectId={project.id}
-              projectName={project.name}
-              api={envApi}
-              onCount={setEnvCount}
-            />
-          </div>
-        </div>
+          <Plus size={14} aria-hidden="true" />
+          New chat
+        </button>
+      }
+      under={
+        <Tabs
+          label={project.name}
+          base={base}
+          value={tab}
+          onChange={choose}
+          items={[
+            { id: "Overview", label: "Overview", testId: "project-tab-overview" },
+            {
+              id: "Chats",
+              label: "Chats",
+              count: live.length > 0 ? live.length : null,
+              testId: "project-tab-chats",
+            },
+            {
+              id: "Variables",
+              label: "Variables",
+              count: envCount ? envCount : null,
+              testId: "project-tab-variables",
+            },
+            { id: "Settings", label: "Settings", testId: "project-tab-settings" },
+          ]}
+        />
+      }
+      page={{
+        className: "project-panel-page",
+        role: "tabpanel",
+        id: panelId(base),
+        "aria-labelledby": tabId(base, tab),
+      }}
+      onClose={onClose}
+    >
+      {tab === "Overview" ? (
+        <OverviewTab
+          overview={overview}
+          error={error}
+          now={now}
+          onRetry={() => void read()}
+          onNewChat={() => leaveFor(() => onNewChat(project))}
+          names={new Map((listed ?? []).map((chat) => [chat.agent_id, chat.agent_name]))}
+          archived={chats.length - live.length}
+          factory={
+            onFactory
+              ? {
+                  line: factoryLine(project.id, members ?? new Map(), (id) => running.has(id)),
+                  started: [...(members ?? new Map()).values()].some(
+                    (member) => member.project_id === project.id && member.role === "coordinator",
+                  ),
+                  open: (task) => leaveFor(() => onFactory(project, task)),
+                }
+              : null
+          }
+        />
+      ) : tab === "Chats" ? (
+        <ChatsTab
+          chats={chats}
+          now={now}
+          onOpen={(chatId) => leaveFor(() => onOpenChat(chatId))}
+          onNewChat={() => leaveFor(() => onNewChat(project))}
+        />
+      ) : null}
+      {/* Kept while other tabs show, so a half-typed variable survives a look at the chats. */}
+      <div hidden={tab !== "Variables"}>
+        <VariablesTab
+          projectId={project.id}
+          projectName={project.name}
+          api={envApi}
+          onCount={setEnvCount}
+          onDirty={onVariablesDirty}
+        />
       </div>
-    </dialog>,
-    document.body,
+      {settingsOpened ? (
+        <div hidden={tab !== "Settings"}>
+          <ProjectSettingsTab
+            project={project}
+            store={workspace}
+            transport={transport}
+            agents={agents}
+            models={models}
+            recoveryApi={recoveryApi}
+            profileId={profileId}
+            onLocated={onLocated}
+            onInstructions={
+              onInstructions ? (folderId) => leaveFor(() => onInstructions(folderId)) : undefined
+            }
+            onDirty={onSettingsDirty}
+          />
+        </div>
+      ) : null}
+    </OverlayPanel>
+  );
+}
+
+/** Software Factory on a project's Overview, while the experiment is on. */
+interface FactoryEntry {
+  readonly line: string;
+  /** Whether the project has a coordinator yet. */
+  readonly started: boolean;
+  readonly open: (task: boolean) => void;
+}
+
+function FactorySection({ factory }: { readonly factory: FactoryEntry }) {
+  return (
+    <Section title="Software Factory">
+      <Card testId="project-factory">
+        <Row
+          title={factory.started ? "Coordinator and workers" : "Not started in this project"}
+          setting="Software Factory"
+          detail={factory.line}
+        >
+          <button
+            type="button"
+            className="g-button g-button-outline g-button-28"
+            data-testid="project-factory-open"
+            onClick={() => factory.open(!factory.started)}
+          >
+            {factory.started ? "Open" : "Give it a task"}
+          </button>
+        </Row>
+      </Card>
+    </Section>
   );
 }
 
@@ -269,6 +352,7 @@ function OverviewTab({
   now,
   names,
   archived,
+  factory,
   onRetry,
   onNewChat,
 }: {
@@ -278,12 +362,14 @@ function OverviewTab({
   readonly names: ReadonlyMap<string, string>;
   /** Archived chats: the figure counts them, since their work was done; the Chats tab does not. */
   readonly archived: number;
+  readonly factory: FactoryEntry | null;
   readonly onRetry: () => void;
   readonly onNewChat: () => void;
 }) {
+  const factorySection = factory ? <FactorySection factory={factory} /> : null;
   if (error !== null)
     return (
-      <div className="project-state" role="alert">
+      <div className="project-panel-state" role="alert">
         <p className="ui-error">Couldn't read this project's activity. {error}</p>
         <button type="button" className="g-button g-button-outline g-button-28" onClick={onRetry}>
           Try again
@@ -292,34 +378,40 @@ function OverviewTab({
     );
   if (overview === null)
     return (
-      <div className="project-state" role="status" aria-busy="true">
+      <div className="project-panel-state" role="status" aria-busy="true">
         <PixelLoader />
         <p>Reading this project's chats</p>
       </div>
     );
   if (overview.chats === 0)
     return (
-      <div className="project-state" data-testid="project-empty">
-        <p className="project-state-title">No chats in this project yet</p>
-        <p>Its activity, agents and time worked show here once a chat runs.</p>
-        <button type="button" className="g-button g-button-outline g-button-28" onClick={onNewChat}>
-          <Plus size={14} aria-hidden="true" />
-          New chat
-        </button>
+      <div className="project-panel-overview">
+        <div className="project-panel-state" data-testid="project-empty">
+          <p className="project-panel-state-title">No chats in this project yet</p>
+          <p>Its activity, agents and time worked show here once a chat runs.</p>
+          <button
+            type="button"
+            className="g-button g-button-outline g-button-28"
+            onClick={onNewChat}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New chat
+          </button>
+        </div>
+        {factorySection}
       </div>
     );
   return (
-    <div className="project-overview" data-testid="project-overview">
-      <dl className="project-stats">
+    <div className="project-panel-overview" data-testid="project-overview">
+      <dl className="project-panel-stats">
         <div>
           <dt>Chats</dt>
           <dd>{formatWhole(overview.chats)}</dd>
-          <dd className="project-stat-note">
+          <dd className="project-panel-stat-note">
             {overview.active_this_week > 0
               ? `${formatWhole(overview.active_this_week)} active this week`
               : "None active this week"}
-            {/* A no-break space: a narrow column wraps before the number, never after it. */}
-            {archived > 0 ? `, ${formatWhole(archived)} archived` : null}
+            {archived > 0 ? `, ${formatWhole(archived)} archived` : null}
           </dd>
         </div>
         <div>
@@ -334,7 +426,7 @@ function OverviewTab({
           <dt>Lines changed</dt>
           <dd>{formatWhole(overview.lines)}</dd>
           {overview.lines_complete ? null : (
-            <dd className="project-stat-note">Still counting the newest turns</dd>
+            <dd className="project-panel-stat-note">Still counting the newest turns</dd>
           )}
         </div>
         <div>
@@ -342,20 +434,21 @@ function OverviewTab({
           <dd title={`${formatWhole(overview.tokens)} tokens`}>{formatCount(overview.tokens)}</dd>
         </div>
       </dl>
-      <div className="project-sections">
-        <section className="project-card" aria-labelledby="project-agents-title">
-          <h3 id="project-agents-title" className="project-card-title">
+      <div className="project-panel-cards">
+        <section className="project-panel-card" aria-labelledby="project-agents-title">
+          <h3 id="project-agents-title" className="project-panel-card-title">
             Agents
           </h3>
           <AgentsList overview={overview} names={names} />
         </section>
-        <section className="project-card" aria-labelledby="project-activity-title">
-          <h3 id="project-activity-title" className="project-card-title">
+        <section className="project-panel-card" aria-labelledby="project-activity-title">
+          <h3 id="project-activity-title" className="project-panel-card-title">
             Last 30 days
           </h3>
           <ActivityStrip days={activityDays(overview.activity, now)} />
         </section>
       </div>
+      {factorySection}
     </div>
   );
 }
@@ -367,28 +460,29 @@ function AgentsList({
   readonly overview: ProjectOverview;
   readonly names: ReadonlyMap<string, string>;
 }) {
-  if (overview.agents.length === 0) return <p className="project-card-empty">No turns yet.</p>;
+  if (overview.agents.length === 0)
+    return <p className="project-panel-card-empty">No turns yet.</p>;
   const shares = agentShares(overview.agents);
   return (
-    <ol className="project-agents" data-testid="project-agents">
+    <ol className="project-panel-agents" data-testid="project-agents">
       {overview.agents.map((agent, index) => {
         const name = agentLabel(agent.agent, names);
         const share = shares[index] ?? 0;
         return (
-          <li key={agent.agent || "other"} className="project-agent">
-            <span className="project-agent-mark" aria-hidden="true">
+          <li key={agent.agent || "other"} className="project-panel-agent">
+            <span className="project-panel-agent-mark" aria-hidden="true">
               <AgentMark agent={agent.agent || "generic"} size={16} />
             </span>
-            <span className="project-agent-name">{name}</span>
-            <span className="project-agent-facts">
+            <span className="project-panel-agent-name">{name}</span>
+            <span className="project-panel-agent-facts">
               {formatWhole(agent.turns)} {agent.turns === 1 ? "turn" : "turns"} in{" "}
               {formatWhole(agent.chats)} {agent.chats === 1 ? "chat" : "chats"}
             </span>
-            <span className="project-agent-share">
+            <span className="project-panel-agent-share">
               {share}%<span className="sr-only"> of the turns</span>
             </span>
             {/* The share above says it in words; the bar only draws it. */}
-            <span className="project-agent-bar" aria-hidden="true">
+            <span className="project-panel-agent-bar" aria-hidden="true">
               <span style={{ inlineSize: `${share}%` }} />
             </span>
           </li>
@@ -408,12 +502,12 @@ function ActivityStrip({ days }: { readonly days: readonly ActivityDay[] }) {
   );
   const tipDay = tip === null ? undefined : days[tip];
   return (
-    <div className="project-activity">
-      <p className="project-activity-total">
+    <div className="project-panel-activity">
+      <p className="project-panel-activity-total">
         {formatWhole(total)} {total === 1 ? "turn" : "turns"}
       </p>
       <div
-        className="project-activity-strip"
+        className="project-panel-activity-strip"
         role="img"
         aria-label={
           busiest
@@ -425,12 +519,12 @@ function ActivityStrip({ days }: { readonly days: readonly ActivityDay[] }) {
         {days.map((day, index) => (
           <span
             key={day.date.getTime()}
-            className="project-activity-day"
+            className="project-panel-activity-day"
             aria-hidden="true"
             onPointerEnter={() => setTip(index)}
           >
             <span
-              className="project-activity-bar"
+              className="project-panel-activity-bar"
               data-empty={day.turns === 0 ? "" : undefined}
               style={day.turns === 0 ? undefined : { blockSize: `${(day.turns / most) * 100}%` }}
             />
@@ -438,7 +532,7 @@ function ActivityStrip({ days }: { readonly days: readonly ActivityDay[] }) {
         ))}
         {tipDay !== undefined && tip !== null ? (
           <span
-            className="g-tooltip project-activity-tip"
+            className="g-tooltip project-panel-activity-tip"
             aria-hidden="true"
             style={{ insetInlineStart: `${((tip + 0.5) / days.length) * 100}%` }}
           >
@@ -446,7 +540,7 @@ function ActivityStrip({ days }: { readonly days: readonly ActivityDay[] }) {
           </span>
         ) : null}
       </div>
-      <div className="project-activity-axis" aria-hidden="true">
+      <div className="project-panel-activity-axis" aria-hidden="true">
         <span>{days[0] ? formatShortDay(days[0].date) : ""}</span>
         <span>Today</span>
       </div>
@@ -472,8 +566,8 @@ function ChatsTab({
   const searchId = useId();
   if (chats.length === 0)
     return (
-      <div className="project-state">
-        <p className="project-state-title">No chats in this project yet</p>
+      <div className="project-panel-state">
+        <p className="project-panel-state-title">No chats in this project yet</p>
         <button type="button" className="g-button g-button-outline g-button-28" onClick={onNewChat}>
           <Plus size={14} aria-hidden="true" />
           New chat
@@ -481,22 +575,22 @@ function ChatsTab({
       </div>
     );
   return (
-    <div className="project-chats-page">
-      <div className="project-chats-bar">
+    <div className="project-panel-chats-page">
+      <div className="project-panel-chats-bar">
         <label htmlFor={searchId} className="sr-only">
           Search this project's chats
         </label>
         <input
           id={searchId}
           type="search"
-          className="g-input project-chats-search"
+          className="g-input project-panel-chats-search"
           placeholder="Search chats"
           value={query}
           data-testid="project-chats-search"
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
         {archivedCount > 0 ? (
-          <label className="project-chats-archived">
+          <label className="project-panel-chats-archived">
             <input
               type="checkbox"
               role="switch"
@@ -510,11 +604,11 @@ function ChatsTab({
         ) : null}
       </div>
       {shown.length === 0 ? (
-        <p className="project-card-empty" role="status">
+        <p className="project-panel-card-empty" role="status">
           {query.trim() ? `No chat matches “${query.trim()}”.` : "No chats to show."}
         </p>
       ) : (
-        <ul className="project-chats" data-testid="project-chats">
+        <ul className="project-panel-chats" data-testid="project-chats">
           {shown.map((entry) => {
             const chat = entry.chat;
             const attention = chat.needs_attention;
@@ -523,36 +617,38 @@ function ChatsTab({
               <li key={chat.id}>
                 <button
                   type="button"
-                  className="project-chat"
+                  className="project-panel-chat"
                   data-testid="project-chat"
                   onClick={() => onOpen(chat.id)}
                 >
-                  <span className="project-chat-mark" aria-hidden="true">
+                  <span className="project-panel-chat-mark" aria-hidden="true">
                     <AgentMark agent={chat.agent_id} size={16} />
                   </span>
-                  <span className="project-chat-text">
-                    <span className="project-chat-title">
+                  <span className="project-panel-chat-text">
+                    <span className="project-panel-chat-title">
                       {chat.title ?? "New chat"}
-                      {entry.archived ? <span className="project-chat-tag">Archived</span> : null}
+                      {entry.archived ? (
+                        <span className="project-panel-chat-tag">Archived</span>
+                      ) : null}
                     </span>
-                    <span className="project-chat-meta">
+                    <span className="project-panel-chat-meta">
                       {chat.agent_name} · {stateLine(chat)} · {ago(entry.lastActive, now)}
                     </span>
                   </span>
                   {attention || failed ? (
-                    <span className="project-chat-status">
+                    <span className="project-panel-chat-status">
                       <StatusDot
                         tone={attention ? "volt" : "red"}
                         label={attention ? "Needs you" : "Failed"}
                       />
                     </span>
                   ) : null}
-                  <span className="project-chat-turns">
+                  <span className="project-panel-chat-turns">
                     {entry.turns > 0
                       ? `${formatWhole(entry.turns)} ${entry.turns === 1 ? "turn" : "turns"}`
                       : ""}
                   </span>
-                  <ChevronRight className="project-chat-go" size={14} aria-hidden="true" />
+                  <ChevronRight className="project-panel-chat-go" size={14} aria-hidden="true" />
                 </button>
               </li>
             );

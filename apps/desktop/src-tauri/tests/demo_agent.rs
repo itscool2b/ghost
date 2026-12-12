@@ -260,7 +260,9 @@ mod end_to_end {
         let mut open = false;
         for item in items {
             match &item.event {
-                GhostEvent::TurnStarted { turn_id, prompt_id } => {
+                GhostEvent::TurnStarted {
+                    turn_id, prompt_id, ..
+                } => {
                     open = true;
                     turns.push(Turn {
                         turn_id: turn_id.clone(),

@@ -12,6 +12,7 @@ export type Page =
   | "voice"
   | "shortcuts"
   | "agents"
+  | "factory"
   | "plugins"
   | "browser"
   | "mobile"
@@ -26,7 +27,7 @@ export type Page =
 
 export const PAGE_GROUPS: readonly (readonly Page[])[] = [
   ["general", "appearance", "chats", "voice", "shortcuts"],
-  ["agents", "plugins", "instructions", "memory"],
+  ["agents", "factory", "plugins", "instructions", "memory"],
   ["browser", "mobile", "game", "terminal"],
   ["remote"],
   ["experiments", "privacy", "about"],
@@ -39,6 +40,7 @@ export const PAGE_LABELS: Readonly<Record<Page, string>> = {
   voice: "Voice",
   shortcuts: "Shortcuts",
   agents: "Agents",
+  factory: "Software Factory",
   plugins: "Customize",
   browser: "Browser",
   mobile: "Mobile",
@@ -63,6 +65,7 @@ export const PAGE_LEADS: Readonly<Record<Page, string | null>> = {
   voice: "Dictation and reading aloud, both done on this computer.",
   shortcuts: "Every key Ghost answers to.",
   agents: "The agents on this computer: what is installed, what is signed in, what is new.",
+  factory: "Which agent and model each kind of work runs on: your rules, then the router.",
   plugins: "Each agent manages its own plugins and MCP servers. Ghost opens its program for you.",
   instructions: "Tell agents how to work. Review the files and who reads them before applying.",
   memory: "What every chat in a project is told before it starts.",
@@ -89,8 +92,14 @@ export interface SettingEntry {
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     page: "experiments",
-    title: "Coordinated projects",
-    words: "coordinator workers subagents board tasks context routines experimental labs beta",
+    title: "Software Factory",
+    words:
+      "coordinator coordinated projects workers subagents board tasks context routines experimental labs beta",
+  },
+  {
+    page: "experiments",
+    title: "Software Factory rules",
+    words: "who does what routing agents models thinking kinds of work",
   },
   { page: "general", title: "Agent", words: "default new chat harness" },
   { page: "general", title: "Model", words: "default new chat" },
@@ -147,6 +156,66 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "voice", title: "Test your microphone", words: "mic level check speech" },
   { page: "shortcuts", title: "Shortcuts", words: "keyboard keys hotkeys" },
   { page: "agents", title: "Agents", words: "install update claude code codex pi cursor harness" },
+  {
+    page: "agents",
+    title: "Continue on another account",
+    words: "usage limit rate limit accounts switch automatically auto continue out of usage",
+  },
+  {
+    page: "factory",
+    title: "Coordinator",
+    words: "plans starts workers reports rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Logic and architecture",
+    words: "architecture data models hard parts rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Implementation",
+    words: "code writes changes rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Design",
+    words: "screens styling visual polish ui rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Infrastructure",
+    words: "builds deploys ci environments devops rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Writing",
+    words: "copy docs marketing text rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Review and tests",
+    words: "review tests testing qa rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Research",
+    words: "reads docs compares options rule route kind of work agent model thinking",
+  },
+  {
+    page: "factory",
+    title: "Router mode",
+    words: "auto router lowest cost cheapest balanced best quality routing",
+  },
+  {
+    page: "factory",
+    title: "Avoid accounts near their limit",
+    words: "usage limit headroom accounts router skip",
+  },
+  {
+    page: "factory",
+    title: "Agents it may pick",
+    words: "router exclude leave out agents harnesses allowed",
+  },
   {
     page: "plugins",
     title: "Customize",

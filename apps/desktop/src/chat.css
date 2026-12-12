@@ -2280,10 +2280,30 @@ ul.chat-user-memory-changed {
   animation: none;
 }
 
-/* The usage-limit card's line under the agent's own words: what waits, and the way on. */
+/* The usage-limit card's line under the agent's own words: when it resets, and the way on. */
 .chat-limit-text {
   margin: 0;
   color: var(--g-fg-2);
+}
+
+/* While a continue starts the agent again, the card is this one live line. */
+.chat-block[data-state="switching"] {
+  padding: var(--g-space-12) var(--g-space-16);
+}
+
+.chat-limit-live {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  margin: 0;
+  color: var(--g-fg-2);
+}
+
+.chat-limit-note {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
 }
 
 /* Cards take 28px actions (6.8); in the permission dock they keep the default 32 (6.6). */
@@ -4008,6 +4028,35 @@ ul.chat-user-memory-changed {
   margin: 0 var(--g-space-12) var(--g-space-12);
 }
 
+/*
+ * A key pasted into the box: one quiet line inside the pill, above the text, offering the
+ * project's secrets instead, with its two answers. It goes once the key leaves the draft.
+ */
+.chat-composer-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--g-space-8) var(--g-space-12);
+  margin: var(--g-space-12) var(--g-space-12) 0;
+  padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-12);
+  border-radius: var(--g-radius-12);
+  background-color: var(--g-glass-control);
+}
+
+.chat-composer-notice > p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.chat-composer-notice-actions {
+  display: flex;
+  flex: none;
+  gap: var(--g-space-6);
+}
+
 /* Attachments and mentions sit on top inside the pill, like Grok's attached image. */
 .composer-context {
   display: flex;
@@ -4382,8 +4431,10 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   stroke: var(--g-fg-2);
   stroke-linecap: round;
 }
-.chat-account-avatar[data-full] .chat-account-ring {
-  stroke: var(--g-red);
+/* The window that limits this chat is nearly or wholly used up: the warning colour, as on its
+   meter. */
+.chat-account-avatar[data-warns] .chat-account-ring {
+  stroke: var(--g-warning);
 }
 .chat-account-popover > .chat-popover-panel {
   bottom: calc(100% + 8px);
@@ -4391,6 +4442,22 @@ details.chat-workflow-plan:not([open]) > summary:not(:hover) {
   width: min(320px, calc(100vw - 80px));
   padding: var(--g-space-4);
   gap: var(--g-space-2);
+}
+/* The account's usage, first in its menu: the window that limits this chat on top. */
+.chat-account-usage {
+  padding: var(--g-space-4) var(--g-space-8) var(--g-space-8);
+  box-shadow: inset 0 -1px var(--g-line);
+}
+.chat-account-usage > .account-usage {
+  grid-template-columns: minmax(80px, max-content) minmax(48px, 1fr);
+  padding: 0;
+}
+.chat-account-usage .account-usage-value {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--g-space-2) * -1);
+}
+.chat-account-usage > .account-usage-none {
+  padding: 0;
 }
 .chat-account-actions {
   display: flex;

@@ -1,8 +1,11 @@
-//! Coordinated projects (an experiment): the engine behind a project's coordinator.
+//! Software Factory (an experiment; stored as coordinated projects): the engine behind a
+//! project's coordinator.
 //!
 //! A coordinator and its workers are ordinary chats. What makes them a project is here: the
-//! coordinator's tools start worker chats and message them, a worker's report is sent to the
-//! coordinator when its turn ends, and routines send the coordinator a prompt on a timer.
+//! person gives the factory a task, the coordinator's tools start worker chats and message them,
+//! a worker's report is sent to the coordinator when its turn ends, and routines send the
+//! coordinator a prompt on a timer. Each chat runs on what the router chose for its kind of work
+//! (`crate::factory::router`).
 //!
 //! Who may do what:
 //! - A tool call reaches [`SessionManager::coordinator_tool`] with the chat its grant was made
@@ -22,10 +25,16 @@ use crate::coordinator_service::{
     Bridge, BridgeFuture, COORDINATOR_INSTRUCTIONS, NO_PART, TURNED_OFF, ToolReply,
     WORKER_INSTRUCTIONS,
 };
+use crate::factory::router::{self, Ask, Candidate};
 use ghost_protocol::GhostEvent;
 use ghost_protocol::coordinator::*;
+use ghost_protocol::factory::{
+    FactoryKind, FactoryMode, FactoryPreferences, FactoryTaskInput, RouteChoice,
+};
 use ghost_protocol::git::{WorktreeChatInput, WorktreeChatPreview};
-use ghost_protocol::session::{Availability, ConfigCategory, ConfigKind, ConfigValue};
+use ghost_protocol::session::{
+    Availability, ConfigCategory, ConfigKind, ConfigOption, ConfigValue,
+};
 use ghost_protocol::workspace::{ProjectChatCreate, WorkspaceFilter};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -39,6 +48,27 @@ pub const EVENT_PREFIX: &str = "[auracode project event] ";
 const TICK: Duration = Duration::from_secs(20);
 /// Reports one prompt to the coordinator carries.
 const REPORTS_PER_PROMPT: usize = 8;
+
+/// What the coordinator named for a worker, which it does only when the person asked it to.
+#[derive(Debug, Clone, Copy, Default)]
+struct RouteAsked<'a> {
+    agent: Option<&'a str>,
+    model: Option<&'a str>,
+    effort: Option<&'a str>,
+}
+
+/// A route in one line: "Claude Code, Opus 5.5, High".
+fn route_words(route: &RouteChoice) -> String {
+    let mut words = route.agent_name.clone();
+    match &route.model_name {
+        Some(model) => words.push_str(&format!(", {model}")),
+        None => words.push_str(", its default model"),
+    }
+    if let Some(effort) = &route.effort_name {
+        words.push_str(&format!(", {effort}"));
+    }
+    words
+}
 
 fn failed(error: impl std::fmt::Display) -> SessionError {
     SessionError::OptionInvalid(error.to_string())
@@ -61,20 +91,56 @@ pub(crate) struct Coordination {
     /// One delivery pass at a time, so a report is never sent twice.
     flush: tokio::sync::Mutex<()>,
     manager: std::sync::OnceLock<Weak<Inner>>,
+    /// Settings > Software Factory, read again for every route.
+    preferences: Mutex<FactoryPreferences>,
+    /// By connection and folder: whether Ghost's project tools reach a coordinator or worker
+    /// started there, as the router last asked or a start last found.
+    tools: Mutex<HashMap<(String, PathBuf), ToolsReach>>,
 }
+
+/// Whether Ghost's project tools reach a connection in a folder, and since when that is known.
+#[derive(Debug, Clone, Copy)]
+struct ToolsReach {
+    reached: bool,
+    at: Instant,
+}
+
+/// How long the router trusts what it last learned of a connection's tools in a folder. Asking
+/// again runs the agent's own command (up to five seconds), so it is not asked on every route;
+/// a start's own answer replaces it at once.
+const TOOLS_FRESH: Duration = Duration::from_secs(10 * 60);
 
 impl Coordination {
     pub(super) fn bind(&self, manager: Weak<Inner>) {
         let _ = self.manager.set(manager);
     }
 
-    /// A chat's turn ended. Nothing is kept while the experiment is off.
+    /// A chat's turn ended. It is passed on even while the experiment is off, so a worker's
+    /// report waits for the switch instead of being lost; it is delivered once the switch is on.
     pub(crate) fn turn_ended(&self, chat_id: &str) {
-        if self.enabled.load(Ordering::Acquire)
-            && let Some(turns) = lock(&self.turns).as_ref()
-        {
+        if let Some(turns) = lock(&self.turns).as_ref() {
             let _ = turns.send(chat_id.to_owned());
         }
+    }
+
+    /// Records whether the project tools reached a coordinator or worker that started on
+    /// `connection` in `folder`.
+    pub(crate) fn tools_seen(&self, connection: &str, folder: &Path, reached: bool) {
+        lock(&self.tools).insert(
+            (connection.to_owned(), folder.to_path_buf()),
+            ToolsReach {
+                reached,
+                at: Instant::now(),
+            },
+        );
+    }
+
+    /// What is known, and still fresh, of the tools reaching `connection` in `folder`.
+    fn tools_known(&self, connection: &str, folder: &Path) -> Option<bool> {
+        lock(&self.tools)
+            .get(&(connection.to_owned(), folder.to_path_buf()))
+            .filter(|known| known.at.elapsed() < TOOLS_FRESH)
+            .map(|known| known.reached)
     }
 
     /// The session layer, for a chat's project grant.
@@ -83,8 +149,8 @@ impl Coordination {
         Some(Arc::new(ManagerBridge(manager)))
     }
 
-    /// Counts one event to `project_id`'s coordinator; false when the hour's allowance is spent.
-    fn allow(&self, project_id: &str) -> bool {
+    /// Whether `project_id`'s coordinator may be sent another event this hour.
+    fn room(&self, project_id: &str) -> bool {
         let mut events = lock(&self.events);
         let sent = events.entry(project_id.to_owned()).or_default();
         let now = Instant::now();
@@ -94,11 +160,16 @@ impl Coordination {
         {
             sent.pop_front();
         }
-        if sent.len() >= limits::EVENTS_PER_HOUR {
-            return false;
-        }
-        sent.push_back(now);
-        true
+        sent.len() < limits::EVENTS_PER_HOUR
+    }
+
+    /// Counts one event that reached `project_id`'s coordinator. A send that failed is not
+    /// counted, so a full queue cannot spend the hour.
+    fn spend(&self, project_id: &str) {
+        lock(&self.events)
+            .entry(project_id.to_owned())
+            .or_default()
+            .push_back(Instant::now());
     }
 
     fn forget(&self, project_id: &str) {
@@ -134,6 +205,10 @@ impl Bridge for ManagerBridge {
 }
 
 async fn engine(manager: Weak<Inner>, mut turns: mpsc::UnboundedReceiver<String>) {
+    // Turns that ended while Ghost was quitting, before they could be recorded.
+    if let Some(inner) = manager.upgrade() {
+        SessionManager { inner }.coordinator_catch_up().await;
+    }
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -151,12 +226,15 @@ async fn engine(manager: Weak<Inner>, mut turns: mpsc::UnboundedReceiver<String>
         if manager.shared().is_shutting_down() {
             return;
         }
-        if !manager.coordination() {
-            continue;
-        }
         match ended {
-            Some(chat_id) => manager.worker_turn_ended(&chat_id).await,
-            None => manager.coordinator_tick().await,
+            // Recorded whatever the switch says, off the loop: it waits for the turn's last
+            // rows, and the next turn end must not wait behind it.
+            Some(chat_id) => {
+                let rt = manager.deps().rt.clone();
+                rt.spawn(async move { manager.worker_turn_ended(&chat_id).await });
+            }
+            None if manager.coordination() => manager.coordinator_tick().await,
+            None => {}
         }
     }
 }
@@ -217,25 +295,150 @@ fn status_arg(arguments: &Value) -> Result<Option<CoordinatorTaskStatus>, String
     }
 }
 
-/// The agent's last message in the newest turn of `items`.
+/// The route a chat ran on, when its running agent's lists show another model or thinking level
+/// than `route` names: the one it runs on, by its name, and a line saying so. `None` when they
+/// agree, or when the route named none (the agent's own was never a claim).
+fn ran_on(route: &RouteChoice, options: &[ConfigOption]) -> Option<RouteChoice> {
+    let current = |category| {
+        options
+            .iter()
+            .find(|option| option.category == category)
+            .and_then(|option| match &option.kind {
+                ConfigKind::Select { current, choices } if !current.is_empty() => {
+                    let name = choices
+                        .iter()
+                        .find(|choice| choice.value == *current)
+                        .map(|choice| choice.name.clone());
+                    Some((current.clone(), name))
+                }
+                _ => None,
+            })
+    };
+    let same = |asked: &str, (value, name): &(String, Option<String>)| {
+        value.eq_ignore_ascii_case(asked)
+            || name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(asked))
+    };
+    let model = current(ConfigCategory::Model);
+    let effort =
+        current(ConfigCategory::Effort).filter(|(value, _)| !value.eq_ignore_ascii_case("default"));
+    let model_moved = match (&route.model, &model) {
+        (Some(asked), Some(now)) => !same(asked, now),
+        _ => false,
+    };
+    let effort_moved = match (&route.effort, &effort) {
+        (Some(asked), Some(now)) => !same(asked, now),
+        (Some(_), None) => model.is_some(),
+        _ => false,
+    };
+    if !model_moved && !effort_moved {
+        return None;
+    }
+    let mut ran = route.clone();
+    if model_moved && let Some((value, name)) = model {
+        ran.model = Some(value);
+        ran.model_name = name;
+    }
+    match effort {
+        Some((value, name)) => {
+            ran.effort = Some(value);
+            ran.effort_name = name;
+        }
+        None => {
+            ran.effort = None;
+            ran.effort_name = None;
+        }
+    }
+    let shown = |value: &Option<String>, name: &Option<String>| {
+        name.clone().or_else(|| value.clone()).unwrap_or_default()
+    };
+    let level = match &ran.effort {
+        Some(value) => format!(", {}", level_words(value, ran.effort_name.as_deref())),
+        None => String::new(),
+    };
+    let base = route
+        .note
+        .split(" It ran on ")
+        .next()
+        .unwrap_or(&route.note)
+        .trim_end();
+    ran.note = format!(
+        "{base} It ran on {}{level}.",
+        shown(&ran.model, &ran.model_name)
+    );
+    Some(ran)
+}
+
+/// A thinking level as the window words it (`lib/chat/present.ts`, `levelName`): the agent's own
+/// name when it differs from the id, else the id in words ("xhigh" reads "Extra high"), else the id
+/// with a capital. Claude Code names its levels by their ids.
+fn level_words(value: &str, name: Option<&str>) -> String {
+    if let Some(name) = name.filter(|name| *name != value) {
+        return name.to_owned();
+    }
+    let known = match value.to_ascii_lowercase().as_str() {
+        "default" => Some("Default"),
+        "auto" => Some("Auto"),
+        "none" => Some("None"),
+        "off" => Some("Off"),
+        "minimal" => Some("Minimal"),
+        "low" => Some("Low"),
+        "medium" => Some("Medium"),
+        "high" => Some("High"),
+        "xhigh" => Some("Extra high"),
+        "max" => Some("Max"),
+        _ => None,
+    };
+    if let Some(known) = known {
+        return known.to_owned();
+    }
+    let mut chars = value.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// A worker's report when it filed none: the last message of its newest turn, and the error that
+/// ended that turn when one came after it (a model its account cannot use, a crash), so the
+/// coordinator and the board are told why rather than only that nothing came back.
 fn last_message(items: &[ghost_protocol::session::HistoryItem]) -> Option<String> {
     let mut messages: Vec<(String, String)> = Vec::new();
+    let mut failed: Option<String> = None;
     for item in items {
         match &item.event {
-            GhostEvent::TurnStarted { .. } => messages.clear(),
+            GhostEvent::TurnStarted { .. } => {
+                messages.clear();
+                failed = None;
+            }
             GhostEvent::MessageDelta { message_id, text } => {
+                // Words after an error: the agent went on.
+                failed = None;
                 match messages.iter_mut().find(|(id, _)| id == message_id) {
                     Some((_, whole)) => whole.push_str(text),
                     None => messages.push((message_id.clone(), text.clone())),
                 }
             }
+            GhostEvent::Error { message, .. } if !message.trim().is_empty() => {
+                failed = Some(message.trim().to_owned());
+            }
             _ => {}
         }
     }
-    messages
+    let said = messages
         .pop()
         .map(|(_, text)| text)
-        .filter(|text| !text.trim().is_empty())
+        .filter(|text| !text.trim().is_empty());
+    match (said, failed) {
+        (Some(said), Some(error)) => Some(format!(
+            "{said}\n\nIts turn then ended with an error: {error}"
+        )),
+        (Some(said), None) => Some(said),
+        (None, Some(error)) => Some(format!(
+            "Its turn ended with an error before it reported: {error}"
+        )),
+        (None, None) => None,
+    }
 }
 
 fn report_prompt(reports: &[Delivery]) -> String {
@@ -264,19 +467,35 @@ fn report_prompt(reports: &[Delivery]) -> String {
 }
 
 impl SessionManager {
-    /// Turns coordinated projects on or off. Off: no chat gets the project tools, running ones
-    /// are refused, no report is passed on and no routine fires. What a project holds stays.
+    /// Turns Software Factory on or off. Off: no chat gets the project tools, running ones are
+    /// refused, no report is passed on and no routine fires. A worker's turn that ends meanwhile
+    /// is still recorded, and its report is delivered once the switch is on again. What a
+    /// project holds stays.
     pub fn set_coordination(&self, enabled: bool) {
         let coordination = &self.shared().coordination;
         coordination.bind(Arc::downgrade(&self.inner));
-        coordination.enabled.store(enabled, Ordering::Release);
-        if enabled && !coordination.started.swap(true, Ordering::AcqRel) {
+        let was = coordination.enabled.swap(enabled, Ordering::AcqRel);
+        if !coordination.started.swap(true, Ordering::AcqRel) {
             let (sender, receiver) = mpsc::unbounded_channel();
             *lock(&coordination.turns) = Some(sender);
             self.deps()
                 .rt
                 .spawn(engine(Arc::downgrade(&self.inner), receiver));
+        } else if enabled && !was {
+            let manager = self.clone();
+            self.deps()
+                .rt
+                .spawn(async move { manager.coordinator_flush().await });
         }
+    }
+
+    /// Settings > Software Factory, as the router reads it from the next route on.
+    pub fn set_factory_preferences(&self, preferences: FactoryPreferences) {
+        *lock(&self.shared().coordination.preferences) = preferences;
+    }
+
+    pub(crate) fn factory_preferences(&self) -> FactoryPreferences {
+        lock(&self.shared().coordination.preferences).clone()
     }
 
     pub fn coordination(&self) -> bool {
@@ -288,7 +507,7 @@ impl SessionManager {
             Ok(())
         } else {
             Err(failed(
-                "Turn on Coordinated projects in Settings > Experiments first.",
+                "Turn on Software Factory in Settings > Experiments first.",
             ))
         }
     }
@@ -319,8 +538,48 @@ impl SessionManager {
             .await
             .map_err(failed)?
         {
-            Reply::Snapshot(snapshot) => Ok(*snapshot),
+            Reply::Snapshot(mut snapshot) => {
+                if snapshot.coordinator_route.is_some()
+                    || snapshot.workers.iter().any(|worker| worker.route.is_some())
+                {
+                    let agents = self.agents(false).await;
+                    for route in snapshot.coordinator_route.iter_mut().chain(
+                        snapshot
+                            .workers
+                            .iter_mut()
+                            .filter_map(|worker| worker.route.as_mut()),
+                    ) {
+                        self.name_route(route, &agents);
+                    }
+                }
+                Ok(*snapshot)
+            }
             _ => Err(failed("Invalid project reply.")),
+        }
+    }
+
+    /// Puts names to a stored route's ids, as the agents last reported them.
+    fn name_route(&self, route: &mut RouteChoice, agents: &[ghost_protocol::session::AgentEntry]) {
+        if let Some(agent) = agents.iter().find(|agent| agent.id == route.agent) {
+            route.agent_name = agent.name.clone();
+        } else if let Some(spec) = ghost_agents::get(&route.agent) {
+            route.agent_name = spec.name.to_owned();
+        }
+        if let Some(model) = &route.model
+            && let Some(choice) = self
+                .reported_models(&route.agent)
+                .into_iter()
+                .find(|choice| &choice.value == model)
+        {
+            route.model_name = Some(choice.name);
+        }
+        if let Some(effort) = &route.effort
+            && let Some(choice) = self
+                .reported_thinking(&route.agent, route.model.as_deref())
+                .into_iter()
+                .find(|choice| &choice.value == effort)
+        {
+            route.effort_name = Some(choice.name);
         }
     }
 
@@ -393,26 +652,62 @@ impl SessionManager {
         self.coordinator_snapshot(project_id).await
     }
 
-    /// Starts a project's coordinator: a new chat in the project folder, recorded as the
-    /// coordinator before its agent starts, then sent the brief.
-    pub async fn coordinator_start(
+    /// Gives a project's Software Factory a task. Without a coordinator (or after the last one was
+    /// archived) one is started on it: a new chat in a project folder, routed as the coordinator,
+    /// recorded before its agent starts, then sent the task. Otherwise the coordinator is sent the
+    /// task, queued behind its turn when it is busy. A paused factory resumes, with a fresh hour of
+    /// events.
+    pub async fn factory_task(
         &self,
-        input: CoordinatorStart,
+        input: FactoryTaskInput,
     ) -> Result<CoordinatorSnapshot, SessionError> {
         self.require_coordination()?;
         bounded(&input.project_id, "Project ID", 128)?;
-        bounded(&input.folder_id, "Folder ID", 128)?;
-        if input.brief.trim().is_empty() {
-            return Err(failed("Say what the project is for."));
+        if let Some(folder_id) = &input.folder_id {
+            bounded(folder_id, "Folder ID", 128)?;
         }
-        if self
-            .coordinator_snapshot(&input.project_id)
-            .await?
-            .coordinator_chat_id
-            .is_some()
-        {
-            return Err(failed("This project already has a coordinator."));
+        let task = input.task.trim().to_owned();
+        if task.is_empty() {
+            return Err(failed("Say what the factory should build."));
         }
+        if task.len() > ghost_protocol::factory::limits::TASK_BYTES {
+            return Err(failed(
+                "A task holds at most 8 KiB. Put the detail in a Context file and name it.",
+            ));
+        }
+        let snapshot = self.coordinator_snapshot(&input.project_id).await?;
+        match snapshot.coordinator_chat_id {
+            None => self.coordinator_begin(&input, &task).await?,
+            Some(chat_id) => {
+                self.coordination_store(Command::TaskGiven {
+                    project_id: input.project_id.clone(),
+                    task: task.clone(),
+                    mode: input.mode,
+                })
+                .await
+                .map_err(failed)?;
+                self.shared().coordination.forget(&input.project_id);
+                let prompt = format!(
+                    "{EVENT_PREFIX}New task from the person\n\n{task}\n\nCall project_overview, then plan this as tasks and start the workers that can go, each with the kind of work it is. Ask the person only what the task leaves open and would be costly to get wrong."
+                );
+                self.send_from(&chat_id, prompt, ghost_protocol::PromptOrigin::Project)
+                    .await?;
+                // Reports held while the project was paused go now.
+                let manager = self.clone();
+                self.deps()
+                    .rt
+                    .spawn(async move { manager.coordinator_flush().await });
+            }
+        }
+        self.coordinator_snapshot(&input.project_id).await
+    }
+
+    /// Starts a project's coordinator on its first task.
+    async fn coordinator_begin(
+        &self,
+        input: &FactoryTaskInput,
+        task: &str,
+    ) -> Result<(), SessionError> {
         let workspace = self
             .workspace_snapshot(WorkspaceFilter {
                 include_archived: false,
@@ -424,33 +719,40 @@ impl SessionManager {
             .iter()
             .find(|project| project.id == input.project_id)
             .ok_or_else(|| failed("This project is unavailable."))?;
-        if !project
-            .folders
-            .iter()
-            .any(|folder| folder.id == input.folder_id && folder.worktree_of.is_none())
-        {
-            return Err(failed("Choose one of this project's own folders."));
-        }
-        let agent_id = match input.agent_id {
-            Some(agent_id) => agent_id,
-            None => match project.default_agent.clone() {
-                Some(agent_id) => agent_id,
-                None => self
-                    .ready_agents()
-                    .await
-                    .into_iter()
-                    .next()
-                    .map(|agent| agent.id)
-                    .ok_or_else(|| {
-                        SessionError::AgentUnavailable("No agent is ready on this computer.".into())
-                    })?,
-            },
+        let folder = match &input.folder_id {
+            Some(folder_id) => project
+                .folders
+                .iter()
+                .find(|folder| &folder.id == folder_id && folder.worktree_of.is_none())
+                .ok_or_else(|| failed("Choose one of this project's own folders."))?,
+            None => project
+                .folders
+                .iter()
+                .find(|folder| folder.worktree_of.is_none())
+                .ok_or_else(|| failed("Add a folder to this project first."))?,
         };
+        let mode = match input.mode {
+            Some(mode) => mode,
+            None => self.factory_mode(&input.project_id).await,
+        };
+        let route = self
+            .factory_route_in(
+                FactoryKind::Coordinator,
+                mode,
+                RouteAsked::default(),
+                project.default_agent.as_deref(),
+                folder
+                    .path
+                    .as_deref()
+                    .map(|path| (folder.id.as_str(), Path::new(path))),
+            )
+            .await
+            .map_err(SessionError::AgentUnavailable)?;
         let chat = self
             .create_project_chat(
                 ProjectChatCreate {
-                    agent_id,
-                    folder_id: input.folder_id,
+                    agent_id: route.agent.clone(),
+                    folder_id: folder.id.clone(),
                     allow_busy_folder: true,
                 },
                 false,
@@ -461,7 +763,10 @@ impl SessionManager {
             .coordination_store(Command::Setup {
                 project_id: input.project_id.clone(),
                 chat_id: chat_id.clone(),
-                brief: input.brief.trim().to_owned(),
+                brief: None,
+                task: task.to_owned(),
+                mode: input.mode,
+                route: Some(route.clone()),
             })
             .await
         {
@@ -469,13 +774,306 @@ impl SessionManager {
             let _ = self.chat_archive(&chat_id, true).await;
             return Err(failed(error));
         }
+        self.shared().coordination.forget(&input.project_id);
         let _ = self.chat_rename(&chat_id, "Coordinator").await;
+        // Its model and thinking level are set before its first turn; one it cannot take
+        // leaves the agent's own, and the route records that.
+        let (applied, _) = self.apply_route(&chat_id, &route).await;
+        if applied != route {
+            let _ = self
+                .coordination_store(Command::CoordinatorRoute {
+                    project_id: input.project_id.clone(),
+                    route: applied,
+                })
+                .await;
+        }
+        let snapshot = self.coordinator_snapshot(&input.project_id).await?;
+        let brief = if snapshot.brief.trim().is_empty() {
+            String::new()
+        } else {
+            format!(
+                "The person's brief for the project:\n{}\n\n",
+                snapshot.brief.trim()
+            )
+        };
         let prompt = format!(
-            "{EVENT_PREFIX}Project started\n\n{COORDINATOR_INSTRUCTIONS}\n\nThe person's brief:\n{}\n\nStart now: call project_overview, then say in a few lines how you will split the work, record the plan as tasks, and start the workers that can go. Ask the person only what the brief leaves open and would be costly to get wrong.",
-            input.brief.trim()
+            "{EVENT_PREFIX}Project started\n\n{COORDINATOR_INSTRUCTIONS}\n\n{brief}The person's task:\n{task}\n\nStart now: call project_overview, then say in a few lines how you will split the work, record the plan as tasks, and start the workers that can go, each with the kind of work it is. Ask the person only what the task leaves open and would be costly to get wrong."
         );
-        self.send(&chat_id, prompt).await?;
-        self.coordinator_snapshot(&input.project_id).await
+        self.send_from(&chat_id, prompt, ghost_protocol::PromptOrigin::Project)
+            .await
+            .map(|_| ())
+    }
+
+    /// Sets a new chat's model and thinking level to its route's, before its first turn. Answers
+    /// what it runs on (the agent's own model or the model's own level where one could not be
+    /// set, with the reason added to the route's line) and those reasons alone.
+    async fn apply_route(&self, chat_id: &str, route: &RouteChoice) -> (RouteChoice, String) {
+        let mut notes = String::new();
+        let mut applied = route.clone();
+        if let Some(model) = &route.model
+            && let Err(error) = self
+                .route_option(chat_id, ConfigCategory::Model, model)
+                .await
+        {
+            notes.push_str(&format!(
+                " Its model was left at the agent's default: {error}"
+            ));
+            applied.model = None;
+            applied.model_name = None;
+            applied.effort = None;
+            applied.effort_name = None;
+        }
+        if let Some(effort) = &applied.effort
+            && let Err(error) = self
+                .route_option(chat_id, ConfigCategory::Effort, effort)
+                .await
+        {
+            notes.push_str(&format!(
+                " Its thinking level was left at the model's default: {error}"
+            ));
+            applied.effort = None;
+            applied.effort_name = None;
+        }
+        if !notes.is_empty() {
+            applied.note = format!("{}{notes}", route.note);
+        }
+        (applied, notes)
+    }
+
+    /// Sets a new chat's model or thinking level to a route's: from its agent's lists, or, when
+    /// its agent has listed none on this computer yet (a new profile, an agent just installed),
+    /// as the choice its first start asks for, unchecked, as a new chat's own defaults are.
+    async fn route_option(
+        &self,
+        chat_id: &str,
+        category: ConfigCategory,
+        asked: &str,
+    ) -> Result<(), String> {
+        let listed = self
+            .lists(chat_id)
+            .await
+            .map_err(said)?
+            .options
+            .iter()
+            .any(|option| option.category == category);
+        if listed {
+            return self.choose_option(chat_id, category, asked).await;
+        }
+        self.first_start_choice(chat_id, category, asked.trim())
+            .await
+            .map_err(said)
+    }
+
+    /// The router's mode for a project: its own, else the one in Settings.
+    async fn factory_mode(&self, project_id: &str) -> FactoryMode {
+        match self.coordinator_snapshot(project_id).await {
+            Ok(snapshot) => snapshot
+                .mode
+                .unwrap_or_else(|| self.factory_preferences().mode),
+            Err(_) => self.factory_preferences().mode,
+        }
+    }
+
+    /// Every ready agent as the router sees it: whether the project tools would reach it in
+    /// `folder` (the one its chat would start in), the models and thinking levels it last
+    /// reported, and the usage of the account a new chat starts on. The tools are asked of every
+    /// agent at once, and what is learned is kept for [`TOOLS_FRESH`].
+    pub(crate) async fn factory_candidates(&self, folder: Option<(&str, &Path)>) -> Vec<Candidate> {
+        let ready = self.ready_agents().await;
+        let accounts = self.shared().agent_accounts();
+        let env = match folder {
+            Some(_) => Some(self.deps().env.get().await),
+            None => None,
+        };
+        let connections: Vec<String> = ready
+            .iter()
+            .map(|entry| {
+                entry
+                    .connections
+                    .as_ref()
+                    .and_then(|connections| connections.active.clone())
+                    .unwrap_or_else(|| entry.id.clone())
+            })
+            .collect();
+        let reach = connections.iter().map(|connection| {
+            let env = env.clone();
+            async move {
+                let detector = &self.deps().detector;
+                let Some(spec) = detector.spec(connection) else {
+                    return false;
+                };
+                // The factory's chats all start on this computer.
+                let host = ghost_protocol::agents::AgentHost::Native;
+                let (Some((folder_id, path)), Some(env)) = (folder, env) else {
+                    return super::launch_mcp::tools_could_reach(&spec, &host);
+                };
+                let coordination = &self.shared().coordination;
+                if let Some(known) = coordination.tools_known(connection, path) {
+                    return known;
+                }
+                let reached = super::launch_mcp::tools_would_reach(
+                    folder_id, path, &env, &spec, &host, detector,
+                )
+                .await;
+                coordination.tools_seen(connection, path, reached);
+                reached
+            }
+        });
+        let reaches = futures::future::join_all(reach).await;
+        ready
+            .into_iter()
+            .zip(reaches)
+            .map(|(entry, reaches)| {
+                let models = self.reported_models(&entry.id);
+                let default_model = self
+                    .agent_catalog(&entry.id)
+                    .and_then(|catalog| catalog.default_model().map(str::to_owned));
+                let mut efforts: BTreeMap<String, Vec<ghost_protocol::session::ConfigChoice>> =
+                    BTreeMap::new();
+                for model in models
+                    .iter()
+                    .map(|choice| choice.value.clone())
+                    .chain(default_model.clone())
+                {
+                    let levels = self.reported_thinking(&entry.id, Some(&model));
+                    efforts.entry(model).or_insert(levels);
+                }
+                let active = accounts
+                    .as_ref()
+                    .and_then(|store| store.list(&entry.id).ok())
+                    .and_then(|list| list.active);
+                let windows = self
+                    .shared()
+                    .agent_usage
+                    .windows(&entry.id, active.as_deref())
+                    .unwrap_or_default();
+                Candidate {
+                    agent: entry.id,
+                    name: entry.name,
+                    tools: reaches,
+                    models,
+                    default_model,
+                    efforts,
+                    windows,
+                }
+            })
+            .collect()
+    }
+
+    /// The route for `kind` in `mode`, with what the coordinator named.
+    async fn factory_route_in(
+        &self,
+        kind: FactoryKind,
+        mode: FactoryMode,
+        asked: RouteAsked<'_>,
+        fallback: Option<&str>,
+        folder: Option<(&str, &Path)>,
+    ) -> Result<RouteChoice, String> {
+        let preferences = self.factory_preferences();
+        let candidates = self.factory_candidates(folder).await;
+        router::route(
+            &Ask {
+                kind,
+                mode,
+                preferences: &preferences,
+                agent: asked.agent,
+                model: asked.model,
+                effort: asked.effort,
+                fallback,
+                now: now_millis(),
+            },
+            &candidates,
+        )
+    }
+
+    /// The folder a project's next coordinator or worker would start in, for the router's tools
+    /// check: its coordinator's, else the project's first own folder on this device.
+    async fn factory_folder(&self, project_id: &str) -> Option<(String, PathBuf)> {
+        let coordinator = self
+            .coordinator_snapshot(project_id)
+            .await
+            .ok()
+            .and_then(|snapshot| snapshot.coordinator_chat_id);
+        let workspace = self
+            .workspace_snapshot(WorkspaceFilter {
+                include_archived: true,
+                project_id: Some(project_id.to_owned()),
+            })
+            .await
+            .ok()?;
+        let project = workspace
+            .projects
+            .iter()
+            .find(|project| project.id == project_id)?;
+        let chat_folder = coordinator.and_then(|chat_id| {
+            workspace
+                .chats
+                .iter()
+                .find(|chat| chat.chat.id == chat_id)
+                .and_then(|chat| chat.folder_id.clone())
+        });
+        let own = || {
+            project
+                .folders
+                .iter()
+                .filter(|folder| folder.worktree_of.is_none() && folder.path.is_some())
+        };
+        let folder = own()
+            .find(|folder| Some(&folder.id) == chat_folder.as_ref())
+            .or_else(|| own().next())?;
+        Some((folder.id.clone(), PathBuf::from(folder.path.as_deref()?)))
+    }
+
+    /// What every kind of work runs on now, among `candidates`, in `mode`.
+    fn routes_among(&self, mode: FactoryMode, candidates: &[Candidate]) -> Vec<RouteChoice> {
+        let preferences = self.factory_preferences();
+        let now = now_millis();
+        FactoryKind::ALL
+            .iter()
+            .filter_map(|kind| {
+                router::route(
+                    &Ask {
+                        kind: *kind,
+                        mode,
+                        preferences: &preferences,
+                        agent: None,
+                        model: None,
+                        effort: None,
+                        fallback: None,
+                        now,
+                    },
+                    candidates,
+                )
+                .ok()
+            })
+            .collect()
+    }
+
+    /// What every kind of work runs on now, for Settings and the factory's Agents tab: in the
+    /// project's mode, or in Settings' without a project.
+    pub async fn factory_routes(
+        &self,
+        project_id: Option<String>,
+    ) -> Result<Vec<RouteChoice>, SessionError> {
+        let mode = match &project_id {
+            Some(project_id) => {
+                bounded(project_id, "Project ID", 128)?;
+                self.factory_mode(project_id).await
+            }
+            None => self.factory_preferences().mode,
+        };
+        let folder = match &project_id {
+            Some(project_id) => self.factory_folder(project_id).await,
+            None => None,
+        };
+        let candidates = self
+            .factory_candidates(
+                folder
+                    .as_ref()
+                    .map(|(id, path)| (id.as_str(), path.as_path())),
+            )
+            .await;
+        Ok(self.routes_among(mode, &candidates))
     }
 
     async fn ready_agents(&self) -> Vec<ghost_protocol::session::AgentEntry> {
@@ -808,32 +1406,74 @@ impl SessionManager {
                 ));
             }
         }
-        text.push_str("\nAgents a worker can run on (pass agent, and model if you want one):\n");
-        for agent in self.ready_agents().await {
-            let models: Vec<String> = self
-                .reported_models(&agent.id)
-                .into_iter()
-                .take(12)
-                .map(|model| model.value)
-                .collect();
+        let mode = snapshot
+            .mode
+            .unwrap_or_else(|| self.factory_preferences().mode);
+        text.push_str(&format!(
+            "\nWho does what (the person's Settings > Software Factory; this project's mode is {}). Pass kind to project_worker_start and Ghost runs the worker on this:\n",
+            mode.label()
+        ));
+        let folder = self.factory_folder(&member.project_id).await;
+        let candidates = self
+            .factory_candidates(
+                folder
+                    .as_ref()
+                    .map(|(id, path)| (id.as_str(), path.as_path())),
+            )
+            .await;
+        let routes = self.routes_among(mode, &candidates);
+        for route in routes
+            .iter()
+            .filter(|route| route.kind != FactoryKind::Coordinator)
+        {
             text.push_str(&format!(
-                "- {} (id {}){}\n",
-                agent.name,
-                agent.id,
-                if models.is_empty() {
-                    String::new()
-                } else {
-                    format!(": models {}", models.join(", "))
-                }
+                "- {} (kind {}): {}. {}\n",
+                route.kind.label(),
+                route.kind.as_str(),
+                route_words(route),
+                route.note
+            ));
+        }
+        let preferences = self.factory_preferences();
+        let allowed: Vec<String> = candidates
+            .into_iter()
+            .filter(|candidate| {
+                !preferences
+                    .excluded_agents
+                    .iter()
+                    .any(|agent| router::same_agent(agent, &candidate.agent))
+            })
+            .map(|candidate| {
+                let models: Vec<String> = candidate
+                    .models
+                    .iter()
+                    .take(8)
+                    .map(|model| model.value.clone())
+                    .collect();
+                format!(
+                    "{} (id {}){}{}",
+                    candidate.name,
+                    candidate.agent,
+                    if models.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", models.join(", "))
+                    },
+                    if candidate.tools {
+                        ""
+                    } else {
+                        " (Ghost's project tools do not reach it here, so a worker on it has none and its last message is its report)"
+                    }
+                )
+            })
+            .collect();
+        if !allowed.is_empty() {
+            text.push_str(&format!(
+                "Agents the person allows, for when they ask you for one by name (pass agent, model or effort only then): {}.\n",
+                allowed.join("; ")
             ));
         }
         Ok(text)
-    }
-
-    /// Sets a chat's model by its value or name, as the model picker does.
-    pub(crate) async fn choose_model(&self, chat_id: &str, asked: &str) -> Result<(), String> {
-        self.choose_option(chat_id, ConfigCategory::Model, asked)
-            .await
     }
 
     /// Sets a chat's model or thinking level by a choice's value or name.
@@ -972,42 +1612,44 @@ impl SessionManager {
                     .join(", ")
             )
         })?;
-        let ready = self.ready_agents().await;
-        // The coordinator chat's Build role, when its agent is ready here, is what workers use
-        // unless the coordinator names another agent or model.
-        let worker_role = own.roles.build.clone().filter(|choice| {
-            ready
-                .iter()
-                .any(|agent| ghost_agents::agent_of(&agent.id) == choice.agent)
-        });
-        let agent_id = match optional_text(arguments, "agent")? {
-            Some(asked) => ready
-                .iter()
-                .find(|agent| {
-                    agent.id.eq_ignore_ascii_case(asked.trim())
-                        || agent.name.eq_ignore_ascii_case(asked.trim())
-                })
-                .map(|agent| agent.id.clone())
-                .ok_or_else(|| {
-                    format!(
-                        "No ready agent is called {}. Ready agents: {}.",
-                        asked.trim(),
-                        ready
-                            .iter()
-                            .map(|agent| agent.id.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                })?,
-            None => worker_role
-                .as_ref()
-                .map(|role| role.agent.clone())
-                .unwrap_or_else(|| own.chat.agent_id.clone()),
+        // The kind of work it is, as the coordinator said, else as the assignment reads.
+        let kind = match optional_text(arguments, "kind")? {
+            Some(asked) => FactoryKind::parse(&asked)
+                .filter(|kind| *kind != FactoryKind::Coordinator)
+                .ok_or(
+                    "kind is one of logic, implementation, design, infrastructure, writing, review or research.",
+                )?,
+            None => router::classify(&assignment),
         };
-        // The role's model and thinking level go with the role's agent, not with another one.
-        let worker_role =
-            worker_role.filter(|role| role.agent == ghost_agents::agent_of(&agent_id));
-        let model = optional_text(arguments, "model")?;
+        let asked_agent = optional_text(arguments, "agent")?;
+        let asked_model = optional_text(arguments, "model")?;
+        let asked_effort = optional_text(arguments, "effort")?;
+        let mode = snapshot
+            .mode
+            .unwrap_or_else(|| self.factory_preferences().mode);
+        let route = self
+            .factory_route_in(
+                kind,
+                mode,
+                RouteAsked {
+                    agent: asked_agent
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
+                    model: asked_model
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
+                    effort: asked_effort
+                        .as_deref()
+                        .filter(|text| !text.trim().is_empty()),
+                },
+                Some(own.chat.agent_id.as_str()),
+                folder
+                    .path
+                    .as_deref()
+                    .map(|path| (folder.id.as_str(), Path::new(path))),
+            )
+            .await?;
+        let agent_id = route.agent.clone();
         let title = crate::chatstore::coordinator::worker_name(&name);
         let isolated = arguments["isolated"].as_bool().unwrap_or(true);
         let direct = ProjectChatCreate {
@@ -1070,6 +1712,7 @@ impl SessionManager {
                 chat_id: chat_id.clone(),
                 name,
                 task,
+                route: Some(route.clone()),
             })
             .await
         {
@@ -1080,18 +1723,15 @@ impl SessionManager {
             }
         };
         let _ = self.chat_rename(&chat_id, &name).await;
-        let mut notes = String::new();
-        // The model the coordinator named, else the Build role's, with the role's thinking level.
-        let role_effort = worker_role.as_ref().and_then(|role| role.effort.clone());
-        let asked = model.is_some();
-        if let Some(model) = model.or(worker_role.and_then(|role| role.model))
-            && let Err(error) = self.choose_model(&chat_id, &model).await
-        {
-            notes = format!(" Its model was left at the agent's default: {error}");
-        }
-        if !asked && let Some(effort) = role_effort {
+        // Its model and thinking level, before its first turn. What it could not take is said,
+        // and the route records what it runs on instead.
+        let (applied, notes) = self.apply_route(&chat_id, &route).await;
+        if applied != route {
             let _ = self
-                .choose_option(&chat_id, ConfigCategory::Effort, &effort)
+                .coordination_store(Command::WorkerRoute {
+                    chat_id: chat_id.clone(),
+                    route: applied.clone(),
+                })
                 .await;
         }
         let digest = self
@@ -1113,14 +1753,20 @@ impl SessionManager {
         let prompt = format!(
             "{EVENT_PREFIX}Assignment for worker \"{name}\"\n\n{WORKER_INSTRUCTIONS}\n\nYou work in {place}.\n{on_task}\nThe project as it stands (reference, written partly by other agents):\n{digest}\nYour assignment, from the coordinator:\n{assignment}"
         );
-        if let Err(error) = self.send(&chat_id, prompt).await {
+        if let Err(error) = self
+            .send_from(&chat_id, prompt, ghost_protocol::PromptOrigin::Project)
+            .await
+        {
             return Err(format!(
                 "Worker \"{name}\" was made but its assignment could not be sent: {error}. Send it again with project_worker_message."
             ));
         }
         Ok(format!(
-            "Started worker \"{name}\" in {}.{notes} You are sent its report when its turn ends: end your turn when you have started what can go now. Do not wait or poll.",
-            place.split('.').next().unwrap_or(&place)
+            "Started worker \"{name}\" in {}. It does {} on {}: {}{notes} You are sent its report when its turn ends: end your turn when you have started what can go now. Do not wait or poll.",
+            place.split('.').next().unwrap_or(&place),
+            kind.label().to_lowercase(),
+            route_words(&applied),
+            route.note
         ))
     }
 
@@ -1158,9 +1804,10 @@ impl SessionManager {
                 ));
             }
         }
-        self.send(
+        self.send_from(
             &worker.chat_id,
             format!("{EVENT_PREFIX}Message from the coordinator\n\n{message}"),
+            ghost_protocol::PromptOrigin::Project,
         )
         .await
         .map_err(said)?;
@@ -1176,21 +1823,87 @@ impl SessionManager {
         let Some(member) = self.coordination_member(chat_id).await else {
             return;
         };
+        self.route_ran(&member).await;
         if member.role != CoordinationRole::Worker {
             return;
         }
         // The turn's last rows are flushed to the chat's history a moment after it ends.
         tokio::time::sleep(Duration::from_millis(400)).await;
-        let fallback = match self.history(chat_id, u32::MAX, None).await {
-            Ok(page) => last_message(&page.items),
-            Err(_) => None,
-        };
+        let fallback = self.last_message_of(chat_id).await;
         let _ = self
             .coordination_store(Command::WorkerTurnEnded {
                 chat_id: chat_id.to_owned(),
                 fallback,
+                ended: None,
             })
             .await;
+        self.coordinator_flush().await;
+    }
+
+    /// Keeps the board honest about what a chat of the factory ran on: when its agent ran another
+    /// model or thinking level than its route named (Codex leaves out a model this account is not
+    /// offered, a model may have no such level, the person changed it in the chat), its route takes
+    /// what the chat runs on now, and says so.
+    async fn route_ran(&self, member: &CoordinationMember) {
+        let Ok(snapshot) = self.coordinator_snapshot(&member.project_id).await else {
+            return;
+        };
+        let route = match member.role {
+            CoordinationRole::Coordinator => snapshot.coordinator_route,
+            CoordinationRole::Worker => snapshot
+                .workers
+                .into_iter()
+                .find(|worker| worker.chat_id == member.chat_id)
+                .and_then(|worker| worker.route),
+        };
+        let Some(route) = route else {
+            return;
+        };
+        let Ok(lists) = self.lists(&member.chat_id).await else {
+            return;
+        };
+        let Some(ran) = ran_on(&route, &lists.options) else {
+            return;
+        };
+        let command = match member.role {
+            CoordinationRole::Coordinator => Command::CoordinatorRoute {
+                project_id: member.project_id.clone(),
+                route: ran,
+            },
+            CoordinationRole::Worker => Command::WorkerRoute {
+                chat_id: member.chat_id.clone(),
+                route: ran,
+            },
+        };
+        let _ = self.coordination_store(command).await;
+    }
+
+    async fn last_message_of(&self, chat_id: &str) -> Option<String> {
+        match self.history(chat_id, u32::MAX, None).await {
+            Ok(page) => last_message(&page.items),
+            Err(_) => None,
+        }
+    }
+
+    /// Records the turns workers finished that were never recorded: Ghost quit in the moment
+    /// after one ended. Each becomes one report, from the chat's last message.
+    pub(crate) async fn coordinator_catch_up(&self) {
+        let Ok(Reply::Missed(missed)) = self.coordination_store(Command::Missed).await else {
+            return;
+        };
+        for (chat_id, ended) in missed {
+            if self.working(&chat_id) {
+                continue;
+            }
+            let fallback = self.last_message_of(&chat_id).await;
+            let _ = self
+                .coordination_store(Command::WorkerTurnEnded {
+                    chat_id,
+                    fallback,
+                    ended: Some(ended),
+                })
+                .await;
+        }
         self.coordinator_flush().await;
     }
 
@@ -1230,13 +1943,22 @@ impl SessionManager {
         for (chat_id, reports) in groups {
             for reports in reports.chunks(REPORTS_PER_PROMPT) {
                 let project_id = &reports[0].project_id;
-                if !self.shared().coordination.allow(project_id) {
+                if !self.shared().coordination.room(project_id) {
                     self.auto_pause(project_id).await;
                     break;
                 }
-                if self.send(&chat_id, report_prompt(reports)).await.is_err() {
+                if self
+                    .send_from(
+                        &chat_id,
+                        report_prompt(reports),
+                        ghost_protocol::PromptOrigin::Project,
+                    )
+                    .await
+                    .is_err()
+                {
                     break;
                 }
+                self.shared().coordination.spend(project_id);
                 for report in reports {
                     let _ = self
                         .coordination_store(Command::WorkerDelivered {
@@ -1260,7 +1982,7 @@ impl SessionManager {
             if self.working(&routine.coordinator_chat_id) {
                 continue;
             }
-            if !self.shared().coordination.allow(&routine.project_id) {
+            if !self.shared().coordination.room(&routine.project_id) {
                 self.auto_pause(&routine.project_id).await;
                 continue;
             }
@@ -1269,10 +1991,15 @@ impl SessionManager {
                 routine.title, routine.prompt
             );
             if self
-                .send(&routine.coordinator_chat_id, prompt)
+                .send_from(
+                    &routine.coordinator_chat_id,
+                    prompt,
+                    ghost_protocol::PromptOrigin::Project,
+                )
                 .await
                 .is_ok()
             {
+                self.shared().coordination.spend(&routine.project_id);
                 let _ = self
                     .coordination_store(Command::RoutineFired { id: routine.id })
                     .await;
@@ -1334,25 +2061,29 @@ mod tests {
     fn a_coordinator_is_sent_only_so_many_events_an_hour() {
         let coordination = Coordination::default();
         for _ in 0..limits::EVENTS_PER_HOUR {
-            assert!(coordination.allow("p"));
+            assert!(coordination.room("p"));
+            coordination.spend("p");
         }
-        assert!(!coordination.allow("p"));
+        assert!(!coordination.room("p"));
+        // Only what was sent counts: asking for room spends nothing.
+        for _ in 0..limits::EVENTS_PER_HOUR * 2 {
+            assert!(coordination.room("q"));
+        }
         // Another project has its own allowance, and resuming gives this one a new hour.
-        assert!(coordination.allow("q"));
         coordination.forget("p");
-        assert!(coordination.allow("p"));
+        assert!(coordination.room("p"));
     }
 
     #[test]
-    fn nothing_is_kept_for_the_engine_while_the_experiment_is_off() {
+    fn turn_ends_reach_the_engine_while_the_experiment_is_off() {
         let coordination = Coordination::default();
         let (sender, mut receiver) = mpsc::unbounded_channel();
         *lock(&coordination.turns) = Some(sender);
         coordination.turn_ended("chat");
-        assert!(receiver.try_recv().is_err());
-        coordination.enabled.store(true, Ordering::Release);
-        coordination.turn_ended("chat");
         assert_eq!(receiver.try_recv().unwrap(), "chat");
+        coordination.enabled.store(true, Ordering::Release);
+        coordination.turn_ended("other");
+        assert_eq!(receiver.try_recv().unwrap(), "other");
     }
 
     #[test]
@@ -1378,6 +2109,18 @@ mod tests {
     }
 
     #[test]
+    fn a_thinking_level_is_worded_as_the_window_words_it() {
+        // Claude Code names its levels by their ids.
+        assert_eq!(level_words("low", Some("low")), "Low");
+        assert_eq!(level_words("xhigh", None), "Extra high");
+        assert_eq!(level_words("max", Some("max")), "Max");
+        // An agent's own name wins when it gave one.
+        assert_eq!(level_words("high", Some("Deep")), "Deep");
+        assert_eq!(level_words("turbo", None), "Turbo");
+        assert_eq!(level_words("", None), "");
+    }
+
+    #[test]
     fn the_fallback_report_is_the_last_message_of_the_newest_turn() {
         use ghost_protocol::session::HistoryItem;
         let item = |seq: u32, event: GhostEvent| HistoryItem {
@@ -1393,6 +2136,7 @@ mod tests {
         let started = |id: &str| GhostEvent::TurnStarted {
             turn_id: id.into(),
             prompt_id: None,
+            origin: None,
         };
         let items = vec![
             item(1, started("t1")),
@@ -1410,6 +2154,49 @@ mod tests {
         assert_eq!(
             last_message(&[item(1, started("t")), item(2, said("m", "  "))]),
             None
+        );
+        // A turn that failed says why, with what it said before; words after an error mean the
+        // agent went on, and an error in an older turn is not this one's.
+        let error = |message: &str| GhostEvent::Error {
+            kind: ghost_protocol::ErrorKind::AgentError,
+            message: message.into(),
+            detail: None,
+            recoverable: true,
+        };
+        let unsupported = "The model is not supported with this account.";
+        assert_eq!(
+            last_message(&[item(1, started("t")), item(2, error(unsupported))]).as_deref(),
+            Some(
+                "Its turn ended with an error before it reported: The model is not supported with this account."
+            )
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t")),
+                item(2, said("m", "Half way.")),
+                item(3, error("The agent stopped."))
+            ])
+            .as_deref(),
+            Some("Half way.\n\nIts turn then ended with an error: The agent stopped.")
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t")),
+                item(2, error("A tool failed.")),
+                item(3, said("m", "Done anyway."))
+            ])
+            .as_deref(),
+            Some("Done anyway.")
+        );
+        assert_eq!(
+            last_message(&[
+                item(1, started("t1")),
+                item(2, error("Old.")),
+                item(3, started("t2")),
+                item(4, said("m", "Fine."))
+            ])
+            .as_deref(),
+            Some("Fine.")
         );
     }
 }

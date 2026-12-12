@@ -2,7 +2,9 @@ import { ArrowUpRight, Ellipsis } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type Ref,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -20,6 +22,13 @@ export interface RowMenuItem {
   readonly disabled?: boolean;
   /** An action that removes or ends something, in the red. */
   readonly danger?: boolean;
+  /** Names the entry for the checks. */
+  readonly testId?: string;
+}
+
+/** Opens a row's menu from elsewhere: a right-click on the row it belongs to. */
+export interface RowMenuHandle {
+  open(): void;
 }
 
 /**
@@ -32,10 +41,20 @@ export function RowMenu({
   label,
   items,
   disabled = false,
+  size = 28,
+  className,
+  testId,
+  handle,
 }: {
   readonly label: string;
   readonly items: readonly RowMenuItem[];
   readonly disabled?: boolean;
+  /** The kebab's height: 28px in a dialog's or a pane's row, 24px in a sidebar heading. */
+  readonly size?: 24 | 28;
+  /** Places the kebab where it stands (shown under the hand, say). */
+  readonly className?: string;
+  readonly testId?: string;
+  readonly handle?: Ref<RowMenuHandle>;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -84,6 +103,11 @@ export function RowMenu({
   useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
+  useImperativeHandle(handle, () => ({
+    open: () => {
+      if (!disabled) setOpen(true);
+    },
+  }));
   const move = (event: KeyboardEvent) => {
     const entries = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
     const at = entries.indexOf(document.activeElement as HTMLElement);
@@ -104,8 +128,9 @@ export function RowMenu({
       <button
         ref={trigger}
         type="button"
-        className="g-button g-button-ghost g-button-icon g-button-28 row-menu-trigger"
+        className={`g-button g-button-ghost g-button-icon g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
         aria-label={label}
+        data-testid={testId}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
@@ -117,7 +142,7 @@ export function RowMenu({
           }
         }}
       >
-        <Ellipsis size={16} aria-hidden="true" />
+        <Ellipsis size={size === 24 ? 14 : 16} aria-hidden="true" />
       </button>
       {open
         ? createPortal(
@@ -138,6 +163,7 @@ export function RowMenu({
                     role="menuitem"
                     tabIndex={-1}
                     className="g-menu-item"
+                    data-testid={item.testId}
                     href={item.href}
                     target="_blank"
                     rel="noreferrer"
@@ -153,6 +179,7 @@ export function RowMenu({
                     role="menuitem"
                     tabIndex={-1}
                     className={item.danger ? "g-menu-item g-menu-item-danger" : "g-menu-item"}
+                    data-testid={item.testId}
                     aria-disabled={item.disabled || undefined}
                     onClick={() => {
                       if (item.disabled) return;

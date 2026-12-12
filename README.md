@@ -49,8 +49,9 @@ state and updates.
   point at the part of a page you want changed.
 - **Instructions, memory and MCP, once.** Write instructions and project notes once, add MCP
   servers and plugins in one place, and every agent gets them.
-- **Coordinated projects.** An experiment: a coordinator plans the work, hands it to worker chats
-  and reports back, with a task board, a decision log and routines.
+- **Software Factory.** An experiment: give it a task and a coordinator plans it, hands each part
+  to a worker chat on the agent, model and thinking level your rules or its router choose for that
+  kind of work, and reports back, with a task board, a decision log and routines.
 - **From your phone.** Follow and steer your chats from your phone's browser, or from an
   assistant like Grok through MCP.
 - **A terminal, dictation and themes**, and it updates itself.

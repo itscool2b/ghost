@@ -1161,3 +1161,77 @@
   align-items: center;
   gap: var(--g-space-8);
 }
+
+/*
+ * Software Factory's page (FactoryPage.tsx). A kind's rule is its button's words ("Auto", or
+ * "Codex, GPT-6.3 Astra, High"), cut short before they crowd the row's text.
+ */
+.settings-factory-rule {
+  min-width: 0;
+  max-width: 280px;
+}
+
+.settings-factory-rule-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-factory-loading {
+  margin: 0;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.settings-factory-unresolved {
+  margin-top: var(--g-space-8);
+}
+
+/* The rule for one kind (RouteDialog.tsx): what the kind covers, Auto or an agent, then its fields. */
+.settings-route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-16);
+}
+
+.settings-route-lead,
+.settings-route-note {
+  margin: 0;
+  color: var(--g-fg-2);
+  font-size: var(--g-text-ui);
+  line-height: var(--g-leading-ui);
+}
+
+.settings-route-note {
+  color: var(--g-fg-3);
+}
+
+.settings-route-choice {
+  align-self: flex-start;
+}
+
+.settings-route-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-12);
+}
+
+.settings-route-agent {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  min-width: 0;
+}
+
+.settings-route-agent > .g-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-route-hint {
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}

@@ -81,7 +81,11 @@ export function queueWaitView(
       );
     }
     case "starting":
-      return view(`Starting ${agent}`, null, "Your message goes as soon as it is ready.");
+      return view(
+        wait.account ? `Starting ${agent} on ${wait.account}` : `Starting ${agent}`,
+        null,
+        "Your message goes as soon as it is ready.",
+      );
     case "working":
       return view(
         `${agent} is still working`,

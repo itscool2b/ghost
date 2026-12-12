@@ -1,5 +1,5 @@
-//! The project tools a coordinator or worker chat's agent gets (coordinated projects, an
-//! experiment).
+//! The project tools a coordinator or worker chat's agent gets (Software Factory, an
+//! experiment; the server keeps its earlier name, `ghost_project`).
 //!
 //! Like the browser and project-memory helpers, the app's own executable runs as a stdio MCP
 //! server (`--ghost-project-helper --mcp`) that the agent starts. It reaches the running app over
@@ -99,10 +99,10 @@ struct Request {
 }
 
 /// What an agent reads when the person turned the experiment off.
-pub(crate) const TURNED_OFF: &str = "Coordinated projects are turned off in Ghost (Settings > Experiments). Work in this chat as an ordinary one, and tell the person if the task needs the project's tools.";
+pub(crate) const TURNED_OFF: &str = "Software Factory is turned off in Ghost (Settings > Experiments). Work in this chat as an ordinary one, and tell the person if the task needs the project's tools.";
 /// What an agent reads when its chat has no part in a project any more.
 pub(crate) const NO_PART: &str =
-    "This chat has no part in a coordinated project any more. Work in it as an ordinary chat.";
+    "This chat has no part in a Software Factory project any more. Work in it as an ordinary chat.";
 
 impl CoordinatorGrant {
     /// Listens for the session's helper. `enabled` is the experiment's switch.
@@ -235,6 +235,7 @@ pub const COORDINATOR_INSTRUCTIONS: &str = "You are the coordinator of a Ghost p
 Each time you are asked for something or sent a project event:
 1. Call project_overview. It shows the brief, the decisions, the Context files, the board and your workers. Decisions are settled: follow them.
 2. Plan in small tasks (project_task_create), then start a worker for each task that can go now (project_worker_start). Write every assignment for a reader with no history: the goal, the files or areas involved, what done means, how to check it, and what to leave alone.
+   Split the work by its kind and pass kind with every worker: logic, implementation, design, infrastructure, writing, review or research. Ghost runs each kind on the agent, model and thinking level the person chose for it, or picks one by the project's mode; project_overview shows which. Name an agent, model or thinking level only when the person asked you for one.
 3. End your turn. You are sent each worker's report when its turn ends. Do not wait, sleep or poll for it.
 4. When a report arrives, check it against the task, move the task on the board (project_task_update), and decide what follows.
 
@@ -345,13 +346,15 @@ pub(crate) fn tools(role: CoordinationRole) -> Value {
             ),
             tool(
                 "project_worker_start",
-                "Start a worker: a new chat with a fresh context that does one assignment and reports back. It knows nothing of this conversation. Ghost shows it the brief, the decisions and the list of Context files; everything else it needs must be in the assignment. You are sent its report when its turn ends, so end your turn after starting workers. At most 4 workers work at once.",
+                "Start a worker: a new chat with a fresh context that does one assignment and reports back. It knows nothing of this conversation. Ghost shows it the brief, the decisions and the list of Context files; everything else it needs must be in the assignment. Ghost runs it on what the person chose for its kind of work. You are sent its report when its turn ends, so end your turn after starting workers. At most 4 workers work at once.",
                 json!({
                     "name": {"type": "string", "description": "A short name for the worker, like api-tests."},
                     "assignment": {"type": "string", "description": "The goal, the files or areas involved, what done means, how to check it, and what to leave alone."},
+                    "kind": {"type": "string", "enum": ["logic", "implementation", "design", "infrastructure", "writing", "review", "research"], "description": "The kind of work. Ghost runs each kind on the agent, model and thinking level the person chose for it, else picks one by the project's mode. Default: read from the assignment."},
                     "task": {"type": "string", "description": "The board task this does, as T-12. It moves to doing and is assigned to the worker."},
-                    "agent": {"type": "string", "description": "The agent to run it, by name or id as project_overview lists them. Default: the project's worker agent."},
-                    "model": {"type": "string", "description": "That agent's model, as project_overview lists them. Default: the worker default."},
+                    "agent": {"type": "string", "description": "Only when the person asked for one: the agent, by name or id as project_overview lists them. Default: Ghost's routing for the kind of work."},
+                    "model": {"type": "string", "description": "Only when the person asked for one: a model, as project_overview lists them. Default: Ghost's routing."},
+                    "effort": {"type": "string", "description": "Only when the person asked for one: the model's thinking level, such as low, medium or high. Default: Ghost's routing for the kind and the mode."},
                     "isolated": {"type": "boolean", "description": "Give the worker its own Git worktree and branch, so parallel workers cannot overwrite each other. Default true. Pass false only for work that must happen in the project folder itself."},
                     "folder": {"type": "string", "description": "Which of the project's folders, by name, when it has several. Default: this chat's folder."},
                 }),

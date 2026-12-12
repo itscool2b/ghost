@@ -64,6 +64,35 @@ pub trait TokenVault: Send + Sync {
     fn remove(&self, account: &str) -> Result<(), String>;
 }
 
+/// The account one chat chose for itself when it continued on another account after a usage
+/// limit. A chat without a choice starts on the account its agent starts on ([`AgentAccountsStore::launch`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChatAccount {
+    /// The agent's own sign-in.
+    Own,
+    /// An added account, by id.
+    Added { id: String },
+}
+
+impl ChatAccount {
+    /// The choice for an account id as the window sends it (`None`: the agent's own sign-in).
+    pub fn from_id(id: Option<String>) -> Self {
+        match id {
+            Some(id) => ChatAccount::Added { id },
+            None => ChatAccount::Own,
+        }
+    }
+
+    /// The added account's id; `None` for the agent's own sign-in.
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            ChatAccount::Own => None,
+            ChatAccount::Added { id } => Some(id),
+        }
+    }
+}
+
 /// What a start of an agent runs on: an added account and its token.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AccountLaunch {
@@ -235,7 +264,21 @@ impl AgentAccountsStore {
     /// The account a start of `agent` runs on, with its token; `None` for the agent's own sign-in.
     /// A chosen account whose token cannot be read is an error, never a quiet fallback to another.
     pub fn launch(&self, agent: &str) -> Result<Option<AccountLaunch>, AccountError> {
+        self.launch_with(agent, None)
+    }
+
+    /// The account a start of one chat runs on: the chat's own choice (`chosen`) when it made one,
+    /// otherwise the account its agent starts on. A chosen account that was removed or cannot be
+    /// read is an error: the chat never quietly runs on another account than the one it chose.
+    pub fn launch_with(
+        &self,
+        agent: &str,
+        chosen: Option<&ChatAccount>,
+    ) -> Result<Option<AccountLaunch>, AccountError> {
         if !SUPPORTED.contains(&agent) {
+            return Ok(None);
+        }
+        if chosen == Some(&ChatAccount::Own) {
             return Ok(None);
         }
         let record = {
@@ -243,14 +286,21 @@ impl AgentAccountsStore {
             self.read()?
         };
         let Some(entry) = record.agents.get(agent) else {
-            return Ok(None);
+            return match chosen {
+                Some(ChatAccount::Added { .. }) => Err(removed()),
+                _ => Ok(None),
+            };
         };
-        let Some(account) = entry
-            .active
-            .as_deref()
-            .and_then(|id| entry.accounts.iter().find(|item| item.id == id))
+        let wanted = match chosen {
+            Some(ChatAccount::Added { id }) => Some(id.as_str()),
+            _ => entry.active.as_deref(),
+        };
+        let Some(account) = wanted.and_then(|id| entry.accounts.iter().find(|item| item.id == id))
         else {
-            return Ok(None);
+            return match chosen {
+                Some(ChatAccount::Added { .. }) => Err(removed()),
+                _ => Ok(None),
+            };
         };
         let vault = self.vault.as_ref().map_err(|reason| {
             AccountError::Unavailable(format!(
@@ -360,6 +410,12 @@ impl AgentAccountsStore {
             Err(poisoned) => poisoned.into_inner(),
         }
     }
+}
+
+fn removed() -> AccountError {
+    AccountError::Unavailable(
+        "The account this chat continued on was removed. Choose an account to continue.".into(),
+    )
 }
 
 fn unsupported(agent: &str) -> AccountError {
@@ -499,6 +555,59 @@ mod tests {
 
         assert_eq!(accounts.activate("claude", None).unwrap().active, None);
         assert_eq!(accounts.launch("claude").unwrap(), None);
+    }
+
+    /// A chat that continued on an account keeps it whatever the agent's own choice is, a chat
+    /// that chose the agent's own sign-in keeps that, and a removed choice is an error, never
+    /// another account.
+    #[test]
+    fn a_chats_own_account_wins_over_the_agents_and_never_falls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let (accounts, _vault) = store(dir.path());
+        let work = accounts.add("claude", "Work", TOKEN, 1).unwrap().accounts[0]
+            .id
+            .clone();
+        let home = accounts.add("claude", "Home", TOKEN, 2).unwrap().accounts[1]
+            .id
+            .clone();
+        accounts.activate("claude", Some(&home)).unwrap();
+        let chosen = ChatAccount::from_id(Some(work.clone()));
+        assert_eq!(
+            accounts
+                .launch_with("claude", Some(&chosen))
+                .unwrap()
+                .unwrap()
+                .account_id,
+            work
+        );
+        assert_eq!(
+            accounts
+                .launch_with("claude", None)
+                .unwrap()
+                .unwrap()
+                .account_id,
+            home,
+            "no choice: the agent's"
+        );
+        assert_eq!(
+            accounts
+                .launch_with("claude", Some(&ChatAccount::Own))
+                .unwrap(),
+            None
+        );
+        assert_eq!(chosen.id(), Some(work.as_str()));
+        assert_eq!(ChatAccount::from_id(None).id(), None);
+        accounts.remove("claude", &work).unwrap();
+        let error = accounts
+            .launch_with("claude", Some(&chosen))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("was removed"), "{error}");
+        assert_eq!(
+            accounts.launch_with("codex", Some(&chosen)).unwrap(),
+            None,
+            "agents without added accounts sign in on their own"
+        );
     }
 
     #[test]

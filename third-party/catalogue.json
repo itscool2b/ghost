@@ -2,12 +2,12 @@
   "version": 1,
   "scope": "Locked production dependency closure, excluding dev/build dependencies and procedural macro executables. transcribe.cpp's vendored sources, the bundled dictation models and the bundled scrcpy server are explicitly included. Linker-level and installer SDK qualification is separate.",
   "inputs": {
-    "Cargo.lock": "7632c0648793ef6c5467f570ffb41d9da666d1d90337bdb41aaa39b686882816",
-    "Cargo.toml": "8fdbd65e1911619cc436e29e5a8ece8d5bf6acf6decbf9a5491c337002faf24f",
+    "Cargo.lock": "a143a189f195c55e83d1233aaf77d3d8ffe818325cfb41d2af5e9d065a39c084",
+    "Cargo.toml": "a317a6370ae4e8419aeea02993b1c7c25900a1fb1daa47e575be3035d6f54865",
     "apps/design-lab/package.json": "ea8a3eb1316e5e98b806d9c834b4971bb40253fb96ff0955b4235b92eeb40150",
-    "apps/desktop/package.json": "638d59dc335100333692c241773c5c0fb69bcfa64f1f40cc7fc35e7c44ef56c9",
+    "apps/desktop/package.json": "9fcc3667af25870779900dc772de84d9ff9d7bd05ade7553fa0cc97c03aa91f6",
     "apps/desktop/scripts/dictation-models.mjs": "8aff636d42cecc93aea323bb5fe8c1bf25e70e5fe6ddad52dd6f28f4e808218c",
-    "apps/desktop/src-tauri/Cargo.toml": "a1f772b5b6f63f37f8daf05dd0e39cabc22483f98fe98745161d5d94c3665f90",
+    "apps/desktop/src-tauri/Cargo.toml": "863b80b47c6733ab48b0fccd2255e3f22cfe29b08b2f6762bf651650145e8296",
     "apps/ios/package.json": "d0068aac43ec445804dd22c668987d40c771fcc5285d066c857210f9e6f41906",
     "apps/relay/package.json": "3abbf96a3c7ed27d46c90030530dd055fc3c4fc09c5ffbadc162e5a1f3187dea",
     "apps/web-worker/Cargo.toml": "82f1d525bf98ef6b4bc867d38785fc61edfde32ff2f09e8d198ca7c4cbf204b9",
@@ -26,9 +26,9 @@
     "crates/ghost-release/Cargo.toml": "69b34e328e5928bc8da2457025b05c846bba4fd70019f8b55fce5ef891251769",
     "crates/ghost-remote/Cargo.toml": "a585579fc41901f7a8dfda8d2f7108099133cf314f25dc1ea17f9b73897427e3",
     "packages/ui/package.json": "e40f1c37ca0dabd21b72fa150c951445574a04ee24387c80e33c2786a934a871",
-    "pnpm-lock.yaml": "74d00e84d86b5b661b99a99a16ddb346ae8ab5f221e030bf8d9d56d2ab0924a7",
+    "pnpm-lock.yaml": "ca6c8710022d72fc1425828f503b4ac2be8f32397250416bdb4e9e21d739fb4c",
     "third-party/models.json": "86823e00ae9b863c74eee067e833792869e50d0359709ee381bd24d0a8108eda",
-    "third-party/overrides.json": "2d4bae7744b98a2d1fb5c2d465867d0d4a5c78321fc7c5a048ab116ff168c948"
+    "third-party/overrides.json": "d2d689ecd0c2131e8fb6a81ee5c5db4c8b855863c1d3e0c13024661916eed59a"
   },
   "records": [
     {
@@ -573,30 +573,30 @@
     {
       "ecosystem": "cargo",
       "name": "atk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/atk-sys/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/atk-sys/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/atk-sys/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/atk-sys/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "atk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/atk/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/atk/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/atk/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/atk/0.19.0/download#LICENSE"
         }
       ]
     },
@@ -726,6 +726,31 @@
     {
       "ecosystem": "cargo",
       "name": "bit-set",
+      "version": "0.11.1",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/api/v1/crates/bit-set/0.11.1/download",
+      "distributions": ["desktop"],
+      "targets": [
+        "aarch64-apple-darwin",
+        "aarch64-pc-windows-msvc",
+        "x86_64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "files": [
+        {
+          "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90",
+          "source": "https://crates.io/api/v1/crates/bit-set/0.11.1/download#LICENSE-APACHE"
+        },
+        {
+          "sha256": "f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7",
+          "source": "https://crates.io/api/v1/crates/bit-set/0.11.1/download#LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "bit-set",
       "version": "0.8.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://crates.io/api/v1/crates/bit-set/0.8.0/download",
@@ -745,6 +770,31 @@
         {
           "sha256": "f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7",
           "source": "https://crates.io/api/v1/crates/bit-set/0.8.0/download#LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "bit-vec",
+      "version": "0.10.2",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/api/v1/crates/bit-vec/0.10.2/download",
+      "distributions": ["desktop"],
+      "targets": [
+        "aarch64-apple-darwin",
+        "aarch64-pc-windows-msvc",
+        "x86_64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "files": [
+        {
+          "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90",
+          "source": "https://crates.io/api/v1/crates/bit-vec/0.10.2/download#LICENSE-APACHE"
+        },
+        {
+          "sha256": "f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7",
+          "source": "https://crates.io/api/v1/crates/bit-vec/0.10.2/download#LICENSE-MIT"
         }
       ]
     },
@@ -1131,30 +1181,30 @@
     {
       "ecosystem": "cargo",
       "name": "cairo-rs",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/cairo-rs/0.18.5/download",
+      "source": "https://crates.io/api/v1/crates/cairo-rs/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/cairo-rs/0.18.5/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/cairo-rs/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "cairo-sys-rs",
-      "version": "0.18.2",
+      "version": "0.22.9",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/cairo-sys-rs/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/cairo-sys-rs/0.22.9/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/cairo-sys-rs/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/cairo-sys-rs/0.22.9/download#LICENSE"
         }
       ]
     },
@@ -1273,9 +1323,9 @@
     {
       "ecosystem": "cargo",
       "name": "cargo_metadata",
-      "version": "0.19.2",
+      "version": "0.23.1",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/cargo_metadata/0.19.2/download",
+      "source": "https://crates.io/api/v1/crates/cargo_metadata/0.23.1/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -1287,16 +1337,16 @@
       "files": [
         {
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "source": "https://crates.io/api/v1/crates/cargo_metadata/0.19.2/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/cargo_metadata/0.23.1/download#LICENSE-MIT"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "cargo-platform",
-      "version": "0.1.9",
+      "version": "0.3.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/cargo-platform/0.1.9/download",
+      "source": "https://crates.io/api/v1/crates/cargo-platform/0.3.3/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -1308,11 +1358,11 @@
       "files": [
         {
           "sha256": "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb",
-          "source": "https://crates.io/api/v1/crates/cargo-platform/0.1.9/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/cargo-platform/0.3.3/download#LICENSE-APACHE"
         },
         {
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "source": "https://crates.io/api/v1/crates/cargo-platform/0.1.9/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/cargo-platform/0.3.3/download#LICENSE-MIT"
         }
       ]
     },
@@ -2030,9 +2080,9 @@
     {
       "ecosystem": "cargo",
       "name": "cssparser",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "license": "MPL-2.0",
-      "source": "https://crates.io/api/v1/crates/cssparser/0.37.0/download",
+      "source": "https://crates.io/api/v1/crates/cssparser/0.38.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -2044,7 +2094,7 @@
       "files": [
         {
           "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
-          "source": "https://crates.io/api/v1/crates/cssparser/0.37.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/cssparser/0.38.0/download#LICENSE"
         }
       ]
     },
@@ -2630,9 +2680,9 @@
     {
       "ecosystem": "cargo",
       "name": "dom_query",
-      "version": "0.28.0",
+      "version": "0.30.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/dom_query/0.28.0/download",
+      "source": "https://crates.io/api/v1/crates/dom_query/0.30.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -2644,7 +2694,7 @@
       "files": [
         {
           "sha256": "7554701d1e74fc434f68c522b1dd743c8c16d816a4b761b5213f367b898884c8",
-          "source": "https://crates.io/api/v1/crates/dom_query/0.28.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/dom_query/0.30.0/download#LICENSE"
         }
       ]
     },
@@ -3624,105 +3674,105 @@
     {
       "ecosystem": "cargo",
       "name": "gdk-pixbuf-sys",
-      "version": "0.18.0",
+      "version": "0.22.9",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdk-pixbuf-sys/0.18.0/download",
+      "source": "https://crates.io/api/v1/crates/gdk-pixbuf-sys/0.22.9/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdk-pixbuf-sys/0.18.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdk-pixbuf-sys/0.22.9/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdk-pixbuf",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdk-pixbuf/0.18.5/download",
+      "source": "https://crates.io/api/v1/crates/gdk-pixbuf/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdk-pixbuf/0.18.5/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdk-pixbuf/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdk-sys/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gdk-sys/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdk-sys/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdk-sys/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdk/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gdk/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdk/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdk/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdkwayland-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdkwayland-sys/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gdkwayland-sys/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdkwayland-sys/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdkwayland-sys/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdkx11-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdkx11-sys/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gdkx11-sys/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdkx11-sys/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdkx11-sys/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gdkx11",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gdkx11/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gdkx11/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gdkx11/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gdkx11/0.19.0/download#LICENSE"
         }
       ]
     },
@@ -3850,75 +3900,75 @@
     {
       "ecosystem": "cargo",
       "name": "gio-sys",
-      "version": "0.18.1",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gio-sys/0.18.1/download",
+      "source": "https://crates.io/api/v1/crates/gio-sys/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gio-sys/0.18.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gio-sys/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gio",
-      "version": "0.18.4",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gio/0.18.4/download",
+      "source": "https://crates.io/api/v1/crates/gio/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gio/0.18.4/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gio/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "glib-macros",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/glib-macros/0.18.5/download",
+      "source": "https://crates.io/api/v1/crates/glib-macros/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/glib-macros/0.18.5/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/glib-macros/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "glib-sys",
-      "version": "0.18.1",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/glib-sys/0.18.1/download",
+      "source": "https://crates.io/api/v1/crates/glib-sys/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/glib-sys/0.18.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/glib-sys/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "glib",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/glib/0.18.5/download",
+      "source": "https://crates.io/api/v1/crates/glib/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/glib/0.18.5/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/glib/0.22.11/download#LICENSE"
         }
       ]
     },
@@ -3950,45 +4000,45 @@
     {
       "ecosystem": "cargo",
       "name": "gobject-sys",
-      "version": "0.18.0",
+      "version": "0.22.9",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gobject-sys/0.18.0/download",
+      "source": "https://crates.io/api/v1/crates/gobject-sys/0.22.9/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gobject-sys/0.18.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gobject-sys/0.22.9/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gtk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gtk-sys/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gtk-sys/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gtk-sys/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gtk-sys/0.19.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "gtk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/gtk/0.18.2/download",
+      "source": "https://crates.io/api/v1/crates/gtk/0.19.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/gtk/0.18.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/gtk/0.19.0/download#LICENSE"
         }
       ]
     },
@@ -4120,25 +4170,6 @@
     {
       "ecosystem": "cargo",
       "name": "heck",
-      "version": "0.4.1",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/heck/0.4.1/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/heck/0.4.1/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0",
-          "source": "https://crates.io/api/v1/crates/heck/0.4.1/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "heck",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/heck/0.5.0/download",
@@ -4260,9 +4291,9 @@
     {
       "ecosystem": "cargo",
       "name": "html5ever",
-      "version": "0.39.0",
+      "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/html5ever/0.39.0/download",
+      "source": "https://crates.io/api/v1/crates/html5ever/0.40.1/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -4274,11 +4305,11 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/html5ever/0.39.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/html5ever/0.40.1/download#LICENSE-APACHE"
         },
         {
           "sha256": "86dd7f026f916daf7511e39951ad8ea8cf55a8db67ae64060dacf829761c18f3",
-          "source": "https://crates.io/api/v1/crates/html5ever/0.39.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/html5ever/0.40.1/download#LICENSE-MIT"
         }
       ]
     },
@@ -5044,30 +5075,30 @@
     {
       "ecosystem": "cargo",
       "name": "javascriptcore-rs-sys",
-      "version": "1.1.1",
+      "version": "2.1.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/javascriptcore-rs-sys/1.1.1/download",
+      "source": "https://crates.io/api/v1/crates/javascriptcore-rs-sys/2.1.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31",
-          "source": "https://crates.io/api/v1/crates/javascriptcore-rs-sys/1.1.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/javascriptcore-rs-sys/2.1.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "javascriptcore-rs",
-      "version": "1.1.2",
+      "version": "2.1.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/javascriptcore-rs/1.1.2/download",
+      "source": "https://crates.io/api/v1/crates/javascriptcore-rs/2.1.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "5444779e62a6f136892955bab2727694509b2cc1c0cd0f394d5edc7ff9203cd1",
-          "source": "https://crates.io/api/v1/crates/javascriptcore-rs/1.1.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/javascriptcore-rs/2.1.0/download#LICENSE"
         }
       ]
     },
@@ -5162,9 +5193,9 @@
     {
       "ecosystem": "cargo",
       "name": "json-patch",
-      "version": "4.2.0",
+      "version": "5.0.0",
       "license": "MIT/Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/json-patch/4.2.0/download",
+      "source": "https://crates.io/api/v1/crates/json-patch/5.0.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -5176,20 +5207,20 @@
       "files": [
         {
           "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
-          "source": "https://crates.io/api/v1/crates/json-patch/4.2.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/json-patch/5.0.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "87f7527b1066337751f7f4d717089bf514ff8f7ee7d66c4c5b891b09e744ec11",
-          "source": "https://crates.io/api/v1/crates/json-patch/4.2.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/json-patch/5.0.0/download#LICENSE-MIT"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "jsonptr",
-      "version": "0.7.1",
+      "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/jsonptr/0.7.1/download",
+      "source": "https://crates.io/api/v1/crates/jsonptr/0.8.2/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -5201,11 +5232,11 @@
       "files": [
         {
           "sha256": "2cf31f2ae7f3feba667d50fc1d4d21ecf217703c04c3068b83c9a73b6dde723a",
-          "source": "https://crates.io/api/v1/crates/jsonptr/0.7.1/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/jsonptr/0.8.2/download#LICENSE-APACHE"
         },
         {
           "sha256": "2bc107bdc18a74263d20bdefdb8073e17bc1a01b6b374dc5835683a33ee5ba7d",
-          "source": "https://crates.io/api/v1/crates/jsonptr/0.7.1/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/jsonptr/0.8.2/download#LICENSE-MIT"
         }
       ]
     },
@@ -5308,38 +5339,38 @@
     {
       "ecosystem": "cargo",
       "name": "libappindicator-sys",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/libappindicator-sys/0.9.0/download",
+      "source": "https://crates.io/api/v1/crates/libappindicator-sys/0.10.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "eb227437252b2a7a9c1fc342c93ade1f3d7ce38cc6dd754f613db07d53ceff0b",
-          "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-MIT"
+          "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/d9cfa26a20f9f1f91869d0253acd7d5adeda9999/LICENSE-MIT"
         },
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-APACHE"
+          "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/d9cfa26a20f9f1f91869d0253acd7d5adeda9999/LICENSE-APACHE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "libappindicator",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/libappindicator/0.9.0/download",
+      "source": "https://crates.io/api/v1/crates/libappindicator/0.10.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/libappindicator/0.9.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/libappindicator/0.10.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "eb227437252b2a7a9c1fc342c93ade1f3d7ce38cc6dd754f613db07d53ceff0b",
-          "source": "https://crates.io/api/v1/crates/libappindicator/0.9.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/libappindicator/0.10.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -5390,15 +5421,15 @@
     {
       "ecosystem": "cargo",
       "name": "libloading",
-      "version": "0.7.4",
+      "version": "0.9.1",
       "license": "ISC",
-      "source": "https://crates.io/api/v1/crates/libloading/0.7.4/download",
+      "source": "https://crates.io/api/v1/crates/libloading/0.9.1/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "b29f8b01452350c20dd1af16ef83b598fea3053578ccc1c7a0ef40e57be2620f",
-          "source": "https://crates.io/api/v1/crates/libloading/0.7.4/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/libloading/0.9.1/download#LICENSE"
         }
       ]
     },
@@ -5612,9 +5643,9 @@
     {
       "ecosystem": "cargo",
       "name": "markup5ever",
-      "version": "0.39.0",
+      "version": "0.40.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/markup5ever/0.39.0/download",
+      "source": "https://crates.io/api/v1/crates/markup5ever/0.40.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -5626,11 +5657,11 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/markup5ever/0.39.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/markup5ever/0.40.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "86dd7f026f916daf7511e39951ad8ea8cf55a8db67ae64060dacf829761c18f3",
-          "source": "https://crates.io/api/v1/crates/markup5ever/0.39.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/markup5ever/0.40.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -5960,9 +5991,9 @@
     {
       "ecosystem": "cargo",
       "name": "muda",
-      "version": "0.20.0",
+      "version": "0.22.2",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/muda/0.20.0/download",
+      "source": "https://crates.io/api/v1/crates/muda/0.22.2/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -5974,15 +6005,15 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/muda/0.20.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/muda/0.22.2/download#LICENSE-APACHE"
         },
         {
           "sha256": "2ab5537b8c0cb1d475e2145b6a7994b04e7c71e6e5bd836f7f9c47c221a5ad9a",
-          "source": "https://crates.io/api/v1/crates/muda/0.20.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/muda/0.22.2/download#LICENSE-MIT"
         },
         {
           "sha256": "b99f9d43803f2ac979c50949df630bd8eeaf2fcd1b9fdb9093710d70f5dfb63d",
-          "source": "https://crates.io/api/v1/crates/muda/0.20.0/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/muda/0.22.2/download#LICENSE.spdx"
         }
       ]
     },
@@ -6512,6 +6543,21 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "objc2-uniform-type-identifiers",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "source": "https://crates.io/api/v1/crates/objc2-uniform-type-identifiers/0.3.2/download",
+      "distributions": ["desktop"],
+      "targets": ["aarch64-apple-darwin", "x86_64-apple-darwin"],
+      "files": [
+        {
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "source": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "objc2-web-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
@@ -6701,30 +6747,30 @@
     {
       "ecosystem": "cargo",
       "name": "pango-sys",
-      "version": "0.18.0",
+      "version": "0.22.11",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/pango-sys/0.18.0/download",
+      "source": "https://crates.io/api/v1/crates/pango-sys/0.22.11/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/pango-sys/0.18.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/pango-sys/0.22.11/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "pango",
-      "version": "0.18.3",
+      "version": "0.22.9",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/pango/0.18.3/download",
+      "source": "https://crates.io/api/v1/crates/pango/0.22.9/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "8cf56d10131ce201cf69ab74b111d3ebac1acca3833d7efb39ae357224b70edb",
-          "source": "https://crates.io/api/v1/crates/pango/0.18.3/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/pango/0.22.9/download#LICENSE"
         }
       ]
     },
@@ -6854,9 +6900,9 @@
     {
       "ecosystem": "cargo",
       "name": "phf_shared",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/phf_shared/0.13.1/download",
+      "source": "https://crates.io/api/v1/crates/phf_shared/0.14.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -6868,16 +6914,16 @@
       "files": [
         {
           "sha256": "0ab4d106b6faac07fb6a051815fd1b4d862d730895e2d7d7358c2f13565e7a38",
-          "source": "https://crates.io/api/v1/crates/phf_shared/0.13.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/phf_shared/0.14.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "phf",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/phf/0.13.1/download",
+      "source": "https://crates.io/api/v1/crates/phf/0.14.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -6889,7 +6935,7 @@
       "files": [
         {
           "sha256": "0ab4d106b6faac07fb6a051815fd1b4d862d730895e2d7d7358c2f13565e7a38",
-          "source": "https://crates.io/api/v1/crates/phf/0.13.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/phf/0.14.0/download#LICENSE"
         }
       ]
     },
@@ -7147,25 +7193,6 @@
     {
       "ecosystem": "cargo",
       "name": "proc-macro-crate",
-      "version": "2.0.2",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/proc-macro-crate/2.0.2/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb",
-          "source": "https://crates.io/api/v1/crates/proc-macro-crate/2.0.2/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "source": "https://crates.io/api/v1/crates/proc-macro-crate/2.0.2/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-crate",
       "version": "3.5.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/proc-macro-crate/3.5.0/download",
@@ -7179,44 +7206,6 @@
         {
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
           "source": "https://crates.io/api/v1/crates/proc-macro-crate/3.5.0/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-error-attr",
-      "version": "1.0.4",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/proc-macro-error-attr/1.0.4/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "6fd0f3522047150ca7c1939f02bc4a15662a4741a89bc03ae784eefa18caa299",
-          "source": "https://crates.io/api/v1/crates/proc-macro-error-attr/1.0.4/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "544b3aed1fd723d0cadea567affdcfe0431e43e18d997a718f9d67256b814fde",
-          "source": "https://crates.io/api/v1/crates/proc-macro-error-attr/1.0.4/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-error",
-      "version": "1.0.4",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/proc-macro-error/1.0.4/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "4665f973ccb9393807a7fb1264add6b3513d19abc6b357e4cb52c6fe59cc6a3b",
-          "source": "https://crates.io/api/v1/crates/proc-macro-error/1.0.4/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "544b3aed1fd723d0cadea567affdcfe0431e43e18d997a718f9d67256b814fde",
-          "source": "https://crates.io/api/v1/crates/proc-macro-error/1.0.4/download#LICENSE-MIT"
         }
       ]
     },
@@ -7878,9 +7867,9 @@
     {
       "ecosystem": "cargo",
       "name": "rfd",
-      "version": "0.16.1",
+      "version": "0.18.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/rfd/0.16.1/download",
+      "source": "https://crates.io/api/v1/crates/rfd/0.18.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -7892,7 +7881,7 @@
       "files": [
         {
           "sha256": "65fc947f4bac882a2cd104ef73c246b1b037059df9f2b3a58b7f77f0b9e56071",
-          "source": "https://crates.io/api/v1/crates/rfd/0.16.1/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/rfd/0.18.0/download#LICENSE"
         }
       ]
     },
@@ -8339,9 +8328,9 @@
     {
       "ecosystem": "cargo",
       "name": "selectors",
-      "version": "0.38.0",
+      "version": "0.41.0",
       "license": "MPL-2.0",
-      "source": "https://crates.io/api/v1/crates/selectors/0.38.0/download",
+      "source": "https://crates.io/api/v1/crates/selectors/0.41.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -8479,25 +8468,6 @@
         {
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
           "source": "https://crates.io/api/v1/crates/serde_repr/0.1.21/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "serde_spanned",
-      "version": "0.6.9",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/serde_spanned/0.6.9/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
-          "source": "https://crates.io/api/v1/crates/serde_spanned/0.6.9/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6",
-          "source": "https://crates.io/api/v1/crates/serde_spanned/0.6.9/download#LICENSE-MIT"
         }
       ]
     },
@@ -8654,9 +8624,9 @@
     {
       "ecosystem": "cargo",
       "name": "servo_arc",
-      "version": "0.4.3",
+      "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/servo_arc/0.4.3/download",
+      "source": "https://crates.io/api/v1/crates/servo_arc/0.5.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -8668,11 +8638,11 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/servo_arc/0.4.3/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/servo_arc/0.5.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "source": "https://crates.io/api/v1/crates/servo_arc/0.4.3/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/servo_arc/0.5.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -8934,30 +8904,30 @@
     {
       "ecosystem": "cargo",
       "name": "soup3-sys",
-      "version": "0.5.0",
+      "version": "0.9.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/soup3-sys/0.5.0/download",
+      "source": "https://crates.io/api/v1/crates/soup3-sys/0.9.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31",
-          "source": "https://crates.io/api/v1/crates/soup3-sys/0.5.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/soup3-sys/0.9.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "soup3",
-      "version": "0.5.0",
+      "version": "0.9.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/soup3/0.5.0/download",
+      "source": "https://crates.io/api/v1/crates/soup3/0.9.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "7ade43ec5e1a5e43000aa871d290dff4c0e9e2e16b7f6bea2ecf091e3d056d31",
-          "source": "https://crates.io/api/v1/crates/soup3/0.5.0/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/soup3/0.9.0/download#LICENSE"
         }
       ]
     },
@@ -9144,9 +9114,9 @@
     {
       "ecosystem": "cargo",
       "name": "string_cache",
-      "version": "0.9.0",
+      "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/string_cache/0.9.0/download",
+      "source": "https://crates.io/api/v1/crates/string_cache/0.11.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9158,11 +9128,11 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/string_cache/0.9.0/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/string_cache/0.11.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "62065228e42caebca7e7d7db1204cbb867033de5982ca4009928915e4095f3a3",
-          "source": "https://crates.io/api/v1/crates/string_cache/0.9.0/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/string_cache/0.11.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -9224,25 +9194,6 @@
         {
           "sha256": "f3c3e9f4febe81ff14ccc233c344e6e60051290d1c1e5a2c670d63cc3608a5bb",
           "source": "https://crates.io/api/v1/crates/swift-rs/1.0.9/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "syn",
-      "version": "1.0.109",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/syn/1.0.109/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/syn/1.0.109/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-          "source": "https://crates.io/api/v1/crates/syn/1.0.109/download#LICENSE-MIT"
         }
       ]
     },
@@ -9394,9 +9345,9 @@
     {
       "ecosystem": "cargo",
       "name": "tao",
-      "version": "0.37.2",
+      "version": "0.38.0",
       "license": "Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/tao/0.37.2/download",
+      "source": "https://crates.io/api/v1/crates/tao/0.38.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9408,11 +9359,11 @@
       "files": [
         {
           "sha256": "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a",
-          "source": "https://crates.io/api/v1/crates/tao/0.37.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/tao/0.38.0/download#LICENSE"
         },
         {
           "sha256": "02b6448337b757772d90e5f31caaa0f9e6afaad2221c01771d0a3deaa4d4196c",
-          "source": "https://crates.io/api/v1/crates/tao/0.37.2/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/tao/0.38.0/download#LICENSE.spdx"
         }
       ]
     },
@@ -9444,9 +9395,9 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-plugin-dialog",
-      "version": "2.8.3",
+      "version": "2.9.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.8.3/download",
+      "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.9.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9458,24 +9409,24 @@
       "files": [
         {
           "sha256": "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.8.3/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.9.0/download#LICENSE.spdx"
         },
         {
           "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.8.3/download#LICENSE_APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.9.0/download#LICENSE_APACHE-2.0"
         },
         {
           "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.8.3/download#LICENSE_MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-dialog/2.9.0/download#LICENSE_MIT"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "tauri-plugin-fs",
-      "version": "2.7.1",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.7.1/download",
+      "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.8.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9487,15 +9438,15 @@
       "files": [
         {
           "sha256": "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.7.1/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.8.0/download#LICENSE.spdx"
         },
         {
           "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.7.1/download#LICENSE_APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.8.0/download#LICENSE_APACHE-2.0"
         },
         {
           "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.7.1/download#LICENSE_MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-fs/2.8.0/download#LICENSE_MIT"
         }
       ]
     },
@@ -9618,9 +9569,9 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-plugin-window-state",
-      "version": "2.5.0",
+      "version": "2.5.1",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.0/download",
+      "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.1/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9632,24 +9583,24 @@
       "files": [
         {
           "sha256": "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.0/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.1/download#LICENSE.spdx"
         },
         {
           "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.0/download#LICENSE_APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.1/download#LICENSE_APACHE-2.0"
         },
         {
           "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
-          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.0/download#LICENSE_MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-plugin-window-state/2.5.1/download#LICENSE_MIT"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime-wry",
-      "version": "2.12.3",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.12.3/download",
+      "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.13.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9661,20 +9612,20 @@
       "files": [
         {
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-          "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.12.3/download#LICENSE-APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.13.0/download#LICENSE-APACHE-2.0"
         },
         {
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
-          "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.12.3/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-runtime-wry/2.13.0/download#LICENSE-MIT"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime",
-      "version": "2.12.2",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-runtime/2.12.2/download",
+      "source": "https://crates.io/api/v1/crates/tauri-runtime/2.13.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9686,11 +9637,11 @@
       "files": [
         {
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-          "source": "https://crates.io/api/v1/crates/tauri-runtime/2.12.2/download#LICENSE-APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-runtime/2.13.0/download#LICENSE-APACHE-2.0"
         },
         {
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
-          "source": "https://crates.io/api/v1/crates/tauri-runtime/2.12.2/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-runtime/2.13.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -9718,9 +9669,9 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-utils",
-      "version": "2.10.2",
+      "version": "2.11.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri-utils/2.10.2/download",
+      "source": "https://crates.io/api/v1/crates/tauri-utils/2.11.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9732,11 +9683,11 @@
       "files": [
         {
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-          "source": "https://crates.io/api/v1/crates/tauri-utils/2.10.2/download#LICENSE-APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri-utils/2.11.0/download#LICENSE-APACHE-2.0"
         },
         {
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
-          "source": "https://crates.io/api/v1/crates/tauri-utils/2.10.2/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/tauri-utils/2.11.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -9766,9 +9717,9 @@
     {
       "ecosystem": "cargo",
       "name": "tauri",
-      "version": "2.12.5",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/tauri/2.12.5/download",
+      "source": "https://crates.io/api/v1/crates/tauri/2.13.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -9780,11 +9731,11 @@
       "files": [
         {
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-          "source": "https://crates.io/api/v1/crates/tauri/2.12.5/download#LICENSE-APACHE-2.0"
+          "source": "https://crates.io/api/v1/crates/tauri/2.13.0/download#LICENSE-APACHE-2.0"
         },
         {
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
-          "source": "https://crates.io/api/v1/crates/tauri/2.12.5/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/tauri/2.13.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -9845,7 +9796,7 @@
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/thiserror/1.0.69/download",
       "distributions": ["desktop"],
-      "targets": ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"],
+      "targets": ["aarch64-apple-darwin", "x86_64-apple-darwin"],
       "files": [
         {
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
@@ -10115,25 +10066,6 @@
     {
       "ecosystem": "cargo",
       "name": "toml_datetime",
-      "version": "0.6.3",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/toml_datetime/0.6.3/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/toml_datetime/0.6.3/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
-          "source": "https://crates.io/api/v1/crates/toml_datetime/0.6.3/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml_datetime",
       "version": "1.1.2+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/toml_datetime/1.1.2+spec-1.1.0/download",
@@ -10153,25 +10085,6 @@
         {
           "sha256": "6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6",
           "source": "https://crates.io/api/v1/crates/toml_datetime/1.1.2+spec-1.1.0/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml_edit",
-      "version": "0.20.2",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/toml_edit/0.20.2/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
-          "source": "https://crates.io/api/v1/crates/toml_edit/0.20.2/download#LICENSE-APACHE"
-        },
-        {
-          "sha256": "6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6",
-          "source": "https://crates.io/api/v1/crates/toml_edit/0.20.2/download#LICENSE-MIT"
         }
       ]
     },
@@ -10534,9 +10447,9 @@
     {
       "ecosystem": "cargo",
       "name": "tray-icon",
-      "version": "0.25.1",
+      "version": "0.27.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/tray-icon/0.25.1/download",
+      "source": "https://crates.io/api/v1/crates/tray-icon/0.27.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -10548,15 +10461,15 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/tray-icon/0.25.1/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/tray-icon/0.27.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "2ab5537b8c0cb1d475e2145b6a7994b04e7c71e6e5bd836f7f9c47c221a5ad9a",
-          "source": "https://crates.io/api/v1/crates/tray-icon/0.25.1/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/tray-icon/0.27.0/download#LICENSE-MIT"
         },
         {
           "sha256": "6c1e5d0ccf5e8951401cb964036ae664d52fc8d1148173b53bc54fc534f5d404",
-          "source": "https://crates.io/api/v1/crates/tray-icon/0.25.1/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/tray-icon/0.27.0/download#LICENSE.spdx"
         }
       ]
     },
@@ -10959,9 +10872,9 @@
     {
       "ecosystem": "cargo",
       "name": "web_atoms",
-      "version": "0.2.6",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/web_atoms/0.2.6/download",
+      "source": "https://crates.io/api/v1/crates/web_atoms/0.3.0/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -10973,11 +10886,11 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/web_atoms/0.2.6/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/web_atoms/0.3.0/download#LICENSE-APACHE"
         },
         {
           "sha256": "86dd7f026f916daf7511e39951ad8ea8cf55a8db67ae64060dacf829761c18f3",
-          "source": "https://crates.io/api/v1/crates/web_atoms/0.2.6/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/web_atoms/0.3.0/download#LICENSE-MIT"
         }
       ]
     },
@@ -11009,30 +10922,30 @@
     {
       "ecosystem": "cargo",
       "name": "webkit2gtk-sys",
-      "version": "2.0.2",
+      "version": "3.1.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/webkit2gtk-sys/2.0.2/download",
+      "source": "https://crates.io/api/v1/crates/webkit2gtk-sys/3.1.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "281b72cb008466810da31680e72005b9899c7e9d7705b909c86098260e12aa7d",
-          "source": "https://crates.io/api/v1/crates/webkit2gtk-sys/2.0.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/webkit2gtk-sys/3.1.0/download#LICENSE"
         }
       ]
     },
     {
       "ecosystem": "cargo",
       "name": "webkit2gtk",
-      "version": "2.0.2",
+      "version": "3.1.0",
       "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/webkit2gtk/2.0.2/download",
+      "source": "https://crates.io/api/v1/crates/webkit2gtk/3.1.0/download",
       "distributions": ["desktop"],
       "targets": ["x86_64-unknown-linux-gnu"],
       "files": [
         {
           "sha256": "3f39c032be4639be635da96d77c4d0f4393c3595a164450ffd86f3d17701ec10",
-          "source": "https://crates.io/api/v1/crates/webkit2gtk/2.0.2/download#LICENSE"
+          "source": "https://crates.io/api/v1/crates/webkit2gtk/3.1.0/download#LICENSE"
         }
       ]
     },
@@ -11540,21 +11453,6 @@
     {
       "ecosystem": "cargo",
       "name": "winnow",
-      "version": "0.5.40",
-      "license": "MIT",
-      "source": "https://crates.io/api/v1/crates/winnow/0.5.40/download",
-      "distributions": ["desktop"],
-      "targets": ["x86_64-unknown-linux-gnu"],
-      "files": [
-        {
-          "sha256": "cb5aedb296c5246d1f22e9099f925a65146f9f0d6b4eebba97fd27a6cdbbab2d",
-          "source": "https://crates.io/api/v1/crates/winnow/0.5.40/download#LICENSE-MIT"
-        }
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "winnow",
       "version": "1.0.4",
       "license": "MIT",
       "source": "https://crates.io/api/v1/crates/winnow/1.0.4/download",
@@ -11627,9 +11525,9 @@
     {
       "ecosystem": "cargo",
       "name": "wry",
-      "version": "0.57.1",
+      "version": "0.58.2",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/wry/0.57.1/download",
+      "source": "https://crates.io/api/v1/crates/wry/0.58.2/download",
       "distributions": ["desktop"],
       "targets": [
         "aarch64-apple-darwin",
@@ -11641,15 +11539,15 @@
       "files": [
         {
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "source": "https://crates.io/api/v1/crates/wry/0.57.1/download#LICENSE-APACHE"
+          "source": "https://crates.io/api/v1/crates/wry/0.58.2/download#LICENSE-APACHE"
         },
         {
           "sha256": "ef88893533af22ffbb68ceef0724ba1389518df26165a34f3c99ad30b884df4f",
-          "source": "https://crates.io/api/v1/crates/wry/0.57.1/download#LICENSE-MIT"
+          "source": "https://crates.io/api/v1/crates/wry/0.58.2/download#LICENSE-MIT"
         },
         {
           "sha256": "26235c41e314fb0da35b33b2bb5bcbc4dd523839f8eeca52efcd43586f441fb5",
-          "source": "https://crates.io/api/v1/crates/wry/0.57.1/download#LICENSE.spdx"
+          "source": "https://crates.io/api/v1/crates/wry/0.58.2/download#LICENSE.spdx"
         }
       ]
     },
@@ -12792,23 +12690,19 @@
     {
       "ecosystem": "npm",
       "name": "@tauri-apps/api",
-      "version": "2.12.4",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.4.tgz",
+      "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.13.0.tgz",
       "distributions": ["desktop"],
       "targets": [],
       "files": [
         {
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-          "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.4.tgz#LICENSE-APACHE-2.0"
+          "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.13.0.tgz#LICENSE-APACHE-2.0"
         },
         {
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
-          "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.4.tgz#LICENSE-MIT"
-        },
-        {
-          "sha256": "5e834fe9788c524210deda859c46a550ffa5aa0cba9ea0572f0d81120e97c008",
-          "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.4.tgz#LICENSE.spdx"
+          "source": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.13.0.tgz#LICENSE-MIT"
         }
       ]
     },
@@ -14064,19 +13958,19 @@
     {
       "ecosystem": "npm",
       "name": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.1",
       "license": "(MPL-2.0 OR Apache-2.0)",
-      "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz",
+      "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
       "distributions": ["desktop"],
       "targets": [],
       "files": [
         {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz#LICENSE"
+          "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz#LICENSE"
         },
         {
           "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
-          "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz#LICENSE-MPL"
+          "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz#LICENSE-MPL"
         }
       ]
     },

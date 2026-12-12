@@ -84,6 +84,7 @@ const present = await import(desktop("chat/present"));
 const questions = await import(desktop("chat/questions"));
 const forms = await import(desktop("chat/forms"));
 const queueWait = await import(desktop("chat/queueWait"));
+const projectEvents = await import(desktop("chat/projectEvent"));
 const diff = await import(desktop("diff"));
 const { ev, numbered, compactHistory, backgroundTask, historyPage, items, isStored } = testing;
 
@@ -568,6 +569,42 @@ function liveStreamCases(): void {
 // ---------- transcript.test.ts ----------
 
 function transcriptTestCases(): void {
+  // Who sent a prompt rides on its turn's start and lands on the turn's own `.u` message only:
+  // a message typed while the turn ran is the person's, and a later turn without one has none.
+  const continued: GhostEvent = {
+    type: "turn_started",
+    turn_id: "t1",
+    prompt_id: "p1",
+    origin: "continuation",
+  };
+  const project: GhostEvent = {
+    type: "turn_started",
+    turn_id: "t2",
+    prompt_id: "p2",
+    origin: "project",
+  };
+  transcriptCase(
+    "scenario/prompt-origins",
+    "transcript.test.ts: carries the origin a turn names onto its own message, and only that one",
+    [
+      { op: "empty", cut: null },
+      {
+        op: "apply",
+        entries: numbered([
+          [null, continued],
+          [null, ev.user("t1.u", "Your usage limit stopped the last turn.")],
+          [null, ev.user("typed", "and then the tests")],
+          [null, ev.turnEnded("t1")],
+          [null, project],
+          [null, ev.user("t2.u", "[auracode project event] Worker report\n\nDone.")],
+          [null, ev.turnEnded("t2")],
+          [null, ev.turnStarted("t3", "p3")],
+          [null, ev.user("t3.u", "thanks")],
+        ]),
+      },
+      { op: "check" },
+    ],
+  );
   const pending: GhostEvent = {
     type: "steering_status",
     message_id: "steer",
@@ -3717,6 +3754,8 @@ function queueWaitCalls(): void {
     { reason: "setup", state: "awaiting", detail: null },
     { reason: "setup", state: "succeeded", detail: "done" },
     { reason: "starting" },
+    { reason: "starting", account: "Work" },
+    { reason: "starting", account: null },
     { reason: "working" },
     { reason: "finishing_turn", since: 1, sends_at: 15_001 },
     { reason: "finishing_turn", since: null, sends_at: null },
@@ -3751,6 +3790,35 @@ function queueWaitCalls(): void {
   callsCase(
     "queue-wait",
     "chat/queueWait.ts: why queued messages wait, in words (queueWait.test.ts and more).",
+    r.calls,
+  );
+}
+
+function projectEventCalls(): void {
+  const r = recorder();
+  const sent = [
+    '[auracode project event] Worker report\n\nWorker "docs" finished a turn.',
+    "[auracode project event] Routine: Watch the pull requests\n\n\n\nCheck them.",
+    "[auracode project event]   New task  ",
+    "[auracode project event] \nno title",
+    "[auracode project event] ",
+    "[auracode project event]Worker report",
+    " [auracode project event] Worker report",
+    "Your usage limit stopped the last turn. Carry on from where you stopped.",
+    "Fix the search",
+    "",
+    "[auracode project event] T\u00e9l\u00e9chargement \ud83d\ude80\r\n\r\nbody",
+  ];
+  for (const text of sent) {
+    r.call("projectEvent", projectEvents.projectEvent, text);
+    for (const origin of [null, "person", "project", "continuation"]) {
+      r.call("sentPrompt", projectEvents.sentPrompt, text, origin);
+      r.call("queuedWords", projectEvents.queuedWords, text, origin);
+    }
+  }
+  callsCase(
+    "project-event",
+    "chat/projectEvent.ts: what Ghost sent a chat, and how it reads there and in the queue (projectEvent.test.ts).",
     r.calls,
   );
 }
@@ -3859,6 +3927,7 @@ presentCalls();
 questionsCalls();
 formsCalls();
 queueWaitCalls();
+projectEventCalls();
 diffCalls();
 
 for (const [file, contents] of files) emit(`${GOLDENS}/${file}`, contents);

@@ -6,6 +6,7 @@
 //! Every Context write keeps what it replaced, and the decision log is only ever added to, so one
 //! agent rewriting a file cannot lose what another, or the person, put there.
 use ghost_protocol::coordinator::{limits, *};
+use ghost_protocol::factory::{FactoryKind, FactoryMode, RouteChoice, RouteSource};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Who is asking.
@@ -50,28 +51,53 @@ pub(crate) enum Command {
         action: CoordinatorAction,
         actor: Actor,
     },
-    /// Records the project's coordinator chat and brief.
+    /// Records the project's coordinator chat, the task it starts on, what it was routed to, and
+    /// the brief and mode when given. A start clears an earlier pause.
     Setup {
         project_id: String,
         chat_id: String,
-        brief: String,
+        brief: Option<String>,
+        task: String,
+        mode: Option<FactoryMode>,
+        route: Option<RouteChoice>,
     },
-    /// Records a worker chat; answers the name it took.
+    /// What the coordinator runs on after its model and thinking level were applied.
+    CoordinatorRoute {
+        project_id: String,
+        route: RouteChoice,
+    },
+    /// The person gave the factory a task: it is kept as the last task, the mode when given is
+    /// saved, and a paused project resumes. Answers the coordinator's chat, empty when there is
+    /// none.
+    TaskGiven {
+        project_id: String,
+        task: String,
+        mode: Option<FactoryMode>,
+    },
+    /// Records a worker chat and what it was routed to; answers the name it took.
     WorkerAdd {
         project_id: String,
         chat_id: String,
         name: String,
         task: Option<u32>,
+        route: Option<RouteChoice>,
+    },
+    /// What a worker runs on after its model and thinking level were applied.
+    WorkerRoute {
+        chat_id: String,
+        route: RouteChoice,
     },
     /// A worker's own report, kept until its turn ends.
     WorkerFile {
         chat_id: String,
         report: String,
     },
-    /// A worker's turn ended: its filed report, or `fallback`, becomes its report.
+    /// A worker's turn ended: its filed report, or `fallback`, becomes its report. `ended`, from
+    /// a catch-up, is how many turns its chat has finished in all; otherwise one more did.
     WorkerTurnEnded {
         chat_id: String,
         fallback: Option<String>,
+        ended: Option<u32>,
     },
     /// The report of the worker's turn number `turns` reached the coordinator.
     WorkerDelivered {
@@ -82,6 +108,9 @@ pub(crate) enum Command {
     WorkerReport(String),
     /// Reports that have not reached their coordinator.
     Undelivered,
+    /// Workers whose chats finished more turns than were recorded (Ghost quit right after one
+    /// ended): each with the number its chat finished.
+    Missed,
     RoutinesDue,
     RoutineFired {
         id: String,
@@ -102,6 +131,8 @@ pub(crate) enum Reply {
     Text(String),
     Deliveries(Vec<Delivery>),
     Routines(Vec<DueRoutine>),
+    /// Worker chats and the turns each finished in all.
+    Missed(Vec<(String, u32)>),
 }
 
 /// A worker's report on its way to the coordinator.
@@ -138,6 +169,7 @@ impl Command {
                 | Self::FileRead { .. }
                 | Self::Digest { .. }
                 | Self::Undelivered
+                | Self::Missed
                 | Self::WorkerReport(_)
                 | Self::RoutinesDue
         )
@@ -154,7 +186,19 @@ impl Command {
                 CoordinatorAction::RoutineSave { prompt, .. } => prompt.len(),
                 _ => 0,
             },
-            Self::Setup { brief, .. } => brief.len(),
+            Self::Setup {
+                brief, task, route, ..
+            } => {
+                brief.as_ref().map_or(0, String::len)
+                    + task.len()
+                    + route.as_ref().map_or(0, |route| route.note.len())
+            }
+            Self::TaskGiven { task, .. } => task.len(),
+            Self::WorkerAdd {
+                route: Some(route), ..
+            }
+            | Self::WorkerRoute { route, .. }
+            | Self::CoordinatorRoute { route, .. } => route.note.len(),
             Self::WorkerFile { report, .. } => report.len(),
             Self::WorkerTurnEnded { fallback, .. } => fallback.as_ref().map_or(0, String::len),
             _ => 0,
@@ -309,9 +353,35 @@ fn one_task(conn: &Connection, project_id: &str, number: u32) -> rusqlite::Resul
     .ok_or_else(|| invalid(&format!("There is no task T-{number} in this project.")))
 }
 
+/// A worker's route as stored, its names the ids until the session layer names them.
+fn route(row: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Option<RouteChoice>> {
+    let kind: Option<String> = row.get(at)?;
+    let agent: Option<String> = row.get(at + 1)?;
+    let (Some(kind), Some(agent)) = (kind, agent) else {
+        return Ok(None);
+    };
+    let model: Option<String> = row.get(at + 2)?;
+    let effort: Option<String> = row.get(at + 3)?;
+    let source: Option<String> = row.get(at + 4)?;
+    Ok(Some(RouteChoice {
+        kind: FactoryKind::from_wire(&kind),
+        agent_name: agent.clone(),
+        agent,
+        model_name: model.clone(),
+        model,
+        effort_name: effort.clone(),
+        effort,
+        source: source
+            .as_deref()
+            .map_or(RouteSource::Fallback, RouteSource::from_wire),
+        note: row.get::<_, Option<String>>(at + 5)?.unwrap_or_default(),
+    }))
+}
+
 fn workers(conn: &Connection, project_id: &str) -> rusqlite::Result<Vec<CoordinatorWorker>> {
     conn.prepare(
-        "SELECT w.chat_id,w.name,w.task_number,w.report,w.turns,w.delivered,w.closed,w.created_at,w.reported_at \
+        "SELECT w.chat_id,w.name,w.task_number,w.report,w.turns,w.delivered,w.closed,w.created_at,w.reported_at,\
+         w.kind,w.agent,w.model,w.effort,w.route_source,w.route_note \
          FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
          WHERE w.project_id=?1 AND c.deleted=0 ORDER BY w.created_at DESC, w.chat_id DESC",
     )?
@@ -330,6 +400,7 @@ fn workers(conn: &Connection, project_id: &str) -> rusqlite::Result<Vec<Coordina
             closed: row.get(6)?,
             created_at: row.get(7)?,
             reported_at: row.get(8)?,
+            route: route(row, 9)?,
         })
     })?
     .collect()
@@ -396,11 +467,32 @@ pub(crate) fn snapshot(
     project_id: &str,
 ) -> rusqlite::Result<CoordinatorSnapshot> {
     project(conn, project_id)?;
-    let (brief, paused, pause_reason) = conn
+    type Row = (
+        String,
+        bool,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+        Option<RouteChoice>,
+    );
+    let (brief, paused, pause_reason, mode, last_task, last_task_at, coordinator_route): Row = conn
         .query_row(
-            "SELECT brief,paused,pause_reason FROM coordinator_projects WHERE project_id=?1",
+            "SELECT brief,paused,pause_reason,mode,last_task,last_task_at,\
+             'coordinator',route_agent,route_model,route_effort,route_source,route_note \
+             FROM coordinator_projects WHERE project_id=?1",
             [project_id],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get(2)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    route(r, 6)?,
+                ))
+            },
         )
         .optional()?
         .unwrap_or_default();
@@ -408,6 +500,10 @@ pub(crate) fn snapshot(
         project_id: project_id.into(),
         coordinator_chat_id: coordinator_chat(conn, project_id)?,
         brief,
+        mode: mode.as_deref().map(FactoryMode::from_wire),
+        last_task,
+        last_task_at,
+        coordinator_route,
         paused,
         pause_reason,
         workers: workers(conn, project_id)?,
@@ -415,14 +511,20 @@ pub(crate) fn snapshot(
         files: files(conn, project_id)?,
         decisions: decisions(conn, project_id, limits::DECISIONS)?,
         routines: routines(conn, project_id)?,
+        limits: CoordinatorLimits::default(),
     })
+}
+
+/// A worker's stored kind of work, as this build knows kinds: `None` when it was never routed.
+fn worker_kind(stored: Option<String>) -> Option<FactoryKind> {
+    stored.map(|kind| FactoryKind::from_wire(&kind))
 }
 
 fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<CoordinationMember>> {
     let coordinator: Option<String> = conn
         .query_row(
             "SELECT p.project_id FROM coordinator_projects p JOIN chats c ON c.id=p.coordinator_chat_id \
-             WHERE p.coordinator_chat_id=?1 AND c.project_id=p.project_id AND c.deleted=0",
+             WHERE p.coordinator_chat_id=?1 AND c.project_id=p.project_id AND c.deleted=0 AND c.archived=0",
             [chat_id],
             |r| r.get(0),
         )
@@ -433,10 +535,11 @@ fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<Coordinat
             project_id,
             role: CoordinationRole::Coordinator,
             name: "coordinator".into(),
+            kind: None,
         }));
     }
     conn.query_row(
-        "SELECT w.project_id,w.name FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
+        "SELECT w.project_id,w.name,w.kind FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
          WHERE w.chat_id=?1 AND c.project_id=w.project_id AND c.deleted=0",
         [chat_id],
         |r| {
@@ -445,6 +548,7 @@ fn member(conn: &Connection, chat_id: &str) -> rusqlite::Result<Option<Coordinat
                 project_id: r.get(0)?,
                 role: CoordinationRole::Worker,
                 name: r.get(1)?,
+                kind: worker_kind(r.get(2)?),
             })
         },
     )
@@ -455,7 +559,7 @@ fn members(conn: &Connection) -> rusqlite::Result<Vec<CoordinationMember>> {
     let mut all: Vec<CoordinationMember> = conn
         .prepare(
             "SELECT c.id,p.project_id FROM coordinator_projects p JOIN chats c ON c.id=p.coordinator_chat_id \
-             WHERE c.project_id=p.project_id AND c.deleted=0",
+             WHERE c.project_id=p.project_id AND c.deleted=0 AND c.archived=0",
         )?
         .query_map([], |r| {
             Ok(CoordinationMember {
@@ -463,12 +567,13 @@ fn members(conn: &Connection) -> rusqlite::Result<Vec<CoordinationMember>> {
                 project_id: r.get(1)?,
                 role: CoordinationRole::Coordinator,
                 name: "coordinator".into(),
+                kind: None,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
     let workers: Vec<CoordinationMember> = conn
         .prepare(
-            "SELECT w.chat_id,w.project_id,w.name FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
+            "SELECT w.chat_id,w.project_id,w.name,w.kind FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
              WHERE c.project_id=w.project_id AND c.deleted=0",
         )?
         .query_map([], |r| {
@@ -477,6 +582,7 @@ fn members(conn: &Connection) -> rusqlite::Result<Vec<CoordinationMember>> {
                 project_id: r.get(1)?,
                 role: CoordinationRole::Worker,
                 name: r.get(2)?,
+                kind: worker_kind(r.get(3)?),
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -724,6 +830,16 @@ fn apply(
                 params![project_id, text],
             )?;
             "Saved the brief.".to_owned()
+        }
+        CoordinatorAction::Mode { mode } => {
+            if *actor != Actor::Person {
+                return Err(invalid(PERSON_ONLY));
+            }
+            conn.execute(
+                "UPDATE coordinator_projects SET mode=?2 WHERE project_id=?1",
+                params![project_id, mode.map(FactoryMode::as_str)],
+            )?;
+            "Saved the mode.".to_owned()
         }
         CoordinatorAction::TaskSave {
             number,
@@ -1118,17 +1234,37 @@ fn apply(
     Ok(done)
 }
 
+/// A task as the person gave it: plain text, at most 8 KiB.
+fn check_task(task: &str) -> rusqlite::Result<()> {
+    if task.trim().is_empty() {
+        return Err(invalid("Say what the factory should build."));
+    }
+    if task.len() > ghost_protocol::factory::limits::TASK_BYTES || !clean(task) {
+        return Err(invalid(
+            "A task holds at most 8 KiB of plain text. Put the detail in a Context file and name it.",
+        ));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
 fn setup(
     conn: &Connection,
     project_id: &str,
     chat_id: &str,
-    brief: &str,
+    brief: Option<&str>,
+    task: &str,
+    mode: Option<FactoryMode>,
+    route: Option<&RouteChoice>,
     now: i64,
 ) -> rusqlite::Result<()> {
     ensure(conn, project_id, now)?;
-    if brief.len() > limits::BRIEF_BYTES || !clean(brief) {
+    if let Some(brief) = brief
+        && (brief.len() > limits::BRIEF_BYTES || !clean(brief))
+    {
         return Err(invalid("The brief holds at most 8 KiB of plain text."));
     }
+    check_task(task)?;
     if coordinator_chat(conn, project_id)?.is_some() {
         return Err(invalid("This project already has a coordinator."));
     }
@@ -1143,8 +1279,71 @@ fn setup(
         return Err(invalid("That chat already has a part in a project."));
     }
     conn.execute(
-        "UPDATE coordinator_projects SET coordinator_chat_id=?2,brief=?3,updated_at=?4 WHERE project_id=?1",
-        params![project_id, chat_id, brief, now],
+        "UPDATE coordinator_projects SET coordinator_chat_id=?2,brief=COALESCE(?3,brief),paused=0,pause_reason=NULL,\
+         last_task=?4,last_task_at=?5,mode=COALESCE(?6,mode),updated_at=?5 WHERE project_id=?1",
+        params![
+            project_id,
+            chat_id,
+            brief,
+            task.trim(),
+            now,
+            mode.map(FactoryMode::as_str)
+        ],
+    )?;
+    save_coordinator_route(conn, project_id, route)
+}
+
+/// Keeps the coordinator's route, or clears the last one's when the new one has none.
+fn save_coordinator_route(
+    conn: &Connection,
+    project_id: &str,
+    route: Option<&RouteChoice>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE coordinator_projects SET route_agent=?2,route_model=?3,route_effort=?4,route_source=?5,route_note=?6 WHERE project_id=?1",
+        params![
+            project_id,
+            route.map(|route| route.agent.as_str()),
+            route.and_then(|route| route.model.as_deref()),
+            route.and_then(|route| route.effort.as_deref()),
+            route.map(|route| route.source.as_str()),
+            route.map(|route| cut(&route.note, 1024))
+        ],
+    )?;
+    Ok(())
+}
+
+/// The person gave the factory a task. Answers the coordinator's chat, if there is one.
+fn task_given(
+    conn: &Connection,
+    project_id: &str,
+    task: &str,
+    mode: Option<FactoryMode>,
+    now: i64,
+) -> rusqlite::Result<String> {
+    ensure(conn, project_id, now)?;
+    check_task(task)?;
+    conn.execute(
+        "UPDATE coordinator_projects SET last_task=?2,last_task_at=?3,mode=COALESCE(?4,mode),paused=0,pause_reason=NULL,updated_at=?3 \
+         WHERE project_id=?1",
+        params![project_id, task.trim(), now, mode.map(FactoryMode::as_str)],
+    )?;
+    Ok(coordinator_chat(conn, project_id)?.unwrap_or_default())
+}
+
+/// Keeps a worker's route: what it was given and why.
+fn save_route(conn: &Connection, chat_id: &str, route: &RouteChoice) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE coordinator_workers SET kind=?2,agent=?3,model=?4,effort=?5,route_source=?6,route_note=?7 WHERE chat_id=?1",
+        params![
+            chat_id,
+            route.kind.as_str(),
+            route.agent,
+            route.model,
+            route.effort,
+            route.source.as_str(),
+            cut(&route.note, 1024)
+        ],
     )?;
     Ok(())
 }
@@ -1176,6 +1375,7 @@ fn worker_add(
     chat_id: &str,
     asked: &str,
     task: Option<u32>,
+    route: Option<&RouteChoice>,
     now: i64,
 ) -> rusqlite::Result<String> {
     ensure(conn, project_id, now)?;
@@ -1217,6 +1417,9 @@ fn worker_add(
         "INSERT INTO coordinator_workers(chat_id,project_id,name,task_number,created_at) VALUES(?1,?2,?3,?4,?5)",
         params![chat_id, project_id, name, task, now],
     )?;
+    if let Some(route) = route {
+        save_route(conn, chat_id, route)?;
+    }
     if let Some(number) = task {
         let current = one_task(conn, project_id, number)?;
         conn.execute(
@@ -1263,6 +1466,15 @@ fn digest(conn: &Connection, project_id: &str, full: bool) -> rusqlite::Result<S
     if !snapshot.brief.trim().is_empty() {
         text.push_str("Brief, in the person's words:\n");
         text.push_str(snapshot.brief.trim());
+        text.push_str("\n\n");
+    }
+    if let Some(task) = snapshot
+        .last_task
+        .as_deref()
+        .filter(|task| !task.trim().is_empty())
+    {
+        text.push_str("The person's latest task for the project, in their words:\n");
+        text.push_str(cut(task.trim(), 2 * 1024));
         text.push_str("\n\n");
     }
     if snapshot.paused {
@@ -1390,9 +1602,12 @@ pub(crate) fn execute_tracked(
     let named = match &command {
         Command::Apply { project_id, .. }
         | Command::Setup { project_id, .. }
+        | Command::CoordinatorRoute { project_id, .. }
+        | Command::TaskGiven { project_id, .. }
         | Command::WorkerAdd { project_id, .. }
         | Command::AutoPause { project_id, .. } => Some(project_id.clone()),
         Command::WorkerFile { chat_id, .. }
+        | Command::WorkerRoute { chat_id, .. }
         | Command::WorkerTurnEnded { chat_id, .. }
         | Command::WorkerDelivered { chat_id, .. } => conn
             .query_row(
@@ -1442,23 +1657,50 @@ pub(crate) fn execute(conn: &Connection, command: Command, now: i64) -> rusqlite
             project_id,
             chat_id,
             brief,
+            task,
+            mode,
+            route,
         } => {
-            setup(conn, &project_id, &chat_id, &brief, now)?;
+            setup(
+                conn,
+                &project_id,
+                &chat_id,
+                brief.as_deref(),
+                &task,
+                mode,
+                route.as_ref(),
+                now,
+            )?;
             Ok(Reply::Text("The coordinator is set up.".into()))
         }
+        Command::CoordinatorRoute { project_id, route } => {
+            save_coordinator_route(conn, &project_id, Some(&route))?;
+            Ok(Reply::Text(String::new()))
+        }
+        Command::TaskGiven {
+            project_id,
+            task,
+            mode,
+        } => Ok(Reply::Text(task_given(conn, &project_id, &task, mode, now)?)),
         Command::WorkerAdd {
             project_id,
             chat_id,
             name,
             task,
+            route,
         } => Ok(Reply::Text(worker_add(
             conn,
             &project_id,
             &chat_id,
             &name,
             task,
+            route.as_ref(),
             now,
         )?)),
+        Command::WorkerRoute { chat_id, route } => {
+            save_route(conn, &chat_id, &route)?;
+            Ok(Reply::Text(String::new()))
+        }
         Command::WorkerFile { chat_id, report } => {
             let report = report.trim();
             if report.is_empty() || !clean(report) {
@@ -1480,7 +1722,11 @@ pub(crate) fn execute(conn: &Connection, command: Command, now: i64) -> rusqlite
                 "Report filed. The coordinator is sent it when this turn ends, so end the turn now unless work remains.".into(),
             ))
         }
-        Command::WorkerTurnEnded { chat_id, fallback } => {
+        Command::WorkerTurnEnded {
+            chat_id,
+            fallback,
+            ended,
+        } => {
             let filed: Option<Option<String>> = conn
                 .query_row(
                     "SELECT filed FROM coordinator_workers WHERE chat_id=?1",
@@ -1495,8 +1741,9 @@ pub(crate) fn execute(conn: &Connection, command: Command, now: i64) -> rusqlite
                 .or(fallback.filter(|text| !text.trim().is_empty()))
                 .unwrap_or_else(|| NO_REPORT.to_owned());
             conn.execute(
-                "UPDATE coordinator_workers SET report=?2,filed=NULL,turns=turns+1,reported_at=?3 WHERE chat_id=?1",
-                params![chat_id, cut(report.trim(), limits::REPORT_BYTES), now],
+                "UPDATE coordinator_workers SET report=?2,filed=NULL,turns=CASE WHEN ?4 IS NULL THEN turns+1 ELSE MAX(turns,?4) END,reported_at=?3 \
+                 WHERE chat_id=?1",
+                params![chat_id, cut(report.trim(), limits::REPORT_BYTES), now, ended],
             )?;
             let found = conn
                 .query_row(&format!("{DELIVERY} WHERE w.chat_id=?1"), [&chat_id], delivery)
@@ -1518,6 +1765,15 @@ pub(crate) fn execute(conn: &Connection, command: Command, now: i64) -> rusqlite
             )
             .optional()?
             .unwrap_or_default(),
+        )),
+        Command::Missed => Ok(Reply::Missed(
+            conn.prepare(
+                "SELECT chat_id,ended FROM (SELECT w.chat_id AS chat_id,w.turns AS turns,\
+                 (SELECT COUNT(*) FROM turns t WHERE t.chat_id=w.chat_id AND t.ended_at IS NOT NULL) AS ended \
+                 FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id AND c.deleted=0) WHERE ended>turns ORDER BY chat_id",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?,
         )),
         Command::Undelivered => Ok(Reply::Deliveries(
             conn.prepare(&format!(
@@ -1894,7 +2150,10 @@ mod tests {
             Command::Setup {
                 project_id: project.clone(),
                 chat_id: chat.clone(),
-                brief: "Ship it".into(),
+                brief: Some("Ship it".into()),
+                task: "Ship it".into(),
+                mode: None,
+                route: None,
             },
             1,
         )
@@ -1920,6 +2179,7 @@ mod tests {
                 chat_id: worker_chat.clone(),
                 name: "API Worker!".into(),
                 task: Some(1),
+                route: None,
             },
             2,
         )
@@ -2320,7 +2580,10 @@ mod tests {
             Command::Setup {
                 project_id: project.clone(),
                 chat_id: chat.clone(),
-                brief: String::new(),
+                brief: None,
+                task: "Build it".into(),
+                mode: None,
+                route: None,
             },
             1,
         )
@@ -2333,6 +2596,7 @@ mod tests {
                 chat_id: worker_chat.clone(),
                 name: "tests".into(),
                 task: Some(1),
+                route: None,
             },
             2,
         )
@@ -2342,6 +2606,7 @@ mod tests {
             Command::WorkerTurnEnded {
                 chat_id: worker_chat.clone(),
                 fallback: fallback.map(str::to_owned),
+                ended: None,
             },
             5,
         )
@@ -2399,7 +2664,7 @@ mod tests {
         assert_eq!(undelivered().len(), 1);
         // A chat that is no worker reports nothing, and may not file.
         assert!(
-            matches!(execute(conn, Command::WorkerTurnEnded { chat_id: chat.clone(), fallback: None }, 9).unwrap(), Reply::Deliveries(found) if found.is_empty())
+            matches!(execute(conn, Command::WorkerTurnEnded { chat_id: chat.clone(), fallback: None, ended: None }, 9).unwrap(), Reply::Deliveries(found) if found.is_empty())
         );
         assert!(
             execute(
@@ -2437,7 +2702,10 @@ mod tests {
                 Command::Setup {
                     project_id: project.clone(),
                     chat_id: chat.into(),
-                    brief: String::new(),
+                    brief: None,
+                    task: "Build it".into(),
+                    mode: None,
+                    route: None,
                 },
                 1,
             )
@@ -2465,6 +2733,7 @@ mod tests {
                     chat_id: chat.into(),
                     name: "w".into(),
                     task: None,
+                    route: None,
                 },
                 2,
             )
@@ -2534,6 +2803,7 @@ mod tests {
                     chat_id: chat,
                     name: "docs".into(),
                     task: None,
+                    route: None,
                 },
                 2,
             )
@@ -2554,7 +2824,10 @@ mod tests {
             Command::Setup {
                 project_id: project.clone(),
                 chat_id: chat.clone(),
-                brief: String::new(),
+                brief: None,
+                task: "Build it".into(),
+                mode: None,
+                route: None,
             },
             1,
         )

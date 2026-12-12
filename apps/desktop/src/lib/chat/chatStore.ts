@@ -614,12 +614,25 @@ export class ChatStore {
             preview: event.preview ?? previous?.preview ?? "",
             held: event.held ?? false,
             created_at: previous?.created_at ?? returned?.created_at ?? this.#now(),
+            // Each queued event names Ghost's own prompts; one without is the person's, also
+            // the prompt a continuation stood in for, put back under its id.
+            ...(event.origin ? { origin: event.origin } : {}),
           };
           this.#queuedSinceUpdate.add(event.prompt_id);
           const queue = [...state.queue];
           // A capture that was stopped returns the Sending head before its waiting followers.
           if (index < 0 && returned !== null) queue.unshift(queued);
-          else if (index < 0) queue.push(queued);
+          else if (
+            index < 0 &&
+            queued.held &&
+            state.transcript.segments.some((segment) => segment.promptId === event.prompt_id)
+          ) {
+            // A prompt whose turn ran, put back held (a usage limit or a sign-in stopped it), waits
+            // where the core keeps it, by when it was written: first, as a rule. The snapshot
+            // says exactly.
+            queue.unshift(queued);
+            this.#rejoinSoon();
+          } else if (index < 0) queue.push(queued);
           else queue[index] = queued;
           return {
             ...state,

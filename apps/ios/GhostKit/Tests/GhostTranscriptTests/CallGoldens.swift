@@ -39,6 +39,11 @@ private func json(_ answer: FieldAnswer) -> JSONValue {
     .object(["value": answer.value?.json ?? .null, "error": .golden(answer.error)])
 }
 
+/// A prompt's origin as the writer passes it: null, or one of the wire's names.
+private func origin(_ value: JSONValue?) throws -> PromptOrigin? {
+    try value?.optional(String.self).flatMap(PromptOrigin.init(rawValue:))
+}
+
 /// The port's answer to one call, as JSON.
 func call(_ fn: String, _ a: [JSONValue]) throws -> JSONValue {
     switch fn {
@@ -212,6 +217,16 @@ func call(_ fn: String, _ a: [JSONValue]) throws -> JSONValue {
     case "localDateTime": return .string(localDateTime(try a[1].text, timeZone: try zone(a[0])))
     case "fieldAnswer":
         return json(fieldAnswer(try a[1].arg(UiField.self), try a[2].optional(FieldDraft.self), timeZone: try zone(a[0])))
+
+    // chat/projectEvent.ts
+    case "projectEvent": return try projectEvent(try a[0].text).map(JSONValue.golden) ?? .null
+    case "sentPrompt":
+        switch sentPrompt(try a[0].text, origin: try origin(a[1])) {
+        case .event(let event): return .object(["kind": .string("event"), "event": try .golden(event)])
+        case .continuation: return .object(["kind": .string("continuation")])
+        case .person: return .object(["kind": .string("person")])
+        }
+    case "queuedWords": return .golden(queuedWords(try a[0].text, origin: try origin(a[1])))
 
     // chat/queueWait.ts
     case "queueWaitView":

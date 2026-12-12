@@ -41,6 +41,13 @@ verify native driver behavior through a fake process, not current account availa
 vendor server behavior or filesystem side effects. The real smoke and acceptance harness
 results remain the evidence for those external effects.
 
+Two synthetic fixtures cover a usage limit, since a real one cannot be produced on demand:
+`usage-limit` is a turn stopped by the account's 5-hour limit, in the frame shapes Claude Code
+2.1.316 sent for a real one (trimmed), and `resume-after-limit` is the start that follows on
+another account: the session that kept the stopped request is resumed and sent Ghost's short
+continuation in the request's place. They fix the driver's side of that contract; that Claude
+Code's resumed session holds the request is what 2.1.316 showed, not something replay can prove.
+
 `tests/replay.rs` checks these recordings against their goldens and adds semantic assertions
 for text deduplication, option validity, permission outcomes, tool completion, cancellation,
 resume content and withheld reasoning. It also scans every fixture and golden for personal

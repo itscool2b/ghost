@@ -207,7 +207,10 @@
             {
               "label": "codex (300 min)",
               "used_percent": 25.0,
-              "resets_at": 1792834799000
+              "resets_at": 1792834799000,
+              "kind": "session",
+              "model": null,
+              "active": false
             }
           ]
         }
@@ -239,7 +242,10 @@
             {
               "label": "codex (300 min)",
               "used_percent": 25.0,
-              "resets_at": 1792834799000
+              "resets_at": 1792834799000,
+              "kind": "session",
+              "model": null,
+              "active": false
             }
           ]
         }

@@ -177,7 +177,7 @@ export async function acknowledgeRecovery(): Promise<void> {
  * its last handle (a chat view's subscription was removed, or its session stopped), but its
  * JavaScript `Channel` only unregisters the callback, silently. `cleanupCallback` runs exactly then,
  * after every message sent before the end was delivered, so this wraps it per instance. It is a
- * private method of @tauri-apps/api 2.12.4 (pinned exactly); `ipc.test.ts` fails if it changes.
+ * private method of @tauri-apps/api 2.13.0 (pinned exactly); `ipc.test.ts` fails if it changes.
  */
 export function endingChannel<T>(onMessage: (message: T) => void, onEnd: () => void): Channel<T> {
   const channel = new Channel<T>(onMessage);

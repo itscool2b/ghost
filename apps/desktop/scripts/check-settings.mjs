@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { checkAutomaticCheckpoints } from "./check-automatic-checkpoints.mjs";
+import { checkFactorySettings } from "./check-factory-settings.mjs";
 import { checkGitReview } from "./check-git-review.mjs";
 import { checkNotices } from "./check-notices.mjs";
 import { checkProfiles } from "./check-profiles.mjs";
@@ -221,6 +222,8 @@ async function checkPages(browser, engine) {
     terminal_opens: true,
     automatic_updates: true,
     coordinated_projects: false,
+    continue_on_another_account: false,
+    factory: { mode: "balanced", routes: {}, avoid_near_limit: true, excluded_agents: [] },
     speech_voice: null,
   });
   // Sounds are off until turned on; turning them on plays one and saves the choice.
@@ -383,7 +386,8 @@ try {
       }
       if (runs("3")) {
         await timed("Remote access", () => checkRemote(browser, url, out, engine));
-        console.log(`${engine}: Remote access passed`);
+        await timed("Software Factory", () => checkFactorySettings(browser, url, out, engine));
+        console.log(`${engine}: Remote access and Software Factory passed`);
       }
       if (runs("2")) {
         await timed("themes", () => checkThemes(browser, url, out, engine));

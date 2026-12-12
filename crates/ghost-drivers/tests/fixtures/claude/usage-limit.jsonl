@@ -1,0 +1,19 @@
+{"d":"note","note":{"text":"Synthetic native Claude fixture: usage-limit. A turn stopped by the account's usage limit, in the shapes Claude Code 2.1.316 sent for a real 5-hour limit: a synthetic assistant message, then the turn's result, both carrying api_error usage_limit_reached with the window and its reset. The result names the prompt's uuid, so the session keeps the request (resume-after-limit continues it). No paid calls or personal data."}}
+{"d":"note","note":{"start":{"agent_id":"claude","dialect":"claude","resume":null,"native_session_id":"<SESSION_1>","autonomy":"ask","desired":{},"spawn_id":"019a0000-0000-7000-8000-00000000bbbb"}}}
+{"d":"out","msg":{"type":"control_request","request_id":"recorded-init","request":{"subtype":"initialize","hooks":null}}}
+{"d":"in","msg":{"type":"control_response","response":{"subtype":"success","request_id":"recorded-init","response":{"claude_code_version":"2.1.310","current_permission_mode":"default","session_state":"idle","model":"haiku","models":[{"value":"haiku","displayName":"Haiku","supportedEffortLevels":["low","medium","high"]}],"commands":[{"name":"usage","description":"Show usage","builtin":true}]}}}}
+{"d":"out","msg":{"request":{"subtype":"get_context_usage","detail":"summary"},"request_id":"recorded-context-1","type":"control_request"}}
+{"d":"out","msg":{"request":{"subtype":"get_usage","skip_behaviors":true},"request_id":"recorded-usage-1","type":"control_request"}}
+{"d":"in","msg":{"response":{"response":{},"request_id":"recorded-context-1","subtype":"success"},"type":"control_response"}}
+{"d":"in","msg":{"response":{"response":{},"request_id":"recorded-usage-1","subtype":"success"},"type":"control_response"}}
+{"d":"cmd","cmd":{"type":"prompt","turn_id":"T1","parts":[{"type":"text","text":"Refactor the parser"}]}}
+{"d":"out","msg":{"type":"user","message":{"role":"user","content":"Refactor the parser"},"parent_tool_use_id":null,"session_id":"<SESSION_1>","uuid":"recorded-first"}}
+{"d":"in","msg":{"type":"system","subtype":"session_state_changed","state":"running"}}
+{"d":"in","msg":{"type":"assistant","user_message_uuid":"recorded-first","session_id":"<SESSION_1>","message":{"id":"limit","model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"You've hit your 5-hour limit · resets 5:30pm (America/New_York)"}]},"parent_tool_use_id":null,"error":"rate_limit","is_api_error_message":true,"api_error_status":429,"api_error":"usage_limit_reached","api_error_params":{"rate_limit_info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour","overageStatus":"rejected","isUsingOverage":false}}}}
+{"d":"in","msg":{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429,"api_error":"usage_limit_reached","api_error_params":{"rate_limit_info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour","overageStatus":"rejected","isUsingOverage":false}},"result":"You've hit your 5-hour limit · resets 5:30pm (America/New_York)","user_message_uuid":"recorded-first","usage":{"input_tokens":0,"output_tokens":0}}}
+{"d":"out","msg":{"request":{"subtype":"get_context_usage","detail":"summary"},"request_id":"recorded-context-2","type":"control_request"}}
+{"d":"out","msg":{"request":{"subtype":"get_usage","skip_behaviors":true},"request_id":"recorded-usage-2","type":"control_request"}}
+{"d":"in","msg":{"response":{"response":{},"request_id":"recorded-context-2","subtype":"success"},"type":"control_response"}}
+{"d":"in","msg":{"response":{"response":{},"request_id":"recorded-usage-2","subtype":"success"},"type":"control_response"}}
+{"d":"in","msg":{"type":"system","subtype":"session_state_changed","state":"idle"}}
+{"d":"cmd","cmd":{"type":"shutdown"}}

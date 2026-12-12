@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import type {
   AppInfo,
   ChatRole,
+  FactoryMode,
   InstructionsTarget,
   ProjectSummary,
   RoleModel,
@@ -42,6 +43,7 @@ import {
   projectMemoryApi,
   useAgentMemoryEdits,
 } from "../../lib/projectMemory";
+import type { ProjectTab } from "../../lib/projectTabs";
 import { remoteApi } from "../../lib/remote";
 import { type SetupApi, setupApi } from "../../lib/setup";
 import { speechPlayer } from "../../lib/speech";
@@ -50,8 +52,8 @@ import { markTourSeen } from "../../lib/tour/seen";
 import { reachable, seenAfter, TOUR_STOPS, type TourStop, tourOffer } from "../../lib/tour/stops";
 import type { UpdatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore, type WorkspaceView } from "../../lib/workspace";
-import { ProjectPage } from "../project/ProjectPage";
-import { ProjectPanel, type ProjectTab } from "../project/ProjectPanel";
+import { SoftwareFactory } from "../factory/SoftwareFactory";
+import { ProjectPanel } from "../project/ProjectPanel";
 import { Tour, type TourState } from "../tour/Tour";
 import {
   type AgentUpdateActions,
@@ -74,6 +76,7 @@ import { ProjectDialog } from "./ProjectDialog";
 import { RemoteLight, type RemoteLightApi } from "./RemoteLight";
 import { SidebarFooter } from "./SidebarFooter";
 import { createAgentXtermRuntime, createXtermRuntime } from "./terminalRuntime";
+import { WorkspaceRemovalDialog } from "./WorkspaceRemovalDialog";
 
 const noSubscribe = () => () => {};
 
@@ -232,6 +235,7 @@ export function ChatsScreen({
   onSettings,
   onRemote,
   onTheme,
+  onFactorySettings,
   remote = remoteApi,
   onCustomize,
   onInstructions,
@@ -266,6 +270,8 @@ export function ChatsScreen({
   readonly onRemote?: () => void;
   /** Opens Settings on the theme and its colorways, from the palette. */
   readonly onTheme?: () => void;
+  /** Opens Settings > Software Factory, where its rules for each kind of work are. */
+  readonly onFactorySettings?: () => void;
   /** What Remote access's light reads: this computer's own state, never the relay. */
   readonly remote?: RemoteLightApi;
   readonly onCustomize?: (projectId: string | null) => void;
@@ -285,7 +291,10 @@ export function ChatsScreen({
   readonly onOpenMemory?: (projectId: string) => void;
   /** The app's updater: Update shows at the sidebar's foot while a newer version is on offer. */
   readonly updates?: UpdatesApi;
-  /** Coordinated projects (an experiment): shown only while Settings > Experiments has it on. */
+  /**
+   * Software Factory (an experiment; stored as coordinated projects): shown only while Settings >
+   * Experiments has it on.
+   */
   readonly coordinator?: CoordinatorApi;
   /**
    * Offer the tour here by itself: to a profile that never met it, and the stops added since to
@@ -350,11 +359,17 @@ export function ChatsScreen({
   });
   // Settings' default agent, read again whenever the chats come back into view (from Settings).
   const [defaultAgent, setDefaultAgent] = useState<string | null | undefined>(undefined);
-  // Coordinated projects, an experiment: read with the default agent, so turning it on or off in
+  // Software Factory, an experiment: read with the default agent, so turning it on or off in
   // Settings shows here when the chats come back into view.
   const [coordination, setCoordination] = useState(false);
-  // The project whose page is open in the chat pane's place.
-  const [boardProject, setBoardProject] = useState<string | null>(null);
+  // Settings' router mode, for a project that has not chosen its own.
+  const [factoryMode, setFactoryMode] = useState<FactoryMode>("balanced");
+  // Software Factory over the window, on a project (`null`: the open chat's), its task box
+  // focused when it was opened to give a task.
+  const [factory, setFactory] = useState<{
+    readonly projectId: string | null;
+    readonly task: boolean;
+  } | null>(null);
   const members = useCoordinationMembers(coordinator, coordination);
   // Leaving the chats for Settings ends what was being read aloud, as closing its chat does
   // (ChatView): no voice is left talking with its stop button out of reach.
@@ -372,7 +387,8 @@ export function ChatsScreen({
         // A profile still in setup is not offered the tour; setup's end offers it.
         setTourSeen(saved.preferences.completed ? (saved.preferences.tour_seen ?? []) : null);
         setCoordination(saved.preferences.general.coordinated_projects);
-        if (!saved.preferences.general.coordinated_projects) setBoardProject(null);
+        setFactoryMode(saved.preferences.general.factory.mode);
+        if (!saved.preferences.general.coordinated_projects) setFactory(null);
       },
       () => {
         // Without saved preferences New chat simply waits for a choice.
@@ -403,9 +419,10 @@ export function ChatsScreen({
     readonly project: ProjectSummary;
     readonly tab: ProjectTab;
   } | null>(null);
-  const [projectDialog, setProjectDialog] = useState<{ project: ProjectSummary | null } | null>(
-    null,
-  );
+  // New project; an existing project's settings are its page's Settings tab.
+  const [newProject, setNewProject] = useState(false);
+  // Remove project…, from its heading's menu.
+  const [removing, setRemoving] = useState<ProjectSummary | null>(null);
   const [chatOptions, setChatOptions] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [chatCommands, setChatCommands] = useState<readonly PaletteCommand[]>([]);
@@ -456,11 +473,6 @@ export function ChatsScreen({
       onDismiss: () => memoryEdits.dismiss(notice),
     };
   });
-  // A project that went away (deleted, or the experiment turned off) closes its page.
-  const boardPage =
-    coordination && boardProject !== null
-      ? (organization.data?.projects.find((project) => project.id === boardProject) ?? null)
-      : null;
   const optionsEntry = organization.data?.chats.find((entry) => entry.chat.id === chatOptions);
   const selectedEntry = organization.data?.chats.find((entry) => entry.chat.id === selected);
   // The open chat's Plan with or Build with, saved with the chat; a refusal says why in the menu.
@@ -483,7 +495,6 @@ export function ChatsScreen({
         const data = organization.data;
         if (!data) return;
         flyWing(() => {
-          setBoardProject(null);
           setSelected(null);
           setComposing(true);
           setArchived(false);
@@ -540,7 +551,6 @@ export function ChatsScreen({
     setPendingOpen(null);
     if (target.kind === "open") {
       setArchived(target.archived);
-      setBoardProject(null);
       setSelected(target.chatId);
     }
   }, [
@@ -576,7 +586,7 @@ export function ChatsScreen({
   // profile that never met it, and the stops added since to one that has.
   useEffect(() => {
     if (!offersTour || !active || tour !== null || tourSeen === null || opening) return;
-    const offer = tourOffer(tourSeen, hasChat);
+    const offer = tourOffer(tourSeen, hasChat, coordination);
     if (!offer) return;
     const arrive = tourArrive && !arrived.current;
     const timer = setTimeout(
@@ -587,7 +597,7 @@ export function ChatsScreen({
       arrive ? 0 : TOUR_OFFER_AFTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [offersTour, active, tour, tourSeen, opening, hasChat, tourArrive]);
+  }, [offersTour, active, tour, tourSeen, opening, hasChat, tourArrive, coordination]);
   // Leaving the chats (Settings, the Dashboard) puts the tour away; coming back offers it again.
   useEffect(() => {
     if (active) return;
@@ -598,7 +608,7 @@ export function ChatsScreen({
   }, [active]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only a new request starts a flight.
   useEffect(() => {
-    if (tourRequest) startTour(reachable(TOUR_STOPS, hasChat));
+    if (tourRequest) startTour(reachable(TOUR_STOPS, hasChat, coordination));
   }, [tourRequest]);
 
   useEffect(() => {
@@ -643,11 +653,14 @@ export function ChatsScreen({
           organization={organization.data}
           archived={archived}
           onShowArchived={workspace ? () => setArchived((value) => !value) : undefined}
-          onNewProject={workspace ? () => setProjectDialog({ project: null }) : undefined}
+          onNewProject={workspace ? () => setNewProject(true) : undefined}
           onProjectNewChat={newChatIn}
           onProjectOpen={
-            workspace ? (project) => setProjectPanel({ project, tab: "Overview" }) : undefined
+            workspace
+              ? (project, tab) => setProjectPanel({ project, tab: tab ?? "Overview" })
+              : undefined
           }
+          onProjectRemove={workspace ? (project) => setRemoving(project) : undefined}
           onCustomize={
             onCustomize
               ? () =>
@@ -661,21 +674,18 @@ export function ChatsScreen({
           dashboardOpen={dashboardOpen}
           onDashboard={onDashboard}
           onAutomations={onAutomations}
-          onProjectSettings={workspace ? (project) => setProjectDialog({ project }) : undefined}
           onChatOptions={workspace ? (chat) => setChatOptions(chat.id) : undefined}
-          onProjectBoard={
-            coordination && workspace ? (project) => setBoardProject(project.id) : undefined
+          onFactory={
+            coordination && workspace
+              ? (project) => setFactory({ projectId: project?.id ?? null, task: false })
+              : undefined
           }
-          boardProject={boardProject}
+          factoryOpen={factory !== null}
           members={members}
-          selected={boardProject === null ? selected : null}
-          onSelect={(chatId) => {
-            setBoardProject(null);
-            setSelected(chatId);
-          }}
+          selected={selected}
+          onSelect={setSelected}
           onNewChat={() =>
             flyWing(() => {
-              setBoardProject(null);
               setSelected(null);
               setComposing(true);
               setDraft(new NewChatDraft(transport));
@@ -729,20 +739,7 @@ export function ChatsScreen({
               : null
           }
         />
-        {boardPage ? (
-          <ProjectPage
-            key={boardPage.id}
-            api={coordinator}
-            project={boardPage}
-            chats={snapshot.chats ?? []}
-            agents={snapshot.agents}
-            onOpenChat={(chatId) => {
-              setBoardProject(null);
-              setArchived(false);
-              setSelected(chatId);
-            }}
-          />
-        ) : selected === null && !composing ? (
+        {selected === null && !composing ? (
           <LaunchArt />
         ) : selected === null ? (
           <NewChat
@@ -773,6 +770,12 @@ export function ChatsScreen({
             transport={transport}
             listed={snapshot.chats?.find((chat) => chat.id === selected) ?? null}
             project={selectedProject?.name ?? null}
+            projectId={selectedProject?.id ?? null}
+            onProjectPage={
+              selectedProject
+                ? (tab) => setProjectPanel({ project: selectedProject, tab })
+                : undefined
+            }
             folderLabel={selectedFolder?.display_name ?? null}
             storage={snapshot.storage}
             agents={snapshot.agents}
@@ -789,10 +792,7 @@ export function ChatsScreen({
           transport={transport}
           chatId={selected}
           onClose={() => setPalette(false)}
-          onChat={(chatId) => {
-            setBoardProject(null);
-            setSelected(chatId);
-          }}
+          onChat={setSelected}
           onProject={
             workspace
               ? (id) => {
@@ -878,8 +878,53 @@ export function ChatsScreen({
                     id: "project",
                     title: "New project",
                     detail: "Add a folder to your workspace",
-                    run: () => setProjectDialog({ project: null }),
+                    run: () => setNewProject(true),
                   },
+                  ...(selectedProject
+                    ? [
+                        {
+                          id: "project-variables",
+                          title: "Project variables and secrets",
+                          detail: `${selectedProject.name}: .env values, API keys and tokens`,
+                          run: () =>
+                            setProjectPanel({ project: selectedProject, tab: "Variables" }),
+                        },
+                        {
+                          id: "project-settings",
+                          title: "Project settings",
+                          detail: `${selectedProject.name}: name, folders and default agent`,
+                          run: () => setProjectPanel({ project: selectedProject, tab: "Settings" }),
+                        },
+                      ]
+                    : []),
+                  // Every other project's variables, once env, secret, key or its name is typed.
+                  ...(organization.data?.projects ?? [])
+                    .filter((project) => project.id !== selectedProject?.id)
+                    .map((project) => ({
+                      id: `project-variables:${project.id}`,
+                      title: `Variables: ${project.name}`,
+                      detail: ".env values, secrets, API keys and tokens",
+                      searchOnly: true,
+                      run: () => setProjectPanel({ project, tab: "Variables" as const }),
+                    })),
+                  ...(coordination
+                    ? [
+                        {
+                          id: "factory",
+                          title: "Open Software Factory",
+                          detail: "Its board, agents, context, decisions and routines",
+                          run: () =>
+                            setFactory({ projectId: selectedProject?.id ?? null, task: false }),
+                        },
+                        {
+                          id: "factory-task",
+                          title: "Give the Software Factory a task",
+                          detail: "A coordinator plans it and hands the work to workers",
+                          run: () =>
+                            setFactory({ projectId: selectedProject?.id ?? null, task: true }),
+                        },
+                      ]
+                    : []),
                   {
                     id: "archived",
                     title: archived ? "Show active chats" : "Show archived chats",
@@ -916,7 +961,7 @@ export function ChatsScreen({
               id: "tour",
               title: "Take the tour",
               detail: "The wing shows you around, about a minute",
-              run: () => startTour(reachable(TOUR_STOPS, hasChat)),
+              run: () => startTour(reachable(TOUR_STOPS, hasChat, coordination)),
             },
             {
               id: "diagnostics",
@@ -939,7 +984,6 @@ export function ChatsScreen({
           }}
           onPrepare={(stop) => {
             if (stop.place === "window") return;
-            setBoardProject(null);
             if (stop.place === "new-chat") {
               setSelected(null);
               setComposing(true);
@@ -972,35 +1016,68 @@ export function ChatsScreen({
             organization.data?.projects.find((project) => project.id === projectPanel.project.id) ??
             projectPanel.project
           }
+          transport={transport}
+          agents={snapshot.agents}
+          profileId={info.profile?.id}
+          members={members}
           initialTab={projectPanel.tab}
+          // The page closes itself first, through its guard, then each of these runs.
           onClose={() => setProjectPanel(null)}
           onOpenChat={(chatId) => {
-            setBoardProject(null);
             setComposing(false);
             setSelected(chatId);
           }}
           onNewChat={(project) => newChatIn?.(project)}
-          onSettings={(project) => setProjectDialog({ project })}
+          onLocated={() => app.reloadChats()}
+          onInstructions={
+            onInstructions
+              ? (folderId) => onInstructions({ type: "folder", folder_id: folderId })
+              : undefined
+          }
+          onFactory={
+            coordination
+              ? (project, task) => setFactory({ projectId: project.id, task })
+              : undefined
+          }
         />
       ) : null}
-      {projectDialog && workspace ? (
+      {newProject && workspace ? (
         <ProjectDialog
-          key={`${info.profile?.id}:${projectDialog.project?.id ?? "new"}`}
-          project={projectDialog.project}
-          profileId={info.profile?.id}
+          key={`${info.profile?.id}:new`}
           onLocated={() => app.reloadChats()}
           store={workspace}
           transport={transport}
           agents={snapshot.agents}
-          onClose={() => setProjectDialog(null)}
-          onInstructions={
-            onInstructions
-              ? (folderId) => {
-                  setProjectDialog(null);
-                  onInstructions({ type: "folder", folder_id: folderId });
-                }
-              : undefined
-          }
+          onClose={() => setNewProject(false)}
+        />
+      ) : null}
+      {removing && workspace ? (
+        <WorkspaceRemovalDialog
+          target={{ kind: "project", id: removing.id }}
+          onClose={() => setRemoving(null)}
+          onChanged={async () => {
+            await workspace.refresh();
+            await app.reloadChats();
+          }}
+        />
+      ) : null}
+      {factory && coordination && workspace ? (
+        <SoftwareFactory
+          api={coordinator}
+          projects={organization.data?.projects ?? []}
+          projectId={factory.projectId ?? selectedProject?.id ?? null}
+          focusTask={factory.task}
+          chats={snapshot.chats ?? []}
+          agents={snapshot.agents}
+          defaultMode={factoryMode}
+          onOpenChat={(chatId) => {
+            setArchived(false);
+            setComposing(false);
+            setSelected(chatId);
+          }}
+          onNewProject={() => setNewProject(true)}
+          onSettings={onFactorySettings}
+          onClose={() => setFactory(null)}
         />
       ) : null}
       {optionsEntry && workspace ? (

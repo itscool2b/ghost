@@ -760,6 +760,81 @@ async fn mcp_servers_starting_up_are_reported_as_loaded_for_this_thread_only() {
     h.stop().await;
 }
 
+/// A model Ghost asked for that this account is not offered (chosen before the agent ever listed
+/// its models, or named by a coordinator) is left out with a notice: the chat runs on Codex's
+/// advertised default, without a level the default does not offer, so its first turn does not
+/// fail. A model from Codex's own settings is left alone, even unlisted.
+#[tokio::test(start_paused = true)]
+async fn a_model_codex_does_not_offer_is_left_out_for_its_default() {
+    async fn opened(h: &mut Harness, thread_model: &str) -> Value {
+        let init = h.wire().await;
+        h.send(json!({"id":init["id"],"result":{"userAgent":"codex/0.162.1"}}));
+        assert_eq!(h.wire().await["method"], "initialized");
+        let open = h.wire().await;
+        let models = h.wire().await;
+        assert_eq!(models["method"], "model/list");
+        h.send(json!({"id":models["id"],"result":{"data":[
+            {"id":"a","model":"model-a","displayName":"Model A","isDefault":true,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"medium","description":"Balanced"}]},
+            {"id":"b","model":"model-b","displayName":"Model B","defaultReasoningEffort":"high","supportedReasoningEfforts":[{"reasoningEffort":"high","description":"High"}]}
+        ],"nextCursor":null}}));
+        h.send(json!({"id":open["id"],"result":{"thread":{"id":"thread-1","status":{"type":"idle"},"cliVersion":"0.162.1"},"model":thread_model,"approvalPolicy":"untrusted","approvalsReviewer":"user","sandbox":{"type":"readOnly"}}}));
+        open
+    }
+    let choice = |value: &str| ghost_protocol::session::ConfigValue::Choice {
+        value: value.into(),
+    };
+    let mut asked = setup();
+    asked.desired.insert("model".into(), choice("model-gone"));
+    asked.desired.insert("effort".into(), choice("high"));
+    let mut h = Harness::start_with(asked).await;
+    let open = opened(&mut h, "model-gone").await;
+    assert_eq!(open["params"]["model"], "model-gone");
+    let mut told = None;
+    loop {
+        match h.event().await {
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.starts_with("Codex does not offer") => told = Some(message),
+            DriverEvent::Ready(_) => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        told.as_deref(),
+        Some(
+            "Codex does not offer model-gone to this account, so this chat runs on its default model, model-a."
+        )
+    );
+    h.prompt();
+    let turn = h.wire().await;
+    assert_eq!(turn["method"], "turn/start");
+    assert_eq!(
+        (&turn["params"]["model"], &turn["params"]["effort"]),
+        (&json!("model-a"), &json!("medium"))
+    );
+    h.stop().await;
+
+    // Codex's own setting: Ghost asked for no model, so nothing is second-guessed.
+    let mut h = Harness::start().await;
+    opened(&mut h, "model-hidden").await;
+    loop {
+        match h.event().await {
+            DriverEvent::Event {
+                event: GhostEvent::Notice { message, .. },
+                ..
+            } if message.starts_with("Codex does not offer") => {
+                panic!("a model from Codex's own settings is not Ghost's to replace")
+            }
+            DriverEvent::Ready(_) => break,
+            _ => {}
+        }
+    }
+    h.prompt();
+    assert_eq!(h.wire().await["params"]["model"], "model-hidden");
+    h.stop().await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn setting_default_effort_clears_previous_turn_override() {
     let mut h = Harness::start().await;
@@ -911,6 +986,39 @@ async fn explicit_vendor_auth_failure_offers_native_login_without_reading_creden
     }
     while h.events.recv().await.is_some() {}
     assert!(matches!(h.run.await.unwrap(), DriverExit::Crashed { .. }));
+}
+
+/// Codex's usage limit (`usageLimitExceeded`, built from its documented app-server error) is a
+/// limit, not a failure: Ghost hears the limit with the reset of the full window, then the turn
+/// ends as a usage limit, and Codex keeps running for the next prompt after the reset.
+#[tokio::test(start_paused = true)]
+async fn a_codex_usage_limit_is_reported_with_its_reset_and_ends_the_turn_as_one() {
+    let mut h = Harness::start().await;
+    h.ready().await;
+    h.send(json!({"method":"account/rateLimits/updated","params":{"rateLimitsByLimitId":{"codex":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1800000000},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1800500000},"rateLimitReachedType":"primary"}}}}));
+    h.begin().await;
+    h.send(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"failed","items":[],"error":{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded"}}}}));
+    let mut limit = None;
+    let ended = loop {
+        match h.event().await {
+            DriverEvent::UsageLimit(reported) => limit = Some(reported),
+            DriverEvent::AuthRequired(_) => panic!("a limit is not a sign-in"),
+            DriverEvent::TurnEnded {
+                stop_reason, error, ..
+            } => break (stop_reason, error),
+            _ => {}
+        }
+    };
+    let limit = limit.expect("the limit came before the turn's end");
+    assert_eq!(limit.message, "You've hit your usage limit.");
+    assert_eq!(limit.resets_at, Some(1_800_000_000_000));
+    assert_eq!(limit.kind, Some(ghost_protocol::LimitKind::Session));
+    assert_eq!(ended.0, ghost_protocol::StopReason::Error);
+    assert_eq!(
+        ended.1.expect("the turn failed").kind,
+        ghost_protocol::ErrorKind::UsageLimit
+    );
+    h.stop().await;
 }
 
 #[tokio::test(start_paused = true)]

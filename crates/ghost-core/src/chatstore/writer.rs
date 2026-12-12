@@ -411,7 +411,9 @@ impl Pending {
                 self.sessions.insert(row.id.clone(), row.chat_id.clone());
                 Attribution::Chat(row.chat_id.clone())
             }
-            Op::SaveTerminalSession { chat_id, .. } => Attribution::Chat(chat_id.clone()),
+            Op::SaveTerminalSession { chat_id, .. } | Op::SaveChatAccount { chat_id, .. } => {
+                Attribution::Chat(chat_id.clone())
+            }
             Op::UpdateAgentSession { id, .. } | Op::SaveNativeIdentity { id, .. } => {
                 known(&self.sessions, id)
             }
@@ -551,6 +553,13 @@ pub(crate) fn op_bytes(op: &Op) -> usize {
                 .connection
                 .len()
                 .saturating_add(record.session.len())
+                .saturating_add(SMALL)
+        }),
+        Op::SaveChatAccount { record, .. } => record.as_ref().map_or(SMALL, |record| {
+            record
+                .limit
+                .as_ref()
+                .map_or(0, |limit| limit.message.len())
                 .saturating_add(SMALL)
         }),
         Op::InsertAgentSession(row) => row
@@ -841,6 +850,7 @@ pub(crate) fn op_name(op: &Op) -> &'static str {
     match op {
         Op::InsertAgentSession(_) => "insert_agent_session",
         Op::SaveTerminalSession { .. } => "save_terminal_session",
+        Op::SaveChatAccount { .. } => "save_chat_account",
         Op::UpdateAgentSession { .. } => "update_agent_session",
         Op::SaveNativeIdentity { .. } => "save_native_identity",
         Op::BeginTurn { .. } => "begin_turn",
@@ -2129,6 +2139,12 @@ fn apply(
             chat_id,
             record.as_ref(),
         )),
+        Op::SaveChatAccount { chat_id, record } => sql(rows::save_chat_account(
+            conn,
+            device_id,
+            chat_id,
+            record.as_ref(),
+        )),
         Op::UpdateAgentSession { id, patch } => {
             sql(rows::update_agent_session(conn, device_id, id, patch))
         }
@@ -2191,6 +2207,10 @@ enum DeadOp<'a> {
     SaveTerminalSession {
         chat_id: &'a str,
         record: Option<&'a super::TerminalSessionRecord>,
+    },
+    SaveChatAccount {
+        chat_id: &'a str,
+        record: Option<&'a super::ChatAccountRecord>,
     },
     UpdateAgentSession {
         id: &'a str,
@@ -2262,6 +2282,10 @@ fn dead_letter<'a>(item: &'a Item, error: &'a str, at: i64) -> Option<DeadLetter
         Work::Op(op) => match op {
             Op::InsertAgentSession(row) => DeadOp::InsertAgentSession { row },
             Op::SaveTerminalSession { chat_id, record } => DeadOp::SaveTerminalSession {
+                chat_id,
+                record: record.as_ref(),
+            },
+            Op::SaveChatAccount { chat_id, record } => DeadOp::SaveChatAccount {
                 chat_id,
                 record: record.as_ref(),
             },
@@ -2441,6 +2465,7 @@ mod tests {
                 text: "typed before the crash".into(),
                 held: false,
                 created_at: 1,
+                origin: ghost_protocol::PromptOrigin::Person,
             },
         )
         .expect("queue");

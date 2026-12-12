@@ -22,9 +22,6 @@ name = "ghost"
 path = "src/main.rs"
 
 [build-dependencies]
-# Embeds the Windows application manifest in test binaries too (build.rs). Already in the tree
-# through tauri-build's resource compiler, at this version.
-embed-resource = "3.0.12"
 tauri-build.workspace = true
 
 [dependencies]
@@ -72,7 +69,7 @@ sha2.workspace = true
 # Tauri's IPC, at the release Tauri itself runs and with the features it already enables.
 # `devtools` keeps the panel's DevTools in release builds: without it wry offers `open_devtools`
 # to debug builds only. Tauri's own window still gets DevTools only from Tauri's feature.
-wry = { version = "=0.57.1", default-features = false, features = ["os-webview", "devtools"] }
+wry = { version = "=0.58.2", default-features = false, features = ["os-webview", "devtools"] }
 # Native microphone capture and statically linked offline speech recognition: transcribe.cpp
 # runs the bundled Parakeet and Silero VAD models on the CPU (Metal on Apple silicon).
 cpal = "=0.18.2"
@@ -135,11 +132,11 @@ zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-async-i
 dlopen2 = { version = "0.8.2", default-features = false }
 # The browser's pages on Wayland are GTK widgets in the window (src/browser/gtk_layer.rs).
 # Already in the tree through tao and wry, at this version.
-gtk = "0.18.2"
+gtk = "0.19.0"
 # The browser's WebKitGTK abilities wry does not wrap: media switched off where GStreamer cannot
 # play it, a page process that ended, and page pictures (src/browser/media.rs, snapshot.rs). The
 # release and API level wry itself uses.
-webkit2gtk = { version = "=2.0.2", features = ["v2_38"] }
+webkit2gtk = { version = "=3.1.0", features = ["v2_38"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The login keychain, for added agent accounts' tokens.

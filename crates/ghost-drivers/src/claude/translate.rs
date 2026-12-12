@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ghost_protocol::session::{ConfigCategory, ConfigChoice, ConfigKind, ConfigOption};
 use ghost_protocol::{
-    Cost, GhostEvent, LimitWindow, NoticeLevel, PlanEntry, PlanStatus, SlashCommand, TokenUsage,
-    ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus, ToolUpdate, UsageInfo, UsageScope,
+    Cost, GhostEvent, LimitKind, LimitSeverity, LimitWindow, NoticeLevel, PlanEntry, PlanStatus,
+    SlashCommand, TokenUsage, ToolCall, ToolContent, ToolKind, ToolLocation, ToolStatus,
+    ToolUpdate, UsageInfo, UsageScope,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -1121,7 +1122,31 @@ pub fn context_usage(value: &Value) -> UsageInfo {
     }
 }
 
-/// Stream limits use fractions and Unix seconds, unlike the `get_usage` control response.
+/// The model families whose own weekly window Claude names `seven_day_<family>`.
+const MODEL_FAMILIES: [&str; 4] = ["fable", "opus", "sonnet", "haiku"];
+
+/// A window Claude names in its stream, its legacy usage reply or a limit report (`five_hour`,
+/// `seven_day`, `seven_day_opus`): what it limits, the model it is for, and its label. `None` for
+/// anything else: codenamed spend caps and allowances Ghost cannot place are not account windows.
+pub(crate) fn named_window(name: &str) -> Option<(LimitKind, Option<String>, String)> {
+    match name {
+        "five_hour" | "session" => Some((LimitKind::Session, None, "5 hours".to_owned())),
+        "seven_day" | "weekly_all" => Some((LimitKind::Week, None, "7 days".to_owned())),
+        _ => {
+            let family = name.strip_prefix("seven_day_")?;
+            MODEL_FAMILIES.contains(&family).then(|| {
+                let model = format!("{}{}", family[..1].to_ascii_uppercase(), &family[1..]);
+                let label = format!("7 days ({model})");
+                (LimitKind::Model, Some(model), label)
+            })
+        }
+    }
+}
+
+/// Stream limits use fractions and Unix seconds, unlike the `get_usage` control response. Only the
+/// windows every model shares come this way, so they are merged into the full set by kind, never
+/// put in its place. Each window's `status` grades it: `allowed_warning` as it nears its end (from
+/// 90% on the five hours), `rejected` once it is used up.
 pub fn rate_limits(frame: &Value) -> Vec<LimitWindow> {
     let info = frame.get("rate_limit_info").unwrap_or(frame);
     let Some(windows) = info.get("unifiedWindows").and_then(Value::as_object) else {
@@ -1134,17 +1159,23 @@ pub fn rate_limits(frame: &Value) -> Vec<LimitWindow> {
                 .get("utilization")
                 .and_then(Value::as_f64)
                 .filter(|value| value.is_finite())?;
+            let (kind, model, label) = named_window(name)?;
+            let status = value.get("status").and_then(Value::as_str);
             Some(LimitWindow {
-                label: match name.as_str() {
-                    "five_hour" => "5 hours".to_owned(),
-                    "seven_day" => "7 days".to_owned(),
-                    _ => truncate(name, 48),
-                },
+                label,
                 used_percent: (fraction * 100.0).clamp(0.0, 100.0),
                 resets_at: value
                     .get("resetsAt")
                     .and_then(Value::as_i64)
                     .and_then(|seconds| seconds.checked_mul(1000)),
+                kind,
+                model,
+                active: status == Some("rejected"),
+                severity: match status {
+                    Some("rejected") => LimitSeverity::Critical,
+                    Some("allowed_warning") => LimitSeverity::Warning,
+                    _ => LimitSeverity::Normal,
+                },
             })
         })
         .take(16)
@@ -1906,11 +1937,59 @@ mod tests {
                 )
             })
             .collect::<serde_json::Map<_, _>>();
+        // Names Ghost cannot place are dropped, so a flood of them never reaches the event.
+        assert!(rate_limits(&json!({"unifiedWindows": windows})).is_empty());
+        let known = [
+            "five_hour",
+            "seven_day",
+            "seven_day_fable",
+            "seven_day_opus",
+        ]
+        .into_iter()
+        .map(|name| {
+            (
+                name.to_owned(),
+                json!({"utilization":0.5,"resetsAt":i64::MAX/1000,"status":"rejected"}),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
         let event = GhostEvent::LimitsUpdated {
-            windows: rate_limits(&json!({"unifiedWindows": windows})),
+            windows: rate_limits(&json!({"unifiedWindows": known})),
         };
         assert!(
             serde_json::to_vec(&event).expect("serialize").len() <= ghost_protocol::EVENT_BUDGET
         );
+        let GhostEvent::LimitsUpdated { windows } = event else {
+            unreachable!()
+        };
+        assert_eq!(windows.len(), 4);
+        assert!(windows.iter().all(|window| window.active));
+        assert!(
+            windows
+                .iter()
+                .all(|window| window.severity == LimitSeverity::Critical)
+        );
+        let graded = rate_limits(&json!({"rate_limit_info":{"unifiedWindows":{
+            "five_hour":{"utilization":0.92,"resetsAt":1,"status":"allowed_warning"},
+            "seven_day":{"utilization":0.4,"resetsAt":1,"status":"allowed"}
+        }}}));
+        let grade = |kind| {
+            graded
+                .iter()
+                .find(|window| window.kind == kind)
+                .map(|window| (window.severity, window.active))
+        };
+        assert_eq!(
+            grade(LimitKind::Session),
+            Some((LimitSeverity::Warning, false))
+        );
+        assert_eq!(grade(LimitKind::Week), Some((LimitSeverity::Normal, false)));
+        let fable = windows
+            .iter()
+            .find(|window| {
+                window.kind == LimitKind::Model && window.model.as_deref() == Some("Fable")
+            })
+            .expect("Fable's own week");
+        assert_eq!(fable.label, "7 days (Fable)");
     }
 }

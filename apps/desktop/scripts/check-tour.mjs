@@ -84,6 +84,16 @@ function measure() {
     },
     logoHidden:
       getComputedStyle(document.querySelector(".chat-sidebar-footer-logo")).visibility === "hidden",
+    // What a card names that otherwise shows only under the hand: a project's plus and dots.
+    shown: Object.fromEntries(
+      [
+        ["plus", ".chat-project-heading > .chat-project-new"],
+        ["menu", ".chat-project-heading > .chat-project-menu"],
+      ].map(([name, selector]) => {
+        const node = document.querySelector(selector);
+        return [name, node ? getComputedStyle(node).opacity : null];
+      }),
+    ),
   };
 }
 
@@ -168,6 +178,12 @@ async function inspect(engine, launcher) {
         assert.equal(state.focused, true, what(`${state.stop}: its heading has focus`));
         assert.equal(state.rings, 1, what(`${state.stop}: one ring`));
         assert.ok(state.control, what(`${state.stop}: its control is on screen`));
+        if (state.stop === "projects")
+          assert.equal(state.shown.plus, "1", what("projects: the plus its card names shows"));
+        if (state.stop === "project-page") {
+          assert.equal(state.shown.plus, "1", what("project-page: the plus shows"));
+          assert.equal(state.shown.menu, "1", what("project-page: the dots its card names show"));
+        }
         // The ring is on the stop's own control, a few pixels out all round.
         for (const [edge, sign] of [
           ["left", -1],
@@ -237,6 +253,7 @@ async function inspect(engine, launcher) {
         const controls = [
           ...document.querySelectorAll(
             ".chat-nav-actions > button, .chat-section-label button, .chat-sidebar-toggle, " +
+              ".chat-project-heading > button, " +
               ".chat-sidebar-footer button, .chat-sidebar-footer summary, " +
               ".chat-header-controls > *",
           ),

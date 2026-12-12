@@ -12,7 +12,19 @@ struct ItemView: View {
     var body: some View {
         switch item.content {
         case .user(let user):
-            UserBubble(text: user.text, photos: chat.sentPhotos[user.key] ?? [], steering: user.steering?.state)
+            // What Ghost sent (a Software Factory event, the continuation after a usage limit) is
+            // one quiet line that opens to what was sent; only the person's words are a bubble.
+            switch sentPrompt(user.text, origin: user.origin) {
+            case .event(let event):
+                // A phone has no tooltip to say whose it is, so the words do, as the queue's.
+                SentEventRow(
+                    title: event.title == "Software Factory" ? event.title : "Software Factory: \(event.title)",
+                    sent: event.body, icon: "square.stack.3d.up")
+            case .continuation:
+                SentEventRow(title: "Carry on after the usage limit", sent: user.text, icon: "arrow.uturn.forward")
+            case .person:
+                UserBubble(text: user.text, photos: chat.sentPhotos[user.key] ?? [], steering: user.steering?.state)
+            }
         case .message(let message):
             MessageView(message: message)
         case .thought(let thought, let thinking):
@@ -100,6 +112,49 @@ struct UserBubble: View {
     }
 }
 
+/// A prompt Ghost sent, not the person: its title on one quiet line in the person's lane, as on the
+/// desktop and the remote page, opening to what was sent.
+struct SentEventRow: View {
+    @Environment(\.style) private var style
+    let title: String
+    let sent: String
+    let icon: String
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            Button {
+                withAnimation(.snappy) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: icon).font(.footnote).foregroundStyle(style.fg3)
+                        .accessibilityHidden(true)
+                    Text(title).ghostFont(.meta).foregroundStyle(style.fg3).lineLimit(1)
+                    if !sent.isEmpty {
+                        Image(systemName: open ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(style.fg4)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(sent.isEmpty)
+            .accessibilityHint(sent.isEmpty ? "" : open ? "Hides what Ghost sent" : "Shows what Ghost sent")
+            if open {
+                Text(sent)
+                    .ghostFont(.chat)
+                    .foregroundStyle(style.fg3)
+                    .multilineTextAlignment(.leading)
+                    .copyMenu(sent)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, 44)
+    }
+}
+
 /// The agent's answer, as markdown; parsed once per change.
 private struct MessageView: View {
     let message: MessageItem
@@ -110,6 +165,15 @@ private struct MessageView: View {
 }
 
 extension View {
+    /// Copy on a press and hold, for words a control just above opens and closes. Not
+    /// `.textSelection(.enabled)`: on iOS 27 selectable text takes the taps near it, so the control
+    /// above could open the words and never close them again.
+    fileprivate func copyMenu(_ text: String) -> some View {
+        contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        }
+    }
+
     /// Redraws only when `value` changes.
     fileprivate func equatable<V: Equatable>(_ value: V) -> some View {
         EquatableBox(value: value, content: self).equatable()
@@ -152,7 +216,7 @@ struct ThoughtRow: View {
                 Text(thought.text)
                     .ghostFont(.chat)
                     .foregroundStyle(style.fg3)
-                    .textSelection(.enabled)
+                    .copyMenu(thought.text)
                     .transition(.opacity)
             }
         }
@@ -330,7 +394,7 @@ struct ErrorCard: View {
                     .foregroundStyle(style.fg3)
                     .buttonStyle(.plain)
                 if open {
-                    Text(detail).ghostFont(.mono(12)).foregroundStyle(style.fg2).textSelection(.enabled)
+                    Text(detail).ghostFont(.mono(12)).foregroundStyle(style.fg2).copyMenu(detail)
                 }
             }
         }

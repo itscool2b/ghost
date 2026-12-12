@@ -1,0 +1,54 @@
+/*
+ * A prompt Ghost sent a chat for its project's Software Factory (a task, a worker's report, a
+ * routine): one quiet line in the transcript that opens what was sent.
+ */
+
+.chat-project-event {
+  align-self: flex-end;
+  max-width: 100%;
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+}
+
+.chat-project-event-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--g-space-6);
+  padding: var(--g-space-4) var(--g-space-8);
+  border: 0;
+  border-radius: var(--g-radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-project-event-toggle:hover {
+  background-color: var(--g-glass-control);
+  color: var(--g-fg-2);
+}
+
+.chat-project-event-toggle:focus-visible {
+  outline: 2px solid var(--g-outline);
+  outline-offset: 1px;
+}
+
+.chat-project-event-toggle[aria-expanded="true"] > .chat-disclosure {
+  transform: rotate(90deg);
+}
+
+.chat-project-event-body {
+  margin: var(--g-space-6) 0 0;
+  padding: var(--g-space-12);
+  max-height: 320px;
+  overflow: auto;
+  border-radius: var(--g-radius-14);
+  background-color: var(--ui-card-flat);
+  color: var(--g-fg-2);
+  font-family: inherit;
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

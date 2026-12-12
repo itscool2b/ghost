@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookOpen,
   Bot,
+  Factory,
   FileText,
   FlaskConical,
   Gamepad2,
@@ -37,6 +38,7 @@ import type { AccountApi } from "../../lib/account";
 import type { BrowserStore } from "../../lib/browser";
 import type { AppStore } from "../../lib/chat/appStore";
 import type { Transport } from "../../lib/chat/transport";
+import type { CoordinatorApi } from "../../lib/coordinator";
 import type { DataCleanupApi } from "../../lib/dataCleanup";
 import { type DictationApi, dictationApi } from "../../lib/dictation";
 import type { GameStore } from "../../lib/game";
@@ -63,6 +65,7 @@ import { MobileSettings } from "../mobile/MobileSettings";
 import { AgentsScreen } from "../setup/AgentsScreen";
 import { DeleteDataDialog } from "./DeleteDataDialog";
 import { ExperimentsPage } from "./ExperimentsPage";
+import { FactoryPage } from "./FactoryPage";
 import { AppearancePage, ChatsPage, GeneralPage } from "./GeneralPanel";
 import { type InstructionsFolder, InstructionsPanel } from "./InstructionsPanel";
 import { NoticesDialog } from "./NoticesDialog";
@@ -81,6 +84,7 @@ import {
 } from "./settingsIndex";
 import { TerminalSettings } from "./TerminalSettings";
 import { UpdatePanel } from "./UpdatePanel";
+import { UsageLimitsSection } from "./UsageLimitsSection";
 import { VoicePage } from "./VoicePage";
 import "./settings.css";
 
@@ -94,6 +98,7 @@ const ICONS: Readonly<Record<Page, LucideIcon>> = {
   voice: Mic,
   shortcuts: Keyboard,
   agents: Bot,
+  factory: Factory,
   plugins: Puzzle,
   browser: Globe,
   mobile: Smartphone,
@@ -189,6 +194,7 @@ export function SettingsScreen({
   agents,
   dataCleanup,
   deleteDataOpenOnLoad = false,
+  factoryRoutes,
 }: {
   readonly info: AppInfo;
   readonly onBack: () => void;
@@ -232,6 +238,8 @@ export function SettingsScreen({
   readonly dataCleanup?: DataCleanupApi;
   /** Development previews only: Data & privacy opens with the review already showing. */
   readonly deleteDataOpenOnLoad?: boolean;
+  /** What each kind of work runs on now, for Software Factory's page; previews pass a fixture. */
+  readonly factoryRoutes?: CoordinatorApi["routes"];
 }) {
   const [page, setPage] = useState<Page>(initialPage);
   const [visited, setVisited] = useState<ReadonlySet<Page>>(() => new Set([initialPage]));
@@ -370,8 +378,36 @@ export function SettingsScreen({
   // A new page starts at its top, where its title shows.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is what resets it.
   useEffect(() => setStuck(false), [page]);
-  const results = useMemo(() => searchSettings(query), [query]);
-  const offered = (value: Page) => value !== "agents" || agents !== undefined;
+  const saved = prefs.shown?.general ?? DEFAULT_GENERAL;
+  // Software Factory's page is there while its experiment is on. Its rows found by the search
+  // lead to the experiment's switch while it is off.
+  const factoryOn = saved.coordinated_projects;
+  const results = useMemo(() => {
+    const seen = new Set<string>();
+    return (
+      searchSettings(query)
+        // While the experiment is off, its page and the row that opens it are not drawn: what
+        // the search finds of them leads to the switch that turns it on.
+        .map(
+          (entry): SettingEntry =>
+            (entry.page === "factory" || entry.title === "Software Factory rules") && !factoryOn
+              ? { page: "experiments", title: "Software Factory" }
+              : entry,
+        )
+        .filter((entry) => {
+          const key = `${entry.page}:${entry.title}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+    );
+  }, [query, factoryOn]);
+  const offered = (value: Page) =>
+    (value !== "agents" || agents !== undefined) && (value !== "factory" || factoryOn);
+  // Turning the experiment off on its own page leaves for Experiments, where its switch is.
+  useEffect(() => {
+    if (page === "factory" && prefs.saved && !factoryOn) open("experiments");
+  });
   const mac = info.os === "macos";
   const key = mac ? "⌘" : "Ctrl";
   const shortcuts: readonly (readonly [string, readonly (readonly [string, string])[]])[] = [
@@ -425,7 +461,6 @@ export function SettingsScreen({
       ],
     ],
   ];
-  const saved = prefs.shown?.general ?? DEFAULT_GENERAL;
   const title = PAGE_LABELS[page];
   const pane = (id: Page, content: ReactNode) =>
     visited.has(id) ? (
@@ -579,13 +614,16 @@ export function SettingsScreen({
           {agents
             ? pane(
                 "agents",
-                <AgentsScreen
-                  embedded
-                  app={agents.app}
-                  transport={agents.transport}
-                  onBack={onBack}
-                  onSetup={onSetup}
-                />,
+                <>
+                  <AgentsScreen
+                    embedded
+                    app={agents.app}
+                    transport={agents.transport}
+                    onBack={onBack}
+                    onSetup={onSetup}
+                  />
+                  <UsageLimitsSection prefs={prefs} />
+                </>,
               )
             : null}
           {pane(
@@ -630,7 +668,18 @@ export function SettingsScreen({
               initialProjectId={projectId ?? undefined}
             />,
           )}
-          {pane("experiments", <ExperimentsPage prefs={prefs} />)}
+          {factoryOn
+            ? pane(
+                "factory",
+                <FactoryPage
+                  prefs={prefs}
+                  lists={general}
+                  routes={factoryRoutes}
+                  onAgents={offered("agents") ? () => open("agents") : undefined}
+                />,
+              )
+            : null}
+          {pane("experiments", <ExperimentsPage prefs={prefs} onFactory={() => open("factory")} />)}
           {pane(
             "remote",
             <RemotePanel

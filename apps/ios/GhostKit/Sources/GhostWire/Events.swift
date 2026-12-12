@@ -858,9 +858,16 @@ public struct SessionInfo: Codable, Hashable, Sendable {
     }
 }
 
+/// Who sent a prompt (`PromptOrigin`, from December 2026): the person, or Ghost itself for a
+/// Software Factory event or the continuation after a usage limit. A value this copy does not know
+/// reads as none, and the prompt is then read by its text, as an older turn is.
+public enum PromptOrigin: String, Codable, Hashable, Sendable, CaseIterable {
+    case person, project, continuation
+}
+
 /// One event of a chat (`GhostEvent`).
 public enum GhostEvent: Codable, Hashable, Sendable {
-    case turnStarted(turnId: String, promptId: String?)
+    case turnStarted(turnId: String, promptId: String?, origin: PromptOrigin? = nil)
     case turnEnded(
         turnId: String, stopReason: StopReason, usage: TokenUsage?, durationMs: Int64?,
         recovered: Bool)
@@ -923,7 +930,9 @@ public enum GhostEvent: Codable, Hashable, Sendable {
         let type = try c.maybe("type", String.self) ?? ""
         switch type {
         case "turn_started":
-            self = .turnStarted(turnId: try c.need("turn_id"), promptId: try c.maybe("prompt_id"))
+            self = .turnStarted(
+                turnId: try c.need("turn_id"), promptId: try c.maybe("prompt_id"),
+                origin: try c.maybe("origin", String.self).flatMap(PromptOrigin.init(rawValue:)))
         case "turn_ended":
             self = .turnEnded(
                 turnId: try c.need("turn_id"),
@@ -999,9 +1008,11 @@ public enum GhostEvent: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: AnyKey.self)
         try c.put("type", type)
         switch self {
-        case .turnStarted(let turnId, let promptId):
+        case .turnStarted(let turnId, let promptId, let origin):
             try c.put("turn_id", turnId)
             try c.put("prompt_id", promptId)
+            // Absent rather than null, as the computer writes it.
+            if let origin { try c.put("origin", origin) }
         case .turnEnded(let turnId, let stopReason, let usage, let durationMs, let recovered):
             try c.put("turn_id", turnId)
             try c.put("stop_reason", stopReason)

@@ -1,15 +1,18 @@
 /**
- * Coordinated projects (an experiment) on the real sidebar, project page and sent-message rows,
- * with a synthetic project (`?preview=coordinator`, src/dev/coordinatorFixture.ts): nothing of it
- * shows while the experiment is off; the board button opens the page; tasks are added, edited,
- * moved between columns by drag and by the dialog, and deleted; the agents list says what each
- * chat is doing and opens it; a Context file is edited, refuses a save over an agent's newer
- * write, restores an earlier version, and is created and deleted; decisions are recorded and
- * taken back; routines are added, switched off and removed; Pause and Resume say what they do; a
- * project without a coordinator starts one from a brief; prompts Ghost sent read as events;
- * and the page is accessible in both appearances and does not overflow a narrow window.
+ * Software Factory (an experiment) on the real sidebar and over the window, with a synthetic
+ * project (`?preview=factory`, src/dev/coordinatorFixture.ts): nothing of it shows while the
+ * experiment is off; its sidebar row opens it over the window and focus goes back to the row when
+ * it closes; a task starts the coordinator, and the next goes to it; the mode changes what each
+ * kind of work runs on; Escape in a dialog inside it closes only that dialog, and Escape with a
+ * task typed asks before anything is lost; tasks are added, edited, moved by drag and by the
+ * dialog, and deleted; the agents list says what each chat runs on and why, and opens it; the
+ * brief and a Context file are edited, a save over an agent's newer write is refused, an earlier
+ * version is restored; decisions are recorded and taken back; routines are added, switched off
+ * and removed; Pause and Resume say what they do; what Ghost sent a chat folds by who sent it, so
+ * a message the person typed with the marker stays theirs; a project to switch to, no project at
+ * all, and a narrow window; accessible in both appearances.
  *
- * Usage: node scripts/check-coordinator.mjs [--engines chromium,webkit]
+ * Usage: node scripts/check-factory.mjs [--engines chromium,webkit]
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -36,7 +39,7 @@ const settled = (page) =>
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const origin = "http://127.0.0.1:1482";
-const out = resolve(app, "../../target/coordinator-browser");
+const out = resolve(app, "../../target/factory-browser");
 const server = spawn(
   process.execPath,
   [
@@ -55,6 +58,7 @@ for (const stream of [server.stdout, server.stderr])
     output = (output + part).slice(-8192);
   });
 const calls = (page) => page.evaluate(() => window.coordinatorFixture.calls());
+const given = (page) => page.evaluate(() => window.coordinatorFixture.tasks());
 const state = (page) => page.evaluate(() => window.coordinatorFixture.snapshot());
 const axe = async (page, what) =>
   assert.deepEqual(
@@ -73,6 +77,13 @@ const tasksIn = (page, status) =>
   lane(page, status)
     .getByTestId("project-task")
     .evaluateAll((cards) => cards.map((card) => Number(card.dataset.testTask)));
+const words = async (locator) => (await locator.textContent()).replace(/\s+/g, " ").trim();
+/** The test id of what has focus, or its tag. */
+const focused = (page) =>
+  page.evaluate(() => {
+    const active = document.activeElement;
+    return active?.getAttribute("data-testid") ?? active?.tagName ?? "";
+  });
 
 /** Waits until a column shows exactly these tasks, in order: the page follows the saved state. */
 const shows = async (page, status, numbers) => {
@@ -115,22 +126,27 @@ try {
             : route.abort(),
         );
         const open = (extra = "") =>
-          page.goto(`${origin}/?preview=coordinator&theme=${scheme}${extra}`);
+          page.goto(`${origin}/?preview=factory&theme=${scheme}${extra}`);
         const tab = (name) => page.getByTestId(`project-tab-${name}`).click();
+        const factory = page.getByTestId("factory");
+        const summary = page.getByTestId("factory-summary");
+        const row = page.getByTestId("factory-button");
+        const taskText = page.getByTestId("factory-task-text");
+        const send = page.getByTestId("factory-task-send");
 
         // The experiment off: the sidebar is as it always was.
         await open("&off");
         await page.getByTestId("chat-list").waitFor();
-        assert.equal(await page.getByTestId("project-board-button").count(), 0);
+        assert.equal(await row.count(), 0);
+        assert.equal(await page.getByTestId("project-menu-factory").count(), 0);
         assert.equal(await page.locator(".chat-row-role").count(), 0);
-        assert.equal(await page.getByTestId("project-page").count(), 0);
+        assert.equal(await factory.count(), 0);
 
-        // On: the board button opens the project's page, and member chats wear their part's mark.
+        // On: it opens over the window on the project, and member chats wear their part's mark.
         await open();
         await page.getByTestId("project-board").waitFor();
-        const button = page.getByTestId("project-board-button");
-        assert.equal(await button.getAttribute("aria-pressed"), "true");
-        assert.equal(await button.getAttribute("aria-label"), "Board for billing");
+        assert.equal(await row.getAttribute("aria-expanded"), "true");
+        assert.equal(await row.getAttribute("aria-label"), "Software Factory, 1 working");
         assert.equal(
           await page.locator('[data-testid="chat-row"][data-test-role="coordinator"]').count(),
           1,
@@ -144,15 +160,18 @@ try {
           1,
         );
         assert.equal(
-          (await page.getByTestId("project-summary").textContent()).trim(),
-          "Coordinator idle · 1 worker working · 4 open tasks",
+          await words(summary),
+          "billing: Coordinator idle, 1 worker working, 4 open tasks",
         );
+        assert.equal((await send.textContent()).trim(), "Send", "a coordinator exists");
+        assert.equal(await send.isDisabled(), true, "nothing typed yet");
+        assert.equal(await chosen(page.getByTestId("factory-mode")), "balanced");
         assert.deepEqual(await tasksIn(page, "todo"), [4, 5]);
         assert.deepEqual(await tasksIn(page, "doing"), [2]);
         await shows(page, "review", [3]);
         assert.deepEqual(await tasksIn(page, "done"), [1]);
         // A link shows as its site and opens in the browser, never in the window.
-        const link = lane(page, "review").locator(".project-task-link");
+        const link = lane(page, "review").locator(".factory-card-link");
         assert.equal((await link.textContent()).trim(), "github.com");
         assert.equal(await link.getAttribute("rel"), "noreferrer noopener");
         await settled(page);
@@ -164,6 +183,11 @@ try {
         const form = page.getByTestId("project-task-form");
         const save = page.getByTestId("project-task-save");
         assert.equal(await save.isDisabled(), true, "a task needs a title");
+        // Escape in a dialog inside the factory closes that dialog, and the factory stays.
+        await form.getByLabel("Title").press("Escape");
+        await form.waitFor({ state: "detached" });
+        assert.equal(await factory.isVisible(), true, "Escape in a task dialog leaves it open");
+        await page.getByTestId("project-task-add").click();
         await form.getByLabel("Title").fill("Load test the new queue");
         await form.getByLabel("Tags").fill("perf, risky");
         await form.getByLabel("Link").fill("javascript:alert(1)");
@@ -205,7 +229,8 @@ try {
         await form.waitFor({ state: "detached" });
         assert.deepEqual(await tasksIn(page, "review"), [3]);
 
-        // Agents: what each chat is doing now, its last report, and a way into its chat.
+        // Agents: what each chat runs on, why, what it is doing now, its last report, and a
+        // way into its chat; then what each kind of work runs on now.
         await tab("agents");
         const agents = page.getByTestId("project-agent");
         assert.deepEqual(
@@ -213,13 +238,50 @@ try {
           ["Coordinator", "api-tests", "docs"],
           "a dismissed worker stays off the list",
         );
-        assert.match(await agents.nth(1).textContent(), /Working · Codex · T-2 · 0 turns finished/);
         assert.match(
-          await agents.nth(2).textContent(),
-          /Idle · Claude Code · T-3 · 2 turns finished/,
+          await words(agents.nth(0)),
+          /Coordinator.*Idle · Claude Code, Opus 5\.5, High.*Auto, balanced/,
+          "the coordinator says what it runs on and why",
+        );
+        assert.match(
+          await words(agents.nth(1)),
+          /api-tests\s*Review and tests.*Working · Codex, GPT-6\.3 Sol, High · T-2 · 0 turns finished.*Auto, balanced/,
+        );
+        assert.match(
+          await words(agents.nth(2)),
+          /docs\s*Writing.*Idle · Grok Build · T-3 · 2 turns finished.*Your rule/,
         );
         await agents.nth(2).locator("summary").click();
         assert.match(await agents.nth(2).textContent(), /Rewrote docs\/queue\.md/);
+        const routes = page.getByTestId("factory-route");
+        await routes.first().waitFor();
+        assert.deepEqual(
+          await routes.evaluateAll((rows) => rows.map((row) => row.dataset.testKind)),
+          [
+            "coordinator",
+            "logic",
+            "implementation",
+            "design",
+            "infrastructure",
+            "writing",
+            "review",
+            "research",
+          ],
+        );
+        const design = page.locator('[data-testid="factory-route"][data-test-kind="design"]');
+        assert.match(await words(design), /Design.*Codex, GPT-6\.3 Astra, High.*Your rule/);
+        const logic = page.locator('[data-testid="factory-route"][data-test-kind="logic"]');
+        assert.match(await words(logic), /Claude Code, Opus 5\.5, High.*Auto, balanced/);
+        // The mode is the project's: Best quality moves logic to the best model at its highest.
+        await choose(page.getByTestId("factory-mode"), "best_quality");
+        await page.waitForFunction(
+          () => window.coordinatorFixture.snapshot().mode === "best_quality",
+        );
+        await logic.getByText(/Fable 5\.2/).waitFor();
+        assert.match(await words(logic), /Auto, best quality/);
+        assert.match(await words(design), /Your rule/, "a rule holds in every mode");
+        await choose(page.getByTestId("factory-mode"), "balanced");
+        await logic.getByText(/Opus 5\.5/).waitFor();
         await page.getByRole("button", { name: "Show 1 dismissed" }).click();
         assert.equal(await agents.count(), 4);
         await agents.nth(2).getByRole("button", { name: "Dismiss" }).click();
@@ -230,14 +292,25 @@ try {
         await axe(page, `${engine} ${scheme}: the agents`);
         await page.screenshot({ path: resolve(out, `${engine}-${scheme}-agents.png`) });
 
-        // Context: a file is edited and saved; an agent's write under an open edit is not lost.
+        // Context: the brief can be changed after the start, and Context files are edited.
         await tab("context");
+        const brief = page.getByTestId("factory-brief-text");
+        await brief.waitFor();
+        assert.match(await brief.inputValue(), /^Move the billing service/);
+        assert.equal(await page.getByTestId("factory-brief-save").isDisabled(), true);
+        await brief.fill("Move billing to the new queue. Never touch payments.");
+        await page.getByTestId("factory-brief-save").click();
+        await page.waitForFunction(
+          () =>
+            window.coordinatorFixture.snapshot().brief ===
+            "Move billing to the new queue. Never touch payments.",
+        );
         const sheet = page.getByTestId("project-file-sheet");
         await sheet.waitFor();
         const filesList = page.getByTestId("project-file");
         assert.deepEqual(
           await filesList.evaluateAll((rows) =>
-            rows.map((row) => row.querySelector(".project-file-name").textContent),
+            rows.map((row) => row.querySelector(".factory-file-name").textContent),
           ),
           ["how-to-test.md", "preferences.md", "research/producers.md"],
         );
@@ -373,33 +446,74 @@ try {
         await routine.waitFor({ state: "detached" });
         assert.equal(await routines.count(), 1);
 
-        // Pause says what it stops, and the summary says the project is paused.
+        // Pause says what it stops, and the line under the title says the factory is paused.
         const pause = page.getByTestId("project-pause");
         assert.equal((await pause.textContent()).trim(), "Pause");
         await pause.click();
-        await page.locator('[data-testid="project-summary"][data-paused]').waitFor();
-        assert.match(await page.getByTestId("project-summary").textContent(), /^Paused\./);
+        await page.locator('[data-testid="factory-summary"] [data-paused]').waitFor();
+        assert.match(await words(summary), /^billing: Paused\. No worker starts/);
         assert.match(await routines.first().textContent(), /waits while the project is paused/);
         assert.equal((await pause.textContent()).trim(), "Resume");
+        assert.match(
+          await page.getByTestId("factory-task").textContent(),
+          /Sending a task resumes the factory/,
+        );
         await pause.click();
-        await page.locator('[data-testid="project-summary"]:not([data-paused])').waitFor();
+        await page.locator('[data-testid="factory-summary"] :not([data-paused])').waitFor();
 
-        // Opening an agent's chat leaves the page; what Ghost sent reads as events, folded,
-        // with no Edit, and the person's own message stays a message.
+        // A task typed and not sent: Escape asks first, and keeping it keeps every word.
+        await taskText.fill("Add a dead-letter queue.");
+        assert.equal(await send.isDisabled(), false);
+        await taskText.press("Escape");
+        await page.getByTestId("overlay-keep").waitFor();
+        assert.match(
+          await page.locator(".overlay-held").textContent(),
+          /The task you wrote is not sent/,
+        );
+        await page.getByTestId("overlay-keep").click();
+        assert.equal(await taskText.inputValue(), "Add a dead-letter queue.");
+        assert.equal(await factory.isVisible(), true);
+        // Sending gives it to the coordinator: the box empties, the task is recorded.
+        await send.click();
+        await page.waitForFunction(() => window.coordinatorFixture.tasks().length === 1);
+        assert.deepEqual(await given(page), ["Add a dead-letter queue."]);
+        assert.equal(await taskText.inputValue(), "");
+        // Enter sends too, and Shift+Enter starts a new line.
+        await taskText.fill("Then retire the old queue's dashboards.");
+        await taskText.press("Shift+Enter");
+        await taskText.pressSequentially("Keep the alerts.");
+        await taskText.press("Enter");
+        await page.waitForFunction(() => window.coordinatorFixture.tasks().length === 2);
+        assert.equal(
+          (await given(page))[1],
+          "Then retire the old queue's dashboards.\nKeep the alerts.",
+        );
+        assert.match((await calls(page)).join(" "), /task:first:project task:first:project/);
+
+        // Opening an agent's chat closes the factory; what Ghost sent reads as events, folded
+        // by who sent it, with no Edit; the person's own messages stay messages, also the one
+        // they typed with the marker.
         await tab("agents");
         await page.getByRole("button", { name: "Open Coordinator's chat" }).click();
         await page
           .locator('[data-testid="preview-chat"][data-test-chat="chat-coordinator"]')
           .waitFor();
-        assert.equal(await page.getByTestId("project-page").count(), 0);
-        assert.equal(await button.getAttribute("aria-pressed"), "false");
+        await factory.waitFor({ state: "detached" });
+        assert.equal(await row.getAttribute("aria-expanded"), "false");
         const events = page.getByTestId("project-event");
         assert.deepEqual(
           await events.evaluateAll((rows) => rows.map((row) => row.textContent.trim())),
-          ["Project started", "Worker report", "Routine: Watch the pull requests"],
+          ["New task", "Worker report", "Routine: Watch the pull requests"],
         );
-        assert.equal(await page.locator('[data-test-kind="user"]').count(), 1);
-        assert.equal(await page.getByRole("button", { name: "Edit prompt" }).count(), 1);
+        assert.equal(await page.locator('[data-test-kind="user"]').count(), 2);
+        assert.match(
+          await page.locator('[data-test-kind="user"]').nth(1).textContent(),
+          /This is me testing/,
+          "the marker typed by the person does not fold",
+        );
+        assert.equal(await page.getByRole("button", { name: "Edit prompt" }).count(), 2);
+        const continued = page.getByTestId("prompt-continuation");
+        assert.equal((await continued.textContent()).trim(), "Carry on after the usage limit");
         await events.nth(1).getByRole("button").click();
         assert.match(
           await events.nth(1).textContent(),
@@ -409,55 +523,111 @@ try {
         await axe(page, `${engine} ${scheme}: events in a chat`);
         await page.screenshot({ path: resolve(out, `${engine}-${scheme}-events.png`) });
 
-        // A project Ghost paused by itself says why.
+        // The sidebar row opens it again, and focus goes back to the row when it closes.
+        await row.focus();
+        await page.keyboard.press("Enter");
+        await page.getByTestId("project-board").waitFor();
+        await settled(page);
+        await page.keyboard.press("Escape");
+        await factory.waitFor({ state: "detached" });
+        assert.equal(await focused(page), "factory-button");
+        // The project's menu opens it on that project.
+        await page.getByTestId("project-menu").first().click();
+        await page.getByTestId("project-menu-factory").click();
+        await page.getByTestId("project-board").waitFor();
+        // Its rules are in Settings: the link leaves the factory for them.
+        await tab("agents");
+        await page.getByTestId("factory-routes-settings").click();
+        await factory.waitFor({ state: "detached" });
+        assert.equal(await page.evaluate(() => "factorySettings" in document.body.dataset), true);
+
+        // A factory Ghost paused by itself says why.
         await open("&case=paused");
         await page.getByTestId("project-board").waitFor();
         assert.match(
-          await page.getByTestId("project-summary").textContent(),
-          /Ghost paused this project: its coordinator was sent 60 reports/,
+          await words(summary),
+          /^billing: Ghost paused this project: its coordinator was sent 60 reports/,
         );
 
-        // No coordinator yet: the page asks what the project is for, and starts one.
+        // No coordinator yet: the task box starts one, from the folder chosen.
         await open("&case=empty");
-        const start = page.getByTestId("project-start");
-        await start.waitFor();
-        assert.equal(
-          (await page.getByTestId("project-summary").textContent()).trim(),
-          "No coordinator yet.",
-        );
-        const go = page.getByTestId("project-start-button");
-        assert.equal(await go.isDisabled(), true, "a coordinator needs a brief");
+        await page.getByTestId("factory-task").waitFor();
+        await page.getByTestId("project-board").waitFor();
+        assert.equal(await words(summary), "billing: Ready for a task");
+        assert.equal((await send.textContent()).trim(), "Start");
+        assert.equal(await send.isDisabled(), true, "a start needs a task");
         assert.equal(await page.getByTestId("project-open-coordinator").count(), 0);
-        // Only agents that are ready here are offered.
-        assert.equal(await chosen(start.getByLabel("Coordinator's agent")), "claude");
+        assert.equal(await page.getByTestId("project-pause").count(), 0, "nothing to pause yet");
+        const where = page.getByLabel("Folder the coordinator works from");
+        assert.equal(await chosen(where), "folder-1");
+        await tab("agents");
+        await page.getByTestId("factory-agents-empty").waitFor();
         await settled(page);
-        await axe(page, `${engine} ${scheme}: starting a coordinator`);
+        await axe(page, `${engine} ${scheme}: starting the factory`);
         await page.screenshot({ path: resolve(out, `${engine}-${scheme}-start.png`) });
-        await start.getByLabel("Brief").fill("Rewrite the importer in TypeScript.");
-        await choose(start.getByLabel("Coordinator's agent"), "codex");
-        await choose(start.getByLabel("Coordinator's folder"), "folder-2");
-        await go.click();
+        await taskText.fill("Rewrite the importer in TypeScript.");
+        await choose(where, "folder-2");
+        await send.click();
         await page.getByTestId("project-open-coordinator").waitFor();
-        assert.equal(await start.count(), 0);
-        assert.deepEqual(await calls(page), ["start:codex:folder-2"]);
+        assert.deepEqual(await calls(page), ["task:folder-2:project"]);
+        assert.deepEqual(await given(page), ["Rewrite the importer in TypeScript."]);
+        assert.equal((await send.textContent()).trim(), "Send");
+        assert.equal(await where.count(), 0, "the folder is asked only for the first start");
+
+        // Opened to give a task, the box has focus.
+        await open("&case=empty&task");
+        await page.getByTestId("project-board").waitFor();
+        await page.waitForFunction(
+          () => document.activeElement?.getAttribute("data-testid") === "factory-task-text",
+        );
+
+        // Two projects: the switcher holds while a task is typed.
+        await open("&two");
+        await page.getByTestId("project-board").waitFor();
+        const switcher = page.getByTestId("factory-project");
+        assert.equal(await chosen(switcher), "project-1");
+        assert.match(await words(summary), /^Coordinator idle/, "the switcher names the project");
+        await taskText.fill("Half a thought");
+        assert.equal(await switcher.isDisabled(), true, "typed text is not switched away from");
+        await taskText.fill("");
+        assert.equal(await taskText.inputValue(), "", "the task box is cleared");
+        await page
+          .waitForFunction(
+            () => document.querySelector('[data-testid="factory-project"]')?.disabled === false,
+            null,
+            { timeout: 5000 },
+          )
+          .catch(() => {});
+        assert.equal(await switcher.isDisabled(), false, "a cleared task lets the project change");
+        await choose(switcher, "project-site");
+        assert.equal(await chosen(switcher), "project-site");
+
+        // No project at all: it says so and offers to make one.
+        await open("&case=none");
+        await page.getByTestId("factory-no-project").waitFor();
+        await settled(page);
+        await axe(page, `${engine} ${scheme}: no project`);
+        await page.getByTestId("factory-no-project").getByRole("button").click();
+        await factory.waitFor({ state: "detached" });
+        assert.equal(await page.evaluate(() => "newProject" in document.body.dataset), true);
 
         // A narrow window: the lanes stack and nothing runs off the side.
         await page.setViewportSize({ width: 960, height: 640 });
         await open();
         await page.getByTestId("project-board").waitFor();
-        await page.waitForTimeout(200);
+        await settled(page);
         const overflow = await page.evaluate(() => {
-          const scroll = document.querySelector(".project-scroll");
+          const scroll = document.querySelector('[data-testid="factory"] .overlay-page');
           return scroll.scrollWidth - scroll.clientWidth;
         });
-        assert.ok(overflow <= 0, `the page overflows by ${overflow}px at 960px`);
-        await settled(page);
+        assert.ok(overflow <= 0, `the factory overflows by ${overflow}px at 960px`);
         await axe(page, `${engine} ${scheme}: a narrow window`);
+        await page.screenshot({ path: resolve(out, `${engine}-${scheme}-narrow.png`) });
         assert.deepEqual(errors, []);
         await context.close();
       }
       console.log(
-        `${engine}: off by default, the board, tasks, drag between columns, agents, Context edits and conflicts, versions, decisions, routines, pause, events in a chat, starting a coordinator and accessibility in both appearances passed`,
+        `${engine}: off by default, the row and focus, tasks given and started, modes and routes, Escape in dialogs, the unsaved task, the board and drag, agents, the brief, Context edits and conflicts, versions, decisions, routines, pause, events folded by origin, two projects, no project, a narrow window and accessibility in both appearances passed`,
       );
     } finally {
       await browser.close();

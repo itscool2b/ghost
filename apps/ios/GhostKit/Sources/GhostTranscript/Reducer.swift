@@ -58,12 +58,12 @@ extension Transcript {
 
     private mutating func apply(_ event: GhostEvent, seq: Int64) {
         switch event {
-        case .turnStarted(let turnId, let promptId):
+        case .turnStarted(let turnId, let promptId, let origin):
             // A turn whose end never arrived stays as it is; the new one starts after it.
-            push(
-                Self.turnSegment(
-                    key: freeKey("turn:\(turnId)", seq: seq), turnId: turnId, promptId: promptId,
-                    partial: false))
+            var segment = Self.turnSegment(
+                key: freeKey("turn:\(turnId)", seq: seq), turnId: turnId, promptId: promptId, partial: false)
+            segment.origin = origin
+            push(segment)
 
         case .turnEnded(let turnId, let stopReason, let usage, let durationMs, let recovered):
             let end = TurnEnd(stopReason: stopReason, usage: usage, durationMs: durationMs, recovered: recovered)
@@ -90,6 +90,13 @@ extension Transcript {
             // chat is worth a line; again is not, until the memory changes.
             var repeated = false
             if let memory, let before = memoryBefore(key) { repeated = before.same(as: memory.revision) }
+            // The prompt that started the turn is its `.u` message, and only it carries the turn's
+            // origin. Any other message in a turn was typed while it ran, and is the person's
+            // whatever it says: Ghost queues what it sends, it never steers it into a turn.
+            var origin = previous?.origin
+            if origin == nil, let open = openTurn(), let turnId = segments[open].turnId {
+                origin = messageId.same(as: "\(turnId).u") ? segments[open].origin : .person
+            }
             place(
                 key, seq: seq,
                 .user(
@@ -101,7 +108,8 @@ extension Transcript {
                         handoff: split?.handoff,
                         // Without attached memory or a handoff the message is its own whole text.
                         sent: memory != nil || split != nil ? String(units: sent) : nil,
-                        steering: previous?.steering)))
+                        steering: previous?.steering,
+                        origin: origin)))
 
         case .steeringStatus(let messageId, let state, let detail):
             let key = "user:\(messageId)"

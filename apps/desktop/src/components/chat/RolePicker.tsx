@@ -10,8 +10,15 @@ import {
   defaultModelChoices,
 } from "../settings/GeneralPanel";
 
-/** An agent's models and the levels of one of them, as it last listed them. */
-function useChoices(catalog: RoleCatalog, agentId: string | null, model: string | null) {
+/**
+ * An agent's models and the levels of one of them, as it last listed them (Plan and build, and
+ * Settings > Software Factory's rules).
+ */
+export function useModelChoices(
+  catalog: RoleCatalog,
+  agentId: string | null,
+  model: string | null,
+) {
   const [models, setModels] = useState<readonly ConfigChoice[]>([]);
   const [levels, setLevels] = useState<readonly ConfigChoice[]>([]);
   useEffect(() => {
@@ -76,8 +83,8 @@ export function RolePicker({
   const [error, setError] = useState<string | null>(null);
   const plan = planRole(roles, agentId);
   const build = roles?.build ?? null;
-  const planChoices = useChoices(catalog, agentId, plan?.model ?? null);
-  const buildChoices = useChoices(catalog, build?.agent ?? null, build?.model ?? null);
+  const planChoices = useModelChoices(catalog, agentId, plan?.model ?? null);
+  const buildChoices = useModelChoices(catalog, build?.agent ?? null, build?.model ?? null);
   const set = (role: ChatRole, choice: RoleModel | null) => {
     setError(null);
     onSet(role, choice).catch((failure: unknown) =>

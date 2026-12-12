@@ -916,12 +916,21 @@ async function customizeScopes(chatId: string): Promise<string> {
     const folder = project?.folders.find((entry) => entry.id === chat?.folder_id);
     if (!project || !folder)
       throw new StepError("the smoke chat has no project folder for scope verification");
+    // The project heading's menu opens the project page on Settings, where each folder's own menu
+    // holds its Instructions.
     click(
-      namedButton(`Settings for ${project.name}`, one("chat-list") ?? document),
-      "Project settings",
+      namedButton(`${project.name}: more`, one("chat-list") ?? document),
+      `the ${project.name} heading's menu`,
     );
+    await clickWhenEnabled("the heading menu's Project settings", () =>
+      one("project-menu-settings"),
+    );
+    const folders = await waitFor("the project page's Settings tab with its folders", () =>
+      one("project-settings-folders"),
+    );
+    click(namedButton(`${folder.display_name}: more`, folders), `${folder.display_name}'s menu`);
     await clickWhenEnabled("the project folder's Instructions", () =>
-      namedButton(`Instructions for ${folder.display_name}`),
+      one("project-folder-instructions"),
     );
     destination = await settingsDestination("Instructions");
     await waitFor(
@@ -929,7 +938,7 @@ async function customizeScopes(chatId: string): Promise<string> {
       () => fieldValue(destination, "Applies to") === `folder:${folder.id}`,
     );
     await returnToRetainedChat(chatId, input, draft);
-    return "chat command and project folder action opened Settings' Instructions on their exact scope, with destination focus and the unsent chat draft retained";
+    return "the chat command, and a folder's Instructions on the project page's Settings tab, opened Settings' Instructions on their exact scope, with destination focus and the unsent chat draft retained";
   } finally {
     if (input.isConnected) setValue(input, previousDraft);
   }

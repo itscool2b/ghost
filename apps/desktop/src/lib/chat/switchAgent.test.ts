@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ContinuationPreview, SessionStatus } from "../../bindings";
-import { stepText, switchAgent, switchWhen } from "./switchAgent";
+import { stepText, switchAgent, switchLaterGoes, switchWhen } from "./switchAgent";
 
 const preview = (agent: string): ContinuationPreview => ({
   token: `token-${agent}`,
@@ -60,6 +60,20 @@ describe("switchWhen", () => {
     expect(switchWhen("stopped", 3, 0)).toBe("queued");
     for (const status of ["starting", "stopping", "cancelling"] as const)
       expect(switchWhen(status, 0, 0)).toBe("busy");
+  });
+});
+
+describe("switchLaterGoes", () => {
+  it("goes ahead once nothing is under way, and after a turn a usage limit ended", () => {
+    expect(switchLaterGoes("now", false)).toBe(true);
+    // The limit's held message goes along with the switch.
+    expect(switchLaterGoes("queued", true)).toBe(true);
+    // Messages the person queued still go first, on the agent they were written for.
+    expect(switchLaterGoes("queued", false)).toBe(false);
+    for (const when of ["turn", "waiting", "busy"] as const) {
+      expect(switchLaterGoes(when, false)).toBe(false);
+      expect(switchLaterGoes(when, true)).toBe(false);
+    }
   });
 });
 
