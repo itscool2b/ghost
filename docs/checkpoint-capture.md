@@ -75,6 +75,13 @@ files, with up to four independent writers active. Verification and real-path in
 publication wait for every writer and remain sequential. Objects and refs are durable; disposable
 indexes are not fsynced. User indexes remain outside this path.
 
+Each Git helper may run for 20 seconds before it is stopped as hung, plus a quarter of a second
+for each object it writes (a blob batch's `add`, and `write-tree` for each folder) and a fiftieth
+of a second for each object it reads (`cat-file --batch`). A full blob batch therefore has 84
+seconds. On GitHub's Windows runners one took about 8 seconds on its own and more than 20 beside
+the workspace's other tests (1 and 12 December 2026), and a capture that times out holds the
+prompt. A timeout names the Git command that ran out of time.
+
 Before new blob writers start, a blocking worker under the existing storage lease removes only
 object-store directories named `tmp_objdir-bulk-fsync-` followed by exactly six ASCII alphanumeric
 characters. Traversal uses directory-relative, no-follow handles and rejects links, reparse points,
