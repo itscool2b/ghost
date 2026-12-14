@@ -276,18 +276,15 @@ have to change with every pull request; the question is asked with every one.
 
 What on the site follows the app:
 
-- **Its pictures of the app.** The viewer on the home page looks into real pictures of the
-  browser, the agent terminal, Changes, the project page, its variables and the Dashboard, and
-  the link-preview card shows the window. `apps/web/scripts/product-images.mjs` takes them all
-  again from the desktop's own previews.
-- **The app drawn in the page.** The opening's window and the agents' bands are the app drawn in
-  CSS (`apps/web/app/styles/mock.css`), each band in its agent's theme (`[data-stage]` in
-  `base.css`, copied from `packages/ui/src/graphite/themes.css`). A change to the chat, the
-  sidebar, the message box or a theme shows there; the site's static tests fail when a theme's
-  colours and its band's no longer match.
-- **Its lists.** The agents Ghost runs (`apps/web/app/agents.ts`), the viewer's parts and the
-  tiles under it (`apps/web/app/home/Features.tsx`), and the questions (`Faq.tsx`). A new agent,
-  or a feature worth telling of, belongs in them; one that is removed leaves them.
+- **Its pictures of the app.** The chapters and index show real pictures of the browser,
+  agent terminal, Changes, project, variables and Dashboard. Refresh them with
+  `apps/web/scripts/product-images.mjs`. The link preview uses the same window and wing model.
+- **The app drawn in the page.** Compare the opening handoff and the selected agent’s turn with
+  the app whenever the sidebar, chat or composer changes. Both use the Ghost palette in
+  `apps/web/app/styles/mock.css`. Static tests compare each small accent with its desktop theme.
+- **Its lists.** Check `apps/web/app/agents.ts`, the chapters and index in
+  `apps/web/app/home/Features.tsx` and the questions in `Faq.tsx`. Keep the illustrations in
+  `home/models.ts` and their inline SVG alternatives consistent with each other and the app.
 - **What it claims.** The lines on games, remote access, sign-ins and approvals, the systems on
   the download page, and the Ghost Plus pages. When what is true changes (a system, a limit, a
   price), the sentence changes.

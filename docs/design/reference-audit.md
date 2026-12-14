@@ -2,6 +2,8 @@
 
 Status: the desktop's current references are those of Main, the styling pass of 25 November 2026, and of Ghost, the pass of 9 December 2026 that named it and gave it colorways (the first section). The website's, since 8 December 2026, are three sites the owner loves, copied together (the second section). Everything else supported earlier passes (Halo on 1 November, the website rebuilds of 10, 17, 25 and 26 November, and the site's own look of 5 December) and is kept as the record of where today's details came from. The observations do not establish visual approval or complete product parity.
 
+**Website update, 14 December 2026.** The [current review](checkpoint-2026-12-14-site.md) keeps the three December references for their type, space, ink and small accents. Ghost’s own wing paths and the existing drawings supply the shapes for the new models. The coloured agent bands and timed viewer are historical. The reader chooses a turn in one window and scrolls through real product pictures.
+
 ## Ghost, 9 December 2026 (current for the desktop, on top of Main's)
 
 The owner asked for Ghost's own theme in colorways, for every part of the app to be styled to one standard, and for Settings and Remote access to be reorganised ("just do as much research as you can, come up with a design plan and implement it"). The pass keeps Main's two models, the Grok Bot app and Synara, both below. What follows is what was opened beside them, in Ghost's own browser beside the chat, and what each was read for. Nothing of any of them ships: no code, colour value, font, icon, artwork or copy.

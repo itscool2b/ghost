@@ -50,7 +50,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.15 } },
+      crop: { zoom: 1.85, x: 0.46, y: 0.374 },
       fade: "left",
     },
   },
@@ -61,7 +61,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "window",
       alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
-      crop: { zoom: 2.5, x: 0.18, y: 0.46 },
+      crop: { zoom: 2.35, x: 0.17, y: 0.55 },
       fade: "right",
     },
   },
@@ -72,7 +72,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "changes",
       alt: "Changes beside a chat: the two files a turn changed, one open at its diff with a comment left on a line.",
-      crop: { zoom: 2.6, x: 0.615, y: 0 },
+      crop: { zoom: 2.6, x: 0.615, y: 0.2 },
       fade: "left",
     },
   },

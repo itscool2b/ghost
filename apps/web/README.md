@@ -24,7 +24,7 @@ start on Arch Linux, which lacks the Ubuntu libraries it is built against). Thei
 as the Worker does, the styled page with status 404 for a missing page. They cover the page
 staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
 overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
-alt text, the agents' pills, the six feature rows and the twelve entries under them, the FAQ (one
+alt text, the agent selector, four chapters and twelve index entries, the FAQ (one
 answer open at a time), the header's Download waiting for the hero's on phones, the phone menu
 (links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
 settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
@@ -38,10 +38,11 @@ shared Geist font package and semantic tokens from `@ghost/ui`.
 
 ## Design and pictures
 
-The site's look is its own since 5 December 2026, as
-[visual-language.md](../../docs/design/visual-language.md) describes under "Website composition":
-a sticky bar, a centred opening whose words flip in over a real picture of the app, the parts of
-the app in real pictures, and one scale each for space, type and corners in
+See [Website composition](../../docs/design/visual-language.md#website-composition) and the
+[review record](../../docs/design/checkpoint-2026-12-14-site.md). The wing, game and devices in
+`app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The hand-drawn
+alternatives remain available without scripts, WebGL or motion. Keep text, controls and product
+pictures in the document. The site takes its colour, type, layout and corner scales from
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
 and fails on blur, soft shadows and raw colours outside `base.css`.
 
@@ -50,13 +51,12 @@ they are shown. `scripts/product-images.mjs` takes them from the desktop's own p
 (it starts the desktop's Vite server itself, or takes `--server`), writes their sizes to
 `app/product-images.json` for `home/Shot.tsx`, and makes the link-preview card
 `public/og.jpg` from the window picture (`--only og` makes the card alone). Take them again
-whenever a pictured surface changes; never edit or fake one. The live handoff window
-(`home/HeroWindow.tsx`), the Game pane and the phone are drawn in HTML and CSS from the app's own
-parts; update them with the app. The favicons are generated at build time by
+whenever a pictured surface changes; never edit or fake one. The handoff and agent chat examples are built from the drawn
+window’s parts. When the product changes, update its illustrations too. The favicons are generated at build time by
 `scripts/site-images.ts` from the logo's own paths.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
-handoff is its printed frame and the FAQ opens natively. The notices page is the site's own too,
+handoff is its printed frame and the selector, index and FAQ work natively. The notices page is the site's own too,
 in its frame like Privacy and Terms, the verified text prerendered from
 `virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
 `scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds
