@@ -1,5 +1,6 @@
 import catalog from "#release-catalog";
 import { counted } from "../counted";
+import { SystemGlyph } from "../home/Hero";
 import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { usePlatform } from "../platform";
@@ -118,7 +119,18 @@ export default function Download() {
           ? bySystem(release.downloads).map((download) => (
               <article className="download-cell" key={download.kind}>
                 <div>
-                  <h2 className="download-name">{download.label}</h2>
+                  <h2 className="download-name">
+                    <SystemGlyph
+                      platform={
+                        download.kind.startsWith("windows")
+                          ? "Windows"
+                          : download.kind.startsWith("macos")
+                            ? "macOS"
+                            : "Linux"
+                      }
+                    />
+                    {download.label}
+                  </h2>
                   <p className="download-sub">{download.requirements}</p>
                 </div>
                 <dl className="data-rows">
@@ -159,7 +171,10 @@ export default function Download() {
           : PLATFORMS.map((os) => (
               <article className="download-cell" key={os.name}>
                 <div>
-                  <h2 className="download-name">{os.name}</h2>
+                  <h2 className="download-name">
+                    <SystemGlyph platform={os.name} />
+                    {os.name}
+                  </h2>
                   <p className="download-sub">{os.architectures}</p>
                 </div>
                 <dl className="data-rows">

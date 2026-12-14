@@ -5,8 +5,8 @@ import { Words } from "./Words";
 
 const WAYS: readonly { title: string; text: string }[] = [
   {
-    title: "Time stops while the agent thinks",
-    text: "It plays your game in exact steps and gets back a strip of pictures, so a jump or a hit is something it can see, not guess at.",
+    title: "Step through a jump",
+    text: "Time stops while your agent thinks. Each step returns a strip of frames so it can see where the landing went wrong.",
   },
   {
     title: "Point at what is wrong",
@@ -136,15 +136,14 @@ export function Games() {
       <div className="wrap scene-grid">
         <div className="scene-text">
           <h2 id="games-title" className="title" data-reveal="words">
-            <Words text="Make games." />{" "}
+            <Words text="Play it back." />{" "}
             <span className="title-line">
-              <Words text="Your agent plays them too." from={2} />
+              <Words text="Frame by frame." from={3} />
             </span>
           </h2>
           <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Ghost runs Godot and web games beside the chat. You play with your keyboard, mouse or
-            controller, and your agent runs, sees and plays the same game. Unity, Unreal and Roblox
-            connect through their makers' own tools.
+            Play a Godot or web game beside your chat. Let your agent run the same scene and inspect
+            each frame. Unity, Unreal and Roblox connect through their own tools.
           </p>
           <ul className="spec">
             {WAYS.map((way, index) => (
@@ -162,6 +161,27 @@ export function Games() {
         <div className="scene-art" data-model="game">
           <GameDrawing />
         </div>
+        <button
+          type="button"
+          className="btn btn-quiet replay"
+          onClick={(event) =>
+            event.currentTarget.previousElementSibling?.dispatchEvent(new Event("replay"))
+          }
+        >
+          <svg
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 8a6.5 6.5 0 1 1 .5 5M4 3.5V8h4.5" />
+          </svg>
+          Replay jump
+        </button>
       </div>
     </section>
   );

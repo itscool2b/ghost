@@ -46,7 +46,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "browser",
     title: "Point to the problem.",
-    text: "Open what you are building next to the conversation, point at the part that should change, and send it to the agent.",
+    text: "Select an element in the built-in browser and send it to your agent with a note.",
     art: {
       picture: "browser",
       alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
@@ -57,7 +57,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "terminal",
     title: "Run the fix.",
-    text: "Tests, builds and dev servers run in a terminal docked under the chat. Watch it, type into it or stop it.",
+    text: "Run tests and dev servers in the terminal under the chat. Take over whenever you need to.",
     art: {
       picture: "window",
       alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
@@ -85,7 +85,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "project",
     title: "See the whole project.",
-    text: "Every chat in the project and what the agents got done: turns, time worked, lines changed and tokens.",
+    text: "See the chats, time spent, tokens used and lines changed across a project.",
     art: {
       picture: "project",
       alt: "A project's page: its chats, turns, time agents worked, lines changed and tokens, the agents used most, and its turns over the last 30 days.",
@@ -348,43 +348,61 @@ function Picture({ art }: { art: Art }) {
   );
 }
 
-const CHAPTERS = new Set(["browser", "terminal", "changes", "project"]);
+// Notes track the annotated element, running server, reviewer comment and project chart.
+const ANNOTATIONS: Record<string, string> = {
+  browser: "M310 71 C196 47 171 94 196 158 S337 202 337 142 Q342 65 282 69",
+  terminal: "M114 284 Q218 277 317 283 M283 288 Q211 284 154 289",
+  changes: "M35 149 Q39 200 102 206 L83 193 M102 206 L79 213",
+  project: "M275 183 Q242 233 176 256 L189 239 M176 256 L197 257",
+};
 
 export function Features() {
   return (
     <section className="section features" id="features" aria-labelledby="features-title">
       <div className="wrap">
-        <h2 className="title" id="features-title" data-reveal="words">
-          <Words text="From a bug to a fix." />
-        </h2>
+        <div className="section-head">
+          <h2 className="title" id="features-title" data-reveal="words">
+            <Words text="See what changed." />
+          </h2>
+          <p className="lead" data-reveal="soft">
+            Open the page, run the code and review the diff alongside the conversation.
+          </p>
+        </div>
         <div className="chapters">
-          {FEATURES.filter((f) => CHAPTERS.has(f.id)).map(({ id, title, text, art }) => (
-            <article className="chapter" data-id={id} data-scroll="" key={id}>
-              <div className="caption" data-reveal="soft">
-                <h3 className="serif">{title}</h3>
-                <p className="lead">{text}</p>
-              </div>
-              <div className="stack">
-                <div className="sheets">
-                  <Picture art={art} />
+          {FEATURES.filter((f) => Object.hasOwn(ANNOTATIONS, f.id)).map(
+            ({ id, title, text, art }) => (
+              <article className="chapter" data-id={id} data-scroll="" key={id}>
+                <div className="caption" data-reveal="soft">
+                  <h3>{title}</h3>
+                  <p className="lead">{text}</p>
                 </div>
-              </div>
-            </article>
-          ))}
+                <div className="stack">
+                  <div className="sheets">
+                    <Picture art={art} />
+                    <svg className="notation" viewBox="0 0 500 320" aria-hidden="true">
+                      <path pathLength={1} d={ANNOTATIONS[id]} />
+                    </svg>
+                  </div>
+                </div>
+              </article>
+            ),
+          )}
         </div>
         <div className="index">
           <details>
             <summary>Projects and memory</summary>
             <div className="project-index">
-              {FEATURES.filter((f) => !CHAPTERS.has(f.id)).map(({ id, title, text, art }) => (
-                <article key={id} data-id={id}>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                  <div className="example">
-                    <Picture art={art} />
-                  </div>
-                </article>
-              ))}
+              {FEATURES.filter((f) => !Object.hasOwn(ANNOTATIONS, f.id)).map(
+                ({ id, title, text, art }) => (
+                  <article key={id} data-id={id}>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                    <div className="example">
+                      <Picture art={art} />
+                    </div>
+                  </article>
+                ),
+              )}
             </div>
           </details>
           {["Working with agents", "Voice, drawing and appearance"].map((title, i) => (

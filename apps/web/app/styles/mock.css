@@ -758,7 +758,7 @@
 }
 
 .scene-drawing .needs {
-  fill: var(--m-amber);
+  fill: var(--m-ink);
 }
 
 /* A message on its way: a dot that runs each leg of the way out, while motion is welcome. */

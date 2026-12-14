@@ -1,4 +1,4 @@
-import { WebGLRenderer } from "three";
+import { MeshBasicMaterial, WebGLRenderer } from "three";
 import { createModel } from "./models";
 
 /** One transparent surface. Only the visible illustrations get a viewport, and only while
@@ -93,10 +93,12 @@ export function mountStudio(nodes: HTMLElement[]) {
           renderer.clear();
           renderer.setScissorTest(true);
         }
-        const model = models.get(node) ?? createModel(kind);
+        const model = models.get(node) ?? createModel(kind, wake);
         models.set(node, model);
+        // Hold a scene's opening frame until the visitor can see the action.
         const start = firstSeen.get(node) ?? now;
-        firstSeen.set(node, start);
+        if ((kind !== "devices" && kind !== "game") || top < height * 0.74)
+          firstSeen.set(node, start);
         const elapsed = (now - start) / 1000;
         const half = (280 * h) / w;
         model.camera.top = half;
@@ -110,7 +112,8 @@ export function mountStudio(nodes: HTMLElement[]) {
         renderer.render(model.scene, model.camera);
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
         if (
-          elapsed < (kind === "devices" ? 2.7 : kind === "game" ? 2.3 : 1.6) ||
+          (firstSeen.has(node) &&
+            elapsed < (kind === "devices" ? 2.7 : kind === "game" ? 2.3 : 1.6)) ||
           Math.abs(dx - x) + Math.abs(dy - y) > 0.002
         )
           wake();
@@ -137,13 +140,27 @@ export function mountStudio(nodes: HTMLElement[]) {
         if ("geometry" in part && "material" in part) {
           (part as import("three").Mesh).geometry.dispose();
           const material = (part as import("three").Mesh).material;
-          for (const m of Array.isArray(material) ? material : [material]) m.dispose();
+          for (const m of Array.isArray(material) ? material : [material]) {
+            if (m instanceof MeshBasicMaterial) m.map?.dispose();
+            m.dispose();
+          }
         }
       });
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  for (const node of nodes) resize.observe(node);
+  for (const node of nodes) {
+    resize.observe(node);
+    if (node.dataset.model === "game")
+      node.addEventListener(
+        "replay",
+        () => {
+          firstSeen.delete(node);
+          wake();
+        },
+        options,
+      );
+  }
   resize.observe(document.body);
   window.addEventListener(
     "pointermove",

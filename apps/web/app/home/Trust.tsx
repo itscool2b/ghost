@@ -178,11 +178,10 @@ export function Trust() {
       <div className="wrap">
         <div className="section-head">
           <h2 id="trust-title" className="heading" data-reveal="words">
-            <Words text="Yours, end to end." />
+            <Words text="You decide what runs." />
           </h2>
           <p className="lead" data-reveal="soft" style={{ "--delay": "200ms" } as CSSProperties}>
-            Your agents run on your computer, signed in as you, and ask before they act unless you
-            say otherwise.
+            Use your own accounts. Review commands on your computer or from a paired phone.
           </p>
         </div>
         <div className="trust-cards">

@@ -65,10 +65,10 @@
   text-decoration: none;
 }
 
-.nav-home .g-logo {
-  transition: transform var(--d-swap) var(--s-glide);
-}
 @media (prefers-reduced-motion: no-preference) {
+  .nav-home .g-logo {
+    transition: transform var(--d-swap) var(--s-glide);
+  }
   .nav-home:is(:hover, :focus-visible) .g-logo {
     transform: perspective(120px) rotateY(-23deg) rotateZ(-9deg);
   }
@@ -426,7 +426,7 @@
 }
 
 .footer-rule {
-  background-color: transparent;
+  background-color: var(--s-line);
 }
 
 .footer-home a {
@@ -498,7 +498,9 @@
 
 /* The operator's copyright, quieter than the line above it. */
 .footer-legal {
-  margin-top: var(--sp-16);
+  border-top: 1px solid var(--s-line);
+  padding-top: var(--sp-6);
+  margin-top: var(--sp-12);
   color: var(--s-faint);
   font-size: var(--t-1);
   line-height: var(--l-1);
@@ -527,8 +529,11 @@
   height: auto;
 }
 
+.footer-mark svg {
+  color: var(--s-art);
+}
 .footer-mark text {
-  fill: var(--s-bg);
+  fill: url("#engraving");
   stroke: var(--s-art);
   stroke-width: 2px;
   paint-order: stroke;

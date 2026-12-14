@@ -306,7 +306,7 @@ test("the drawn app wears the desktop's Ghost palette", async () => {
     [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ");
   assert.equal(first(site, "--m-k"), channels(first(tokens, "--g-fg-1")));
 });
-test("the agent illustrations use the desktop's dark theme accents", async () => {
+test("the illustrations keep desktop accents except for the two neutral ink substitutions", async () => {
   const graphite = new URL("../../../packages/ui/src/graphite/", import.meta.url);
   const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
   const themes = await readFile(new URL("themes.css", graphite), "utf8");
@@ -334,19 +334,23 @@ test("the agent illustrations use the desktop's dark theme accents", async () =>
   };
   for (const [stage, desktop] of Object.entries(stages)) {
     const ours = block(site, `[data-stage="${stage}"]`);
-    assert.deepEqual(ours, { "--st-accent": desktop["--g-primary"] }, stage);
+    const accent =
+      stage === "pi"
+        ? "var(--s-art-strong)"
+        : stage === "hermes"
+          ? "var(--s-faint)"
+          : desktop["--g-primary"];
+    assert.deepEqual(ours, { "--st-accent": accent }, stage);
   }
   // The page's colours are those same accents, one each (base.css, --c-*): a spot is its agent's.
   const colours = {
     clay: "claude-code",
     ice: "codex",
-    amber: "pi",
     lavender: "antigravity",
     periwinkle: "cursor",
     bone: "grok",
     phosphor: "opencode",
     pink: "oh-my-pi",
-    gold: "hermes",
   };
   const page = block(site, ":root");
   for (const [name, stage] of Object.entries(colours))

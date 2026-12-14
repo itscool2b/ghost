@@ -75,6 +75,17 @@ export function SiteFooter() {
       </div>
       <div className="footer-mark" data-scroll="" aria-hidden="true">
         <svg viewBox="0 40 1000 250" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern
+              id="engraving"
+              width="5"
+              height="5"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(28)"
+            >
+              <path d="M0 0V5" stroke="currentColor" strokeWidth="1.4" />
+            </pattern>
+          </defs>
           <text x="0" y="330" fontSize="386" textLength="1000" lengthAdjust="spacing">
             Ghost
           </text>

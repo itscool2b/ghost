@@ -35,10 +35,10 @@ const ENTRIES: readonly Entry[] = [
 
 /** The agent's mark, or a plus for any agent that speaks ACP. */
 function Mark({ agent }: { agent: AgentBrandId }) {
-  if (agent !== "generic") return <SpriteMark agent={agent} size={24} />;
+  if (agent !== "generic") return <SpriteMark agent={agent} size={36} />;
   return (
     <span aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <svg width="24" height="24" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
         <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.4" />
       </svg>
     </span>
@@ -89,14 +89,14 @@ export function Agents() {
       <div className="wrap">
         <div className="section-head">
           <h2 id="agents-title" className="title" data-reveal="words">
-            <Words text="Switch agents." />{" "}
+            <Words text="Change the agent." />{" "}
             <span className="title-line">
-              <Words text="Keep the conversation." from={2} />
+              <Words text="Keep the chat." from={3} />
             </span>
           </h2>
           <p className="lead">
-            Pick who takes the next turn. Each agent runs through its own harness, with your account
-            and its own models. The messages, commands and edits go with the chat.
+            Choose who takes the next turn. Each agent uses its own harness and your account. The
+            messages, commands and edits go with you.
           </p>
         </div>
         <div className="roster" role="radiogroup" aria-label="Agents Ghost runs" data-scroll="">
@@ -108,6 +108,14 @@ export function Agents() {
                   <Mark agent={entry.id} />
                 </span>
                 <span>{entry.label}</span>
+                <svg
+                  className="stroke"
+                  viewBox="0 0 180 11"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path d="M3 8Q74 0 177 5 M152 7Q82 5 48 9" pathLength={1} />
+                </svg>
               </label>
               <div className="sample">
                 <Pane entry={entry} />
@@ -122,7 +130,7 @@ export function Agents() {
           <article data-reveal="soft">
             <PlanSketch />
             <div>
-              <h3>Plan with one, build with another.</h3>
+              <h3>Plan with Codex. Build with Claude.</h3>
               <p>Review the handoff before you send it. It stays attached to your message.</p>
             </div>
           </article>
@@ -130,7 +138,7 @@ export function Agents() {
             <LimitSketch />
             <div>
               <h3>Reached a usage limit?</h3>
-              <p>Switch accounts in one click. Claude Code picks up where it stopped.</p>
+              <p>Switch accounts and let Claude Code pick up where it stopped.</p>
             </div>
           </article>
         </div>

@@ -431,6 +431,8 @@ try {
         "the wing on the window rests",
       );
       assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
+      assert.equal(await page.locator(".replay").isVisible(), false);
+      assert.equal(await page.locator(".chapter .notation path").count(), 4);
       assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 2);
       assert.equal(await page.locator(".trust-art:visible").count(), 3);
       assert.equal(await page.locator(".faq-sketch").isVisible(), true);
@@ -769,6 +771,15 @@ try {
       }
       await motion.setViewportSize({ width: 1440, height: 900 });
       await workspace(motion);
+      if (webgl) {
+        await bring(motion, '[data-model="game"]');
+        const replay = motion.getByRole("button", { name: "Replay jump" });
+        await replay.click();
+        assert.equal(await motion.locator('[data-model="game"][data-painted]').count(), 1);
+        await bring(motion, '[data-model="devices"]');
+        await motion.locator('[data-model="devices"][data-painted]').waitFor({ state: "attached" });
+        assert.equal(await motion.locator("canvas.studio").count(), 1);
+      }
       await travel(motion);
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at its foot");
       // Every block has arrived by now, so the page can be audited whole; the wing has drawn
@@ -857,6 +868,7 @@ try {
           .locator("canvas.studio")
           .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
+        assert.equal(await motion.locator(".replay").isVisible(), false);
         assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
       }
       assert.deepEqual(motionFailures, []);

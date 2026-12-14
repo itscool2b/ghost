@@ -19,6 +19,16 @@
 }
 .home .title,
 .trust .heading {
+  font-size: var(--t-7);
+  line-height: var(--l-7);
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.agents .title,
+.games .title,
+.away .title,
+.faq .title {
   font-family: var(--s-serif);
   font-size: var(--t-8);
   line-height: var(--l-8);
@@ -58,8 +68,8 @@
   margin-top: var(--sp-8);
 }
 .hero .sculpture {
-  width: 116%;
-  margin-left: -8%;
+  width: 122%;
+  margin-left: -10%;
 }
 
 .hero-version {
@@ -181,12 +191,32 @@
   }
 }
 
+.agents .wrap {
+  position: relative;
+}
+.agents .section-head,
+.features .section-head,
+.trust .section-head {
+  max-width: none;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: end;
+  gap: var(--sp-10);
+}
+.agents .lead,
+:where(.features) .section-head .lead,
+:where(.trust) .section-head .lead {
+  max-width: 460px;
+  padding-bottom: var(--sp-1);
+}
 .roster {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 3.2fr);
-  grid-template-rows: repeat(5, 1fr);
-  column-gap: var(--sp-5);
-  margin-top: var(--sp-14);
+  --pane: 52%;
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-3) var(--sp-8);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--s-line);
+  padding-top: var(--sp-10);
+  margin-top: var(--sp-12);
   perspective: 1800px;
 }
 .candidate {
@@ -194,19 +224,21 @@
 }
 .choice {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
   position: relative;
-  cursor: pointer;
+  align-items: center;
+  min-height: var(--s-target);
+  gap: var(--sp-2);
   color: var(--s-soft);
-  font-size: var(--t-4);
-  line-height: var(--l-3);
-  border-top: 1px solid var(--s-line);
-  padding: var(--sp-3) 0;
+  font-family: var(--s-serif);
+  letter-spacing: var(--s-serif-tight);
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
 .choice input {
   position: absolute;
+  z-index: 1;
   inset: 0;
   opacity: 0;
   cursor: pointer;
@@ -216,37 +248,42 @@
 }
 .choice:has(:focus-visible) {
   outline: 2px solid var(--s-ink);
-  outline-offset: 1px;
+  outline-offset: 4px;
+  border-radius: var(--r-xs);
 }
 .choice:is(:hover, :has(:checked)) {
   color: var(--s-ink);
 }
-.choice:has(:checked) {
-  border-color: var(--s-ink);
-}
 .die {
+  flex: none;
   display: grid;
   place-items: center;
-  flex: none;
-  width: var(--sp-12);
-  height: var(--sp-12);
-  border-radius: var(--r);
-  background: linear-gradient(150deg, var(--s-raised), var(--s-bg));
-  box-shadow:
-    inset 0 1px var(--s-line-strong),
-    0 1px var(--m-window);
   pointer-events: none;
 }
-.choice:has(:checked) .die {
-  box-shadow: inset 0 0 0 1px var(--s-art-strong);
+.choice .stroke {
+  position: absolute;
+  bottom: calc(-1 * var(--sp-2));
+  left: 0;
+  width: 100%;
+  height: var(--sp-3);
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.choice:has(:checked) .stroke {
+  stroke-dashoffset: 0;
 }
 .sample {
   display: none;
-  grid-column: 3;
-  grid-row: 1 / -1;
+  order: 1;
+  width: var(--pane);
   min-width: 0;
-  margin-left: var(--sp-10);
-  height: 490px;
+  height: 462px;
+  margin: var(--sp-14) var(--sp-8) 0;
 }
 .candidate:has(:checked) .sample {
   display: block;
@@ -254,39 +291,34 @@
 .turn-summary {
   position: absolute;
   clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.sample .hw-main {
-  flex: 1;
-}
-.from-agent {
-  font-size: var(--t-1);
-  color: var(--s-soft);
-  text-align: center;
 }
 .transfer {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-12);
-  margin-top: var(--sp-16);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-10);
+  position: absolute;
+  inset: auto 0 0;
+  height: 462px;
+  pointer-events: none;
 }
 .transfer article {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-6);
+  width: 21%;
+  text-align: center;
+  pointer-events: auto;
 }
 .transfer .thread-sketch {
-  width: 34%;
-  flex: none;
-  stroke-width: 1.6;
+  width: 100%;
+  max-width: 310px;
+  stroke-width: 1.7;
+  margin: 0 auto var(--sp-6);
 }
 .transfer h3,
 .project-index h3 {
   font-size: var(--t-4);
   line-height: var(--l-4);
   font-weight: 500;
+  text-wrap: balance;
 }
 .transfer p,
 .project-index p {
@@ -294,39 +326,42 @@
   line-height: var(--l-3);
   color: var(--s-soft);
   margin-top: var(--sp-2);
-}
-.features .title {
-  max-width: var(--s-text);
+  text-wrap: pretty;
 }
 .chapters {
-  margin: var(--sp-16) 0 var(--sp-24);
+  margin: var(--sp-12) 0;
   display: grid;
-  gap: var(--sp-32);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
 }
 .chapter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  align-items: center;
-  gap: var(--sp-20);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: clip;
+  background: var(--s-card);
+  border: 1px solid var(--s-line);
+  border-radius: var(--r-card);
 }
-.chapter:nth-child(even) {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+.caption {
+  padding: var(--sp-8) var(--sp-8) 0;
 }
-.chapter:nth-child(even) .caption {
-  order: 1;
-}
-.caption h3 {
-  font-size: var(--t-7);
-  line-height: var(--l-7);
-  letter-spacing: var(--s-serif-tight);
-  text-wrap: balance;
+.caption h3,
+.trust-card > h3 {
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  font-weight: 500;
+  letter-spacing: -0.025em;
 }
 .caption p {
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-2);
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+  max-width: 440px;
 }
 .stack {
-  perspective: 1600px;
-  padding: var(--sp-6);
+  perspective: 1400px;
+  padding: var(--sp-10) var(--sp-8) 0;
 }
 .sheets,
 .example {
@@ -334,28 +369,32 @@
   aspect-ratio: 1.56;
 }
 .sheets {
+  transform-origin: 50% 100%;
+  margin-bottom: -1%;
   transform-style: preserve-3d;
 }
-.sheets::before,
-.sheets::after {
+.sheets::before {
+  position: absolute;
   content: "";
+  inset: -3% 2% 0;
+  border: 1px solid var(--s-line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-panel);
+  transform: translateZ(-12px);
+}
+.notation {
   position: absolute;
   inset: 0;
-  outline: 1px solid var(--s-line-strong);
-  border-radius: var(--r-md);
-  background: var(--s-card);
-  z-index: -1;
+  width: 100%;
+  height: 100%;
+  stroke: var(--s-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+  pointer-events: none;
 }
-.sheets::before {
-  background:
-    linear-gradient(var(--m-rim), var(--m-fill)),
-    url("/product/window.webp") center / cover;
-  transform: translate3d(-2%, 3%, -12px);
-}
-.sheets::after {
-  background: var(--m-window);
-  transform: translate3d(-4%, 6%, -24px);
-  z-index: -2;
+.chapter[data-id="browser"] .notation {
+  stroke: var(--s-bg);
 }
 /*
  * The app in the card: a window with the card over it and at both its sides, running off the
@@ -517,6 +556,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .choice {
+    transition: color var(--d-press) var(--s-swift);
+  }
+  .choice .stroke {
+    transition: stroke-dashoffset var(--d-swap) var(--s-glide);
+  }
   .die {
     transition: transform var(--d-swap) var(--s-glide);
   }
@@ -524,30 +569,32 @@
     transform: perspective(180px) translateY(-6%) rotateY(-18deg) rotateX(12deg);
   }
   .sample {
-    transform: rotateY(calc((0.5 - var(--p, 0.5)) * 22deg));
+    animation: turn-in var(--d-rail) var(--s-expo) both;
+  }
+  @keyframes turn-in {
+    from {
+      transform: translateY(var(--sp-3)) rotateX(-9deg) scale(0.97);
+      opacity: 0.55;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
   }
   .chapter {
-    --fan: clamp(0, calc((0.56 - var(--p, 0.56)) * 2.3), 1);
+    --fan: clamp(0, calc((0.46 - var(--p, 0.46)) * 3), 1);
   }
   .sheets {
-    transform: rotateX(calc(var(--fan) * 18deg)) rotateY(calc(var(--fan) * -25deg));
+    transform: rotateX(calc(var(--fan) * -14deg)) translateY(calc(var(--fan) * 11%));
+    transition: translate var(--d-rail) var(--s-expo);
   }
-  .chapter:nth-child(even) .sheets {
-    transform: rotateX(calc(var(--fan) * 12deg)) rotateY(calc(var(--fan) * 23deg));
+  .chapter:hover .sheets {
+    translate: 0 -2%;
   }
-  .sheets::after {
-    transform: translate3d(
-      calc(-4% - var(--fan) * 6%),
-      calc(6% + var(--fan) * 10%),
-      calc(-24px - var(--fan) * 120px)
-    );
-  }
-  .sheets::before {
-    transform: translate3d(
-      calc(-2% - var(--fan) * 3%),
-      calc(3% + var(--fan) * 5%),
-      calc(-12px - var(--fan) * 60px)
-    );
+  .notation path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: clamp(0, calc((0.45 - var(--p, 0.45)) * 6), 1);
+    transition: stroke-dashoffset var(--d-swap) var(--s-out);
   }
   .hero-stage .hw-body {
     perspective: 1450px;
@@ -561,197 +608,188 @@
     transform: rotateY(calc(-12deg * clamp(0, (0.38 - var(--p, 0.38)) * 3, 1)));
   }
 }
-/* -------------------------------------------------------------------------------- scenes */
-
-/*
- * Games and remote access, a part each: the heading, its line and three plain statements beside a
- * drawing made by hand that stands on the page itself, in the page's white line, as Venice's does.
- * The second part stands the other way round.
- */
+/* Play the jump across the page. Let the phone hover beside the copy. */
 .scene-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: var(--sp-8);
-  align-items: start;
+  align-items: center;
+  gap: var(--sp-6);
 }
-
-/* The words lay themselves out on the part's own grid: the heading and its line across the top. */
-.scene-text {
+.games .scene-grid {
+  justify-items: center;
+  text-align: center;
+}
+.games .scene-text {
   display: contents;
 }
-
-.scene-text > .title,
-.scene-text > .lead {
-  grid-column: 1 / -1;
+.games .title-line {
+  display: inline;
 }
-
-.scene-text > .title {
-  max-width: 920px;
+@media (max-width: 767px) {
+  .games .title-line {
+    display: block;
+  }
 }
-
-.scene-text > .lead {
-  margin-top: var(--sp-4);
+.games .lead {
+  max-width: var(--s-text);
+  text-wrap: balance;
 }
-
-/*
- * The drawing stays in view while the statements beside it scroll by. Its box is a container, so
- * the drawing knows how wide it stands (below).
- */
 .scene-art {
-  --drift: 32px;
-
-  position: sticky;
   container-type: inline-size;
-  top: calc(var(--s-nav-h) + var(--sp-10));
-  grid-column: 6 / span 7;
+  min-width: 0;
+  position: relative;
+  width: 100%;
+}
+.games .scene-art {
+  max-width: 890px;
   grid-row: 3;
-  margin-top: var(--sp-12);
 }
-
-.scene-grid[data-flip] .scene-art {
-  grid-column: 1 / span 7;
-}
-
-/* --line is the drawing's line in its own units, which the wings drawn into it keep (Games.tsx). */
 .scene-drawing {
   --line: 1.3;
-
   stroke-width: calc(var(--line) * 1px);
 }
-
-/*
- * On a phone the drawing is about half as wide: its line would thin to under a pixel and its words
- * to specks. So the line is drawn heavier there, and the words and the boxes that hold them are
- * left out.
- */
 @container (max-width: 460px) {
   .scene-drawing {
     --line: 2.2;
   }
-
   .scene-drawing :is(text, .label) {
     display: none;
   }
 }
-
+.games .replay {
+  display: none;
+  grid-row: 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.js .games .replay {
+    display: inline-flex;
+    visibility: hidden;
+  }
+  html.js .scene-art[data-painted] + .replay {
+    visibility: visible;
+  }
+}
 .spec {
   display: grid;
-  margin: var(--sp-12) 0 0;
-  padding: 0;
   list-style: none;
+  padding: 0;
+  margin: var(--sp-6) 0 0;
 }
-
-.spec li {
-  padding: var(--sp-5) 0;
-  border-top: 1px solid var(--s-line);
-}
-
-.spec li:last-child {
-  padding-bottom: 0;
-}
-
 .spec h3 {
-  color: var(--s-ink);
   font-size: var(--t-4);
   line-height: var(--l-4);
   font-weight: 500;
+  letter-spacing: -0.015em;
 }
-
 .spec p {
-  margin-top: var(--sp-1);
-  color: var(--s-soft);
   font-size: var(--t-3);
   line-height: var(--l-3);
+  color: var(--s-soft);
+  margin-top: var(--sp-1);
   text-wrap: pretty;
 }
-
-/* In a scene the statements stand beside the drawing: at its left, or at its right when it is flipped. */
-.scene-text > .spec {
-  grid-column: 1 / span 5;
-  grid-row: 3;
+.games .spec {
+  grid-row: 5;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-10);
+  text-align: left;
 }
-
-.scene-grid[data-flip] .scene-text > .spec {
-  grid-column: 8 / span 5;
+.spec li {
+  border-top: 1px solid var(--s-line);
+  padding-top: var(--sp-5);
 }
-
-/* --------------------------------------------------------------------------------- trust */
-
+.away .scene-grid {
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  gap: var(--sp-14);
+}
+.away .scene-art {
+  grid-column: 1;
+  grid-row: 1;
+}
+.away .lead {
+  margin-top: var(--sp-5);
+}
+.away .spec {
+  gap: var(--sp-4);
+  margin-top: var(--sp-8);
+}
+.away .spec li {
+  padding-top: var(--sp-4);
+}
 .trust-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-8);
+  gap: var(--sp-4);
   margin-top: var(--sp-12);
 }
-
 .trust-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-top: var(--sp-6);
-  border-top: 1px solid var(--s-line);
+  padding: var(--sp-6);
+  border-radius: var(--r-md);
+  background: var(--s-card);
+  border: 1px solid var(--s-line);
 }
-
-.trust-card > h3 {
-  font-size: var(--t-5);
-  line-height: var(--l-5);
-  font-weight: 500;
-  letter-spacing: -0.012em;
-}
-
 .trust-card > p {
   margin-top: var(--sp-2);
-  margin-bottom: var(--sp-6);
   color: var(--s-soft);
   font-size: var(--t-3);
   line-height: var(--l-3);
   text-wrap: pretty;
 }
-
-/*
- * Each drawing stands at its card's foot, in a box of one height, so the three line up whatever
- * their sentences' length. The drawings read the box's width (mock.css): in a narrow one the
- * sign-ins lose their words and the relay stands in a column.
- */
 .trust-art {
   display: grid;
   align-content: center;
-  min-height: 196px;
-  margin-top: auto;
+  min-height: 210px;
   container-type: inline-size;
+  order: -1;
+  margin-bottom: var(--sp-6);
+  border-bottom: 1px solid var(--s-line);
 }
-
-/* In a wide box a drawing keeps its own size, in the middle. */
 .trust-art > * {
   justify-self: center;
   box-sizing: border-box;
   width: 100%;
   max-width: 340px;
 }
-
-/* As a card arrives, its sign-ins settle in one after another. */
 @media (prefers-reduced-motion: no-preference) {
   html.js .trust-card[data-revealed] .signins li {
     animation: arrive-soft var(--d-soft) var(--s-out) calc(360ms + var(--i, 0) * 120ms) both;
   }
+  .trust-art > * {
+    transition: transform var(--d-slow) var(--s-expo);
+  }
+  .trust-card:hover .trust-art > * {
+    transform: perspective(800px) rotateX(7deg) translateY(-3%);
+  }
 }
-
-/* ----------------------------------------------------------------------------------- faq */
-
-/* A question asked and answered, drawn by hand over the heading as Venice stands its drawing. */
+.faq {
+  display: grid;
+  width: min(100% - 2 * var(--s-gutter), var(--s-max));
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-12);
+  align-items: start;
+}
+.faq .wrap {
+  width: 100%;
+  margin: 0;
+}
+.faq .center-head {
+  position: sticky;
+  top: calc(var(--s-nav-h) + var(--sp-8));
+  justify-items: start;
+  text-align: left;
+}
 .faq-sketch {
   --line: 1.25;
-
-  width: 280px;
+  width: 220px;
+  order: 1;
+  margin-top: var(--sp-8);
 }
-
-/* Questions: plain rows between hairlines, in one column, the open one's plus turned to a minus. */
 .faq-list {
-  max-width: 760px;
-  margin: var(--sp-12) auto 0;
   border-top: 1px solid var(--s-line);
 }
-
 .faq-item {
   border-bottom: 1px solid var(--s-line);
 }
@@ -774,6 +812,30 @@
   display: none;
 }
 
+.faq-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--sp-5);
+  height: var(--sp-5);
+  color: var(--s-soft);
+}
+.faq-icon > span {
+  grid-area: 1 / 1;
+  width: var(--sp-4);
+  height: 1px;
+  background: currentColor;
+  transition: transform var(--d-base) var(--s-expo);
+}
+.faq-icon > span:last-child {
+  transform: rotate(90deg);
+}
+.faq-item:is([data-state="open"], [open]:not([data-state])) .faq-icon > span:last-child {
+  transform: rotate(0);
+}
+.faq-item > summary:hover .faq-icon {
+  color: var(--s-ink);
+}
 .faq-body {
   display: grid;
   grid-template-rows: 0fr;
@@ -805,75 +867,58 @@
   padding-bottom: var(--sp-6);
 }
 
-/* ---------------------------------------------------------------------------------- close */
-
-/*
- * The close, a plain statement on the page as Grok's is: the closing words large in the serif with
- * the way to get Ghost under them, and beside them the wing drawn by hand with the nine agents
- * flying after it, each a spot of its own colour.
- */
 .close {
-  --drift: 40px;
-
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: var(--sp-12);
-  align-items: center;
+  text-align: center;
+  justify-items: center;
+  gap: var(--sp-4);
 }
-
 .close-title {
   font-size: var(--t-8);
   line-height: var(--l-8);
 }
-
 .close-line {
   display: block;
 }
-
 .close-text .lead {
+  margin: var(--sp-5) auto 0;
   max-width: 460px;
-  margin-top: var(--sp-6);
 }
-
 .close-actions {
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
   gap: var(--sp-3);
-  margin-top: var(--sp-10);
+  margin-top: var(--sp-8);
 }
-
 .close-art {
-  display: grid;
-  place-items: center;
+  grid-row: 1;
+  width: 220px;
+  max-width: 100%;
 }
-
-/* The flight: 1100 units across about 480px, so 4 of them are a line of nearly two pixels. */
 .close .boil-wing {
   width: 100%;
-  max-width: 480px;
-  stroke-width: 4;
+  stroke-width: 7;
 }
-
 .get-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-4);
-  margin: var(--sp-20) 0 0;
+  max-width: 900px;
+  margin: var(--sp-20) auto 0;
   padding: 0;
   list-style: none;
+  border-bottom: 1px solid var(--s-line);
 }
-
 .get-card {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: var(--sp-5);
-  box-sizing: border-box;
-  padding: var(--sp-7);
-  border-radius: var(--r-card);
-  background-color: var(--s-card);
-  box-shadow: inset 0 0 0 1px var(--s-line);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-6);
+  padding: var(--sp-6) 0;
+  border-top: 1px solid var(--s-line);
 }
-
+.get-actions {
+  justify-content: end;
+  max-width: 390px;
+}
 /* A system's glyph, drawn by hand: 24 units across 36px, a line of a pixel and a half. */
 .get-glyph {
   width: 36px;
@@ -919,10 +964,6 @@
   line-height: var(--l-2);
 }
 
-.close-art {
-  width: 100%;
-  max-width: 480px;
-}
 @media (prefers-reduced-motion: reduce) {
   .word-in {
     animation: none;
@@ -936,106 +977,104 @@
   .hero-stage .handoff-window .hw {
     height: 560px;
   }
-
   .hero-perch {
     --perch: 120px;
   }
-
   .roster {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2.6fr);
-    column-gap: var(--sp-3);
+    --pane: 85%;
+    column-gap: var(--sp-5);
   }
   .choice {
-    font-size: var(--t-2);
-    gap: var(--sp-2);
+    font-size: var(--t-5);
+    line-height: var(--l-5);
   }
   .sample {
-    margin-left: 0;
+    margin: var(--sp-8) 0 0;
   }
-  .chapter,
-  .chapter:nth-child(even) {
-    gap: var(--sp-6);
+  .transfer {
+    position: static;
+    height: auto;
+    margin-top: var(--sp-10);
+    align-items: baseline;
   }
   .transfer article {
-    display: grid;
+    width: 50%;
   }
   .transfer .thread-sketch {
-    width: 60%;
+    width: 70%;
   }
-  .die {
-    width: var(--sp-10);
-    height: var(--sp-10);
+  .caption {
+    padding: var(--sp-6) var(--sp-6) 0;
   }
-  .close {
+  .stack {
+    padding: var(--sp-8) var(--sp-4) 0;
+  }
+  .away .scene-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-8);
   }
-
-  /* One column: the flight over the words. */
-  .close {
-    --drift: 16px;
-
-    gap: var(--sp-10);
+  .away .scene-text {
+    display: contents;
   }
-
-  .close-art {
-    order: -1;
-    justify-items: start;
-  }
-
-  .close-art {
-    max-width: 280px;
-  }
-
-  /* One column: the heading, its line, the drawing, then the statements. */
-  .scene-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .scene-art {
-    --drift: 16px;
-
-    position: relative;
-    top: auto;
+  .away .scene-art {
     grid-row: 3;
+    max-width: 660px;
+    margin: auto;
   }
-
-  .scene-text > .spec {
-    grid-row: 4;
+  .away .lead,
+  .away .spec {
+    margin-top: 0;
   }
-
-  .scene-text > .spec,
-  .scene-art,
-  .scene-grid[data-flip] .scene-text > .spec,
-  .scene-grid[data-flip] .scene-art {
-    grid-column: 1 / -1;
-  }
-
-  .trust-cards,
-  .get-cards {
+  .trust-cards {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-@media (min-width: 768px) and (max-width: 1023px) {
-  .get-card {
-    grid-template-rows: auto;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
+  .trust-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--sp-10);
   }
-
-  .get-actions {
-    justify-content: flex-end;
-    max-width: 340px;
+  .trust-art {
+    margin: 0;
+    min-height: 185px;
+    grid-row: span 2;
+    border: none;
+  }
+  .trust-card > h3 {
+    align-self: end;
+  }
+  .faq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .faq .center-head {
+    position: relative;
+    top: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .faq-sketch {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+    width: 180px;
+  }
+  .agents .section-head,
+  .features .section-head,
+  .trust .section-head {
+    grid-template-columns: 1fr;
+    gap: var(--sp-4);
+  }
+  .agents .lead,
+  :where(.features) .section-head .lead,
+  :where(.trust) .section-head .lead {
+    max-width: var(--s-text);
   }
 }
-
 @media (max-width: 767px) {
   .hero-grid,
-  .transfer,
   .project-index,
   .more,
-  .chapter,
-  .chapter:nth-child(even) {
+  .chapters,
+  .games .spec {
     grid-template-columns: minmax(0, 1fr);
   }
   .hero {
@@ -1065,36 +1104,50 @@
     --perch: 90px;
   }
   .roster {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(5, auto) auto;
-  }
-  .sample {
-    grid-column: 1 / -1;
-    grid-row: 6;
-    height: 440px;
+    gap: var(--sp-3);
+    padding-top: var(--sp-6);
     margin-top: var(--sp-6);
   }
   .choice {
-    padding: var(--sp-2) 0;
+    gap: var(--sp-1);
+    font-size: var(--t-4);
+    line-height: var(--l-3);
+    font-family: var(--g-sans);
+    letter-spacing: -0.02em;
+  }
+  .choice .stroke {
+    bottom: calc(-1 * var(--sp-1));
   }
   .die {
-    width: var(--sp-8);
-    height: var(--sp-8);
+    width: var(--sp-7);
+    scale: 0.85;
   }
-  .chapter:nth-child(even) .caption {
-    order: 0;
+  .sample {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 440px;
   }
-  .chapters {
-    gap: var(--sp-16);
-  }
-  .stack {
-    padding: var(--sp-3);
+  .transfer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-4);
   }
   .transfer article {
-    display: flex;
+    width: 100%;
   }
   .transfer .thread-sketch {
-    width: 32%;
+    width: 100%;
+    margin-bottom: var(--sp-3);
+  }
+  .transfer p {
+    font-size: var(--t-2);
+    line-height: var(--l-2);
+  }
+  .transfer h3 {
+    font-size: var(--t-3);
+    line-height: var(--l-3);
   }
   .feat-drawn {
     --drawn-zoom: 1;
@@ -1104,16 +1157,49 @@
     --z: var(--phone-zoom, var(--zoom));
     --sy: var(--phone-top, var(--top));
   }
+  .chapter {
+    border-radius: var(--r-md);
+  }
+  .index summary {
+    font-size: var(--t-4);
+  }
+  .games .spec {
+    gap: var(--sp-5);
+  }
+  .trust-card {
+    display: flex;
+  }
+  .trust-card > h3 {
+    align-self: start;
+  }
   .trust-art {
+    margin: 0 0 var(--sp-5);
     min-height: 0;
   }
+  .faq .center-head {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+  }
   .faq-sketch {
-    width: 200px;
+    order: -1;
+    width: 150px;
   }
   .faq-item > summary {
     padding: var(--sp-5) 0;
   }
   .close-actions .btn {
     width: 100%;
+  }
+  .get-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+  .get-actions {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+  .close-art {
+    width: 170px;
   }
 }

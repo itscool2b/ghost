@@ -48,19 +48,17 @@
   --s-green: #5fd598;
   --s-red: #fd7772;
   /*
-   * The agents' own colours, one each, as their themes have them ([data-stage] below, --st-accent;
+   * The agents' own colours, where used ([data-stage] below, --st-accent;
    * static.test.mjs holds the two equal): the page's only colour, and never a field of it. It is a
    * spot beside an agent's name, the line of its turn in a chat, or a small shape in a drawing.
    */
   --c-clay: #d97757;
   --c-ice: #e9eef4;
-  --c-amber: #f0a63a;
   --c-lavender: #b3a8ff;
   --c-periwinkle: #c6cdf0;
   --c-bone: #ecece8;
   --c-phosphor: #3bdb75;
   --c-pink: #ff6cc4;
-  --c-gold: #f2c14e;
   --s-green-bg: #1f2a22;
   --s-red-bg: #2a2222;
 
@@ -215,7 +213,7 @@
   }
 }
 
-/* The drawings use just the primary ink from each agent's dark theme. */
+/* Drawings use theme accents with neutral inks in place of yellow metals. */
 [data-stage="claude-code"] {
   --st-accent: #d97757;
 }
@@ -225,7 +223,7 @@
 }
 
 [data-stage="pi"] {
-  --st-accent: #f0a63a;
+  --st-accent: var(--s-art-strong);
 }
 
 [data-stage="antigravity"] {
@@ -249,7 +247,7 @@
 }
 
 [data-stage="hermes"] {
-  --st-accent: #f2c14e;
+  --st-accent: var(--s-faint);
 }
 
 [data-stage="generic"] {
