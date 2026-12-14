@@ -11,7 +11,7 @@
  *
  * The site's palette, scales and layout are here: --s-* for colour and layout, --sp-* for space,
  * --t-* and --l-* for type, --r* for corners and --d-* for time. The drawn app wears the desktop's
- * Ghost palette (--m-*) and, on the agent stage, each agent's own theme (--st-*), copied from
+ * Ghost palette (--m-*) and the agents’ individual accents (--st-accent), copied from
  * packages/ui's themes (static.test.mjs holds them equal). check-styles.mjs keeps the site's own
  * sheets on these scales. Nothing glows: depth is tone, a hairline and an inset highlight. Motion
  * may sharpen out of a blur as it arrives (Venice); nothing rests blurred.
@@ -48,19 +48,17 @@
   --s-green: #5fd598;
   --s-red: #fd7772;
   /*
-   * The agents' own colours, one each, as their themes have them ([data-stage] below, --st-accent;
+   * The agents' own colours, where used ([data-stage] below, --st-accent;
    * static.test.mjs holds the two equal): the page's only colour, and never a field of it. It is a
    * spot beside an agent's name, the line of its turn in a chat, or a small shape in a drawing.
    */
   --c-clay: #d97757;
   --c-ice: #e9eef4;
-  --c-amber: #f0a63a;
   --c-lavender: #b3a8ff;
   --c-periwinkle: #c6cdf0;
   --c-bone: #ecece8;
   --c-phosphor: #3bdb75;
   --c-pink: #ff6cc4;
-  --c-gold: #f2c14e;
   --s-green-bg: #1f2a22;
   --s-red-bg: #2a2222;
 
@@ -215,203 +213,45 @@
   }
 }
 
-/*
- * The stage's colours are registered, so when the stage changes agent every surface on it crossfades
- * from one theme to the next (home.css, .stage) instead of jumping.
- */
-@property --st-window {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #0e0d0c;
-}
-
-@property --st-bg {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #131211;
-}
-
-@property --st-1 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #181716;
-}
-
-@property --st-2 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #1c1b19;
-}
-
-@property --st-line {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #2b2927;
-}
-
-@property --st-ink {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #f6f5f3;
-}
-
-@property --st-mid {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #adaaa6;
-}
-
-@property --st-soft {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #979491;
-}
-
-@property --st-accent {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #f6f5f3;
-}
-
-@property --st-selected {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #292726;
-}
-
-/*
- * The agent stage's palettes (home/Agents.tsx): each agent's own dark theme, as the desktop wears
- * it (packages/ui/src/graphite/themes.css): the window, the page, two surfaces, the hairline, the
- * ink, the grey, the agent's colour and a selected row. Any ACP agent wears Ghost.
- */
+/* Drawings use theme accents with neutral inks in place of yellow metals. */
 [data-stage="claude-code"] {
-  --st-window: #121110;
-  --st-bg: #191817;
-  --st-1: #1e1d1b;
-  --st-2: #252421;
-  --st-line: #35332f;
-  --st-ink: #f5f1e8;
-  --st-soft: #aba598;
-  --st-mid: #c9c3b6;
   --st-accent: #d97757;
-  --st-selected: #2f2d2a;
 }
 
 [data-stage="codex"] {
-  --st-window: #0b0d10;
-  --st-bg: #0f1115;
-  --st-1: #13161b;
-  --st-2: #1a1e24;
-  --st-line: #2c333c;
-  --st-ink: #f2f6fa;
-  --st-soft: #9ea8b5;
-  --st-mid: #b4bdc8;
   --st-accent: #e9eef4;
-  --st-selected: #282e36;
 }
 
 [data-stage="pi"] {
-  --st-window: #0d0e10;
-  --st-bg: #121316;
-  --st-1: #17181c;
-  --st-2: #1e1f24;
-  --st-line: #303237;
-  --st-ink: #f6f2ea;
-  --st-soft: #aaa59b;
-  --st-mid: #c4beb3;
-  --st-accent: #f0a63a;
-  --st-selected: #2a2c31;
+  --st-accent: var(--s-art-strong);
 }
 
 [data-stage="antigravity"] {
-  --st-window: #0a0912;
-  --st-bg: #0e0d18;
-  --st-1: #13121f;
-  --st-2: #1a1828;
-  --st-line: #2e2b44;
-  --st-ink: #f3f1ff;
-  --st-soft: #aaa4cc;
-  --st-mid: #c3bee0;
   --st-accent: #b3a8ff;
-  --st-selected: #29263b;
 }
 
 [data-stage="cursor"] {
-  --st-window: #08080c;
-  --st-bg: #0c0c11;
-  --st-1: #111117;
-  --st-2: #17171f;
-  --st-line: #2a2a36;
-  --st-ink: #f1f0f7;
-  --st-soft: #a6a4bb;
-  --st-mid: #bfbdd0;
   --st-accent: #c6cdf0;
-  --st-selected: #25252f;
 }
 
 [data-stage="grok"] {
-  --st-window: #151514;
-  --st-bg: #1f1f1e;
-  --st-1: #202020;
-  --st-2: #242424;
-  --st-line: #383838;
-  --st-ink: #f2f2f2;
-  --st-soft: #b0b0b0;
-  --st-mid: #bdbdbd;
   --st-accent: #ecece8;
-  --st-selected: #2c2c2c;
 }
 
 [data-stage="opencode"] {
-  --st-window: #050b08;
-  --st-bg: #07100b;
-  --st-1: #0b1510;
-  --st-2: #101c15;
-  --st-line: #1f3127;
-  --st-ink: #ecfff2;
-  --st-soft: #98b5a2;
-  --st-mid: #b2cdbb;
   --st-accent: #3bdb75;
-  --st-selected: #1c2c22;
 }
 
 [data-stage="oh-my-pi"] {
-  --st-window: #0d050b;
-  --st-bg: #130810;
-  --st-1: #190b15;
-  --st-2: #21101c;
-  --st-line: #351b2e;
-  --st-ink: #fff0f8;
-  --st-soft: #c09fb3;
-  --st-mid: #d8b7ca;
   --st-accent: #ff6cc4;
-  --st-selected: #321b2b;
 }
 
 [data-stage="hermes"] {
-  --st-window: #0e0b07;
-  --st-bg: #13100a;
-  --st-1: #18140d;
-  --st-2: #1f1a11;
-  --st-line: #332b20;
-  --st-ink: #fbf5e6;
-  --st-soft: #b8ac90;
-  --st-mid: #d2c6a9;
-  --st-accent: #f2c14e;
-  --st-selected: #2f281d;
+  --st-accent: var(--s-faint);
 }
 
 [data-stage="generic"] {
-  --st-window: #0e0d0c;
-  --st-bg: #131211;
-  --st-1: #181716;
-  --st-2: #1c1b19;
-  --st-line: #2b2927;
-  --st-ink: #f6f5f3;
-  --st-soft: #979491;
-  --st-mid: #adaaa6;
   --st-accent: #f6f5f3;
-  --st-selected: #292726;
 }
 
 /* Cross-document view transitions: pages cross-fade and the bar stays put. */
@@ -887,49 +727,6 @@ svg {
   }
 }
 
-/* ------------------------------------------------------------------------------ surfaces */
-
-/*
- * Colour (owner, 8 December 2026, of the fields of colour the app and the drawings stood on:
- * "they r too corny. Please looo at the reference sites I gave"). None of the three puts a block of
- * colour behind anything: Grok stands its product and every card on its warm black, a step lighter
- * each, and keeps its colour to the small solid shapes its bots are; Venice is black and white, its
- * drawing straight on the page; Wabi has one soft sky and small objects. So here: the app stands on
- * the page or in a card (--s-card with a hairline inside its edge), a drawing made by hand stands
- * on the page in the page's white line, and an agent's colour is a spot: a small solid shape beside
- * its name, or in a drawing where that agent is meant ([data-stage] sets --st-accent). An agent's
- * band wears that agent's theme as the app does, which is dark. Nothing glows.
- */
-.spot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background-color: var(--st-accent);
-}
-
-/*
- * A surface that wears an agent's theme ([data-stage]): the drawn app inside takes the theme's
- * colours as its own palette.
- */
-.themed {
-  --m-window: var(--st-window);
-  --m-surface: var(--st-bg);
-  --m-raised: var(--st-2);
-  --m-paper: var(--st-selected);
-  --m-paper-ink: var(--st-ink);
-  --m-selected: var(--st-selected);
-  --m-ink: var(--st-ink);
-  --m-on-ink: var(--st-window);
-  --m-fg-3: var(--st-soft);
-  --m-rim: color-mix(in srgb, var(--st-ink) 8%, transparent);
-  --m-ring: color-mix(in srgb, var(--st-ink) 7%, transparent);
-  --m-frame: color-mix(in srgb, var(--st-ink) 12%, transparent);
-  --m-fill: color-mix(in srgb, var(--st-ink) 7%, transparent);
-  --g-fg-1: var(--st-ink);
-  --g-fg-2: var(--st-mid);
-}
-
 /* ---------------------------------------------------------------------------- pictures */
 
 /*
@@ -1032,7 +829,33 @@ svg {
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */
 :is([data-off], [data-hidden])
-  :is(.m-loader rect, .m-caret, .m-shimmer, .wing-eye, .boil-take, .packet-run, .feat-progress) {
+  :is(.m-loader rect, .m-caret, .m-shimmer, .wing-eye, .boil-take, .packet-run) {
   /* biome-ignore lint/complexity/noImportantStyles: A loop is started by a rule that outweighs this one, and that rule's shorthand sets it running again: the hold must win whatever started the loop. */
   animation-play-state: paused !important;
+}
+
+.studio {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+[data-model][data-painted] > .boil {
+  opacity: var(--ink-opacity, 0);
+}
+.sculpture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.65;
+  width: 100%;
+}
+.sculpture .boil-wing {
+  width: 92%;
+  stroke-width: 4;
+  transform: rotate(-12deg);
+}
+.error-page .sculpture {
+  max-width: 440px;
 }

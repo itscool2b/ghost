@@ -22,7 +22,9 @@ export function ErrorPage({ missing }: { missing: boolean }) {
   return (
     <main id="main" className="page error-page">
       <div className="wrap center-head">
-        <BoilWing id="boil-error" />
+        <div className="sculpture" data-model="error">
+          <BoilWing id="boil-error" />
+        </div>
         <h1 className="title">
           {missing ? "This page does not exist." : "This page could not load."}{" "}
           <span className="title-line">

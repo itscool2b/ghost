@@ -9,7 +9,6 @@ import {
 import { useInView, usePageVisible, useReducedMotion } from "../motion";
 import pictures from "../product-images.json";
 import { Boil } from "../ui";
-import { keepSummary, useWide } from "./disclosures";
 import { boxPath, ringPath } from "./lines";
 import { Icon, Loader, Typed } from "./Mock";
 import type { PictureName } from "./Shot";
@@ -46,34 +45,33 @@ type Art =
 const FEATURES: readonly { id: string; title: string; text: string; art: Art }[] = [
   {
     id: "browser",
-    title: "A browser beside the chat",
-    text: "Open what you are building next to the conversation, point at the part that should change, and send it to the agent.",
+    title: "Point to what you want to change.",
+    text: "Select a button in Ghost’s browser and tell your agent how it should behave.",
     art: {
       picture: "browser",
-      alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.6, x: 0.375, y: 0.012, phone: { y: 0.15 } },
-      fade: "left",
+      alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
+      crop: { zoom: 1, x: 0, y: 0 },
     },
   },
   {
     id: "terminal",
-    title: "A terminal your agent can use",
-    text: "Tests, builds and dev servers run in a terminal docked under the chat. Watch it, type into it or stop it.",
+    title: "Run the fix.",
+    text: "Run tests and dev servers in the terminal under the chat. Take over whenever you need to.",
     art: {
       picture: "window",
       alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
-      crop: { zoom: 2.5, x: 0.18, y: 0.46 },
+      crop: { zoom: 2.35, x: 0.17, y: 0.55 },
       fade: "right",
     },
   },
   {
     id: "changes",
-    title: "Every change in view",
+    title: "Check the diff.",
     text: "See each file a turn changed, comment on any line, and take back what you do not want.",
     art: {
       picture: "changes",
       alt: "Changes beside a chat: the two files a turn changed, one open at its diff with a comment left on a line.",
-      crop: { zoom: 2.6, x: 0.615, y: 0 },
+      crop: { zoom: 2.6, x: 0.615, y: 0.2 },
       fade: "left",
     },
   },
@@ -85,8 +83,8 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   },
   {
     id: "project",
-    title: "A page for every project",
-    text: "Every chat in the project and what the agents got done: turns, time worked, lines changed and tokens.",
+    title: "See the whole project.",
+    text: "See the chats, time spent, tokens used and lines changed across a project.",
     art: {
       picture: "project",
       alt: "A project's page: its chats, turns, time agents worked, lines changed and tokens, the agents used most, and its turns over the last 30 days.",
@@ -331,173 +329,114 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
   },
 ];
 
-/**
- * What the app does, as a viewer: the parts of the app listed at left, the open one's sentence
- * under its name, and at right a frame that opens on it, a real picture of the app or, for two
- * parts, a drawing that plays, in a card a step off the page. The list
- * is a set of disclosures that keep one open, so it works
- * without scripts; once they are in, on a wide screen where motion is welcome, it moves on by
- * itself every few seconds (a line under the open part runs out the time) until the visitor picks
- * one. It holds while the pointer or focus is on it, and (as a zone, enhance.tsx) while it is
- * scrolled out of the window, so it is found as it was left. On narrow screens the frame opens under the
- * part, an accordion. Then the rest of the workspace, eight tiles, each with a glyph drawn by
- * hand in the page's white line, boiling under the pointer.
- */
+function Picture({ art }: { art: Art }) {
+  return (
+    <div
+      className="feat-shot"
+      data-fade={"picture" in art ? art.fade : undefined}
+      data-drawn={"drawing" in art ? "" : undefined}
+    >
+      {"picture" in art ? (
+        <FramePicture name={art.picture} alt={art.alt} crop={art.crop} />
+      ) : (
+        <div className="feat-drawn" aria-hidden="true">
+          {DRAWINGS[art.drawing]()}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Notes track the annotated element, running server, reviewer comment and project chart.
+const ANNOTATIONS: Record<string, string> = {
+  browser: "M211 126 Q202 159 149 159 L162 150 M149 159 L163 167",
+  terminal: "M114 284 Q218 277 317 283 M283 288 Q211 284 154 289",
+  changes: "M35 149 Q39 200 102 206 L83 193 M102 206 L79 213",
+  project: "M275 183 Q242 233 176 256 L189 239 M176 256 L197 257",
+};
+
 export function Features() {
-  const [at, setAt] = useState(0);
-  const wide = useWide();
-  const [swapped, setSwapped] = useState(false);
-  /** The visitor chose: the list stops moving on by itself. */
-  const [chosen, setChosen] = useState(false);
-  /** The pointer is on the viewer: the list holds while they look. */
-  const [over, setOver] = useState(false);
-  /** Focus is in the viewer: it holds for the keyboard too, wherever the pointer was left. */
-  const [within, setWithin] = useState(false);
-  const viewer = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-
-  // Side by side, the frame is never left empty: a part closed on a narrow screen opens again.
-  useEffect(() => {
-    if (wide) setAt((index) => Math.max(index, 0));
-  }, [wide]);
-
-  // A closed part's picture is not drawn, so it would wait to load until it is opened: as the
-  // viewer nears the window, every picture in it loads.
-  useEffect(() => {
-    const node = viewer.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        for (const image of node.querySelectorAll("img")) image.loading = "eager";
-        observer.disconnect();
-      },
-      { rootMargin: "800px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  const auto = wide && !chosen && !reduced;
-  const held = over || within;
-
   return (
     <section className="section features" id="features" aria-labelledby="features-title">
       <div className="wrap">
         <div className="section-head">
-          <h2 id="features-title" className="heading" data-reveal="words">
-            <Words text="Everything around the chat." />
+          <h2 className="title" id="features-title" data-reveal="words">
+            <Words text="See what changed." />
           </h2>
-          <p className="lead" data-reveal="soft" style={{ "--delay": "200ms" } as CSSProperties}>
-            A browser, a terminal, your changes and your project, in the same window as the agent.
+          <p className="lead" data-reveal="soft">
+            Open the page, run the code and review the diff alongside the conversation.
           </p>
         </div>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: nothing to press: the viewer holds its turn while the pointer or focus is on it. */}
-        <div
-          className="viewer"
-          ref={viewer}
-          data-zone=""
-          data-reveal="card"
-          data-auto={auto ? "" : undefined}
-          data-held={held ? "" : undefined}
-          data-swapped={swapped ? "" : undefined}
-          onPointerEnter={() => setOver(true)}
-          onPointerLeave={() => setOver(false)}
-          onFocus={() => setWithin(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setWithin(false);
-          }}
-        >
-          <div className="viewer-frame" aria-hidden="true" />
-          {FEATURES.map((feature, index) => (
-            <details
-              key={feature.id}
-              className="feat"
-              data-id={feature.id}
-              name="feature"
-              open={index === at}
-              onToggle={(event) => {
-                if (event.currentTarget.open) setAt(index);
-                else setAt((open) => (open === index ? -1 : open));
-              }}
-            >
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: a summary is its disclosure's own button. */}
-              <summary
-                className="feat-title"
-                onClick={(event) => {
-                  keepSummary(event.currentTarget);
-                  setChosen(true);
-                  if (at !== index) setSwapped(true);
-                  // Side by side, the frame is never left empty: the open part stays open.
-                  if (event.currentTarget.parentElement?.hasAttribute("open") && wide)
-                    event.preventDefault();
-                }}
-              >
-                <span>{feature.title}</span>
-                <span className="feat-icon" aria-hidden="true">
-                  <span />
-                  <span />
-                </span>
-              </summary>
-              <div className="feat-body">
-                <p className="feat-text">{feature.text}</p>
-                <i
-                  className="feat-progress"
-                  aria-hidden="true"
-                  onAnimationEnd={() => {
-                    setSwapped(true);
-                    setAt((value) => (value + 1) % FEATURES.length);
-                  }}
-                />
-                <div className="feat-art" aria-hidden={"picture" in feature.art ? undefined : true}>
-                  <div
-                    className="feat-shot"
-                    data-fade={"picture" in feature.art ? feature.art.fade : undefined}
-                    data-drawn={"picture" in feature.art ? undefined : ""}
-                  >
-                    {"picture" in feature.art ? (
-                      <FramePicture
-                        name={feature.art.picture}
-                        alt={feature.art.alt}
-                        crop={feature.art.crop}
-                      />
-                    ) : (
-                      <div className="feat-drawn">{DRAWINGS[feature.art.drawing]()}</div>
-                    )}
+        <div className="chapters">
+          {FEATURES.filter((f) => Object.hasOwn(ANNOTATIONS, f.id)).map(
+            ({ id, title, text, art }) => (
+              <article className="chapter" data-id={id} data-scroll="" key={id}>
+                <div className="caption" data-reveal="soft">
+                  <h3>{title}</h3>
+                  <p className="lead">{text}</p>
+                </div>
+                <div className="stack">
+                  <div className="sheets">
+                    <Picture art={art} />
+                    <svg className="notation" viewBox="0 0 500 320" aria-hidden="true">
+                      <path pathLength={1} d={ANNOTATIONS[id]} />
+                    </svg>
                   </div>
                 </div>
-              </div>
+              </article>
+            ),
+          )}
+        </div>
+        <div className="index">
+          <details>
+            <summary>Projects and memory</summary>
+            <div className="project-index">
+              {FEATURES.filter((f) => !Object.hasOwn(ANNOTATIONS, f.id)).map(
+                ({ id, title, text, art }) => (
+                  <article key={id} data-id={id}>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                    <div className="example">
+                      <Picture art={art} />
+                    </div>
+                  </article>
+                ),
+              )}
+            </div>
+          </details>
+          {["Working with agents", "Voice, drawing and appearance"].map((title, i) => (
+            <details key={title}>
+              <summary>{title}</summary>
+              <ul className="more">
+                {MORE.slice(i * 4, i * 4 + 4).map((item) => (
+                  <li key={item.id} className="more-item" data-boil-host="">
+                    <span className="more-mark">
+                      <Boil
+                        id={`more-${item.id}`}
+                        className="more-glyph"
+                        viewBox="0 0 20 20"
+                        wobble={2}
+                        grain={0.09}
+                        boil="hover"
+                      >
+                        {item.glyph.map((d, line) => (
+                          <path
+                            key={d}
+                            d={d}
+                            pathLength={1}
+                            style={{ "--i": line } as CSSProperties}
+                          />
+                        ))}
+                      </Boil>
+                    </span>
+                    <h3>{item.title}</h3>
+                    <p>{item.text}</p>
+                  </li>
+                ))}
+              </ul>
             </details>
           ))}
         </div>
-        <ul className="more" aria-label="The rest of the workspace">
-          {MORE.map((item, index) => (
-            <li
-              key={item.id}
-              className="more-item"
-              data-boil-host=""
-              data-reveal="card"
-              style={{ "--delay": `${(index % 4) * 70}ms` } as CSSProperties}
-            >
-              <span className="more-mark">
-                <Boil
-                  id={`more-${item.id}`}
-                  className="more-glyph"
-                  viewBox="0 0 20 20"
-                  wobble={2}
-                  grain={0.09}
-                  boil="hover"
-                >
-                  {item.glyph.map((d, line) => (
-                    <path key={d} d={d} pathLength={1} style={{ "--i": line } as CSSProperties} />
-                  ))}
-                </Boil>
-              </span>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

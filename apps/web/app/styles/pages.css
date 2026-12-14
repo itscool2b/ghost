@@ -8,6 +8,55 @@
   padding-top: var(--sp-24);
 }
 
+/* Anchor each sculpture in the illustration's own viewBox. The engraved strokes stay ink. */
+.install-art,
+.connect-art {
+  position: relative;
+  max-width: 100%;
+}
+.install-art {
+  width: 268px;
+}
+.connect-art {
+  width: 368px;
+}
+:is(.install-art, .connect-art) .sketch {
+  width: 100%;
+}
+.page-art [data-model] {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1.6;
+}
+.install-art [data-model] {
+  width: 76%;
+  left: 12%;
+  top: -13%;
+}
+.connect-art [data-model] {
+  width: 38%;
+  left: 31%;
+  top: -8%;
+}
+.page-art [data-painted] + .sketch .drawn-mark {
+  visibility: hidden;
+}
+@media (max-width: 1023px) {
+  .page-art {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .changelog-sketch .boil-take g:nth-child(3) {
+    transform-origin: 50% 80%;
+    transform: rotateY(-20deg);
+    transition: transform var(--d-slow) var(--s-glide);
+  }
+  .page-art:hover .changelog-sketch .boil-take g:nth-child(3) {
+    transform: rotateY(34deg);
+  }
+}
+
 .page-column {
   max-width: var(--s-text);
 }
@@ -43,6 +92,52 @@
 .plus-sketch {
   width: 300px;
 }
+.page-art > .sketch {
+  max-width: 100%;
+}
+.receipt-wing {
+  width: 160px;
+  max-width: 100%;
+  stroke-width: 8;
+}
+.page-head-art .page-title,
+.error-page .title,
+.release-month > h2 {
+  font-family: var(--s-serif);
+  font-weight: 400;
+  letter-spacing: var(--s-serif-tight);
+}
+.page-column-wide .page-head-art .page-title {
+  font-size: var(--t-8);
+  line-height: var(--l-8);
+}
+.page-head-art {
+  align-items: center;
+}
+.page-head-art .page-title > span {
+  color: var(--s-art-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-head-art .page-art {
+    perspective: 700px;
+  }
+  .page-art .sketch {
+    transform: rotateY(-14deg) rotateX(6deg);
+    transition: transform var(--d-slow) var(--s-glide);
+  }
+  .page-art:hover .sketch {
+    transform: rotateY(10deg) rotateX(-4deg);
+  }
+  .download-cell {
+    transition:
+      transform var(--d-swap) var(--s-expo),
+      border-color var(--d-press) var(--s-swift);
+  }
+  .download-cell:is(:hover, :focus-within) {
+    transform: translateY(calc(-1 * var(--sp-1)));
+    border-color: var(--s-art);
+  }
+}
 
 .page-lead {
   max-width: 560px;
@@ -60,8 +155,6 @@
 }
 
 /* A panel: the one surface inner pages put content on. */
-.download-cell,
-.release-month,
 .prose-section,
 :where(.admin-root)
   :is(
@@ -194,12 +287,25 @@
   /* One column no wider than the panel: a long label wraps rather than pushing it out. */
   grid-template-columns: minmax(0, 1fr);
   /* Neighbours share the heights of their heads, their facts and their final rows. */
+  border: 1px solid var(--s-line);
+  border-radius: var(--r-md);
+  background-color: var(--s-card);
   grid-row: span 3;
   grid-template-rows: subgrid;
   gap: var(--sp-6);
   padding: var(--sp-8);
 }
-
+.download-cell:has(.btn-primary),
+.plan-grid .download-cell:last-child {
+  border-color: var(--s-line-strong);
+  background-color: var(--s-panel);
+}
+.download-cell .os-glyph {
+  width: var(--sp-6);
+  height: var(--sp-6);
+  margin-right: var(--sp-3);
+  vertical-align: middle;
+}
 .download-name {
   color: var(--s-ink);
   font-size: var(--t-5);
@@ -284,10 +390,11 @@
 }
 
 .plan-price strong {
+  font-family: var(--s-serif);
   color: var(--s-ink);
-  font-size: var(--t-6);
-  line-height: var(--l-6);
-  font-weight: 500;
+  font-size: var(--t-8);
+  line-height: var(--l-8);
+  font-weight: 400;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -305,17 +412,40 @@
 }
 
 .release-month {
-  padding: var(--sp-8);
+  padding-block: var(--sp-8);
+}
+@media (min-width: 1024px) {
+  .changes .release-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 0 var(--sp-10);
+    border-top: 1px solid var(--s-line);
+  }
+  .changes .release-month > h2:first-child {
+    position: sticky;
+    top: calc(var(--s-nav-h) + var(--sp-10));
+    border: 0;
+  }
+  .release-entry {
+    grid-column: 2;
+  }
+  .changes .release-month .release-entry:first-of-type {
+    padding-top: 0;
+  }
+  .release-entry .release-meta {
+    position: sticky;
+    top: calc(var(--s-nav-h) + var(--sp-10));
+    align-self: start;
+  }
 }
 
-.release-month > h2 {
+.changes .release-month > h2 {
   padding-bottom: var(--sp-6);
   border-bottom: 1px solid var(--s-line);
-  color: var(--s-ink);
-  font-size: var(--t-5);
-  line-height: var(--l-5);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  font-weight: 400;
 }
 
 .release-entry {
@@ -443,7 +573,9 @@
   }
 
   .page-art {
-    display: none;
+    order: -1;
+    justify-self: start;
+    max-width: 46%;
   }
 
   .release-entry {

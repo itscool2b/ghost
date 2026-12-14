@@ -13,24 +13,27 @@ const step = (index: number) => ({ "--i": index }) as CSSProperties;
 /** Ghost on its way down to your computer: the wing over an arrow into a tray. */
 export function DownloadSketch() {
   return (
-    <Boil
-      id="boil-download"
-      className="sketch download-sketch"
-      viewBox="0 0 208 148"
-      wobble={3}
-      grain={0.06}
-    >
-      <g style={step(0)}>
-        <LineWing x={44} y={4} width={120} />
-      </g>
-      <g style={step(2)}>
-        <path className="dash" d="M104 64v34" />
-        <path d="M93 91l11 11 11-11" pathLength={1} />
-      </g>
-      <g style={step(3)}>
-        <path d="M44 112v18a10 10 0 0 0 10 10h100a10 10 0 0 0 10-10v-18" pathLength={1} />
-      </g>
-    </Boil>
+    <div className="install-art">
+      <span data-model="download" />
+      <Boil
+        id="boil-download"
+        className="sketch download-sketch"
+        viewBox="0 0 208 148"
+        wobble={3}
+        grain={0.06}
+      >
+        <g className="drawn-mark" style={step(0)}>
+          <LineWing x={44} y={4} width={120} />
+        </g>
+        <g style={step(2)}>
+          <path className="dash" d="M104 64v34" />
+          <path d="M93 91l11 11 11-11" pathLength={1} />
+        </g>
+        <g style={step(3)}>
+          <path d="M44 112v18a10 10 0 0 0 10 10h100a10 10 0 0 0 10-10v-18" pathLength={1} />
+        </g>
+      </Boil>
+    </div>
   );
 }
 
@@ -82,45 +85,48 @@ const LINKS: readonly { d: string; cx: number; cy: number }[] = [
  */
 export function ConnectionsSketch() {
   return (
-    <Boil
-      id="boil-plus"
-      className="sketch plus-sketch"
-      viewBox="0 0 300 168"
-      wobble={3}
-      grain={0.06}
-    >
-      <g style={step(0)}>
-        <LineWing x={106} y={4} width={88} />
-      </g>
-      <g style={step(2)}>
-        {LINKS.map((link) => (
-          <path key={link.d} className="dash" d={link.d} />
+    <div className="connect-art">
+      <span data-model="relay" />
+      <Boil
+        id="boil-plus"
+        className="sketch plus-sketch"
+        viewBox="0 0 300 168"
+        wobble={3}
+        grain={0.06}
+      >
+        <g className="drawn-mark" style={step(0)}>
+          <LineWing x={106} y={4} width={88} />
+        </g>
+        <g style={step(2)}>
+          {LINKS.map((link) => (
+            <path key={link.d} className="dash" d={link.d} />
+          ))}
+        </g>
+        <g style={step(3)}>
+          <path d={boxPath(23, 116, 22, 40, 5.5)} pathLength={1} />
+          <path d="M30.5 149h7" pathLength={1} />
+          <path d={boxPath(78, 122, 28, 24, 8)} pathLength={1} />
+          <path d="M87 132v4M97 132v4" pathLength={1} />
+        </g>
+        <g style={step(4)}>
+          <path d={ringPath(150, 138, 15)} pathLength={1} />
+          <path d="M150 129v9l6 4" pathLength={1} />
+        </g>
+        <g style={step(5)}>
+          <path d={boxPath(197, 116, 22, 40, 5.5)} pathLength={1} />
+          <path d="M204.5 149h7" pathLength={1} />
+          <path d={boxPath(250, 122, 32, 22, 3.5)} pathLength={1} />
+          <path d="M244 150h44" pathLength={1} />
+        </g>
+        {LINKS.map((link, index) => (
+          <path
+            key={link.d}
+            className="dot live"
+            d={ringPath(link.cx, link.cy, 3.5)}
+            style={step(6 + index)}
+          />
         ))}
-      </g>
-      <g style={step(3)}>
-        <path d={boxPath(23, 116, 22, 40, 5.5)} pathLength={1} />
-        <path d="M30.5 149h7" pathLength={1} />
-        <path d={boxPath(78, 122, 28, 24, 8)} pathLength={1} />
-        <path d="M87 132v4M97 132v4" pathLength={1} />
-      </g>
-      <g style={step(4)}>
-        <path d={ringPath(150, 138, 15)} pathLength={1} />
-        <path d="M150 129v9l6 4" pathLength={1} />
-      </g>
-      <g style={step(5)}>
-        <path d={boxPath(197, 116, 22, 40, 5.5)} pathLength={1} />
-        <path d="M204.5 149h7" pathLength={1} />
-        <path d={boxPath(250, 122, 32, 22, 3.5)} pathLength={1} />
-        <path d="M244 150h44" pathLength={1} />
-      </g>
-      {LINKS.map((link, index) => (
-        <path
-          key={link.d}
-          className="dot live"
-          d={ringPath(link.cx, link.cy, 3.5)}
-          style={step(6 + index)}
-        />
-      ))}
-    </Boil>
+      </Boil>
+    </div>
   );
 }

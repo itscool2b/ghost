@@ -1,19 +1,4 @@
-import { useEffect, useState } from "react";
-
-/** The bands and the viewer become stacked disclosures below this width. */
 const WIDE = "(min-width: 1024px)";
-
-export function useWide() {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia(WIDE);
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  return wide;
-}
 
 /**
  * Called only from a summary's own activation, before the disclosure above it folds.

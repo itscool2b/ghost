@@ -56,7 +56,7 @@ export function Page({
 // draws with the same hand. base.css (.boil) styles it here.
 export { Boil };
 
-/** The wing's outline and its two eyes, in the logo's own units (LOGO_VIEWBOX). */
+/** The shared wing outline and both eye cutouts, in the logo's own units. */
 export function WingLines() {
   return (
     <>
@@ -70,17 +70,19 @@ export function WingLines() {
 
 /**
  * The wing in one line, `width` wide, for a drawing made by hand to place wherever it flies: the
- * game's player, the relay, whoever answers. It points at #wing-line in the page's sprite
+ * relay, whoever answers. Skyhop has a separate player symbol in the home page's sprite
  * (home/Sprite.tsx: the home page's, or WingSprite on another page). The wing's own units are many times a
  * small drawing's, so its line is set to keep the drawing's weight (--line, in the drawing's own
  * units: home.css, mock.css).
  */
 export function LineWing({
+  href = "#wing-line",
   x,
   y,
   width,
   className,
 }: {
+  href?: "#wing-line" | "#skyhop-player";
   x: number;
   y: number;
   width: number;
@@ -89,7 +91,7 @@ export function LineWing({
   const [wide, tall] = LOGO_VIEWBOX;
   return (
     <use
-      href="#wing-line"
+      href={href}
       className={className}
       x={x}
       y={y}

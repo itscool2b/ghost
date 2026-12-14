@@ -5,8 +5,8 @@ import { Words } from "./Words";
 
 const WAYS: readonly { title: string; text: string }[] = [
   {
-    title: "Time stops while the agent thinks",
-    text: "It plays your game in exact steps and gets back a strip of pictures, so a jump or a hit is something it can see, not guess at.",
+    title: "Step through a jump",
+    text: "Time stops while your agent thinks. Each step returns a strip of frames so it can see where the landing went wrong.",
   },
   {
     title: "Point at what is wrong",
@@ -30,7 +30,15 @@ function Player({
   width: number;
   faded?: boolean;
 }) {
-  return <LineWing x={x} y={y} width={width} className={faded ? "faded" : undefined} />;
+  return (
+    <LineWing
+      href="#skyhop-player"
+      x={x}
+      y={y}
+      width={width}
+      className={faded ? "faded" : undefined}
+    />
+  );
 }
 
 /** The strip's four frames, each a step of the jump: where the player stands in it. */
@@ -42,7 +50,7 @@ const FRAMES: readonly { dx: number; y: number }[] = [
 ];
 
 /**
- * The Game pane, drawn by hand: Moon Hop frozen while the agent plays, the player picked out
+ * The Game pane, drawn by hand: Skyhop frozen while the agent plays, the player picked out
  * mid-jump with where it has been, and under it the strip of pictures an agent gets back from one
  * action, the jump in four frames. The words are set crisp over the boiling line; on a phone,
  * where they would be specks, they and the boxes that hold them (.label) are left out.
@@ -58,7 +66,7 @@ function GameDrawing() {
       over={
         <>
           <text x="80" y="37.5" className="ink">
-            Moon Hop
+            Skyhop
           </text>
           <text x="354" y="37">
             Frozen while the agent plays
@@ -84,13 +92,30 @@ function GameDrawing() {
         <path className="label" d="M341 29.5v8M345.5 29.5v8" pathLength={1} />
       </g>
       <g style={{ "--i": 2 } as CSSProperties}>
-        <path d="M470 74A22 22 0 0 0 470 118A30 30 0 0 1 470 74Z" pathLength={1} />
+        <path stroke="var(--c-lavender)" d="M468 69a28 28 0 1 1 -1 0Z" pathLength={1} />
         <path d="M118 84v10M113 89h10" pathLength={1} />
         <path d="M300 72v8M296 76h8" pathLength={1} />
         <path d="M398 138v8M394 142h8" pathLength={1} />
         <path d="M214 120v6M211 123h6" pathLength={1} />
       </g>
       <g style={{ "--i": 3 } as CSSProperties}>
+        <g stroke="var(--c-lavender)" className="faded">
+          <path
+            d="M16 187L49 157 64 165 98 129 128 158 138 154 174 191 210 177 284 223 335 206 370 229 408 218 473 159 488 170 507 152 544 192"
+            pathLength={1}
+          />
+          <path
+            d="M16 207L50 172 65 180 98 142 127 173 139 168 175 205 212 192 284 237 336 222 370 240 410 230 473 173 488 185 507 166 544 206"
+            pathLength={1}
+          />
+        </g>
+        <path
+          stroke="var(--s-green)"
+          d="M325 113l5 9-5 9-5-9ZM363 138l5 9-5 9-5-9ZM334 180h118"
+          pathLength={1}
+        />
+        <path d="M431 180v-43" pathLength={1} />
+        <path className="fill" color="var(--c-pink)" d="M431 137h25l-6 6 6 6h-25Z" />
         <path d="M16 246H544" pathLength={1} />
         <path d="M58 246l4-7 3 7M70 246l3-5 3 5M188 246l3-5 3 5M486 246l4-7 3 7" pathLength={1} />
         <path d={boxPath(334, 180, 118, 14, 4)} pathLength={1} />
@@ -136,15 +161,14 @@ export function Games() {
       <div className="wrap scene-grid">
         <div className="scene-text">
           <h2 id="games-title" className="title" data-reveal="words">
-            <Words text="Make games." />{" "}
+            <Words text="Play it back." />{" "}
             <span className="title-line">
-              <Words text="Your agent plays them too." from={2} />
+              <Words text="Frame by frame." from={3} />
             </span>
           </h2>
           <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Ghost runs Godot and web games beside the chat. You play with your keyboard, mouse or
-            controller, and your agent runs, sees and plays the same game. Unity, Unreal and Roblox
-            connect through their makers' own tools.
+            Play a Godot or web game beside your chat. Let your agent run the same scene and inspect
+            each frame. Unity, Unreal and Roblox connect through their own tools.
           </p>
           <ul className="spec">
             {WAYS.map((way, index) => (
@@ -159,9 +183,30 @@ export function Games() {
             ))}
           </ul>
         </div>
-        <div className="scene-art" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-model="game">
           <GameDrawing />
         </div>
+        <button
+          type="button"
+          className="btn btn-quiet replay"
+          onClick={(event) =>
+            event.currentTarget.previousElementSibling?.dispatchEvent(new Event("replay"))
+          }
+        >
+          <svg
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 8a6.5 6.5 0 1 1 .5 5M4 3.5V8h4.5" />
+          </svg>
+          Replay jump
+        </button>
       </div>
     </section>
   );

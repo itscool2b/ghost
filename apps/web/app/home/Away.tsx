@@ -193,15 +193,14 @@ export function Away() {
       <div className="wrap scene-grid" data-flip="">
         <div className="scene-text">
           <h2 id="away-title" className="title" data-reveal="words">
-            <Words text="From anywhere." />{" "}
+            <Words text="Step away." />{" "}
             <span className="title-line">
-              <Words text="Your phone, or your own assistant." from={2} />
+              <Words text="Stay in the chat." from={2} />
             </span>
           </h2>
           <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            The work happens on your computer. See how it is going, answer a question or start the
-            next thing from wherever you are. Remote access needs a free Ghost account, made in the
-            app.
+            Check progress, answer a question or start a task from your phone. The work stays on
+            your computer. Remote access needs a free Ghost account, made in the app.
           </p>
           <ul className="spec">
             {WAYS.map((way, index) => (
@@ -216,7 +215,7 @@ export function Away() {
             ))}
           </ul>
         </div>
-        <div className="scene-art" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-model="devices">
           <RemoteDrawing />
         </div>
       </div>

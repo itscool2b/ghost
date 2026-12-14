@@ -1,4 +1,4 @@
-import { Arrow, Page } from "../ui";
+import { Arrow, BoilWing, Page } from "../ui";
 
 export const meta = () => [
   { title: "Thank you · Ghost Plus" },
@@ -13,6 +13,11 @@ export const meta = () => [
 export default function PlusDone() {
   return (
     <Page
+      art={
+        <div className="receipt-wing">
+          <BoilWing id="receipt" />
+        </div>
+      }
       title="Thank you."
       tone="Now go back to Ghost."
       lead="Your payment went through. Ghost notices by itself, usually within a minute, and you can close this tab."

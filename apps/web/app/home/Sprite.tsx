@@ -1,13 +1,7 @@
 import { AGENT_BRAND_IDS, type AgentBrandId } from "@ghost/ui";
-import {
-  agentCode,
-  agentLogo,
-  LOGO_EYE_PATHS,
-  LOGO_OUTLINE_PATH,
-  LOGO_VIEWBOX,
-  LogoSymbol,
-  logoSide,
-} from "@ghost/ui/graphite";
+import { agentCode, agentLogo, LOGO_VIEWBOX, LogoSymbol, logoSide } from "@ghost/ui/graphite";
+
+import { WingLines } from "../ui";
 
 /** Every agent with a designed brand, in brand order (never the generic one). */
 export const AGENTS: readonly AgentBrandId[] = AGENT_BRAND_IDS.filter((id) => id !== "generic");
@@ -18,10 +12,7 @@ const symbolId = (agent: string) => `agent-logo-${agent}`;
 function WingSymbol() {
   return (
     <symbol id="wing-line" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
-      <path d={LOGO_OUTLINE_PATH} pathLength={1} />
-      {LOGO_EYE_PATHS.map((d) => (
-        <path key={d} d={d} pathLength={1} />
-      ))}
+      <WingLines />
     </symbol>
   );
 }
@@ -40,6 +31,16 @@ export function AgentSprite() {
           return logo ? <LogoSymbol key={agent} logo={logo} id={symbolId(agent)} /> : null;
         })}
         <WingSymbol />
+        <symbol id="skyhop-player" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
+          <path
+            d="M522 13C437 12 170 180 46 276C-42 352 33 462 122 393Q241 298 288 365Q352 457 399 382Q416 348 443 389Q517 471 599 389Q629 348 649 383Q703 456 762 363Q812 301 925 391C1016 462 1085 348 999 278C870 172 604 11 522 13Z"
+            pathLength={1}
+          />
+          {[432, 612].map((x) => (
+            <path key={x} fill="currentColor" d={`M${x} 151a27 49 0 1 1 -1 0Z`} pathLength={1} />
+          ))}
+          <path d="M499 254 Q521 285 545 254" pathLength={1} />
+        </symbol>
       </defs>
     </svg>
   );

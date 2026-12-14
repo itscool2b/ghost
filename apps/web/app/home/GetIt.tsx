@@ -59,14 +59,14 @@ export function GetIt() {
           <div className="close-text">
             <h2 id="get-title" className="close-title serif" data-reveal="words">
               <span className="close-line">
-                <Words text="Bring every agent." />
+                <Words text="Bring your agents." />
               </span>{" "}
               <span className="close-line">
-                <Words text="Keep one window." from={3} />
+                <Words text="Open Ghost." from={3} />
               </span>
             </h2>
             <p className="lead" data-reveal="soft" style={{ "--delay": "300ms" } as CSSProperties}>
-              Ghost is free. Download it, open the agents you already use, and start a chat.
+              Free and MIT licensed for Windows, macOS and Linux.
             </p>
             <div
               className="close-actions"
@@ -83,7 +83,7 @@ export function GetIt() {
               </a>
             </div>
           </div>
-          <div className="close-art">
+          <div className="close-art" data-model="closing">
             <Flight />
           </div>
         </div>
