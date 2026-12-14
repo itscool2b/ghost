@@ -348,7 +348,9 @@ function gameScene(root: T.Group, shape: T.Shape): Frame {
     root.add(frame);
     plate(frame, 0, 0, 0, 106, 56, 4, 4, 0x101113);
     const mark = wing(27, shape);
-    mark.position.set(-30 + i * 19, -10 + Math.sin(i * 0.95) * 21, 5);
+    // Sample the same parabola as the full-size player, including its higher landing.
+    const u = i / 3;
+    mark.position.set(-30 + 57 * u, -10 + 14 * u + 87 * u * (1 - u), 5);
     frame.add(mark);
     plate(frame, 22, -5, 2, 37, 4, 1, 1, 0x46494e);
     ink(frame, [new T.Vector3(-42, -17, 4), new T.Vector3(42, -17, 4)], 0.5);
@@ -358,7 +360,7 @@ function gameScene(root: T.Group, shape: T.Shape): Frame {
     // Freeze midway as the filmstrip fans out, then complete the jump.
     const u = Math.min(1, t < 0.72 ? t / 1.4 : Math.max(0.72 / 1.4, (t - 0.7) / 1.4));
     player.position.copy(arc(u));
-    player.rotation.z = Math.atan2(73 + 460 * (1 - 2 * u), 278) * 0.3 * (1 - u);
+    player.rotation.z = Math.atan2(68 + 460 * (1 - 2 * u), 278) * 0.3 * (1 - u);
     track.geometry.setDrawRange(0, Math.floor(60 * u) + 1);
     root.rotation.set(-0.05 + y * 0.13, 0.045 + x * 0.12 - (p - 0.5) * 0.3, 0);
     frames.forEach((frame, i) => {

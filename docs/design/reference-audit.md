@@ -4,6 +4,8 @@ Status: the desktop's current references are those of Main, the styling pass of 
 
 **Website update, 14 December 2026.** The [current review](checkpoint-2026-12-14-site.md) keeps the three December references for their type, space, ink and small accents. Ghost’s own wing paths and the existing drawings supply the shapes for the new models. The coloured agent bands and timed viewer are historical. The reader chooses a turn in one window and scrolls through real product pictures.
 
+The second pass on 14 December followed the full landing pages at desktop width. [Grok Bot](https://grok.com/product/bot) pairs short feature descriptions with working examples. Ghost uses the same tight grouping for the gallery and permission examples. [Venice](https://venice.inc/) moves between a typeset list, a wide film and narrow text. That change of scale informed the agent selector, game scene and FAQ. [Wabi](https://wabi.ai/) overlaps devices and centres a simple closing action. Ghost keeps the warm black ground and uses its own product and artwork throughout. The owner rejected gold, so the models use cool silver.
+
 ## Ghost, 9 December 2026 (current for the desktop, on top of Main's)
 
 The owner asked for Ghost's own theme in colorways, for every part of the app to be styled to one standard, and for Settings and Remote access to be reorganised ("just do as much research as you can, come up with a design plan and implement it"). The pass keeps Main's two models, the Grok Bot app and Synara, both below. What follows is what was opened beside them, in Ghost's own browser beside the chat, and what each was read for. Nothing of any of them ships: no code, colour value, font, icon, artwork or copy.

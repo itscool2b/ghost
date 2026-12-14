@@ -281,7 +281,7 @@ What on the site follows the app:
   `apps/web/scripts/product-images.mjs`. The link preview uses the same window and wing model.
 - **The app drawn in the page.** Compare the opening handoff and the selected agent’s turn with
   the app whenever the sidebar, chat or composer changes. Both use the Ghost palette in
-  `apps/web/app/styles/mock.css`. Static tests compare each small accent with its desktop theme.
+  `apps/web/app/styles/mock.css`. Static tests check the desktop accents and the two neutral ink substitutions.
 - **Its lists.** Check `apps/web/app/agents.ts`, the chapters and index in
   `apps/web/app/home/Features.tsx` and the questions in `Faq.tsx`. Keep the illustrations in
   `home/models.ts` and their inline SVG alternatives consistent with each other and the app.

@@ -2,12 +2,15 @@
 
 The [website composition](visual-language.md#website-composition) keeps Ghost’s warm black,
 serif statements and hand-drawn line. The wing uses the shared outline and eye paths for a
-bevelled metal model. It lands on the opening window and returns to ink at the close.
+bevelled silver model. It lands on the opening window and returns to ink at the close.
 The game jump and the path between devices use the same geometry. The original drawings
 remain in the document, including on the download and Ghost Plus pages.
 
 The visitor chooses one of nine agents or another ACP agent in a single window.
-The window keeps its palette. Four chapters follow a bug from inspection through review.
+The window keeps its palette. An ink stroke underlines the choice. A gallery groups the four
+product close-ups, each with a drawn note. The game scene pairs a layered landscape with
+a replay button and four samples of the jump. The laptop carries the real window capture.
+The phone in front of it carries an illustrated list of chats.
 The other twelve features live in three disclosures. The site keeps native scrolling,
 the system-specific downloads and the original account and remote access flows.
 
@@ -18,9 +21,10 @@ the system-specific downloads and the original account and remote access flows.
   at 320 pixels with doubled text size.
 - Ran the Chromium and WebKit browser checks, including keyboard access, axe, reduced motion
   and disabled JavaScript. Checked fallback drawings with WebGL blocked and after simulated
-  context loss. The web and Worker suites passed with 24 and 25 tests respectively.
-- A short scroll across the opening averaged 60 animation frames per second in local Chromium
-  at 1440 and 390 pixels wide. Largest contentful paint took 324 and 100 ms respectively.
+  context loss. Replayed the jump and switched to reduced motion while the page was open.
+  The web and Worker suites passed with 24 and 25 tests respectively.
+- A short scroll across the opening averaged 59 and 60 animation frames per second in local Chromium
+  at 1440 and 390 pixels wide. Largest contentful paint took 332 and 152 ms respectively.
   Layout shift stayed below 0.01 in these samples. These figures come from a local static
   server on a desktop GPU. Network and physical phone performance remain unmeasured.
 
