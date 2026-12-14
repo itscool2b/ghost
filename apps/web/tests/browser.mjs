@@ -6,6 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
+import { LOGO_PATH } from "../../../packages/ui/src/graphite/logoPaths.ts";
 
 /** A download button goes through the site's counter (app/counted.ts). */
 const counted = (url) =>
@@ -442,6 +443,17 @@ try {
       assert.equal(await page.locator(".trust-art:visible").count(), 3);
       assert.equal(await page.locator(".faq-sketch").isVisible(), true);
       assert.equal(await page.locator(".close .boil-wing").isVisible(), true);
+      // Both the line drawings and the main wing use the original Ghost paths.
+      for (const selector of ["#wing-line", ".hero .sculpture .boil-take", ".close .boil-take"]) {
+        const paths = page.locator(selector).first().locator(".wing-outline, .wing-eye");
+        assert.equal(
+          await paths.evaluateAll((parts) => parts.map((part) => part.getAttribute("d")).join("")),
+          LOGO_PATH,
+        );
+      }
+      const players = page.locator('use[href="#skyhop-player"]');
+      assert.ok((await players.count()) > 0);
+      assert.ok(await players.evaluateAll((uses) => uses.every((use) => use.closest("#games"))));
       const flock = await page
         .locator(".close .boil-take:first-of-type .dot")
         .evaluateAll((all) => all.map((spot) => getComputedStyle(spot).fill));

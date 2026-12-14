@@ -1,11 +1,11 @@
 # Ghost website review, 14 December 2026
 
 The [website composition](visual-language.md#website-composition) keeps Ghost’s warm black,
-serif statements and hand-drawn line. The logo stays in the bar. A soft white character with
-the wing’s peak and scallops blinks on arrival and flaps on hover or tap. It lands on the
-opening window and returns to ink at the close. The game jump and the path between devices
-use the same character. The original drawings
-remain in the document, including on the download and Ghost Plus pages.
+serif statements and hand-drawn line. The opening model takes its outline and eye
+cutouts from the same Ghost paths as the flat logo. The matte white wing banks on hover
+or tap, lands on the opening window and returns to ink at the close. The path between
+devices, download page, Ghost Plus page and link preview all use the brand mark.
+The smiling player appears only in the Skyhop examples, including the hand-drawn replay.
 
 The visitor chooses one of nine agents or another ACP agent in a single window.
 The window keeps its palette. An ink stroke underlines the choice. A gallery groups the four

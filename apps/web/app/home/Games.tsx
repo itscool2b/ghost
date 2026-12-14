@@ -30,7 +30,15 @@ function Player({
   width: number;
   faded?: boolean;
 }) {
-  return <LineWing x={x} y={y} width={width} className={faded ? "faded" : undefined} />;
+  return (
+    <LineWing
+      href="#skyhop-player"
+      x={x}
+      y={y}
+      width={width}
+      className={faded ? "faded" : undefined}
+    />
+  );
 }
 
 /** The strip's four frames, each a step of the jump: where the player stands in it. */

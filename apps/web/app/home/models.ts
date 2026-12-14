@@ -1,11 +1,66 @@
-import { LOGO_VIEWBOX } from "@ghost/ui/graphite";
+import { LOGO_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import * as T from "three";
+import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 
-/** The site mascot keeps the peak, swept tips and three scallops of the wing.
+/** Cast the brand path as one piece. The two eyes are openings through the model.
+ * Most of the edge radius sits inside the outline to preserve the original proportions. */
+function wing(width: number) {
+  const svg = new SVGLoader().parse(
+    `<svg xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="${LOGO_PATH}"/></svg>`,
+  );
+  const path = svg.paths[0];
+  const shape = path && SVGLoader.createShapes(path)[0];
+  if (shape?.holes.length !== 2) throw new Error("Invalid wing outline");
+  const [w, h] = LOGO_VIEWBOX;
+  const depth = 54;
+  const geometry = new T.ExtrudeGeometry(shape, {
+    depth,
+    curveSegments: 6,
+    bevelSegments: 9,
+    bevelThickness: 10,
+    bevelSize: 7,
+    bevelOffset: -5,
+  });
+  geometry.translate(-w / 2, -h / 2, -depth / 2);
+  geometry.rotateX(Math.PI);
+  // A broad diffuse key across the face and a soft shadow inside the cutouts.
+  const material = new T.ShaderMaterial({
+    vertexShader: `
+      varying vec3 n, p;
+      void main() {
+        n = normalMatrix * normal;
+        p = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec3 n, p;
+      void main() {
+        vec3 N = normalize(n);
+        float light = dot(N, normalize(vec3(-.42, .76, .65)));
+        float face = smoothstep(27., 37., p.z);
+        float wash = smoothstep(-.95,.56, p.y/260.-p.x/920.);
+        vec3 paper = mix(vec3(.79,.80,.87),vec3(1.,.997,.98),wash);
+        vec3 side = mix(vec3(.32,.33,.42),vec3(.86,.86,.91),smoothstep(-1.,.73,light));
+        side *= .81+.19*smoothstep(-37.,26.,p.z);
+        float eye = (1.-smoothstep(116.,144.,abs(p.x))) * (1.-smoothstep(42.,68.,abs(p.y-23.)));
+        side *= 1.-.7*eye;
+        vec3 color = mix(side, paper*(.91+.16*light),face);
+        vec3 v=fract(p*.173);
+        v+=dot(v,v.yzx+31.32);
+        float grain=fract((v.x+v.y)*v.z)-.5;
+        gl_FragColor=vec4(color+.026*grain,1.);
+      }`,
+  });
+  const mark = new T.Mesh(geometry, material);
+  mark.scale.setScalar(width / w);
+  return mark;
+}
+
+/** Skyhop’s player keeps the peak, swept tips and three scallops of the wing.
  * Sections perpendicular to the span get progressively narrower toward each tip. */
-function cushion(detail: boolean) {
-  const columns = detail ? 192 : 72,
-    sides = detail ? 72 : 32;
+function cushion() {
+  const columns = 72,
+    sides = 32;
   const points = [],
     indices = [];
   for (let i = 0; i <= columns; i++) {
@@ -71,63 +126,47 @@ function cotton(flap: T.Uniform<number>) {
   });
 }
 
-function wing(width: number, detail = false) {
+function skyhopPlayer(width: number) {
   const group = new T.Group();
   group.scale.setScalar(width / LOGO_VIEWBOX[0]);
   const flap = new T.Uniform(0);
-  const body = new T.Mesh(cushion(detail), cotton(flap));
+  const body = new T.Mesh(cushion(), cotton(flap));
   group.add(body);
-  const face = new T.Group();
-  group.add(face);
   const dark = new T.MeshBasicMaterial({ color: 0x191822 });
-  const highlight = new T.MeshBasicMaterial({ color: 0xffffff });
   const cheeks = new T.MeshBasicMaterial({ color: 0xffacb4 });
   const eyes: T.Group[] = [];
   for (const side of [-1, 1]) {
     const eye = new T.Group();
     eye.position.set(side * 90, 20, 163);
     eye.rotation.y = side * 0.18;
-    face.add(eye);
+    group.add(eye);
     eyes.push(eye);
     const pupil = new T.Mesh(new T.SphereGeometry(1, 24, 18), dark);
     pupil.scale.set(29, 52, 17);
     eye.add(pupil);
-    if (detail) {
-      const glint = new T.Mesh(new T.SphereGeometry(8, 16, 12), highlight);
-      glint.position.set(-7, 21, 14);
-      eye.add(glint);
-      const fleck = new T.Mesh(new T.SphereGeometry(3.8, 10, 8), highlight);
-      fleck.position.set(8, 8, 16);
-      eye.add(fleck);
-    }
     const blush = new T.Mesh(new T.SphereGeometry(1, 20, 12), cheeks);
     blush.scale.set(29, 12, 6);
     blush.position.set(side * 145, -34, 150);
     blush.rotation.y = side * 0.35;
-    face.add(blush);
+    group.add(blush);
   }
   const smile = new T.QuadraticBezierCurve3(
     new T.Vector3(-21, -35, 169),
     new T.Vector3(0, -66, 168),
     new T.Vector3(21, -35, 169),
   );
-  face.add(new T.Mesh(new T.TubeGeometry(smile, 20, 5, 8, false), dark));
+  group.add(new T.Mesh(new T.TubeGeometry(smile, 20, 5, 8, false), dark));
   for (const t of [0, 1]) {
     const tip = new T.Mesh(new T.SphereGeometry(5, 10, 8), dark);
     tip.position.copy(smile.getPoint(t));
-    face.add(tip);
+    group.add(tip);
   }
-  function look(x: number, y: number, t: number, lift = 0) {
+  function animate(t: number, lift: number) {
     flap.value = lift * 125;
-    face.rotation.y = x * 0.045;
-    face.rotation.x = y * 0.045;
-    const blink = Math.max(
-      Math.exp(-(((t - 1.12) / 0.066) ** 2)),
-      T.MathUtils.smoothstep(lift, 0.81, 1),
-    );
+    const blink = Math.exp(-(((t - 1.12) / 0.066) ** 2));
     for (const eye of eyes) eye.scale.y = 1 - 0.95 * blink;
   }
-  return Object.assign(group, { look });
+  return Object.assign(group, { animate });
 }
 
 // Skyhop pickups. The two halves catch the light separately as the gem turns.
@@ -157,41 +196,6 @@ function heart() {
     new T.MeshStandardMaterial({ color: 0xff739e, roughness: 0.84 }),
   );
   return mesh;
-}
-
-function sparkle(size: number) {
-  const s = new T.Shape();
-  s.moveTo(0, size);
-  s.quadraticCurveTo(1, 1, size * 0.78, 0);
-  s.quadraticCurveTo(1, -1, 0, -size);
-  s.quadraticCurveTo(-1, -1, -size * 0.78, 0);
-  s.quadraticCurveTo(-1, 1, 0, size);
-  return new T.Mesh(
-    new T.ShapeGeometry(s),
-    new T.MeshBasicMaterial({ color: 0xfffaff, side: T.DoubleSide }),
-  );
-}
-
-function pickups(root: T.Group) {
-  const pink = heart(),
-    mint = gem(12),
-    star = sparkle(12),
-    small = sparkle(7);
-  root.add(pink, mint, star, small);
-  return (x: number, y: number, t: number, tilt: number, lift: number) => {
-    const k = T.MathUtils.smoothstep(t, 0.15, 1.05) * T.MathUtils.smoothstep(tilt, 0.35, 1);
-    for (const part of [pink, mint, star, small]) {
-      part.visible = k > 0;
-      part.scale.setScalar(k);
-    }
-    mint.scale.y *= 1.42;
-    pink.position.set(150 + x * 12, 89 - y * 14 + lift * 8, 16);
-    pink.rotation.set(-0.18 + y * 0.26, -0.25 + x * 0.35, -0.28 + 0.21 * lift);
-    mint.position.set(-185 + x * 9, 51 - y * 9 + lift * 13, 8);
-    mint.rotation.set(0.22 + y * 0.25, 0.68 + x * 0.72 + lift * 2, 0.21);
-    star.position.set(-145 + x * 4, 85 - y * 4, 0);
-    small.position.set(192 + x * 7, 53 - y * 7, 0);
-  };
 }
 
 type Frame = (progress: number, x: number, y: number, elapsed: number, lift?: number) => void;
@@ -366,7 +370,7 @@ function phoneScene(root: T.Group, wake: () => void): Frame {
 }
 
 function gameScene(root: T.Group): Frame {
-  const player = wing(68);
+  const player = skyhopPlayer(68);
   root.add(player);
   const land = plate(root, 0, -81, 0, 482, 22, 5, 72, 0x302557);
   land.rotation.x = 0.24;
@@ -465,7 +469,7 @@ function gameScene(root: T.Group): Frame {
     const frame = new T.Group();
     root.add(frame);
     plate(frame, 0, 0, 0, 106, 56, 4, 4, 0x101113);
-    const mark = wing(27);
+    const mark = skyhopPlayer(27);
     // Sample the same parabola as the full-size player, including its higher landing.
     const u = i / 3;
     mark.position.set(-30 + 57 * u, -10 + 14 * u + 87 * u * (1 - u), 5);
@@ -478,7 +482,7 @@ function gameScene(root: T.Group): Frame {
     // Freeze midway as the filmstrip fans out, then complete the jump.
     const u = Math.min(1, t < 0.72 ? t / 1.4 : Math.max(0.72 / 1.4, (t - 0.7) / 1.4));
     player.position.copy(arc(u));
-    player.look(0, 0, t, Math.sin(u * Math.PI * 4) * 0.7);
+    player.animate(t, Math.sin(u * Math.PI * 4) * 0.7);
     prizes.forEach((reward, i) => {
       const at = 0.23 + i * 0.23;
       const collected = T.MathUtils.smoothstep(u, at - 0.04, at + 0.08);
@@ -519,13 +523,11 @@ export function createModel(kind: string, wake = () => {}) {
     pose = (p, x, y, t) => {
       const k = 1 - T.MathUtils.smoothstep(t, 0, 1.25);
       mark.position.y = kind === "download" ? k * 46 : 0;
-      mark.look(x, y, t);
       mark.rotation.set(-0.09 + 0.17 * y, 0.22 * x + (p - 0.5) * 0.35, 0.06 * x + k * 0.24);
     };
   } else {
-    const sculpture = wing(kind === "opening" ? 447 : 420, true);
+    const sculpture = wing(kind === "opening" ? 447 : 420);
     root.add(sculpture);
-    const decorate = kind === "opening" ? pickups(root) : undefined;
     pose = (p, x, y, t, lift = 0) => {
       const intro = 1 - T.MathUtils.smoothstep(t, 0, 1.55);
       const travel =
@@ -535,12 +537,10 @@ export function createModel(kind: string, wake = () => {}) {
             ? T.MathUtils.smoothstep(p, 0.08, 0.48)
             : 0;
       const tilt = 1 - travel;
-      decorate?.(x, y, t, tilt, lift);
-      sculpture.look(x, y, t, tilt * (lift + Math.sin(9 * t) * intro * 0.65));
       sculpture.rotation.set(
-        (-0.08 + 0.18 * y + 0.28 * intro) * tilt,
-        (-0.16 + 0.31 * x + 0.42 * intro) * tilt,
-        (0.14 + 0.08 * x + 0.18 * intro - lift * 0.17) * tilt,
+        (-0.23 + 0.17 * y + 0.46 * intro + 0.18 * lift) * tilt,
+        (-0.29 + 0.27 * x + 0.63 * intro + 0.16 * lift) * tilt,
+        (0.11 + 0.08 * x + 0.2 * intro - lift * 0.13) * tilt,
       );
       sculpture.position.y =
         (-6 + Math.sin(t * 5) * intro * 34 + lift * 22) * tilt +
