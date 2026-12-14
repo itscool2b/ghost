@@ -27,7 +27,7 @@ the system-specific downloads and the original account and remote access flows.
   context loss. Replayed the jump and switched to reduced motion while the page was open.
   The web and Worker suites passed with 24 and 25 tests respectively.
 - A short scroll across the opening averaged 59 and 60 animation frames per second in local Chromium
-  at 1440 and 390 pixels wide. Largest contentful paint took 284 and 108 ms respectively.
+  at 1440 and 390 pixels wide. Largest contentful paint took 288 and 140 ms respectively.
   Layout shift stayed below 0.01 in these samples. These figures come from a local static
   server on a desktop GPU. Network and physical phone performance remain unmeasured.
 
