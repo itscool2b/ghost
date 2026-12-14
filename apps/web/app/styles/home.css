@@ -1,13 +1,4 @@
-/*
- * The home page (docs/design/visual-language.md, "Website"). Grok's frame: a warm black page,
- * headings in one ink that stand alone, the app shown as itself, standing on the page or on a card
- * a step lighter, never on a field of colour. Wabi's serif and its pills. Venice's drawings and its
- * motion: drawings made by hand that stand on the page in its white line and boil, words and cards
- * that sharpen out of a blur as they arrive, a band of facts that slides with the scroll. Colour is
- * the agents' own and small (base.css, "surfaces"). Every size here is on the site's scales
- * (base.css).
- */
-
+/* The home page. The complete, flat layout is the base for every transition. */
 .section {
   margin-top: var(--s-section);
 }
@@ -23,51 +14,55 @@
   max-width: var(--s-text);
 }
 
-/* ---------------------------------------------------------------------------------- hero */
-
-.hero {
-  padding-top: var(--sp-32);
+.home {
+  overflow: clip;
 }
-
-/* The statement at left over seven columns, its line at right over four (Grok's opening). */
+.home .title,
+.trust .heading {
+  font-family: var(--s-serif);
+  font-size: var(--t-8);
+  line-height: var(--l-8);
+  font-weight: 400;
+  letter-spacing: var(--s-serif-tight);
+}
+.hero {
+  padding-top: clamp(var(--sp-16), 12vh, var(--sp-36));
+}
 .hero-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: var(--sp-8);
-  align-items: start;
+  grid-template-columns: 54% 46%;
+  align-items: center;
 }
-
 .hero-title {
-  grid-column: 1 / span 8;
-  grid-row: 1;
+  --t-9: clamp(42px, 6vw, 78px);
+  --l-9: calc(var(--t-9) * 1.02);
   font-size: var(--t-9);
   line-height: var(--l-9);
-  text-wrap: balance;
+  letter-spacing: var(--s-serif-tight);
 }
-
 .hero-line {
   display: block;
 }
-
+.hero-line:last-child {
+  color: var(--s-art-strong);
+}
 .hero-lead {
-  grid-column: 9 / span 4;
-  grid-row: 1;
-  padding-top: var(--sp-3);
+  max-width: 490px;
+  margin-top: var(--sp-6);
   text-wrap: pretty;
 }
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / span 8;
-  grid-row: 2;
   gap: var(--sp-3);
-  margin-top: var(--sp-10);
+  margin-top: var(--sp-8);
+}
+.hero .sculpture {
+  width: 116%;
+  margin-left: -8%;
 }
 
 .hero-version {
-  grid-column: 1 / span 8;
-  grid-row: 3;
   margin-top: var(--sp-4);
   color: var(--s-soft);
   font-size: var(--t-1);
@@ -75,7 +70,7 @@
 }
 
 .hero-stage {
-  margin-top: var(--sp-16);
+  margin-top: var(--sp-32);
 }
 
 .hero-tilt {
@@ -186,338 +181,192 @@
   }
 }
 
-/* -------------------------------------------------------------------------------- agents */
-
-/*
- * The spectrum: ten bands side by side, each a card in its agent's own theme as the app wears it
- * (base.css, [data-stage]): the theme's dark, its hairline, its ink, and its one colour as a spot.
- * A closed band is a spine, the agent's mark over its name set down the band and the spot at its
- * foot; the open one is wide, its name across the top and the app's chat in that theme under it. A
- * band opening takes its room from the one closing, so the strip's width never changes. The open
- * band's chat keeps the width the band will have once open (the strip is the container that measure
- * is taken from), so it is uncovered as the band grows instead of being laid out again every frame.
- */
-.spectrum {
-  container-type: inline-size;
+.roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 3.2fr);
+  grid-template-rows: repeat(5, 1fr);
+  column-gap: var(--sp-5);
+  margin-top: var(--sp-14);
+  perspective: 1800px;
+}
+.candidate {
+  display: contents;
+}
+.choice {
   display: flex;
-  gap: var(--sp-2);
-  height: 560px;
-  margin: var(--sp-12) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hue {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: var(--r-card);
-  background-color: var(--st-bg);
-  box-shadow: inset 0 0 0 1px var(--st-line);
-  color: var(--st-ink);
-  transition: flex-grow var(--d-slow) var(--s-glide);
-}
-
-.hue:has(> details[open]) {
-  flex-grow: 11.4;
-}
-
-.hue > details {
-  height: 100%;
-}
-
-.hue-head {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--sp-4);
-  box-sizing: border-box;
-  height: 100%;
-  padding: var(--sp-5) 0;
-  font-size: var(--t-3);
-  line-height: var(--l-3);
-  font-weight: 500;
-  white-space: nowrap;
-  list-style: none;
+  gap: var(--sp-3);
+  position: relative;
   cursor: pointer;
+  color: var(--s-soft);
+  font-size: var(--t-4);
+  line-height: var(--l-3);
+  border-top: 1px solid var(--s-line);
+  padding: var(--sp-3) 0;
+  overflow-wrap: anywhere;
 }
-
-.hue-head::-webkit-details-marker {
-  display: none;
+.choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }
-
-.hue-head:focus-visible {
-  outline-color: var(--st-ink);
-  outline-offset: -6px;
-  border-radius: var(--r-card);
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--s-ink);
+  outline-offset: 1px;
 }
-
-.hue-head .g-agent-mark,
-.hue-plus {
-  flex: none;
+.choice:is(:hover, :has(:checked)) {
+  color: var(--s-ink);
 }
-
-.hue-plus {
+.choice:has(:checked) {
+  border-color: var(--s-ink);
+}
+.die {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-xs);
-  background-color: var(--st-ink);
-  color: var(--st-window);
+  flex: none;
+  width: var(--sp-12);
+  height: var(--sp-12);
+  border-radius: var(--r);
+  background: linear-gradient(150deg, var(--s-raised), var(--s-bg));
+  box-shadow:
+    inset 0 1px var(--s-line-strong),
+    0 1px var(--m-window);
+  pointer-events: none;
 }
-
-.hue-name {
-  writing-mode: vertical-rl;
+.choice:has(:checked) .die {
+  box-shadow: inset 0 0 0 1px var(--s-art-strong);
 }
-
-/* A closed band's spot stands at its foot; open, the spot is beside the words for its colours. */
-.hue-head > .spot {
-  margin-top: auto;
-}
-
-.hue details[open] > .hue-head > .spot {
+.sample {
   display: none;
-}
-
-.hue details[open] > .hue-head {
-  flex-direction: row;
-  gap: var(--sp-3);
-  height: auto;
-  padding: var(--sp-6) var(--sp-6) 0;
-  font-size: var(--t-5);
-  line-height: var(--l-5);
-  letter-spacing: -0.012em;
-  cursor: default;
-}
-
-.hue details[open] .hue-name {
-  writing-mode: horizontal-tb;
-}
-
-.hue-colours {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-6) 0;
-  color: var(--st-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-  white-space: nowrap;
-}
-
-.hue-art {
-  position: absolute;
-  top: 112px;
-  bottom: var(--sp-5);
-  left: var(--sp-5);
-  width: calc((100cqw - 9 * var(--sp-2)) * 11.4 / 20.4 - 2 * var(--sp-5));
-}
-
-.hue-art .hw-main {
-  flex: 1;
+  grid-column: 3;
+  grid-row: 1 / -1;
   min-width: 0;
+  margin-left: var(--sp-10);
+  height: 490px;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  html.js .hue details[open] :is(.hue-name, .hue-colours) {
-    animation: hue-in var(--d-soft) var(--s-out) 120ms both;
-  }
-
-  html.js .hue details[open] .hue-art {
-    animation: hue-rise var(--d-swap) var(--s-out) both;
-  }
-}
-
-@keyframes hue-in {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-}
-
-@keyframes hue-rise {
-  from {
-    opacity: 0;
-    transform: translateY(var(--sp-3));
-  }
-}
-
-/* ------------------------------------------------------------------------------ features */
-
-/*
- * The viewer: the parts of the app named down the left, the open one's sentence under its name and
- * a dot before it; at right a card with the app in it, a real picture cropped to the part or a
- * drawing that plays. The card and each part's picture share one place (the picture is positioned
- * on the viewer, not in its row), so opening a part changes the picture without moving the list.
- */
-.viewer {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  column-gap: var(--sp-8);
-  align-content: start;
-  min-height: 660px;
-  margin-top: var(--sp-12);
-}
-
-.viewer-frame,
-.feat-art {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: calc((100% - var(--sp-8)) / 3 + var(--sp-8));
-}
-
-.viewer-frame {
-  border-radius: var(--r-card);
-  background-color: var(--s-card);
-  box-shadow: inset 0 0 0 1px var(--s-line);
-}
-
-/* Without the script a reader can fold the last open part even on a wide screen. */
-html:not(.js) .viewer:not(:has(.feat[open])) {
+.candidate:has(:checked) .sample {
   display: block;
-  min-height: 0;
 }
-
-html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
-  display: none;
-}
-
-.feat-art {
+.turn-summary {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  border-radius: var(--r-card);
 }
-
-.feat {
-  grid-column: 1;
-  border-top: 1px solid var(--s-line);
+.sample .hw-main {
+  flex: 1;
 }
-
-.feat:last-of-type {
-  border-bottom: 1px solid var(--s-line);
+.from-agent {
+  font-size: var(--t-1);
+  color: var(--s-soft);
+  text-align: center;
 }
-
-.feat-title {
+.transfer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-12);
+  margin-top: var(--sp-16);
+}
+.transfer article {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-4) 0;
-  color: var(--s-ink);
+  gap: var(--sp-6);
+}
+.transfer .thread-sketch {
+  width: 34%;
+  flex: none;
+  stroke-width: 1.6;
+}
+.transfer h3,
+.project-index h3 {
   font-size: var(--t-4);
   line-height: var(--l-4);
   font-weight: 500;
-  list-style: none;
-  cursor: pointer;
 }
-
-.feat-title::-webkit-details-marker {
-  display: none;
-}
-
-/* The open part's dot, in the page's ink: it grows out of nothing as the part opens. */
-.feat-title::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: calc(-1 * var(--sp-5));
-  border-radius: var(--r-pill);
-  background-color: var(--s-ink);
-  scale: 0;
-  transition:
-    scale var(--d-swap) var(--s-press),
-    margin-right var(--d-swap) var(--s-glide);
-}
-
-.feat[open] > .feat-title::before {
-  margin-right: 0;
-  scale: 1;
-}
-
-.feat-title > span:first-of-type {
-  flex: 1;
-  min-width: 0;
-  transition: translate var(--d-base) var(--s-glide);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .feat:not([open]) > .feat-title:hover > span:first-of-type {
-    translate: 6px 0;
-  }
-}
-
-/*
- * A plus that turns to a minus when its part opens: two bars, one of them turning. The questions'
- * rows carry it, and so do the viewer's parts where the viewer is an accordion (under 1024px).
- */
-.feat-icon,
-.faq-icon {
-  position: relative;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--s-soft);
-}
-
-.feat-icon {
-  display: none;
-}
-
-:is(.feat-icon, .faq-icon) > span {
-  position: absolute;
-  top: 7.5px;
-  left: 0;
-  width: 16px;
-  height: 1px;
-  background-color: currentColor;
-  transition:
-    rotate var(--d-base) var(--s-glide),
-    opacity var(--d-base) var(--s-glide);
-}
-
-:is(.feat-icon, .faq-icon) > span + span {
-  rotate: 90deg;
-}
-
-.feat[open] .feat-icon > span + span,
-.faq-item:is([data-state="open"], [open]:not([data-state])) .faq-icon > span + span {
-  rotate: 0deg;
-  opacity: 0;
-}
-
-.feat-text {
-  max-width: 340px;
-  padding-bottom: var(--sp-5);
-  color: var(--s-soft);
+.transfer p,
+.project-index p {
   font-size: var(--t-3);
   line-height: var(--l-3);
-  text-wrap: pretty;
+  color: var(--s-soft);
+  margin-top: var(--sp-2);
 }
-
-/* The time the open part has left before the next one opens: a hairline of ink running out. */
-.feat-progress {
-  display: block;
-  height: 1px;
-  margin-bottom: -1px;
-  background-color: var(--s-ink);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
+.features .title {
+  max-width: var(--s-text);
 }
-
+.chapters {
+  margin: var(--sp-16) 0 var(--sp-24);
+  display: grid;
+  gap: var(--sp-32);
+}
+.chapter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--sp-20);
+}
+.chapter:nth-child(even) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.chapter:nth-child(even) .caption {
+  order: 1;
+}
+.caption h3 {
+  font-size: var(--t-7);
+  line-height: var(--l-7);
+  letter-spacing: var(--s-serif-tight);
+  text-wrap: balance;
+}
+.caption p {
+  margin-top: var(--sp-4);
+}
+.stack {
+  perspective: 1600px;
+  padding: var(--sp-6);
+}
+.sheets,
+.example {
+  position: relative;
+  aspect-ratio: 1.56;
+}
+.sheets {
+  transform-style: preserve-3d;
+}
+.sheets::before,
+.sheets::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  outline: 1px solid var(--s-line-strong);
+  border-radius: var(--r-md);
+  background: var(--s-card);
+  z-index: -1;
+}
+.sheets::before {
+  background:
+    linear-gradient(var(--m-rim), var(--m-fill)),
+    url("/product/window.webp") center / cover;
+  transform: translate3d(-2%, 3%, -12px);
+}
+.sheets::after {
+  background: var(--m-window);
+  transform: translate3d(-4%, 6%, -24px);
+  z-index: -2;
+}
 /*
  * The app in the card: a window with the card over it and at both its sides, running off the
  * card's foot, as a card's picture does on Grok's page.
  */
 .feat-shot {
   position: absolute;
-  inset: var(--sp-12) var(--sp-12) 0;
+  inset: 0;
   overflow: hidden;
   container-type: size;
-  border-radius: var(--r-md) var(--r-md) 0 0;
+  border-radius: var(--r-md);
   background-color: var(--m-window);
   box-shadow: 0 0 0 1px var(--m-frame);
 }
@@ -599,103 +448,54 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   padding: var(--sp-12);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html.js .viewer:not([data-swapped]) .feat[open] .feat-text {
-    animation: arrive-soft var(--d-soft) var(--s-out) 80ms both;
-  }
-
-  html.js .viewer:not([data-swapped]) .feat[open] .feat-shot {
-    animation: shot-in var(--d-arrive) var(--s-out) both;
-  }
-
-  html.js .viewer[data-swapped] .feat[open] :is(.feat-text, .feat-art) {
-    animation: part-in var(--d-base) var(--s-out) both;
-  }
-
-  html.js .viewer[data-auto][data-revealed] .feat[open] .feat-progress {
-    animation: progress 7000ms linear both;
-  }
-
-  /* Held, the time stops running out: this has to outweigh the shorthand above, which sets it running. */
-  html.js .viewer[data-auto][data-revealed][data-held] .feat[open] .feat-progress {
-    animation-play-state: paused;
-  }
+.index {
+  border-bottom: 1px solid var(--s-line);
 }
-
-/* Keep the outgoing picture in the shared frame for the dissolve. Let the picture itself
-   switch off at the end. WebKit can stop painting a closing details-content mid-transition. */
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  html.js .feat::details-content {
-    content-visibility: visible;
-  }
-
-  html.js .feat:not([open]) :is(.feat-text, .feat-progress) {
-    display: none;
-  }
-
-  html.js .feat:not([open]) .feat-art {
-    display: none;
-    pointer-events: none;
-    opacity: 0;
-    transition:
-      opacity var(--d-base) var(--s-out),
-      display var(--d-base) allow-discrete;
-  }
+.index details {
+  border-top: 1px solid var(--s-line);
 }
-
-@keyframes part-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes shot-in {
-  from {
-    opacity: 0;
-    transform: translate(40px, 40px);
-  }
-}
-
-@keyframes progress {
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/*
- * The rest of the workspace: eight cards, four to a row, each with its glyph drawn by hand in the
- * page's white line. Under the pointer the glyph tips and its line boils.
- */
-.more {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.index summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: var(--sp-4);
-  margin: var(--sp-16) 0 0;
-  padding: 0;
+  padding: var(--sp-6) 0;
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  cursor: pointer;
   list-style: none;
 }
-
+.index summary::after {
+  content: "+";
+  color: var(--s-soft);
+}
+.index details[open] summary::after {
+  content: "−";
+}
+.index summary::-webkit-details-marker {
+  display: none;
+}
+.project-index,
+.more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  gap: var(--sp-10);
+  margin: 0;
+  padding: 0 0 var(--sp-12);
+}
+.example {
+  margin-top: var(--sp-6);
+}
 .more-item {
-  padding: var(--sp-6);
-  border-radius: var(--r-card);
-  background-color: var(--s-card);
-  box-shadow: inset 0 0 0 1px var(--s-line);
+  display: grid;
+  grid-template-columns: var(--sp-12) minmax(0, 1fr);
+  column-gap: var(--sp-5);
 }
-
 .more-mark {
-  display: block;
-  width: 52px;
-  margin-bottom: var(--sp-10);
-  transform-origin: 50% 60%;
-  transition: transform var(--d-soft) var(--s-press);
+  grid-row: span 2;
+  width: 100%;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .more-item:hover .more-mark {
-    transform: rotate(-8deg) scale(1.08);
-  }
-}
-
 /* 20 units across 52px: a line of 0.6 of a unit is a little over a pixel and a half. */
 .more-glyph {
   stroke-width: 0.6;
@@ -716,151 +516,51 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   text-wrap: pretty;
 }
 
-/* ------------------------------------------------------------------------------- handoff */
-
-/*
- * The thread: each part of the conversation is the app's chat, a piece of the window standing on
- * the page, and beside it, in the serif, what the part shows, with a drawing made by hand of the
- * same thing under the words; they stay in view while their part scrolls by. In the chat each step
- * sits on a line down its left, in the colour of the agent the chat is with at that step.
- */
-.thread {
-  display: grid;
-  gap: var(--sp-20);
-  margin-top: var(--sp-16);
+@media (prefers-reduced-motion: no-preference) {
+  .die {
+    transition: transform var(--d-swap) var(--s-glide);
+  }
+  .choice:hover .die {
+    transform: perspective(180px) translateY(-6%) rotateY(-18deg) rotateX(12deg);
+  }
+  .sample {
+    transform: rotateY(calc((0.5 - var(--p, 0.5)) * 22deg));
+  }
+  .chapter {
+    --fan: clamp(0, calc((0.56 - var(--p, 0.56)) * 2.3), 1);
+  }
+  .sheets {
+    transform: rotateX(calc(var(--fan) * 18deg)) rotateY(calc(var(--fan) * -25deg));
+  }
+  .chapter:nth-child(even) .sheets {
+    transform: rotateX(calc(var(--fan) * 12deg)) rotateY(calc(var(--fan) * 23deg));
+  }
+  .sheets::after {
+    transform: translate3d(
+      calc(-4% - var(--fan) * 6%),
+      calc(6% + var(--fan) * 10%),
+      calc(-24px - var(--fan) * 120px)
+    );
+  }
+  .sheets::before {
+    transform: translate3d(
+      calc(-2% - var(--fan) * 3%),
+      calc(3% + var(--fan) * 5%),
+      calc(-12px - var(--fan) * 60px)
+    );
+  }
+  .hero-stage .hw-body {
+    perspective: 1450px;
+  }
+  .hero-stage .hw-side {
+    transform-origin: left center;
+    transform: rotateY(calc(24deg * clamp(0, (0.38 - var(--p, 0.38)) * 3, 1)));
+  }
+  .hero-stage .hw-main {
+    transform-origin: right center;
+    transform: rotateY(calc(-12deg * clamp(0, (0.38 - var(--p, 0.38)) * 3, 1)));
+  }
 }
-
-.thread-part {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--sp-12);
-  align-items: start;
-}
-
-.thread-note {
-  position: sticky;
-  top: calc(var(--s-nav-h) + var(--sp-16));
-  padding-top: var(--sp-4);
-}
-
-.thread-note h3 {
-  color: var(--s-ink);
-  font-size: var(--t-6);
-  line-height: var(--l-6);
-  text-wrap: balance;
-}
-
-.thread-note p {
-  max-width: 400px;
-  margin-top: var(--sp-4);
-  color: var(--s-soft);
-  font-size: var(--t-4);
-  line-height: var(--l-4);
-  text-wrap: pretty;
-}
-
-/* The drawing under a part's words: what the part shows, in a few lines (Sketch.tsx). */
-.thread-sketch {
-  width: min(100%, 420px);
-  margin-top: var(--sp-10);
-}
-
-.beats {
-  margin: 0;
-  padding: var(--sp-10) var(--sp-10) var(--sp-10) var(--sp-8);
-  border-radius: var(--r-card);
-  background-color: var(--m-window);
-  box-shadow: 0 0 0 1px var(--m-frame);
-  color: var(--m-ink);
-  list-style: none;
-}
-
-.beat {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  column-gap: var(--sp-4);
-  align-items: start;
-  padding-bottom: var(--sp-6);
-}
-
-.beat:last-child {
-  padding-bottom: 0;
-}
-
-/* The line: each step draws its own stretch of it, in the colour of the agent that holds the chat. */
-.beat::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 10.5px;
-  width: 1px;
-  background-color: var(--st-accent);
-}
-
-.beat:first-child::before {
-  top: 11px;
-}
-
-.beat:last-child::before {
-  bottom: auto;
-  height: 11px;
-}
-
-.beat-node {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-xs);
-  background-color: var(--m-window);
-}
-
-.beat-ring {
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--st-accent);
-  border-radius: var(--r-pill);
-  box-sizing: border-box;
-}
-
-.beat-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.points {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-8);
-  margin: var(--sp-20) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.points li {
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--s-line);
-}
-
-.points h3 {
-  color: var(--s-ink);
-  font-size: var(--t-4);
-  line-height: var(--l-4);
-  font-weight: 500;
-}
-
-.points p {
-  margin-top: var(--sp-2);
-  color: var(--s-soft);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
-  text-wrap: pretty;
-}
-
 /* -------------------------------------------------------------------------------- scenes */
 
 /*
@@ -980,7 +680,7 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
 .trust-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-4);
+  gap: var(--sp-8);
   margin-top: var(--sp-12);
 }
 
@@ -988,10 +688,8 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: var(--sp-7);
-  border-radius: var(--r-card);
-  background-color: var(--s-card);
-  box-shadow: inset 0 0 0 1px var(--s-line);
+  padding-top: var(--sp-6);
+  border-top: 1px solid var(--s-line);
 }
 
 .trust-card > h3 {
@@ -1035,55 +733,6 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
 @media (prefers-reduced-motion: no-preference) {
   html.js .trust-card[data-revealed] .signins li {
     animation: arrive-soft var(--d-soft) var(--s-out) calc(360ms + var(--i, 0) * 120ms) both;
-  }
-}
-
-/* ---------------------------------------------------------------------------------- band */
-
-/*
- * Venice's band: two lines of facts in the serif, running off both edges between hairlines. They
- * slide against each other with the scroll where motion is welcome; still, they stand offset.
- */
-.band {
-  display: grid;
-  gap: var(--sp-2);
-  margin-top: var(--s-section);
-  padding: var(--sp-10) 0;
-  overflow: hidden;
-  border-block: 1px solid var(--s-line);
-}
-
-.band-track {
-  display: flex;
-  width: max-content;
-  font-size: var(--t-7);
-  line-height: var(--l-7);
-  white-space: nowrap;
-}
-
-.band-row[data-row="1"] .band-track {
-  transform: translateX(-14%);
-}
-
-.band-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-8);
-  padding-right: var(--sp-8);
-}
-
-.band-item .g-logo {
-  flex: none;
-  color: var(--s-art-strong);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html.js .band[data-scroll] .band-row[data-row="0"] .band-track {
-    transform: translateX(calc(var(--p, 0.5) * -22%));
-  }
-
-  html.js .band[data-scroll] .band-row[data-row="1"] .band-track {
-    transform: translateX(calc(-22% + var(--p, 0.5) * 22%));
   }
 }
 
@@ -1270,87 +919,20 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   line-height: var(--l-2);
 }
 
-/* ---------------------------------------------------------------------------------- drift */
-
-/*
- * A large drawing drifts a little against the scroll (enhance.tsx sets --p), so it reads as nearer
- * than the words beside it. How far is its box's own --drift: less on a narrower screen, and none
- * on a phone.
- */
-@media (prefers-reduced-motion: no-preference) {
-  html.js .scene-art[data-scroll] .scene-drawing,
-  html.js .close[data-scroll] .close-art {
-    translate: 0 calc((0.5 - var(--p, 0.5)) * var(--drift));
-  }
+.close-art {
+  width: 100%;
+  max-width: 480px;
 }
-
-/* ------------------------------------------------------------------------------ stillness */
-
 @media (prefers-reduced-motion: reduce) {
   .word-in {
     animation: none;
   }
-
   .faq-body,
-  .faq-icon > span,
-  .feat-icon > span,
-  .feat-title::before,
-  .feat-title > span:first-of-type,
-  .more-mark,
-  .hue {
+  .faq-icon > span {
     transition: none;
   }
 }
-
-/* ---------------------------------------------------------------------------------- sizes */
-
-@media (max-width: 1279px) {
-  .hero-title {
-    grid-column: 1 / -1;
-  }
-
-  .hero-lead {
-    grid-column: 1 / span 8;
-    grid-row: 2;
-    margin-top: var(--sp-6);
-    padding-top: 0;
-  }
-
-  .hero-actions {
-    grid-row: 3;
-  }
-
-  .hero-version {
-    grid-row: 4;
-  }
-
-  .beats {
-    padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-6);
-  }
-
-  /* The closing words keep their two lines: more of the row for them, less for the wing. */
-  .close {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--sp-8);
-  }
-}
-
 @media (max-width: 1023px) {
-  .hero {
-    padding-top: var(--sp-20);
-  }
-
-  /* One column: twelve with their gaps would hold the page wider than a small phone. */
-  .hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hero-lead,
-  .hero-actions,
-  .hero-version {
-    grid-column: 1 / -1;
-  }
-
   .hero-stage .handoff-window .hw {
     height: 560px;
   }
@@ -1359,103 +941,31 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
     --perch: 120px;
   }
 
-  /* The bands lie one over another: a row each, the open one tall enough for its chat. */
-  .spectrum {
-    flex-direction: column;
-    height: auto;
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2.6fr);
+    column-gap: var(--sp-3);
   }
-
-  .hue,
-  .hue:has(> details[open]) {
-    flex: none;
+  .choice {
+    font-size: var(--t-2);
+    gap: var(--sp-2);
   }
-
-  .hue > details {
-    height: auto;
+  .sample {
+    margin-left: 0;
   }
-
-  .hue-head,
-  .hue details[open] > .hue-head {
-    flex-direction: row;
-    gap: var(--sp-3);
-    height: auto;
-    padding: var(--sp-4) var(--sp-5);
-    font-size: var(--t-4);
-    line-height: var(--l-4);
-    letter-spacing: 0;
-    cursor: pointer;
+  .chapter,
+  .chapter:nth-child(even) {
+    gap: var(--sp-6);
   }
-
-  .hue details[open] > .hue-head {
-    padding-bottom: 0;
+  .transfer article {
+    display: grid;
   }
-
-  .hue-name {
-    writing-mode: horizontal-tb;
+  .transfer .thread-sketch {
+    width: 60%;
   }
-
-  /* Lying down, a band's spot stands at its row's end. */
-  .hue-head > .spot {
-    margin-top: 0;
-    margin-left: auto;
+  .die {
+    width: var(--sp-10);
+    height: var(--sp-10);
   }
-
-  .hue-colours {
-    padding: var(--sp-1) var(--sp-5) 0;
-  }
-
-  .hue-art {
-    position: relative;
-    top: auto;
-    bottom: auto;
-    left: auto;
-    width: auto;
-    height: 400px;
-    margin: var(--sp-4) var(--sp-3) var(--sp-3);
-  }
-
-  /* An accordion: the card opens under its part. */
-  .viewer {
-    display: block;
-    min-height: 0;
-  }
-
-  .viewer-frame {
-    display: none;
-  }
-
-  .feat-icon {
-    display: block;
-  }
-
-  .feat-text {
-    max-width: 520px;
-  }
-
-  .feat-art {
-    position: relative;
-    left: auto;
-    aspect-ratio: 4 / 3;
-    margin-bottom: var(--sp-6);
-    background-color: var(--s-card);
-    box-shadow: inset 0 0 0 1px var(--s-line);
-  }
-
-  .feat-shot {
-    inset: var(--sp-8) var(--sp-8) 0;
-  }
-
-  .feat-drawn {
-    --drawn-zoom: 1.25;
-
-    padding: var(--sp-8);
-  }
-
-  .more {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .thread-part,
   .close {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1472,21 +982,8 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
     justify-items: start;
   }
 
-  .close .boil-wing {
+  .close-art {
     max-width: 280px;
-  }
-
-  .thread-sketch {
-    margin-top: var(--sp-8);
-  }
-
-  .thread-part {
-    gap: var(--sp-8);
-  }
-
-  .thread-note {
-    position: static;
-    padding-top: 0;
   }
 
   /* One column: the heading, its line, the drawing, then the statements. */
@@ -1519,42 +1016,7 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
   }
 }
 
-/* Three across in a narrow column, the relay stands in a column: the boxes keep one height. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .trust-art {
-    min-height: 232px;
-  }
-}
-
-/*
- * Between a phone and a desk the cards lie down, one to a row across the column: the words at
- * left, and the drawing or the downloads at right.
- */
 @media (min-width: 768px) and (max-width: 1023px) {
-  .trust-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    column-gap: var(--sp-8);
-  }
-
-  .trust-card > h3 {
-    grid-column: 1;
-    align-self: end;
-  }
-
-  .trust-card > p {
-    grid-column: 1;
-    align-self: start;
-    max-width: 400px;
-    margin-bottom: 0;
-  }
-
-  .trust-art {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    margin-top: 0;
-  }
-
   .get-card {
     grid-template-rows: auto;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1568,137 +1030,90 @@ html:not(.js) .viewer:not(:has(.feat[open])) .viewer-frame {
 }
 
 @media (max-width: 767px) {
-  .points {
+  .hero-grid,
+  .transfer,
+  .project-index,
+  .more,
+  .chapter,
+  .chapter:nth-child(even) {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .beats {
-    padding: var(--sp-6) var(--sp-5);
-    border-radius: var(--r-md);
+  .hero {
+    padding-top: var(--sp-8);
   }
-
-  /* One card to a row, its drawing under its words: each drawing takes its own height. */
-  .trust-art {
-    min-height: 0;
-  }
-}
-
-@media (max-width: 639px) {
-  /* WebKit can leave automatic optical sizing at the wider text cut on a phone. */
   .hero-title,
   .close-title {
     font-variation-settings: var(--s-serif-display);
   }
-
-  /* At double text size the column can be only four em wide. Keep the full stop
-     with "ecosystem" before falling back to wrapping inside the word. */
   .hero-title {
     container-type: inline-size;
+    --t-9: clamp(34px, 10.6vw, 64px);
   }
-
-  @container (max-width: 4.5em) {
-    .hero-line {
-      letter-spacing: var(--s-serif-tight);
-    }
-  }
-
-  .hero {
-    padding-top: var(--sp-14);
-  }
-
-  .hero-actions .btn {
+  .hero .sculpture {
+    order: -1;
+    max-width: 390px;
+    margin: 0 auto var(--sp-5);
     width: 100%;
   }
-
   .hero-stage {
-    margin-top: var(--sp-12);
+    margin-top: var(--sp-20);
   }
-
+  .hero-actions .btn {
+    flex: auto;
+  }
   .hero-perch {
-    --perch: 96px;
+    --perch: 90px;
   }
-
-  .hue-art {
-    height: 360px;
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto) auto;
   }
-
-  .feat-shot {
-    inset: var(--sp-5) var(--sp-5) 0;
+  .sample {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    height: 440px;
+    margin-top: var(--sp-6);
   }
-
+  .choice {
+    padding: var(--sp-2) 0;
+  }
+  .die {
+    width: var(--sp-8);
+    height: var(--sp-8);
+  }
+  .chapter:nth-child(even) .caption {
+    order: 0;
+  }
+  .chapters {
+    gap: var(--sp-16);
+  }
+  .stack {
+    padding: var(--sp-3);
+  }
+  .transfer article {
+    display: flex;
+  }
+  .transfer .thread-sketch {
+    width: 32%;
+  }
+  .feat-drawn {
+    --drawn-zoom: 1;
+    padding: var(--sp-2);
+  }
   .feat-shot img {
     --z: var(--phone-zoom, var(--zoom));
     --sy: var(--phone-top, var(--top));
   }
-
-  .feat-drawn {
-    --drawn-zoom: 1;
-
-    padding: var(--sp-4);
+  .trust-art {
+    min-height: 0;
   }
-
-  .more {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .more-item {
-    display: grid;
-    grid-template-columns: var(--sp-10) minmax(0, 1fr);
-    column-gap: var(--sp-4);
-    padding: var(--sp-5);
-  }
-
-  .more-mark {
-    grid-row: span 2;
-    width: 100%;
-    margin-bottom: 0;
-  }
-
-  .more-glyph {
-    stroke-width: 0.75;
-  }
-
-  .handoff .title {
-    font-size: var(--t-6);
-    line-height: var(--l-6);
-  }
-
-  .thread {
-    gap: var(--sp-16);
-  }
-
-  .beats {
-    padding: var(--sp-5) var(--sp-4);
-  }
-
-  .scene-art {
-    --drift: 0px;
-  }
-
-  .band-track {
-    font-size: var(--t-6);
-    line-height: var(--l-6);
-  }
-
-  .close {
-    --drift: 0px;
-  }
-
-  .close .boil-wing {
-    max-width: 220px;
-  }
-
   .faq-sketch {
-    --line: 1.5;
-
     width: 200px;
   }
-
-  .close-actions .btn {
-    width: 100%;
-  }
-
   .faq-item > summary {
     padding: var(--sp-5) 0;
+  }
+  .close-actions .btn {
+    width: 100%;
   }
 }

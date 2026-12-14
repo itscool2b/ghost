@@ -216,7 +216,7 @@ export function Away() {
             ))}
           </ul>
         </div>
-        <div className="scene-art" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-model="devices">
           <RemoteDrawing />
         </div>
       </div>

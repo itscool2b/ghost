@@ -159,7 +159,7 @@ export function Games() {
             ))}
           </ul>
         </div>
-        <div className="scene-art" data-reveal="card" data-scroll="">
+        <div className="scene-art" data-model="game">
           <GameDrawing />
         </div>
       </div>

@@ -1,9 +1,7 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { useInView, usePageVisible, useReducedMotion } from "../motion";
-import { keepSummary, useWide } from "./disclosures";
 import { TURNS, type Turn } from "./HeroWindow";
 import { Actions, Composer, Fold, Header, SendDisc, Stat, Tool, TurnAgent } from "./Mock";
+import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
@@ -17,23 +15,9 @@ const ANY_TURN: Turn = {
   time: "19 s",
 };
 
-/** Each theme's colours in words, as its swatch in the app's settings would be described. */
-const COLOURS: Record<AgentBrandId, string> = {
-  "claude-code": "Warm graphite and terracotta",
-  codex: "Cool slate and ice",
-  pi: "Charcoal and amber",
-  antigravity: "Indigo night and lavender",
-  cursor: "Ink and periwinkle",
-  grok: "Graphite and bone",
-  opencode: "Green black and phosphor",
-  "oh-my-pi": "Plum and hot pink",
-  hermes: "Warm black and gold",
-  generic: "Ghost's own black and white",
-};
-
 interface Entry {
   readonly id: AgentBrandId;
-  /** The band's words. */
+  /** The agent's name in the selector. */
   readonly label: string;
   /** What the chat calls it. */
   readonly name: string;
@@ -49,14 +33,11 @@ const ENTRIES: readonly Entry[] = [
   { id: "generic", label: "Any agent that speaks ACP", name: "Your agent", turn: ANY_TURN },
 ];
 
-/** How long each agent's band stays open before the next one opens, in ms (Wabi's pace). */
-const ADVANCE = 3400;
-
-/** A band's mark: the agent's own, or a plus for any agent that speaks ACP. */
+/** The agent's mark, or a plus for any agent that speaks ACP. */
 function Mark({ agent }: { agent: AgentBrandId }) {
   if (agent !== "generic") return <SpriteMark agent={agent} size={24} />;
   return (
-    <span className="hue-plus" aria-hidden="true">
+    <span aria-hidden="true">
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
         <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.4" />
       </svg>
@@ -64,11 +45,6 @@ function Mark({ agent }: { agent: AgentBrandId }) {
   );
 }
 
-/**
- * The open chat as the app draws it (mock.css), in the agent's own theme (the band sets it): the
- * chat's bar, one finished turn by the agent, and the message box waiting for the next. Decorative:
- * the band's words say whose colours they are.
- */
 function Pane({ entry }: { entry: Entry }) {
   const { id, name, turn } = entry;
   const branded = id !== "generic";
@@ -77,6 +53,7 @@ function Pane({ entry }: { entry: Entry }) {
       <div className="hw-main">
         <Header title="Ship the frame pacing fix" project="Ghost" />
         <div className="sw-transcript">
+          <span className="from-agent">Handed to {name}</span>
           <p className="m-user">{turn.prompt}</p>
           <div className="m-turn">
             <TurnAgent agent={id} name={branded ? undefined : name} />
@@ -105,115 +82,58 @@ function Pane({ entry }: { entry: Entry }) {
   );
 }
 
-/**
- * Every agent Ghost runs, as a spectrum: ten bands side by side, each a card in its agent's own
- * theme as the app wears it (the desktop's palettes, themes.css), with the agent's mark and name
- * on it and a spot of the theme's one colour. One band is open, and shows the app's chat in that
- * theme; the rest stand closed beside it like the spines of books. The bands are disclosures that keep one open, so the strip works without
- * scripts. Once they are in, on a wide screen, the band under the pointer opens, and while nobody
- * is choosing the strip opens the next one by itself every few seconds, as long as it is on screen,
- * the tab is visible and motion is welcome. On narrow screens the bands lie one over another, an
- * accordion.
- */
+/** Radios work before hydration and keep the selection stable while the visitor reads. */
 export function Agents() {
-  const [at, setAt] = useState(0);
-  const wide = useWide();
-  /** The visitor chose: the strip stops opening bands by itself. */
-  const [chosen, setChosen] = useState(false);
-  /** The pointer is on the strip: it holds while they look. */
-  const [over, setOver] = useState(false);
-  /** Focus is in the strip: it holds for the keyboard too, wherever the pointer was left. */
-  const [within, setWithin] = useState(false);
-  const held = over || within;
-  const strip = useRef<HTMLUListElement>(null);
-  const reduced = useReducedMotion();
-  const visible = usePageVisible();
-  const inView = useInView(strip, { threshold: 0.4 });
-
-  // Side by side, the strip always has a band open: one closed on a narrow screen opens again.
-  useEffect(() => {
-    if (wide) setAt((index) => Math.max(index, 0));
-  }, [wide]);
-
-  useEffect(() => {
-    if (!wide || chosen || held || reduced || !visible || !inView) return;
-    const timer = window.setInterval(() => setAt((index) => (index + 1) % ENTRIES.length), ADVANCE);
-    return () => window.clearInterval(timer);
-  }, [wide, chosen, held, reduced, visible, inView]);
-
   return (
     <section className="section agents" id="agents" aria-labelledby="agents-title">
       <div className="wrap">
         <div className="section-head">
           <h2 id="agents-title" className="title" data-reveal="words">
-            <Words text="Your agents." />{" "}
+            <Words text="Switch agents." />{" "}
             <span className="title-line">
-              <Words text="Each one as it is." from={2} />
+              <Words text="Keep the conversation." from={2} />
             </span>
           </h2>
-          <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Each one runs through its own harness, with its own models and features, and Ghost has a
-            theme in each one's colours.
+          <p className="lead">
+            Pick who takes the next turn. Each agent runs through its own harness, with your account
+            and its own models. The messages, commands and edits go with the chat.
           </p>
         </div>
-        <ul
-          className="spectrum"
-          aria-label="Agents Ghost runs"
-          ref={strip}
-          onPointerEnter={() => setOver(true)}
-          onPointerLeave={() => setOver(false)}
-          onFocus={() => setWithin(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setWithin(false);
-          }}
-        >
-          {ENTRIES.map((entry, index) => (
-            <li
-              key={entry.id}
-              className="hue themed"
-              data-stage={entry.id}
-              data-reveal="card"
-              style={{ "--delay": `${index * 55}ms` } as CSSProperties}
-              onPointerEnter={(event) => {
-                if (wide && event.pointerType === "mouse") setAt(index);
-              }}
-            >
-              <details
-                name="agent"
-                open={index === at}
-                onToggle={(event) => {
-                  if (event.currentTarget.open) setAt(index);
-                  else setAt((open) => (open === index ? -1 : open));
-                }}
-              >
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: a summary is its disclosure's own button. */}
-                <summary
-                  className="hue-head"
-                  onClick={(event) => {
-                    keepSummary(event.currentTarget);
-                    setChosen(true);
-                    // Side by side, the strip always has a band open: the open one stays open.
-                    if (event.currentTarget.parentElement?.hasAttribute("open") && wide)
-                      event.preventDefault();
-                  }}
-                >
+        <div className="roster" role="radiogroup" aria-label="Agents Ghost runs" data-scroll="">
+          {ENTRIES.map((entry, i) => (
+            <div key={entry.id} className="candidate" data-stage={entry.id}>
+              <label className="choice">
+                <input type="radio" name="agent" value={entry.id} defaultChecked={i === 0} />
+                <span className="die">
                   <Mark agent={entry.id} />
-                  <span className="hue-name">{entry.label}</span>
-                  <i className="spot" aria-hidden="true" />
-                </summary>
-                <div className="hue-body">
-                  <p className="hue-colours">
-                    <i className="spot" aria-hidden="true" />
-                    {COLOURS[entry.id]}
-                  </p>
-                  <div className="hue-art">
-                    <Pane entry={entry} />
-                  </div>
-                </div>
-              </details>
-            </li>
+                </span>
+                <span>{entry.label}</span>
+              </label>
+              <div className="sample">
+                <Pane entry={entry} />
+                <p className="turn-summary">
+                  {entry.name} · {entry.turn.reply}
+                </p>
+              </div>
+            </div>
           ))}
-        </ul>
+        </div>
+        <div className="transfer" id="handoff">
+          <article data-reveal="soft">
+            <PlanSketch />
+            <div>
+              <h3>Plan with one, build with another.</h3>
+              <p>Review the handoff before you send it. It stays attached to your message.</p>
+            </div>
+          </article>
+          <article data-reveal="soft">
+            <LimitSketch />
+            <div>
+              <h3>Reached a usage limit?</h3>
+              <p>Switch accounts in one click. Claude Code picks up where it stopped.</p>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   );

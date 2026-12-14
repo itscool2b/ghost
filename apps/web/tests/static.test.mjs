@@ -143,11 +143,8 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     home,
     /<div class="hero-tilt"><div class="hero-perch"><span class="boil boil-wing" data-boil="always"/,
   );
-  // The agents are a list of ten bands, the nine and any ACP agent, each a card in its agent's own
-  // theme and a disclosure in one group, the first open: the strip works without scripts. Each
-  // has a spot of its agent's colour at its foot and another beside the words for its colours.
-  assert.match(home, /<ul class="spectrum" aria-label="Agents Ghost runs">/);
-  const bands = [...home.matchAll(/<li class="hue themed" data-stage="([a-z-]+)"/g)].map(
+  assert.match(home, /role="radiogroup" aria-label="Agents Ghost runs"/);
+  const bands = [...home.matchAll(/<div class="candidate" data-stage="([a-z-]+)"/g)].map(
     (match) => match[1],
   );
   assert.deepEqual(bands, [
@@ -162,50 +159,33 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "hermes",
     "generic",
   ]);
-  assert.equal(
-    (
-      home.match(/<span class="hue-name">[^<]+<\/span><i class="spot" aria-hidden="true"><\/i>/g) ??
-      []
-    ).length,
-    10,
+  assert.equal((home.match(/type="radio"/g) ?? []).length, 10);
+  assert.equal((home.match(/type="radio"[^>]*checked=""/g) ?? []).length, 1);
+  assert.match(home, /Any agent that speaks ACP/);
+  assert.doesNotMatch(home, /spectrum|feat-progress|class="band"/);
+  assert.deepEqual(
+    [...home.matchAll(/data-model="([a-z]+)"/g)].map((m) => m[1]),
+    ["opening", "game", "devices", "closing"],
   );
-  assert.equal(
-    (home.match(/<p class="hue-colours"><i class="spot" aria-hidden="true"><\/i>/g) ?? []).length,
-    10,
-  );
-  assert.equal((home.match(/<details name="agent"/g) ?? []).length, 10);
-  assert.equal((home.match(/<details name="agent" open="">/g) ?? []).length, 1);
-  assert.match(home, /<span class="hue-name">Any agent that speaks ACP<\/span>/);
-  assert.doesNotMatch(home, /role="tab"/);
-  // Every part of the page is in the markup: eight parts of the app in the viewer, each a
-  // disclosure with its words and a picture or a drawing, the first open; the eight entries of the
-  // rest, each with a glyph drawn by hand; the handoff as a thread in two parts, its chat drawn and
-  // hidden from assistive technology, with a drawing made by hand under each part's words; three
-  // things that stay yours with their drawings; the band of facts (said elsewhere, so hidden from
-  // assistive technology) and nine questions under a drawing of their own.
-  const parts = [...home.matchAll(/<details class="feat" data-id="([a-z]+)" name="feature"/g)].map(
-    (match) => match[1],
+  const parts = [...home.matchAll(/<article (?:class="chapter" )?data-id="([a-z]+)"/g)].map(
+    (m) => m[1],
   );
   assert.deepEqual(parts, [
     "browser",
     "terminal",
     "changes",
-    "worktrees",
     "project",
+    "worktrees",
     "environment",
     "memory",
     "dashboard",
   ]);
-  assert.equal((home.match(/<details class="feat"[^>]* open="">/g) ?? []).length, 1);
   assert.equal((home.match(/<li class="more-item"/g) ?? []).length, 8);
   assert.equal((home.match(/<span class="boil more-glyph" data-boil="hover"/g) ?? []).length, 8);
-  assert.equal((home.match(/<article class="thread-part"/g) ?? []).length, 2);
-  assert.equal((home.match(/<div class="thread-stage" data-reveal="card">/g) ?? []).length, 2);
   assert.equal(
     (home.match(/<span class="boil sketch thread-sketch" data-boil="always"/g) ?? []).length,
     2,
   );
-  assert.equal((home.match(/<ol class="beats mini" aria-hidden="true">/g) ?? []).length, 2);
   assert.doesNotMatch(home, /cinematic/);
   assert.equal((home.match(/<article class="trust-card"/g) ?? []).length, 3);
   assert.equal(
@@ -215,8 +195,9 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   // The close is a statement on the page, and beside it the wing drawn by hand with the nine
   // agents flying after it, each a spot of its own colour, in each of the drawing's three takes.
   assert.match(home, /<div class="close" data-scroll=""><div class="close-text">/);
-  assert.match(home, /<div class="close-art"><span class="boil boil-wing" data-boil="always"/);
-  const flight = /<div class="close-art">([\s\S]*?)<\/div>/.exec(home)?.[1] ?? "";
+  const flight =
+    /<div class="close-art" data-model="closing">([\s\S]*?)<\/div>/.exec(home)?.[1] ?? "";
+  assert.match(flight, /class="boil boil-wing"/);
   const flock = [...flight.matchAll(/<path class="dot" data-stage="([a-z-]+)"/g)].map(
     (match) => match[1],
   );
@@ -231,20 +212,19 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     home,
     /<div class="wrap center-head"><span class="boil sketch faq-sketch" data-boil="always"/,
   );
-  assert.match(home, /<div class="band" data-scroll="" aria-hidden="true">/);
   assert.equal((home.match(/<details class="faq-item"/g) ?? []).length, 9);
   assert.equal(
     (home.match(/<details/g) ?? []).length,
-    28,
-    "the menu, ten agents, eight parts, nine questions",
+    13,
+    "menu, three feature groups and nine questions",
   );
   // No label stands over a heading (no eyebrows): from the start of each part to its heading there
   // is only markup, the hairline that opens a section included.
   const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);
   assert.equal(
     headings.length,
-    8,
-    "agents, features, handoff, games, remote, trust, questions and the download",
+    7,
+    "agents and handoff, workspace, games, remote, trust, questions and download",
   );
   for (const at of headings) {
     const start = Math.max(home.lastIndexOf("<section", at), home.lastIndexOf("<article", at));
@@ -266,7 +246,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   // Games and remote access: a part each, its drawing made by hand standing on the page and hidden
   // from assistive technology.
   assert.equal(
-    (home.match(/<div class="scene-art" data-reveal="card" data-scroll="">/g) ?? []).length,
+    (home.match(/<div class="scene-art" data-model="(?:game|devices)">/g) ?? []).length,
     2,
   );
   assert.equal(
@@ -326,12 +306,7 @@ test("the drawn app wears the desktop's Ghost palette", async () => {
     [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ");
   assert.equal(first(site, "--m-k"), channels(first(tokens, "--g-fg-1")));
 });
-/**
- * The agent stage wears each agent's own dark theme, and any ACP agent wears Ghost (base.css,
- * [data-stage]). The colours are copied from the desktop (packages/ui/src/graphite/themes.css and
- * tokens.css), so a theme that changes there fails here until the copy follows.
- */
-test("the agent stage wears each agent's dark theme as the desktop does", async () => {
+test("the agent illustrations use the desktop's dark theme accents", async () => {
   const graphite = new URL("../../../packages/ui/src/graphite/", import.meta.url);
   const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
   const themes = await readFile(new URL("themes.css", graphite), "utf8");
@@ -344,18 +319,6 @@ test("the agent stage wears each agent's dark theme as the desktop does", async 
     return Object.fromEntries(
       [...body.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map(([, name, value]) => [name, value]),
     );
-  };
-  const roles = {
-    "--st-window": "--g-window",
-    "--st-bg": "--g-bg",
-    "--st-1": "--g-surface-1",
-    "--st-2": "--g-surface-2",
-    "--st-line": "--g-line",
-    "--st-ink": "--g-fg-1",
-    "--st-mid": "--g-fg-2",
-    "--st-soft": "--g-fg-3",
-    "--st-accent": "--g-primary",
-    "--st-selected": "--g-selected",
   };
   const stages = {
     "claude-code": block(themes, ':root[data-palette="claude"][data-theme="dark"]'),
@@ -371,8 +334,7 @@ test("the agent stage wears each agent's dark theme as the desktop does", async 
   };
   for (const [stage, desktop] of Object.entries(stages)) {
     const ours = block(site, `[data-stage="${stage}"]`);
-    for (const [role, token] of Object.entries(roles))
-      assert.equal(ours[role], desktop[token], `${stage}: ${role} is the desktop's ${token}`);
+    assert.deepEqual(ours, { "--st-accent": desktop["--g-primary"] }, stage);
   }
   // The page's colours are those same accents, one each (base.css, --c-*): a spot is its agent's.
   const colours = {

@@ -8,6 +8,55 @@
   padding-top: var(--sp-24);
 }
 
+/* Anchor each sculpture in the illustration's own viewBox. The engraved strokes stay ink. */
+.install-art,
+.connect-art {
+  position: relative;
+  max-width: 100%;
+}
+.install-art {
+  width: 268px;
+}
+.connect-art {
+  width: 368px;
+}
+:is(.install-art, .connect-art) .sketch {
+  width: 100%;
+}
+.page-art [data-model] {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1.6;
+}
+.install-art [data-model] {
+  width: 76%;
+  left: 12%;
+  top: -13%;
+}
+.connect-art [data-model] {
+  width: 38%;
+  left: 31%;
+  top: -8%;
+}
+.page-art [data-painted] + .sketch .drawn-mark {
+  visibility: hidden;
+}
+@media (max-width: 1023px) {
+  .page-art {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .changelog-sketch .boil-take g:nth-child(3) {
+    transform-origin: 50% 80%;
+    transform: rotateY(-20deg);
+    transition: transform var(--d-slow) var(--s-glide);
+  }
+  .page-art:hover .changelog-sketch .boil-take g:nth-child(3) {
+    transform: rotateY(34deg);
+  }
+}
+
 .page-column {
   max-width: var(--s-text);
 }
@@ -43,6 +92,49 @@
 .plus-sketch {
   width: 300px;
 }
+.page-art > .sketch {
+  max-width: 100%;
+}
+.receipt-wing {
+  width: 160px;
+  max-width: 100%;
+  stroke-width: 8;
+}
+.page-head-art .page-title,
+.error-page .title,
+.release-month > h2 {
+  font-family: var(--s-serif);
+  font-weight: 400;
+  letter-spacing: var(--s-serif-tight);
+}
+.page-column-wide .page-head-art .page-title {
+  font-size: var(--t-8);
+  line-height: var(--l-8);
+}
+.page-head-art {
+  align-items: center;
+}
+.page-head-art .page-title > span {
+  color: var(--s-art-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-head-art .page-art {
+    perspective: 700px;
+  }
+  .page-art .sketch {
+    transform: rotateY(-14deg) rotateX(6deg);
+    transition: transform var(--d-slow) var(--s-glide);
+  }
+  .page-art:hover .sketch {
+    transform: rotateY(10deg) rotateX(-4deg);
+  }
+  .release-entry {
+    transition: background-color var(--d-base) var(--s-swift);
+  }
+  .release-entry:hover {
+    background-color: var(--s-quiet);
+  }
+}
 
 .page-lead {
   max-width: 560px;
@@ -60,8 +152,6 @@
 }
 
 /* A panel: the one surface inner pages put content on. */
-.download-cell,
-.release-month,
 .prose-section,
 :where(.admin-root)
   :is(
@@ -181,7 +271,7 @@
 .download-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-4);
+  gap: var(--sp-4) var(--sp-10);
 }
 
 /* An odd last cell takes the whole row: Linux under macOS and Windows before a release. */
@@ -194,10 +284,11 @@
   /* One column no wider than the panel: a long label wraps rather than pushing it out. */
   grid-template-columns: minmax(0, 1fr);
   /* Neighbours share the heights of their heads, their facts and their final rows. */
+  border-top: 1px solid var(--s-line-strong);
   grid-row: span 3;
   grid-template-rows: subgrid;
   gap: var(--sp-6);
-  padding: var(--sp-8);
+  padding: var(--sp-8) 0;
 }
 
 .download-name {
@@ -305,17 +396,15 @@
 }
 
 .release-month {
-  padding: var(--sp-8);
+  padding-block: var(--sp-8);
 }
 
-.release-month > h2 {
+.changes .release-month > h2 {
   padding-bottom: var(--sp-6);
   border-bottom: 1px solid var(--s-line);
-  color: var(--s-ink);
-  font-size: var(--t-5);
-  line-height: var(--l-5);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  font-weight: 400;
 }
 
 .release-entry {
@@ -443,7 +532,9 @@
   }
 
   .page-art {
-    display: none;
+    order: -1;
+    justify-self: start;
+    max-width: 46%;
   }
 
   .release-entry {

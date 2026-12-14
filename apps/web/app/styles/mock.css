@@ -798,11 +798,7 @@
 
 /* ------------------------------------------------------------------ an agent's own chat */
 
-/*
- * The chat in an agent's open band (Agents.tsx): the live window's pane at the band's height, in
- * that agent's theme (base.css, .themed, sets --m-* and --g-fg-*). When a band opens its turn
- * arrives afresh: the message, then the turn a part at a time.
- */
+/* Each selection replays one turn inside the same Ghost window. */
 .hw.sw {
   width: min(100%, 1040px);
   height: 100%;
@@ -865,7 +861,7 @@
 /* ------------------------------------------------------------------------ small drawings */
 
 /*
- * Parts of the app outside a window, for the stories and cards (Handoff.tsx, Trust.tsx): the
+ * Parts of the app outside a window, for the trust examples (Trust.tsx): the
  * window's parts at the window's measures.
  */
 .mini {
@@ -882,39 +878,6 @@
   text-align: left;
 }
 
-/* The thread (Handoff.tsx): its steps space themselves, each drawing its stretch of the line. */
-.beats.mini {
-  gap: 0;
-}
-
-/* The usage-limit card (UsageLimitCard.tsx in the desktop app): what happened, and the ways on. */
-.limit {
-  display: grid;
-  gap: 4px;
-  padding: 12px 14px 14px;
-  border-radius: 14px;
-  background-color: var(--m-raised);
-  box-shadow: inset 0 0 0 1px var(--m-rim);
-}
-
-.limit-title {
-  color: var(--g-fg-1);
-  font-weight: 500;
-}
-
-.limit-text {
-  color: var(--g-fg-2);
-  text-wrap: pretty;
-}
-
-.limit-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.limit-button,
 .approval-button {
   display: inline-flex;
   align-items: center;
@@ -928,28 +891,9 @@
   white-space: nowrap;
 }
 
-.limit-button.is-primary,
 .approval-button.is-primary {
   background-color: var(--m-ink);
   color: var(--m-on-ink);
-}
-
-/* Add account… is the card's ghost: no fill, the second ink. */
-.limit-button.is-quiet {
-  background-color: transparent;
-  color: var(--g-fg-2);
-}
-
-/* A prompt Ghost sent for the person (the carry-on after a usage limit): one quiet line at the
-   right with the chevron that opens what was sent, never the person's bubble. */
-.m-sent {
-  display: inline-flex;
-  align-self: flex-end;
-  align-items: center;
-  gap: 4px;
-  color: var(--g-fg-3);
-  font-size: 12.5px;
-  line-height: 20px;
 }
 
 /* The permission card (PermissionCard.tsx in the desktop app): the command, where, the options. */
@@ -1235,10 +1179,7 @@
 
 /* ------------------------------------------------------------ the feature cards' drawings */
 
-/*
- * Two parts of the app drawn for the viewer (Features.tsx), each a piece of the window in the
- * middle of the viewer's card, at the size the viewer asks for (home.css, --drawn-zoom).
- */
+/* The drawn panes in the project index share the product window’s scale. */
 .trees,
 .memo {
   position: relative;
@@ -1622,7 +1563,7 @@
   box-shadow: inset 0 0 0 1px var(--m-frame);
 }
 
-/* In the viewer's card a drawn part is a piece of the window too. */
+/* In the index a drawn part is a piece of the window too. */
 .feat-drawn > :is(.trees, .memo) {
   border-radius: 14px;
   box-shadow: inset 0 0 0 1px var(--m-frame);

@@ -135,10 +135,7 @@ export function Faq() {
       <div className="wrap center-head">
         <QuestionSketch />
         <h2 id="faq-title" className="title" data-reveal="words">
-          <Words text="Your questions, answered." />{" "}
-          <span className="title-line">
-            <Words text="Plainly." from={3} />
-          </span>
+          <Words text="Questions, answered." />
         </h2>
         <a className="text-link" href="/privacy">
           Read the privacy notice <Arrow />

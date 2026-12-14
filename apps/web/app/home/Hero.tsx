@@ -40,18 +40,6 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
   );
 }
 
-/**
- * The opening, as Grok opens its product page with Wabi's serif: the statement large in Source
- * Serif at left, in one ink, its words sharpening into place one after another (Venice); the line
- * on what Ghost is at right; the two tactile pills, Download naming the visitor's system, and the
- * version under them. Under it the app itself, live, standing on the page as Grok's product does:
- * the window drawn in HTML (HeroWindow.tsx) replaying one session handed from agent to agent, in
- * the desktop's own Ghost look. It runs while it is on screen, the tab is visible and motion is
- * welcome; otherwise it is the printed frame. The window leans back and comes upright as the page
- * scrolls where the browser ties motion to the scroll. On its top edge rests the wing, drawn by
- * hand and boiling: its eyes follow the pointer, as the app's own wing's do, and it hops each time
- * the chat changes hands. Decorative: the words around it say what it shows.
- */
 export function Hero() {
   const platform = usePlatform();
   const release = catalog.release;
@@ -74,31 +62,36 @@ export function Hero() {
   return (
     <section className="hero" id="top" aria-labelledby="hero-title">
       <div className="wrap hero-grid">
-        <h1 id="hero-title" className="hero-title serif">
-          <span className="hero-line">
-            <Words text="Every coding agent," />
-          </span>{" "}
-          <span className="hero-line">
-            <Words text="one ecosystem." from={3} />
-          </span>
-        </h1>
-        <p className="lead hero-lead">
-          Claude Code, Codex, Grok Build and the rest, side by side in one desktop app, each signed
-          in with your own account. Free and MIT licensed, for Windows, macOS and Linux.
-        </p>
-        <div className="hero-actions">
-          <a className="btn btn-primary btn-lg" href="/download">
-            {platform ? <SystemGlyph platform={platform} /> : null}
-            {platform ? `Download for ${platform}` : "Download"}
-          </a>
-          <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
-            <GitHubMark />
-            Star on GitHub
-          </a>
+        <div className="hero-copy">
+          <h1 id="hero-title" className="hero-title serif">
+            <span className="hero-line">
+              <Words text="Every coding agent," />
+            </span>{" "}
+            <span className="hero-line">
+              <Words text="one ecosystem." from={3} />
+            </span>
+          </h1>
+          <p className="lead hero-lead">
+            Run Claude Code, Codex and your other coding agents side by side in one desktop app.
+            Free and MIT licensed for Windows, macOS and Linux.
+          </p>
+          <div className="hero-actions">
+            <a className="btn btn-primary btn-lg" href="/download">
+              {platform ? <SystemGlyph platform={platform} /> : null}
+              {platform ? `Download for ${platform}` : "Download"}
+            </a>
+            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+              <GitHubMark />
+              Star on GitHub
+            </a>
+          </div>
+          {release ? <p className="hero-version">Version {release.version}</p> : null}
         </div>
-        {release ? <p className="hero-version">Version {release.version}</p> : null}
+        <div className="sculpture" data-model="opening" aria-hidden="true">
+          <BoilWing id="boil-hero" />
+        </div>
       </div>
-      <div className="wrap hero-stage" data-zone="">
+      <div className="wrap hero-stage" data-zone="" data-scroll="">
         <div className="hero-tilt">
           <div
             className="hero-perch"

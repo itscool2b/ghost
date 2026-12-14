@@ -65,6 +65,14 @@
   text-decoration: none;
 }
 
+.nav-home .g-logo {
+  transition: transform var(--d-swap) var(--s-glide);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-home:is(:hover, :focus-visible) .g-logo {
+    transform: perspective(120px) rotateY(-23deg) rotateZ(-9deg);
+  }
+}
 .nav-links {
   position: relative;
   display: flex;
@@ -412,13 +420,13 @@
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 280px 1px minmax(0, 1fr);
+  grid-template-columns: minmax(200px, 1fr) 1px minmax(0, 2fr);
   gap: var(--sp-12);
   align-items: stretch;
 }
 
 .footer-rule {
-  background-color: var(--s-line);
+  background-color: transparent;
 }
 
 .footer-home a {
@@ -428,10 +436,12 @@
 }
 
 .footer-statement {
-  margin-top: var(--sp-4);
-  color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
+  font-family: var(--s-serif);
+  margin-top: var(--sp-6);
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  letter-spacing: var(--s-serif-tight);
+  text-wrap: balance;
 }
 
 .footer-cols {

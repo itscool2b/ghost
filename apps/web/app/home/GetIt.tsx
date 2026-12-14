@@ -83,7 +83,7 @@ export function GetIt() {
               </a>
             </div>
           </div>
-          <div className="close-art">
+          <div className="close-art" data-model="closing">
             <Flight />
           </div>
         </div>

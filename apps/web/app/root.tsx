@@ -76,7 +76,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {tool ? null : <SiteHeader />}
         {children}
         {tool ? null : <SiteFooter />}
-        <Enhancements />
+        <Enhancements key={path} />
         <ScrollRestoration />
         <Scripts />
       </body>

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router";
+
 import { useReducedMotion } from "./motion";
 
 /**
@@ -20,22 +20,27 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  * - scroll: [data-scroll] parts are told how far through the window they are (--p);
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
  *   all while its tab is hidden ([data-hidden] on the root).
- * Nothing here follows the pointer (the one thing that does, the eyes of the wing on the opening's
- * window, has its own hook: motion.ts, useLook) or paints light: the site has no glow.
+ * The wing's eyes use motion.ts. The optional 3D models handle pointer input in studio.ts.
  */
 export function Enhancements() {
-  const {pathname}=useLocation();
-  const reduced=useReducedMotion();
-  useEffect(()=>{
-    const nodes=Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
-    if(!nodes.length || reduced || matchMedia(REDUCED).matches)return;
-    let gone=false;
-    let dispose:(()=>void)|undefined;
-    import("./home/studio").then(({mountStudio})=>{
-      if(!gone)dispose=mountStudio(nodes);
-    }).catch(()=>{/* Static artwork is already visible. */});
-    return ()=>{gone=true;dispose?.()};
-  },[pathname,reduced]);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
+    if (!nodes.length || reduced || matchMedia(REDUCED).matches) return;
+    let gone = false;
+    let dispose: (() => void) | undefined;
+    import("./home/studio")
+      .then(({ mountStudio }) => {
+        if (!gone) dispose = mountStudio(nodes);
+      })
+      .catch(() => {
+        /* Static artwork is already visible. */
+      });
+    return () => {
+      gone = true;
+      dispose?.();
+    };
+  }, [reduced]);
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-ready", "");
@@ -46,7 +51,7 @@ export function Enhancements() {
       target.setAttribute("data-revealed", "");
       observer?.unobserve(target);
     };
-    if (typeof IntersectionObserver === "undefined" || matchMedia(REDUCED).matches) {
+    if (typeof IntersectionObserver === "undefined" || reduced || matchMedia(REDUCED).matches) {
       for (const target of targets) arrive(target);
     } else {
       observer = new IntersectionObserver(
@@ -98,7 +103,7 @@ export function Enhancements() {
       onScroll();
     }
 
-    // Scroll-linked parts ([data-scroll]: the large drawings, the band, the footer's name) get
+    // Scroll-linked parts ([data-scroll]: the large drawings, product chapters, the footer's name) get
     // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
     // at its top. Only where motion is welcome; the sheets read it only then too.
     const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));
@@ -148,6 +153,6 @@ export function Enhancements() {
       zones?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [pathname,reduced]);
+  }, [reduced]);
   return null;
 }
