@@ -50,10 +50,16 @@ The pictures in `public/product` are the real desktop app, in Ghost and dark, at
 they are shown. `scripts/product-images.mjs` takes them from the desktop's own preview states
 (it starts the desktop's Vite server itself, or takes `--server`), writes their sizes to
 `app/product-images.json` for `home/Shot.tsx`, and makes the link-preview card
-`public/og.jpg` from the window picture (`--only og` makes the card alone). Take them again
+`public/og.jpg` from the opening model and window picture (`--only og` makes the card alone). Take them again
 whenever a pictured surface changes; never edit or fake one. The handoff and agent chat examples are built from the drawn
 window’s parts. When the product changes, update its illustrations too. The favicons are generated at build time by
 `scripts/site-images.ts` from the logo's own paths.
+
+To refresh the browser example, run `node scripts/product-images.mjs --only browser` from
+`apps/web`. The script opens Annotate in the desktop preview, loads a local Skyhop page from
+`scripts/skyhop.mjs` and uses the preview’s simulated element picker to select Play now.
+It types the note into Ghost and checks the mark and note fit inside the capture. The page
+exists only for this picture. The script sends nothing to an agent.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
 handoff is its printed frame and the selector, index and FAQ work natively. The notices page is the site's own too,

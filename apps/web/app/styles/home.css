@@ -53,9 +53,6 @@
 .hero-line {
   display: block;
 }
-.hero-line:last-child {
-  color: var(--s-art-strong);
-}
 .hero-lead {
   max-width: 490px;
   margin-top: var(--sp-6);
@@ -70,6 +67,9 @@
 .hero .sculpture {
   width: 122%;
   margin-left: -10%;
+}
+.hero :where(.sculpture) .boil-wing {
+  width: 81%;
 }
 
 .hero-version {

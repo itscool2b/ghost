@@ -139,7 +139,7 @@ const SHOTS = [
           bounds.x + bounds.width > clip.x + width + 1
         )
           throw new Error(
-            "Annotation falls outside the browser picture: " + JSON.stringify({ bounds, clip }),
+            `Annotation falls outside the browser picture: ${JSON.stringify({ bounds, clip })}`,
           );
       }
       return clip;
