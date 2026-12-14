@@ -30,6 +30,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { build } from "vite";
 import { LOGO_PATH, LOGO_VIEWBOX } from "../../../packages/ui/src/graphite/logoPaths.ts";
+import { skyhop } from "./skyhop.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -100,15 +101,48 @@ const SHOTS = [
   {
     name: "browser",
     viewport: { width: 1280, height: 800 },
-    width: 2560,
     async stage(page) {
-      await open(page, "preview=browser&turn=1");
-      await page.waitForFunction(() => window.browserFixture?.page()?.querySelector(".card"));
-      await page.evaluate(() => window.browserFixture?.pick(".card:nth-child(2)"));
+      await open(page, "preview=browser");
+      await page.getByTestId("browser-annotate").click();
+      await page.getByTestId("browser-annotate-hint").waitFor();
+      const frame = page.locator("iframe[data-fixture-page]");
+      await frame.waitFor();
+      await page.waitForTimeout(250);
+      const box = await frame.boundingBox();
+      // Load the example inside the preview's page, before Ghost freezes the selection.
+      await frame.evaluate(
+        (el, html) => {
+          el.srcdoc = html;
+        },
+        skyhop(box.width, box.height),
+      );
+      await page.waitForFunction(() => window.browserFixture?.page()?.querySelector("button.play"));
+      await page.evaluate(() => window.browserFixture.pick("button.play"));
       await page
-        .getByPlaceholder("What should change about this?")
-        .fill("Make this the plan that stands out: most teams pick it.");
+        .getByTestId("browser-note")
+        .getByRole("textbox")
+        .fill("Make Play bounce when I hover over it.");
       await page.waitForTimeout(800);
+    },
+    async clip(page) {
+      const box = await page.locator(".browser-picture-frame img").boundingBox();
+      const width = Math.floor(box.width),
+        height = Math.round(width / 1.56);
+      const clip = { x: Math.round(box.x), y: Math.round(box.y), width, height };
+      for (const el of [page.locator(".browser-mark"), page.getByTestId("browser-note")]) {
+        const bounds = await el.boundingBox();
+        if (
+          !bounds ||
+          bounds.y < clip.y - 1 ||
+          bounds.y + bounds.height > clip.y + height + 1 ||
+          bounds.x < clip.x - 1 ||
+          bounds.x + bounds.width > clip.x + width + 1
+        )
+          throw new Error(
+            "Annotation falls outside the browser picture: " + JSON.stringify({ bounds, clip }),
+          );
+      }
+      return clip;
     },
   },
   {

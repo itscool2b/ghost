@@ -393,9 +393,6 @@
   fill: none;
   pointer-events: none;
 }
-.chapter[data-id="browser"] .notation {
-  stroke: var(--s-bg);
-}
 /*
  * The app in the card: a window with the card over it and at both its sides, running off the
  * card's foot, as a card's picture does on Grok's page.

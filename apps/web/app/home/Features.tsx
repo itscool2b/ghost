@@ -45,13 +45,12 @@ type Art =
 const FEATURES: readonly { id: string; title: string; text: string; art: Art }[] = [
   {
     id: "browser",
-    title: "Point to the problem.",
-    text: "Select an element in the built-in browser and send it to your agent with a note.",
+    title: "Point to what you want to change.",
+    text: "Select a button in Ghost’s browser and tell your agent how it should behave.",
     art: {
       picture: "browser",
-      alt: "The browser beside a chat, a pricing page open in it, one plan picked out with a note for the agent.",
-      crop: { zoom: 1.85, x: 0.46, y: 0.374 },
-      fade: "left",
+      alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
+      crop: { zoom: 1, x: 0, y: 0 },
     },
   },
   {
@@ -350,7 +349,7 @@ function Picture({ art }: { art: Art }) {
 
 // Notes track the annotated element, running server, reviewer comment and project chart.
 const ANNOTATIONS: Record<string, string> = {
-  browser: "M310 71 C196 47 171 94 196 158 S337 202 337 142 Q342 65 282 69",
+  browser: "M211 126 Q202 159 149 159 L162 150 M149 159 L163 167",
   terminal: "M114 284 Q218 277 317 283 M283 288 Q211 284 154 289",
   changes: "M35 149 Q39 200 102 206 L83 193 M102 206 L79 213",
   project: "M275 183 Q242 233 176 256 L189 239 M176 256 L197 257",
