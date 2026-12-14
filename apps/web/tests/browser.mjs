@@ -362,6 +362,11 @@ try {
       // The app is shown as itself: six real pictures in the chapters and index, each with its words; the
       // drawings are decoration. Nothing plays that would need a Pause button, and nothing is a canvas.
       assert.equal(await page.locator("main img").count(), 6);
+      const annotation = page.locator('.chapter img[src="/product/browser.webp"]');
+      assert.match(await annotation.getAttribute("alt"), /Annotate.*Skyhop.*Play now.*hover/);
+      await annotation.scrollIntoViewIfNeeded();
+      await annotation.evaluate((picture) => picture.decode());
+      assert.ok(await annotation.evaluate((picture) => picture.naturalWidth >= picture.width * 2));
       assert.equal(await page.locator("canvas").count(), 0);
       assert.equal(await page.getByRole("button", { name: /pause|play/i }).count(), 0);
       assert.equal(await page.locator('.handoff-window[aria-hidden="true"]').count(), 1);

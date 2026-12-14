@@ -16,6 +16,7 @@ export function mountStudio(nodes: HTMLElement[]) {
   const perch = document.querySelector<HTMLElement>(".hero-perch");
   const models = new Map<HTMLElement, ReturnType<typeof createModel>>();
   const firstSeen = new Map<HTMLElement, number>();
+  let flutter = -Infinity;
   let frame = 0,
     last = 0,
     width = 0,
@@ -60,7 +61,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         const rect = node.getBoundingClientRect();
         let { left, top, width: w, height: h } = rect;
         if (kind === "opening" && width < 768) perch?.style.removeProperty("opacity");
-        let p = (height - top) / (height + h);
+        let p = kind === "opening" ? 0.45 : (height - top) / (height + h);
         if (kind === "opening" && perch && width >= 768) {
           // The silhouette lands exactly on the DOM perch, even after resizing or reversing.
           const target = perch.getBoundingClientRect();
@@ -79,7 +80,7 @@ export function mountStudio(nodes: HTMLElement[]) {
           p = 0.45 + 0.5 * u;
         }
         if (top + h <= 0 || top >= height || !w || !h) continue;
-        // At the two ends of the page the metal dissolves into the original ink.
+        // At the two ends of the page the character dissolves into the original ink.
         if (kind === "closing") {
           if (p >= 0.48) {
             node.removeAttribute("data-painted");
@@ -104,7 +105,9 @@ export function mountStudio(nodes: HTMLElement[]) {
         model.camera.top = half;
         model.camera.bottom = -half;
         model.camera.updateProjectionMatrix();
-        model.pose(p, x, y, elapsed);
+        const beat = kind === "opening" ? Math.min(1, Math.max(0, (now - flutter) / 720)) : 1;
+        const lift = Math.sin(beat * 2 * Math.PI) * (1 - beat) * 1.3;
+        model.pose(p, x, y, elapsed, lift);
         renderer.setViewport(left, height - top - h, w, h);
         renderer.setScissor(left, height - top - h, w, h);
 
@@ -112,6 +115,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         renderer.render(model.scene, model.camera);
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
         if (
+          beat < 1 ||
           (firstSeen.has(node) &&
             elapsed < (kind === "devices" ? 2.7 : kind === "game" ? 2.3 : 1.6)) ||
           Math.abs(dx - x) + Math.abs(dy - y) > 0.002
@@ -151,6 +155,14 @@ export function mountStudio(nodes: HTMLElement[]) {
   }
   for (const node of nodes) {
     resize.observe(node);
+    if (node.dataset.model === "opening") {
+      const greet = () => {
+        flutter = performance.now();
+        wake();
+      };
+      node.addEventListener("pointerenter", greet, options);
+      node.addEventListener("pointerdown", greet, options);
+    }
     if (node.dataset.model === "game")
       node.addEventListener(
         "replay",

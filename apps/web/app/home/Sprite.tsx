@@ -1,13 +1,7 @@
 import { AGENT_BRAND_IDS, type AgentBrandId } from "@ghost/ui";
-import {
-  agentCode,
-  agentLogo,
-  LOGO_EYE_PATHS,
-  LOGO_OUTLINE_PATH,
-  LOGO_VIEWBOX,
-  LogoSymbol,
-  logoSide,
-} from "@ghost/ui/graphite";
+import { agentCode, agentLogo, LOGO_VIEWBOX, LogoSymbol, logoSide } from "@ghost/ui/graphite";
+
+import { WingLines } from "../ui";
 
 /** Every agent with a designed brand, in brand order (never the generic one). */
 export const AGENTS: readonly AgentBrandId[] = AGENT_BRAND_IDS.filter((id) => id !== "generic");
@@ -18,10 +12,7 @@ const symbolId = (agent: string) => `agent-logo-${agent}`;
 function WingSymbol() {
   return (
     <symbol id="wing-line" viewBox={`0 0 ${LOGO_VIEWBOX[0]} ${LOGO_VIEWBOX[1]}`}>
-      <path d={LOGO_OUTLINE_PATH} pathLength={1} />
-      {LOGO_EYE_PATHS.map((d) => (
-        <path key={d} d={d} pathLength={1} />
-      ))}
+      <WingLines />
     </symbol>
   );
 }

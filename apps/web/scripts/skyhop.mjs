@@ -126,11 +126,11 @@ export function skyhop(width, height) {
     "ossoosswsossssoswssooosso",
     ".oo...ooo..ooo..ooo...oo.",
   ];
-  ghost.forEach((row, j) =>
+  ghost.forEach((row, j) => {
     [...row].forEach((k, i) => {
       if (palette[k]) paint(cx - 35 + i * 2, 45 + j * 2, 2, 2, palette[k]);
-    }),
-  );
+    });
+  });
   star(cx - 38, 37, 3);
   star(cx + 42, 30, 2);
   star(cx - 27, 79, 2);
@@ -155,12 +155,12 @@ export function skyhop(width, height) {
     P: [126, 127, 99, 99, 127, 126, 96, 96, 96],
   };
   function title(y, color) {
-    [..."SKYHOP"].forEach((letter, index) =>
+    [..."SKYHOP"].forEach((letter, index) => {
       glyphs[letter].forEach((bits, j) => {
         for (let i = 0; i < 7; i++)
           if (bits & (64 >> i)) paint(12 + index * 16 + i * 2, y + j * 2, 2, 2, color);
-      }),
-    );
+      });
+    });
   }
   title(34, "#231943");
   title(32, "#c7bbff");

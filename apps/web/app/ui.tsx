@@ -1,5 +1,5 @@
 import { Boil } from "@ghost/ui/art";
-import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
+import { LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import type { CSSProperties, ReactNode } from "react";
 
 /**
@@ -56,14 +56,25 @@ export function Page({
 // draws with the same hand. base.css (.boil) styles it here.
 export { Boil };
 
-/** The wing's outline and its two eyes, in the logo's own units (LOGO_VIEWBOX). */
+/** The mascot in the logo's coordinate space. Navigation still carries the original mark. */
 export function WingLines() {
   return (
     <>
-      <path className="wing-outline" d={LOGO_OUTLINE_PATH} pathLength={1} />
-      {LOGO_EYE_PATHS.map((d) => (
-        <path key={d} className="wing-eye" d={d} pathLength={1} />
+      <path
+        className="wing-outline"
+        d="M522 13C437 12 170 180 46 276C-42 352 33 462 122 393Q241 298 288 365Q352 457 399 382Q416 348 443 389Q517 471 599 389Q629 348 649 383Q703 456 762 363Q812 301 925 391C1016 462 1085 348 999 278C870 172 604 11 522 13Z"
+        pathLength={1}
+      />
+      {[432, 612].map((x) => (
+        <path
+          key={x}
+          className="wing-eye"
+          fill="currentColor"
+          d={`M${x} 151a27 49 0 1 1 -1 0Z`}
+          pathLength={1}
+        />
       ))}
+      <path d="M499 254 Q521 285 545 254" pathLength={1} />
     </>
   );
 }
