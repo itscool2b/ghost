@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { useLocation } from "react-router";
+import { useReducedMotion } from "./motion";
 
 /**
  * Inline boot script, the first thing in <head>. It marks the page as scripted so a picture that
@@ -22,6 +24,18 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  * window, has its own hook: motion.ts, useLook) or paints light: the site has no glow.
  */
 export function Enhancements() {
+  const {pathname}=useLocation();
+  const reduced=useReducedMotion();
+  useEffect(()=>{
+    const nodes=Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
+    if(!nodes.length || reduced || matchMedia(REDUCED).matches)return;
+    let gone=false;
+    let dispose:(()=>void)|undefined;
+    import("./home/studio").then(({mountStudio})=>{
+      if(!gone)dispose=mountStudio(nodes);
+    }).catch(()=>{/* Static artwork is already visible. */});
+    return ()=>{gone=true;dispose?.()};
+  },[pathname,reduced]);
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-ready", "");
@@ -134,6 +148,6 @@ export function Enhancements() {
       zones?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [pathname,reduced]);
   return null;
 }
