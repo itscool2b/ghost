@@ -367,16 +367,24 @@ async function toolDetails(page, theme) {
       transcript.scrollTop = transcript.scrollHeight;
     });
     await page.waitForFunction((name) => {
+      const transcript = document.querySelector('[data-testid="transcript"]');
       const head = [...document.querySelectorAll(".chat-tool-head")].findLast((node) =>
         node.textContent.includes(name),
       );
-      if (head) {
-        head.scrollIntoView({ block: "start" });
-        if (head.parentElement && !head.parentElement.open) head.click();
-        return head.parentElement?.open === true;
+      if (!head) {
+        transcript.scrollTop -= transcript.clientHeight / 2;
+        return false;
       }
-      const transcript = document.querySelector('[data-testid="transcript"]');
-      transcript.scrollTop -= transcript.clientHeight / 2;
+      // Scrolling can replace this virtual row. Find it again on the next
+      // frame and only finish once the open summary is inside the scrollport.
+      const bounds = transcript.getBoundingClientRect();
+      const box = head.getBoundingClientRect();
+      if (box.top < bounds.top || box.bottom > bounds.bottom) {
+        head.scrollIntoView({ block: "center" });
+        return false;
+      }
+      if (head.parentElement?.open) return true;
+      head.click();
       return false;
     }, name);
     return call(name).last();
