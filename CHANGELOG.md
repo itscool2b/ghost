@@ -12,6 +12,8 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-15
 
+- Review, edit or send back a Codex plan before it runs. Ghost remembers Plan when you reopen a chat. If an agent refuses your chosen model, Ghost stops the build and tells you why. ([#288](https://github.com/itscool2b/ghost/pull/288))
+
 - Follow your workers in one coordinator chat per project. See each task, agent, model and report there. Send a correction while work is running, or queue it for later. The sidebar groups workers under the coordinator. Gruvbox is here in light and dark, and Settings > Appearance lets you preview every theme. ([#287](https://github.com/itscool2b/ghost/pull/287))
 
 ## 2026-12-12
