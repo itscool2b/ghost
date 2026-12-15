@@ -12,7 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-15
 
-- New theme: Gruvbox, in light and dark. It colours everything the way Gruvbox does, down to the terminal, code, changes and status dots. Settings, Appearance is redone too: light or dark and every theme are now pictures of the window you can pick, with a large preview of the theme under your pointer. ([#287](https://github.com/itscool2b/ghost/pull/287))
+- Follow your workers in one coordinator chat per project. See each task, agent, model and report there. Send a correction while work is running, or queue it for later. The sidebar groups workers under the coordinator. Gruvbox is here in light and dark, and Settings > Appearance lets you preview every theme. ([#287](https://github.com/itscool2b/ghost/pull/287))
 
 ## 2026-12-12
 
