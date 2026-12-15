@@ -28,7 +28,75 @@ pub(super) enum Completion {
     Saved(Attempt, SteeringAck, Result<(), SessionError>),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WorkerMode {
+    Auto,
+    Steer,
+    Redirect,
+    Queue,
+}
+
+pub(crate) enum WorkerDelivery {
+    Steering(oneshot::Receiver<Result<SteeringAck, SessionError>>),
+    Redirecting,
+    Queued,
+    Sent,
+}
+
 impl ChatActor {
+    // Decide and act in the same mailbox turn. A late "send now" must never interrupt
+    // the next task, jump a person's held prompt or answer a permission request.
+    pub(super) fn worker_message(
+        &mut self,
+        text: String,
+        mode: WorkerMode,
+    ) -> Result<WorkerDelivery, SessionError> {
+        self.require_workspace()?;
+        self.require_remote_handoff()?;
+        let parts = vec![PromptPart::Text { text: text.clone() }];
+        let running = self.status == SessionStatus::Running && self.turn.is_some();
+        if mode != WorkerMode::Queue && self.normalizer.has_open_requests() {
+            return Err(SessionError::OptionInvalid(
+                "The worker needs the person to answer a request. Nothing sent.".into(),
+            ));
+        }
+        if mode == WorkerMode::Steer
+            || (running
+                && mode == WorkerMode::Auto
+                && self.capabilities.as_ref().is_some_and(|c| c.steer))
+        {
+            let turn = self.turn.as_ref().ok_or_else(|| {
+                SessionError::OptionInvalid("No active turn to steer. Nothing sent.".into())
+            })?;
+            let (reply, answer) = oneshot::channel();
+            self.steer(turn.id.clone(), text, parts, PromptOrigin::Project, reply);
+            return Ok(WorkerDelivery::Steering(answer));
+        }
+        let redirect = running && mode != WorkerMode::Queue;
+        if redirect
+            && (!self.capabilities.as_ref().is_some_and(|c| c.interrupt)
+                || self.checkpointing.is_some()
+                || self.steering_pending
+                || self
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.interrupt_requested)
+                || !self.queue.is_empty()
+                || self.store.is_paused())
+        {
+            return Err(SessionError::OptionInvalid("Cannot safely interrupt this worker. Nothing sent. Use queue for a later follow-up.".into()));
+        }
+        let ack = self.send(text, parts, PromptOrigin::Project)?;
+        if redirect {
+            self.interrupt_for(&ack.prompt_id);
+            Ok(WorkerDelivery::Redirecting)
+        } else if ack.queued {
+            Ok(WorkerDelivery::Queued)
+        } else {
+            Ok(WorkerDelivery::Sent)
+        }
+    }
+
     fn steering_allowed(&self, turn_id: &str) -> bool {
         !self.organizing
             && !self.quitting
@@ -49,6 +117,7 @@ impl ChatActor {
         turn_id: String,
         text: String,
         parts: Vec<PromptPart>,
+        origin: PromptOrigin,
         reply: oneshot::Sender<Result<SteeringAck, SessionError>>,
     ) {
         self.flush();
@@ -91,7 +160,13 @@ impl ChatActor {
             let _ = reply.send(Err(error));
             return;
         }
-        let message_id = new_id();
+        // A steering message has no TurnStarted of its own. Tag the id we generate,
+        // never infer its origin from text a person can type.
+        let message_id = if origin == PromptOrigin::Project {
+            format!("project.{}", new_id())
+        } else {
+            new_id()
+        };
         self.steering_pending = true;
         let seq = self.batcher.next_seq();
         self.push(

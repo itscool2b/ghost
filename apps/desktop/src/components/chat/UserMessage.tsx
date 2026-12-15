@@ -47,6 +47,21 @@ export function UserMessage({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const receipt = delivery ? (
+    <div className="chat-steering-status" role="status" data-steering-state={delivery}>
+      <span>
+        {
+          {
+            pending: "Sending to current turn…",
+            accepted: "Delivered to current turn",
+            rejected: "Not delivered",
+            unconfirmed: "Delivery unconfirmed",
+          }[delivery]
+        }
+      </span>
+      {item.steering?.detail ? <span>{item.steering.detail}</span> : null}
+    </div>
+  ) : null;
   if (sent.kind === "continuation")
     return (
       <div className="chat-user-wrap" data-testid="item" data-test-kind="continuation">
@@ -62,6 +77,7 @@ export function UserMessage({
     return (
       <div className="chat-user-wrap" data-testid="item" data-test-kind="project-event">
         <SentEvent itemKey={item.key} event={event} />
+        {receipt}
         {item.memory && !item.memoryRepeat ? (
           <AttachedMemory itemKey={item.key} memory={item.memory} />
         ) : null}
@@ -119,21 +135,7 @@ export function UserMessage({
       {item.memory && !item.memoryRepeat ? (
         <AttachedMemory itemKey={item.key} memory={item.memory} />
       ) : null}
-      {delivery ? (
-        <div className="chat-steering-status" role="status" data-steering-state={delivery}>
-          <span>
-            {
-              {
-                pending: "Sending to current turn…",
-                accepted: "Delivered to current turn",
-                rejected: "Not delivered",
-                unconfirmed: "Delivery unconfirmed",
-              }[delivery]
-            }
-          </span>
-          {item.steering?.detail ? <span>{item.steering.detail}</span> : null}
-        </div>
-      ) : null}
+      {receipt}
     </div>
   );
 }

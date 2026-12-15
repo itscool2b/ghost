@@ -281,3 +281,98 @@ async fn turn_compaction_waits_for_the_final_late_steering_event() {
     });
     rig.manager.shutdown_all(Duration::from_secs(5)).await;
 }
+
+#[tokio::test]
+async fn coordinator_steers_once_and_never_retries_uncertain_delivery() {
+    use actor::WorkerMode;
+    let (driver, handle) = driver(true);
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let (chat, turn) = open(&rig, &handle).await;
+    handle.set_steer_reply(SteerResult::Accepted);
+    let send = |mode| {
+        rig.manager
+            .deliver_worker_message(&chat, "Revise the tests".into(), mode)
+    };
+    assert!(
+        send(WorkerMode::Auto)
+            .await
+            .unwrap()
+            .contains("running turn")
+    );
+    let LoggedCommand::Steer {
+        turn_id,
+        message_id,
+        ..
+    } = handle.wait_for(CommandMatch::Steer).await
+    else {
+        panic!("expected steering")
+    };
+    assert_eq!(turn_id, turn);
+    assert!(message_id.starts_with("project."));
+    handle.set_steer_reply(SteerResult::Unconfirmed {
+        message: "lost acknowledgement".into(),
+    });
+    assert!(
+        send(WorkerMode::Steer)
+            .await
+            .unwrap_err()
+            .contains("Do not resend")
+    );
+    handle.set_steer_reply(SteerResult::Rejected {
+        message: "too late".into(),
+    });
+    assert!(
+        send(WorkerMode::Auto)
+            .await
+            .unwrap_err()
+            .contains("Nothing queued")
+    );
+    assert!(send(WorkerMode::Queue).await.unwrap().contains("Queued"));
+    assert!(send(WorkerMode::Redirect).await.is_err());
+    assert_eq!(
+        handle
+            .commands()
+            .iter()
+            .filter(|cmd| matches!(cmd, LoggedCommand::Steer { .. }))
+            .count(),
+        3
+    );
+    assert!(
+        !handle
+            .commands()
+            .iter()
+            .any(|cmd| matches!(cmd, LoggedCommand::Interrupt))
+    );
+    rig.manager.shutdown_all(Duration::from_secs(5)).await;
+}
+
+#[tokio::test]
+async fn coordinator_redirects_only_when_the_driver_can_interrupt() {
+    use actor::WorkerMode;
+    for interrupt in [false, true] {
+        let Step::Emit(DriverEvent::Ready(mut ready)) = ready_step("worker") else {
+            unreachable!()
+        };
+        ready.capabilities.interrupt = interrupt;
+        let (driver, handle) = ScriptedDriver::new(vec![
+            Step::Spawn(launch()),
+            Step::Emit(DriverEvent::Ready(ready)),
+        ]);
+        let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+        let (chat, _) = open(&rig, &handle).await;
+        let send = |mode| {
+            rig.manager
+                .deliver_worker_message(&chat, "Use the new spec".into(), mode)
+        };
+        assert!(send(WorkerMode::Steer).await.is_err());
+        let result = send(WorkerMode::Auto).await;
+        if interrupt {
+            assert!(result.unwrap().contains("Interrupt requested"));
+            handle.wait_for(CommandMatch::Interrupt).await;
+        } else {
+            assert!(result.is_err());
+            assert!(send(WorkerMode::Queue).await.unwrap().contains("Queued"));
+        }
+        rig.manager.shutdown_all(Duration::from_secs(5)).await;
+    }
+}

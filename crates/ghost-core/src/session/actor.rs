@@ -23,6 +23,7 @@ mod controls;
 mod options;
 mod rewind;
 mod steering;
+pub(crate) use steering::{WorkerDelivery, WorkerMode};
 
 use futures::FutureExt;
 use futures::future::BoxFuture;
@@ -190,6 +191,11 @@ pub(crate) enum ChatMsg {
         origin: PromptOrigin,
         reply: oneshot::Sender<Result<PromptAck, SessionError>>,
     },
+    WorkerMessage {
+        text: String,
+        mode: WorkerMode,
+        reply: oneshot::Sender<Result<WorkerDelivery, SessionError>>,
+    },
     Steer {
         expected_turn_id: String,
         text: String,
@@ -356,6 +362,7 @@ impl ChatMsg {
             ChatMsg::FolderContext { reply } => drop(reply.send(Err(error))),
             ChatMsg::McpAction { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::Send { reply, .. } => drop(reply.send(Err(error))),
+            ChatMsg::WorkerMessage { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::Steer { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::RewindFiles { reply, .. } => drop(reply.send(Err(error))),
             ChatMsg::SetControl { reply, .. }
@@ -1607,12 +1614,15 @@ impl ChatActor {
                 let ack = self.send(text, parts, origin);
                 drop(reply.send(ack));
             }
+            ChatMsg::WorkerMessage { text, mode, reply } => {
+                let _ = reply.send(self.worker_message(text, mode));
+            }
             ChatMsg::Steer {
                 expected_turn_id,
                 text,
                 parts,
                 reply,
-            } => self.steer(expected_turn_id, text, parts, reply),
+            } => self.steer(expected_turn_id, text, parts, PromptOrigin::Person, reply),
             ChatMsg::RewindFiles {
                 turn_id,
                 dry_run,
