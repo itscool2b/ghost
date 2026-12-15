@@ -18,6 +18,7 @@ import type {
 } from "../bindings";
 import { ChatList } from "../components/chat/ChatList";
 import { UserMessage } from "../components/chat/UserMessage";
+import { CoordinatorTeam } from "../components/factory/CoordinatorTeam";
 import { SoftwareFactory } from "../components/factory/SoftwareFactory";
 import { useCoordinationMembers } from "../lib/coordinator";
 import { COORDINATOR_CHAT, fakeCoordinator, PROJECT_ID, WORKER_CHATS } from "./coordinatorFixture";
@@ -174,6 +175,7 @@ function Preview() {
   );
   const [selected, setSelected] = useState<string | null>(null);
   const members = useCoordinationMembers(api, !off);
+  const member = selected ? members.get(selected) : undefined;
   return (
     <div className="chat-app" data-os="windows">
       <aside className="chat-sidebar" aria-label="Sidebar">
@@ -205,6 +207,16 @@ function Preview() {
       <main className="chat-main">
         <div className="chat-drag" />
         <div className="chat-view" data-testid="preview-chat" data-test-chat={selected ?? ""}>
+          {member ? (
+            <CoordinatorTeam
+              key={member.chat_id}
+              api={api}
+              member={member}
+              chats={CHATS}
+              onOpenChat={setSelected}
+              onBoard={() => setFactory({ projectId: member.project_id, task: false })}
+            />
+          ) : null}
           {/* The transcript's own column, so each message stands where it does in a chat. */}
           <div className="chat-transcript-preview chat-segment" style={{ padding: 24 }}>
             {(selected ? (SENT[selected] ?? []) : []).map((sent, index) => (

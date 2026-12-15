@@ -1,6 +1,5 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
-  Bot,
   ChevronDown,
   ChevronRight,
   Ellipsis,
@@ -317,7 +316,38 @@ export function ChatList({
   // The rows that take the placeholders' place ease in once, so the swap is not a cut.
   const followsSkeleton = useRef(false);
   if (skeleton) followsSkeleton.current = true;
-  const filtered = all.filter((chat) =>
+  // Workers stay in the global activity count. Project navigation, its numeric
+  // shortcuts and the folded rail all use the same coordinator row.
+  const teams = new Map<string, { busy: number; attention: boolean; failed: boolean }>();
+  for (const chat of all) {
+    const worker = members?.get(chat.id);
+    if (worker?.role !== "worker") continue;
+    const team = teams.get(worker.project_id) ?? { busy: 0, attention: false, failed: false };
+    if (working(chat)) team.busy++;
+    team.attention ||= chat.needs_attention;
+    team.failed ||= chat.status === "failed" || chat.status === "auth_required";
+    teams.set(worker.project_id, team);
+  }
+  const rows =
+    archived || !members?.size
+      ? all
+      : all.flatMap((chat) => {
+          const member = members.get(chat.id);
+          if (!member) return [chat];
+          if (member.role === "worker") return [];
+          const team = teams.get(member.project_id);
+          if (!team) return [chat];
+          const status: ChatSummary["status"] =
+            working(chat) || chat.status === "failed"
+              ? chat.status
+              : team.busy
+                ? "running"
+                : team.failed
+                  ? "failed"
+                  : chat.status;
+          return [{ ...chat, status, needs_attention: chat.needs_attention || team.attention }];
+        });
+  const filtered = rows.filter((chat) =>
     `${chat.title ?? "New chat"} ${chat.folder} ${chat.agent_name}`
       .toLowerCase()
       .includes(query.toLowerCase()),
@@ -333,7 +363,10 @@ export function ChatList({
           chats: filtered
             .filter((chat) => membership.get(chat.id)?.project_id === project.id)
             .sort(
-              (a, b) => Number(membership.get(b.id)?.pinned) - Number(membership.get(a.id)?.pinned),
+              (a, b) =>
+                Number(membership.get(b.id)?.pinned) - Number(membership.get(a.id)?.pinned) ||
+                Number(members?.get(b.id)?.role === "coordinator") -
+                  Number(members?.get(a.id)?.role === "coordinator"),
             ),
         }))
         .filter(
@@ -349,6 +382,20 @@ export function ChatList({
         project: null,
       }));
   const waiting = filtered.filter((chat) => chat.needs_attention);
+  // A coordinator can be archived. Keep outstanding approvals reachable until replaced.
+  if (!archived && !query && members?.size) {
+    const present = new Set(
+      rows
+        .map((chat) => members.get(chat.id))
+        .filter((m) => m?.role === "coordinator")
+        .map((m) => m?.project_id),
+    );
+    for (const chat of all) {
+      const member = members.get(chat.id);
+      if (chat.needs_attention && member?.role === "worker" && !present.has(member.project_id))
+        waiting.push(chat);
+    }
+  }
   const visible = visibleChatIds(projects, folded, sectionFolded);
   const shortcuts = useRef(visible);
   shortcuts.current = visible;
@@ -383,7 +430,7 @@ export function ChatList({
   const section = archived ? "Archived" : "Projects";
   const busy = chats?.filter((chat) => chat.status === "running").length ?? 0;
   const needing = chats?.filter((chat) => chat.needs_attention).length ?? 0;
-  const railed = rail ? railChats(all, selected) : [];
+  const railed = rail ? railChats(rows, selected) : [];
   const dashboardWords = [
     "Dashboard",
     needing > 0 ? `${needing} ${needing === 1 ? "needs" : "need"} you` : null,
@@ -680,6 +727,11 @@ export function ChatList({
                                 onSelect={onSelect}
                                 shortcut={visible.indexOf(chat.id)}
                                 member={members?.get(chat.id)}
+                                workerCount={
+                                  members?.get(chat.id)?.role === "coordinator"
+                                    ? teams.get(project.folder)?.busy
+                                    : undefined
+                                }
                                 pinned={membership.get(chat.id)?.pinned === true}
                                 now={now}
                               />
@@ -916,6 +968,7 @@ function ChatRow({
   onSelect,
   shortcut = -1,
   member,
+  workerCount = 0,
   pinned = false,
   now,
 }: {
@@ -924,6 +977,7 @@ function ChatRow({
   readonly onSelect: (chatId: string) => void;
   /** The chat's part in a project's Software Factory, if it has one. */
   readonly member?: CoordinationMember;
+  readonly workerCount?: number;
   /** The row's place among the visible chats: the first nine open with Ctrl+1 to Ctrl+9. */
   readonly shortcut?: number;
   readonly pinned?: boolean;
@@ -936,12 +990,15 @@ function ChatRow({
     : (folder ?? statusWord(chat.status));
   const running = chat.status === "running" || chat.status === "starting";
   const age = shortAgo(chat.updated_at, now);
+  const activity = workerCount
+    ? `${workerCount} ${workerCount === 1 ? "worker" : "workers"} active`
+    : null;
   return (
     <button
       type="button"
       className="chat-row"
       aria-current={selected}
-      title={`${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${label}\n${chat.folder}`}
+      title={`${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`}
       data-test-role={member?.role}
       data-testid="chat-row"
       data-test-chat-id={chat.id}
@@ -959,13 +1016,17 @@ function ChatRow({
         <AgentMark agent={chat.agent_id} size={16} />
       </span>
       <span className="chat-row-title" data-testid="chat-row-title">
-        {member ? (
-          <span className="chat-row-role" aria-hidden="true">
-            {member.role === "coordinator" ? <Factory size={12} /> : <Bot size={12} />}
-          </span>
-        ) : null}
         {chat.title ?? "New chat"}
       </span>
+      {member?.role === "coordinator" ? (
+        <span className="chat-row-role">
+          <Factory
+            size={14}
+            aria-label={activity ? `Project coordinator, ${activity}` : "Project coordinator"}
+          />
+          {workerCount ? <span aria-hidden="true">{workerCount}</span> : null}
+        </span>
+      ) : null}
       {pinned ? <Pin className="chat-pin-mark" size={10} aria-label="Pinned" /> : null}
       {chat.needs_attention ? (
         <span className="chat-row-status">

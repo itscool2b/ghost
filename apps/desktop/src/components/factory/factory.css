@@ -409,3 +409,76 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keep the team on the transcript's axis. A long roster scrolls independently. */
+.team-column {
+  width: min(var(--g-app-column), calc(100% - var(--g-space-32)));
+  margin: 0 auto;
+  flex: none;
+}
+
+.team-bar,
+.team-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+  color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  min-height: var(--g-row-tall);
+}
+
+.team-bar > button {
+  flex: none;
+}
+:where(.team-bar > button[aria-expanded="true"]) > svg {
+  transform: rotate(90deg);
+}
+.team-bar > :last-child {
+  margin-left: auto;
+}
+.team-bar .g-meter {
+  flex: 0 1 var(--g-space-48);
+}
+.team-bar .factory-state {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.team-empty {
+  padding: 0 var(--g-space-8);
+}
+.team-empty svg {
+  flex: none;
+}
+
+.team-list {
+  max-height: min(26vh, calc(var(--g-row-tile) * 3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: var(--g-radius-16);
+}
+
+.team-copy,
+.team-trim {
+  display: block;
+  min-width: 0;
+}
+
+.team-trim {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-list .g-card-open {
+  min-height: var(--g-row-card);
+  padding: var(--g-space-8) var(--g-space-12);
+  column-gap: var(--g-space-8);
+}
+
+.team-list .g-card-detail {
+  padding: var(--g-space-12);
+  gap: var(--g-space-8);
+  overflow-wrap: anywhere;
+}

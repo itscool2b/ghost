@@ -10,6 +10,7 @@ import type {
   GhostEvent,
   HistoryPage,
   LimitWindow,
+  PromptAck,
   QueuedPrompt,
   SendingPrompt,
   SessionControlChange,
@@ -954,16 +955,42 @@ export class ChatStore {
   // ---------- prompts and the session ----------
 
   /** Sends the text exactly as typed. Answers whether it was taken (the composer then clears). */
-  async send(text: string, context?: import("../composer").ComposerContext): Promise<boolean> {
+  async send(
+    text: string,
+    context?: import("../composer").ComposerContext,
+    interruptTurn?: string,
+  ): Promise<boolean> {
+    if (
+      interruptTurn &&
+      (this.#closed || this.#state.openTurnId !== interruptTurn || this.#state.queue.length)
+    ) {
+      this.#set({
+        ...this.#state,
+        sendError: "The turn or queue changed. Check it before sending.",
+      });
+      return false;
+    }
+    let ack: PromptAck;
     if (text.trim() === "" && !context?.attachments.length && !context?.mentions.length)
       return false;
     try {
       if (context && (context.attachments.length || context.mentions.length)) {
         if (!this.#transport.composer)
           throw new Error("Attachments are unavailable in this session.");
-        await this.#transport.composer.send(this.chatId, { text, ...context });
+        ack = await this.#transport.composer.send(this.chatId, { text, ...context });
       } else {
-        await this.#transport.send(this.chatId, text);
+        ack = await this.#transport.send(this.chatId, text);
+      }
+      // An explicit interrupt uses the existing Send now action only for this new
+      // prompt, while the same turn is still running. The queue owns it on failure.
+      if (
+        interruptTurn &&
+        ack.queued &&
+        !this.#closed &&
+        this.#state.openTurnId === interruptTurn &&
+        this.#state.queue.every((row) => row.prompt_id === ack.prompt_id)
+      ) {
+        await this.sendNow(ack.prompt_id);
       }
       this.#set({ ...this.#state, sendError: null });
       return true;

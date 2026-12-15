@@ -938,10 +938,15 @@ describe("the queue and the composer's stop button", () => {
   });
 
   it("says an agent that cannot steer takes a typed message after the turn", () => {
-    const controls = (status: "running" | "starting" | "ready", steerable: boolean) =>
+    const controls = (
+      status: "running" | "starting" | "ready",
+      steerable: boolean,
+      liveFirst = false,
+    ) =>
       renderToStaticMarkup(
         <SendControls
           status={status}
+          liveFirst={liveFirst}
           steerable={steerable}
           disabled={false}
           agentName="Claude Code"
@@ -961,6 +966,10 @@ describe("the queue and the composer's stop button", () => {
     const codex = controls("running", true);
     expect(buttons(codex).map((b) => b.label)).toEqual(["Steer", "Queue message"]);
     expect(codex).not.toContain("After this turn");
+    expect(buttons(controls("running", true, true)).map((b) => b.label)).toEqual([
+      "Queue",
+      "Steer coordinator",
+    ]);
     // While the agent starts nothing can steer yet, and idle the disc simply sends.
     expect(controls("starting", false)).not.toContain("After this turn");
     expect(buttons(controls("ready", false))).toEqual([{ label: "Send message", disabled: false }]);

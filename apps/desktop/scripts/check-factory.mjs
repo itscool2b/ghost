@@ -153,7 +153,7 @@ try {
         );
         assert.equal(
           await page.locator('[data-testid="chat-row"][data-test-role="worker"]').count(),
-          3,
+          0,
         );
         assert.equal(
           await page.locator('[data-testid="chat-row"]:not([data-test-role])').count(),
@@ -523,6 +523,17 @@ try {
         await axe(page, `${engine} ${scheme}: events in a chat`);
         await page.screenshot({ path: resolve(out, `${engine}-${scheme}-events.png`) });
 
+        const team = page.getByTestId("coordinator-team");
+        const worker = team.getByTestId("team-worker").first();
+        await worker.waitFor();
+        await team.getByTestId("team-toggle").click();
+        assert.equal(await worker.isVisible(), false);
+        await team.getByTestId("team-toggle").click();
+        await worker.locator(".g-card-open").click();
+        await worker.getByText("View transcript").click();
+        await page.getByText("Back to coordinator").click();
+        await team.waitFor();
+
         // The sidebar row opens it again, and focus goes back to the row when it closes.
         await row.focus();
         await page.keyboard.press("Enter");
@@ -554,7 +565,7 @@ try {
         await page.getByTestId("factory-task").waitFor();
         await page.getByTestId("project-board").waitFor();
         assert.equal(await words(summary), "billing: Ready for a task");
-        assert.equal((await send.textContent()).trim(), "Start");
+        assert.equal((await send.textContent()).trim(), "Start chat");
         assert.equal(await send.isDisabled(), true, "a start needs a task");
         assert.equal(await page.getByTestId("project-open-coordinator").count(), 0);
         assert.equal(await page.getByTestId("project-pause").count(), 0, "nothing to pause yet");
@@ -568,6 +579,13 @@ try {
         await taskText.fill("Rewrite the importer in TypeScript.");
         await choose(where, "folder-2");
         await send.click();
+        await factory.waitFor({ state: "detached" });
+        await page.getByTestId("coordinator-team").waitFor();
+        assert.equal(
+          await page.getByTestId("preview-chat").getAttribute("data-test-chat"),
+          "chat-coordinator",
+        );
+        await row.click();
         await page.getByTestId("project-open-coordinator").waitFor();
         assert.deepEqual(await calls(page), ["task:folder-2:project"]);
         assert.deepEqual(await given(page), ["Rewrite the importer in TypeScript."]);

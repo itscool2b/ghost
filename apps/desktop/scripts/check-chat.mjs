@@ -1086,7 +1086,8 @@ async function sidebarRail(page, engine, theme) {
   await page.goto(`${url}/?preview=settled&sidebar=busy`);
   const rows = page.getByTestId("chat-row");
   await rows.first().waitFor();
-  assert.equal(await rows.count(), 9, "the busy sidebar lists every chat");
+  assert.equal(await rows.count(), 8, "workers stay inside the coordinator");
+  assert.equal(await rows.filter({ hasText: "Write the download page copy" }).count(), 0);
   const row = (title) => rows.filter({ hasText: title });
   assert.equal(await row("Fix the flaky sign-in test").getAttribute("data-test-attention"), "true");
   assert.equal(await row("Upgrade the build to Vite 7").locator(".g-loader").count(), 1);

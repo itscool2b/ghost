@@ -73,7 +73,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Software Factory",
-    body: "An experiment: give it a task and a coordinator plans it, then hands each part to a worker on the agent and model your rules pick for that kind of work. The number counts its agents at work.",
+    body: "Start with a task. Each project keeps one coordinator chat. Follow the workers, their models and their reports there. Send changes in that chat to steer the team.",
     experiment: "software-factory",
   },
   {

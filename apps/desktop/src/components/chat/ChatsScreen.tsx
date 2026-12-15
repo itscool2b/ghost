@@ -52,6 +52,7 @@ import { markTourSeen } from "../../lib/tour/seen";
 import { reachable, seenAfter, TOUR_STOPS, type TourStop, tourOffer } from "../../lib/tour/stops";
 import type { UpdatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore, type WorkspaceView } from "../../lib/workspace";
+import { CoordinatorTeam } from "../factory/CoordinatorTeam";
 import { SoftwareFactory } from "../factory/SoftwareFactory";
 import { ProjectPanel } from "../project/ProjectPanel";
 import { Tour, type TourState } from "../tour/Tour";
@@ -371,6 +372,7 @@ export function ChatsScreen({
     readonly task: boolean;
   } | null>(null);
   const members = useCoordinationMembers(coordinator, coordination);
+  const member = coordination && selected ? members.get(selected) : undefined;
   // Leaving the chats for Settings ends what was being read aloud, as closing its chat does
   // (ChatView): no voice is left talking with its stop button out of reach.
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the view is what ends it.
@@ -757,6 +759,18 @@ export function ChatsScreen({
           />
         ) : (
           <ChatView
+            coordinator={member?.role === "coordinator"}
+            team={
+              member ? (
+                <CoordinatorTeam
+                  api={coordinator}
+                  member={member}
+                  chats={snapshot.chats ?? []}
+                  onOpenChat={setSelected}
+                  onBoard={() => setFactory({ projectId: member.project_id, task: false })}
+                />
+              ) : null
+            }
             active={active}
             onOpenChat={(id) => {
               setSelected(id);
@@ -919,7 +933,7 @@ export function ChatsScreen({
                         {
                           id: "factory-task",
                           title: "Give the Software Factory a task",
-                          detail: "A coordinator plans it and hands the work to workers",
+                          detail: "Start or continue the project’s coordinator chat",
                           run: () =>
                             setFactory({ projectId: selectedProject?.id ?? null, task: true }),
                         },
@@ -1074,6 +1088,8 @@ export function ChatsScreen({
             setArchived(false);
             setComposing(false);
             setSelected(chatId);
+            void app.reloadChats();
+            void workspace.refresh();
           }}
           onNewProject={() => setNewProject(true)}
           onSettings={onFactorySettings}

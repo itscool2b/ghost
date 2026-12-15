@@ -90,10 +90,10 @@ extension Transcript {
             // chat is worth a line; again is not, until the memory changes.
             var repeated = false
             if let memory, let before = memoryBefore(key) { repeated = before.same(as: memory.revision) }
-            // The prompt that started the turn is its `.u` message, and only it carries the turn's
-            // origin. Any other message in a turn was typed while it ran, and is the person's
-            // whatever it says: Ghost queues what it sends, it never steers it into a turn.
+            // Ghost mints a separate id for a coordinator steering a worker mid-turn.
+            // Text alone can never identify it as a project message.
             var origin = previous?.origin
+            if messageId.hasPrefix("project.") { origin = .project }
             if origin == nil, let open = openTurn(), let turnId = segments[open].turnId {
                 origin = messageId.same(as: "\(turnId).u") ? segments[open].origin : .person
             }

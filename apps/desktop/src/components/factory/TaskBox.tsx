@@ -19,6 +19,7 @@ export function TaskBox({
   defaultMode,
   focus = false,
   onDirty,
+  onStarted,
 }: {
   readonly project: ProjectSummary;
   readonly snapshot: CoordinatorSnapshot | null;
@@ -27,6 +28,7 @@ export function TaskBox({
   readonly defaultMode: FactoryMode;
   /** Opened to give a task (the palette): the box takes focus once the project is read. */
   readonly focus?: boolean;
+  readonly onStarted: (id: string) => void;
   readonly onDirty: (what: "task", dirty: boolean) => void;
 }) {
   const [text, setText] = useState("");
@@ -63,7 +65,8 @@ export function TaskBox({
     });
     if (done) {
       edit("");
-      field.current?.focus();
+      if (first && done.coordinator_chat_id) onStarted(done.coordinator_chat_id);
+      else field.current?.focus();
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -89,11 +92,7 @@ export function TaskBox({
         rows={2}
         value={text}
         disabled={coordination.busy || !snapshot}
-        placeholder={
-          first
-            ? "What should it build? A coordinator plans it, hands the work to worker chats and reports back."
-            : "What should it build next?"
-        }
+        placeholder={first ? "What should the team work on?" : "Give your coordinator another task"}
         data-testid="factory-task-text"
         onChange={(event) => edit(event.currentTarget.value)}
         onKeyDown={onKeyDown}
@@ -105,7 +104,7 @@ export function TaskBox({
             : first && noFolder
               ? `${project.name} has no folder on this computer. Add one in its settings first.`
               : first
-                ? "The coordinator never edits files itself: each worker works in its own Git worktree where the folder is a repository."
+                ? "One coordinator per project. Your first task opens the chat where you’ll follow the team."
                 : snapshot?.paused
                   ? "Sending a task resumes the factory."
                   : MODE_DETAILS[mode]}
@@ -150,7 +149,7 @@ export function TaskBox({
           data-testid="factory-task-send"
           disabled={blocked}
         >
-          {first ? "Start" : "Send"}
+          {first ? "Start chat" : "Send"}
           <ArrowUp size={14} aria-hidden="true" />
         </button>
       </div>

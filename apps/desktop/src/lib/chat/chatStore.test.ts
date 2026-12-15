@@ -1342,6 +1342,20 @@ describe("history errors", () => {
 });
 
 describe("prompts and the session", () => {
+  it("redirects only its own accepted coordinator prompt in the turn the person saw", async () => {
+    const fake = new FakeTransport({
+      send: async () => ({ prompt_id: "correction", queued: true }),
+      sendNow: async () => [],
+    });
+    const store = await opened(fake, historyPage(CHAT, []), 0, {
+      session: sessionInfo({ status: "running" }),
+      open_turn_id: "now",
+    });
+    expect(await store.send("Late", undefined, "old")).toBe(false);
+    expect(fake.callsOf("send")).toEqual([]);
+    expect(await store.send("Change course", undefined, "now")).toBe(true);
+    expect(fake.callsOf("sendNow")).toEqual([[CHAT, "correction"]]);
+  });
   it("sends text as typed, refuses blank text, and keeps a failure for the composer", async () => {
     const fake = new FakeTransport({
       send: (_chat, text) =>

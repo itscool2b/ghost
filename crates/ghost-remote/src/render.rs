@@ -65,8 +65,8 @@ pub struct Turn {
     /// Who sent the prompt, as the turn's start said; `None` in turns from before December 2026,
     /// which are read by their text.
     pub origin: Option<PromptOrigin>,
-    /// Messages the person sent while the turn ran.
-    pub steers: Vec<String>,
+    /// Messages sent during this turn, with the sender identified by the actor.
+    pub steers: Vec<(PromptOrigin, String)>,
     /// The agent's messages, in order.
     pub said: Vec<String>,
     /// Each step's title and how it ended.
@@ -125,16 +125,24 @@ pub fn digest(items: &[HistoryItem]) -> Digest {
             GhostEvent::UserMessageDelta { message_id, text } => {
                 let at = current(&mut turns, &mut open);
                 let place = *users.entry(message_id).or_insert_with(|| {
-                    if turns[at].prompt.is_empty() && turns[at].steers.is_empty() {
+                    if !message_id.starts_with("project.")
+                        && turns[at].prompt.is_empty()
+                        && turns[at].steers.is_empty()
+                    {
                         (at, None)
                     } else {
-                        turns[at].steers.push(String::new());
+                        let origin = if message_id.starts_with("project.") {
+                            PromptOrigin::Project
+                        } else {
+                            PromptOrigin::Person
+                        };
+                        turns[at].steers.push((origin, String::new()));
                         (at, Some(turns[at].steers.len() - 1))
                     }
                 });
                 match place {
                     (turn, None) => turns[turn].prompt.push_str(text),
-                    (turn, Some(steer)) => turns[turn].steers[steer].push_str(text),
+                    (turn, Some(steer)) => turns[turn].steers[steer].1.push_str(text),
                 }
             }
             GhostEvent::MessageDelta { message_id, text } => {
@@ -349,9 +357,14 @@ pub fn chat_with(
         if !turn.prompt.is_empty() {
             out.push_str(&prompt_line(turn, limits.prompt));
         }
-        for steer in &turn.steers {
+        for (origin, steer) in &turn.steers {
+            let sender = if *origin == PromptOrigin::Project {
+                "Coordinator"
+            } else {
+                "User"
+            };
             out.push_str(&format!(
-                "User, during the turn: {}\n",
+                "{sender}, during the turn: {}\n",
                 head(steer, limits.prompt)
             ));
         }
@@ -1197,6 +1210,7 @@ mod tests {
             }),
             said("m1", "them."),
             user("u2", "Use pnpm"),
+            user("project.123", "Change direction"),
             said("m2", "Two failed."),
             permission("p1"),
             permission("p2"),
@@ -1211,7 +1225,13 @@ mod tests {
         assert_eq!(digest.turns[0].ended, Some(StopReason::EndTurn));
         let turn = &digest.turns[1];
         assert!(turn.prompt.starts_with("Run the tests\n\nProject memory"));
-        assert_eq!(turn.steers, ["Use pnpm"]);
+        assert_eq!(
+            turn.steers,
+            [
+                (PromptOrigin::Person, "Use pnpm".into()),
+                (PromptOrigin::Project, "Change direction".into())
+            ]
+        );
         assert_eq!(turn.said, ["Running them.", "Two failed."]);
         assert_eq!(turn.steps, [("npm test".to_owned(), ToolStatus::Failed)]);
         assert_eq!(turn.ended, None);
