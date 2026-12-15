@@ -15,6 +15,7 @@ import { editorName } from "../../lib/projectTools";
 import { DEFAULT_GENERAL, type GeneralApi } from "../../lib/setup";
 import { playNotice } from "../../lib/sounds";
 import { Select } from "../Select";
+import { AppearanceModes } from "./AppearanceModes";
 import type { Preferences } from "./preferences";
 import { Card, Notice, Row, Section, Switch } from "./SettingsRow";
 import { ThemeGallery } from "./ThemeGallery";
@@ -373,43 +374,39 @@ export function GeneralPage({
 }
 
 /**
- * Settings' Appearance page: light or dark and the theme, then motion and text size. How terminals
- * draw their text is Settings > Terminal's.
+ * Settings' Appearance page: light or dark as pictures of the window in the chosen theme, then
+ * the theme (a large drawing of it and every theme as a small one), then motion and text size.
+ * How terminals draw their text is Settings > Terminal's.
  */
 export function AppearancePage({ prefs }: { readonly prefs: Preferences }) {
   const shown = prefs.shown;
   const disabled = !prefs.saved;
+  const theme = shown?.theme ?? getThemePreference();
   return (
     <>
-      <Section title="Colours">
-        <Card>
-          <Row title="Appearance" detail="System follows your device's light or dark appearance.">
-            <fieldset className="g-segmented settings-control" disabled={disabled}>
-              <legend className="sr-only">Appearance</legend>
-              {(["system", "light", "dark"] as const).map((value) => (
-                <label key={value} className="g-segment">
-                  <input
-                    type="radio"
-                    name="settings-appearance"
-                    value={value}
-                    checked={(shown?.appearance ?? "system") === value}
-                    onChange={() => prefs.change({ type: "appearance", value })}
-                  />
-                  {value === "system" ? "System" : value === "light" ? "Light" : "Dark"}
-                </label>
-              ))}
-            </fieldset>
-          </Row>
-          <Row
-            title="Theme"
-            detail="Ghost is the app's own, in six colorways. Each agent's theme carries its colours through the whole app. All work in light and dark."
-          >
-            <ThemeGallery
-              value={shown?.theme ?? getThemePreference()}
-              disabled={disabled}
-              onChange={(value) => prefs.change({ type: "theme", value })}
-            />
-          </Row>
+      <Section
+        title="Mode"
+        setting="Mode"
+        note="System follows your computer's light or dark setting."
+      >
+        <AppearanceModes
+          value={shown?.appearance ?? "system"}
+          theme={theme}
+          disabled={disabled}
+          onChange={(value) => prefs.change({ type: "appearance", value })}
+        />
+      </Section>
+      <Section
+        title="Theme"
+        setting="Theme"
+        note="Ghost's colorways, Gruvbox, and a theme for each agent. Every one works in light and dark."
+      >
+        <Card className="settings-theme-card">
+          <ThemeGallery
+            value={theme}
+            disabled={disabled}
+            onChange={(value) => prefs.change({ type: "theme", value })}
+          />
         </Card>
       </Section>
       <Section title="Motion and text">

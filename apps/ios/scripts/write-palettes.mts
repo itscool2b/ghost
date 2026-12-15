@@ -5,7 +5,7 @@
  *     GRAPHITE_LIGHT_COLORS (tokens.ts), plus the
  *     values only tokens.css declares (the ink ladder, tints, the brand plate). Light cascades over
  *     dark, as the stylesheet does.
- *   - Every other theme (Ghost's other colorways, then the agents') lays themeTokens()
+ *   - Every other theme (Ghost's other colorways, the classics, then the agents') lays themeTokens()
  *     (themes.ts) over Ghost for each appearance, as themes.css does on the desktop.
  *   - The sent message's paper comes from apps/desktop/src/ui-tokens.css: fg-1 mixed into the
  *     pane, 10% in dark and 7% in light, with fg-1 for the words in both.
@@ -355,8 +355,8 @@ const swift = `${swiftHeader(
   "packages/ui/src/graphite/themes.ts, tokens.ts and tokens.css, and apps/desktop/src/ui-tokens.css",
   `${SCRIPT} --check`,
 )}
-/// The desktop's themes: Ghost first (its case is aura, the saved name) and its colorways, then
-/// one per supported agent.
+/// The desktop's themes: Ghost first (its case is aura, the saved name) and its colorways, the
+/// classics (Gruvbox), then one per supported agent.
 public enum ThemeID: String, CaseIterable, Sendable {
 ${themeCases.join("\n")}
 
@@ -367,8 +367,8 @@ ${names.join("\n")}
         }
     }
 
-    /// The agent whose mark Settings shows beside the theme; Ghost and its colorways show
-    /// Ghost's own wing.
+    /// The agent whose mark Settings shows beside the theme; Ghost, its colorways and the
+    /// classics show Ghost's own wing.
     public var agent: String? {
         switch self {
 ${agents.join("\n")}

@@ -268,7 +268,7 @@ export function ChatsScreen({
   readonly onSettings?: () => void;
   /** Opens Settings on Remote access: its light at the sidebar's foot, and the palette. */
   readonly onRemote?: () => void;
-  /** Opens Settings on the theme and its colorways, from the palette. */
+  /** Opens Settings on the themes, from the palette. */
   readonly onTheme?: () => void;
   /** Opens Settings > Software Factory, where its rules for each kind of work are. */
   readonly onFactorySettings?: () => void;
@@ -818,7 +818,7 @@ export function ChatsScreen({
                   {
                     id: "theme",
                     title: "Change theme",
-                    detail: "Ghost's colorways and the agents' themes",
+                    detail: "Ghost's colorways, Gruvbox and the agents' themes",
                     run: onTheme,
                   },
                 ]

@@ -144,8 +144,15 @@ describe("Settings' General defaults", () => {
     for (const name of ["Notifications", "Keep awake", "Keep running in the tray"])
       expect(general).toContain(`aria-label="${name}"`);
     expect(appearance).toContain('name="settings-appearance"');
-    for (const value of ["System", "Light", "Dark", "Compact", "Comfortable"])
+    // Light or dark are pictures named under them; motion and text size stay segments.
+    for (const value of ["System", "Light", "Dark"])
+      expect(appearance).toContain(`<span class="g-choice-name">${value}</span>`);
+    for (const value of ["Compact", "Comfortable"])
       expect(appearance).toContain(`/>${value}</label>`);
+    // Three sections, in order: a heading each.
+    expect(
+      [...appearance.matchAll(/class="g-section-title"[^>]*>([^<]+)</g)].map((m) => m[1]),
+    ).toEqual(["Mode", "Theme", "Motion and text"]);
     for (const name of ["Keep steps open", "Automatic checkpoints"])
       expect(chats).toContain(`aria-label="${name}"`);
     expect(chats).toContain("folds its work under Worked for");

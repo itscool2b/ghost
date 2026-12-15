@@ -174,12 +174,6 @@ export const ALLOWLIST = [
     reason: "An annotation's note is a text area: two lines, then it grows.",
   },
   {
-    file: "components/settings/settings.css",
-    fragment: "height: 34px",
-    reason:
-      "The theme gallery's small drawing of the window: its message box is drawn to the drawing's scale, not a control.",
-  },
-  {
     file: "components/setup/agent-connect.css",
     fragment: "height: 66px",
     reason: "The hub of the drawing of agents joining Ghost, sized for the drawing.",

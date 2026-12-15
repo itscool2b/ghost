@@ -2,14 +2,17 @@
  * Desktop themes. Ghost is the app's own theme and comes in colorways (owner, 9 December 2026:
  * "our own theme ... the ghost theme ... gonna be colorways"): Ghost itself, which is the base
  * palette in tokens.css under the stored id `aura`, then Void, Bone, Obsidian, Moss and Orchid.
- * After them, one theme per supported agent (owner, 3 November 2026). A theme is a palette layer
+ * Then the classics, editor palettes worn whole (owner, 14 December 2026: Gruvbox "all around,
+ * every minute detail"), and one theme per supported agent (owner, 3 November 2026). A theme is a palette layer
  * over the Graphite tokens, independent of the appearance: each has a dark and a light set, so
  * System, Light and Dark keep working. It changes colour only, never type, spacing or motion, and
  * it adds no glow.
  *
  * A colorway keeps the button that acts in ink (white on dark, black on light) and wears its
  * colour small: the focus ring, selected text, the caret, links, a mark that needs you. An agent's
- * theme may fill its primary button with the agent's colour.
+ * theme may fill its primary button with the agent's colour. A classic keeps the button in its own
+ * ink too, and may set every colour that means something as its source draws it: the terminal's
+ * sixteen, status and diffs, every kind of code and the project dots.
  *
  * This file is the source of truth. `themes.css` is generated from it (`node
  * packages/ui/scripts/write-themes.mts`), and themes.test.ts fails if the two drift or if any
@@ -27,6 +30,7 @@ export const THEME_IDS = [
   "obsidian",
   "moss",
   "orchid",
+  "gruvbox",
   "claude",
   "codex",
   "grok",
@@ -67,16 +71,52 @@ export interface ThemeSeed {
     readonly layer: readonly [number, number, number];
     readonly pop: readonly [number, number, number];
   };
-  /** Syntax colours that carry the theme in code. */
-  readonly code: { readonly keyword: string; readonly string: string; readonly number: string };
+  /**
+   * Syntax colours that carry the theme in code. A kind the seed leaves out takes the colour it
+   * has always shared: types and built-ins the keyword's, attributes the bright code text, a
+   * function the first text, a comment the third.
+   */
+  readonly code: {
+    readonly keyword: string;
+    readonly string: string;
+    readonly number: string;
+    readonly function?: string;
+    readonly type?: string;
+    readonly attr?: string;
+    readonly builtin?: string;
+    readonly comment?: string;
+  };
+  /**
+   * A classic's own colours for what the base palette otherwise keeps. Each is optional; left out,
+   * the base palette's stays. The terminal's sixteen, in xterm's order (black, red, green, yellow,
+   * blue, magenta, cyan, white, then the bright eight).
+   */
+  readonly ansi?: readonly string[];
+  /** The terminal's ground and text, when they are not the code card's. */
+  readonly terminal?: { readonly bg: string; readonly fg: string };
+  /**
+   * Status: what works, what failed (and under the hand) and what waits, and the label on the
+   * destructive fill. Their tints and the diff's lines and words are cut from them.
+   */
+  readonly status?: {
+    readonly green: string;
+    readonly red: string;
+    readonly redHover: string;
+    readonly warning: string;
+    readonly onDanger: string;
+  };
+  /** The four project dots: slate, sand, sage and clay, in the theme's own hues. */
+  readonly projects?: readonly [string, string, string, string];
 }
 
 export interface ThemeDefinition {
   readonly id: Exclude<ThemeId, "aura">;
   /** The name Settings shows. */
   readonly name: string;
-  /** A colorway of Ghost's own theme, or an agent's theme. */
-  readonly family: "ghost" | "agent";
+  /** A colorway of Ghost's own theme, a classic editor palette, or an agent's theme. */
+  readonly family: "ghost" | "classic" | "agent";
+  /** One sentence Settings shows under the theme's name. */
+  readonly blurb: string;
   /** An agent theme's agent, whose mark Settings shows beside it (`AgentMark`'s id). */
   readonly agent?: string;
   readonly dark: ThemeSeed;
@@ -86,11 +126,16 @@ export interface ThemeDefinition {
 /** The name of the base palette, the first colorway, which has no entry in `THEMES`. */
 export const BASE_THEME_NAME = "Ghost";
 
+/** The base palette's sentence in Settings. */
+export const BASE_THEME_BLURB =
+  "Ghost's own: the website's warm black and a warm paper, in one ink.";
+
 export const THEMES: readonly ThemeDefinition[] = [
   {
     id: "void",
     name: "Void",
     family: "ghost",
+    blurb: "True black and pure white, with no colour at all.",
     // True black and pure white, with no warmth and no colour: the starkest Ghost.
     dark: {
       bg: "#080808",
@@ -123,6 +168,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "bone",
     name: "Bone",
     family: "ghost",
+    blurb: "Cream ink on espresso, with ochre for what marks the place.",
     // Cream ink on espresso, cream paper in light, and ochre for what marks the place.
     dark: {
       bg: "#16130f",
@@ -157,6 +203,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "obsidian",
     name: "Obsidian",
     family: "ghost",
+    blurb: "Blue-black glass and a cool white, with steel blue.",
     // Blue-black glass and a cool white, with steel blue for what marks the place.
     dark: {
       bg: "#0f1218",
@@ -191,6 +238,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "moss",
     name: "Moss",
     family: "ghost",
+    blurb: "Green-black and a soft white, with sage.",
     // Green-black and a soft white, with sage for what marks the place.
     dark: {
       bg: "#101410",
@@ -225,6 +273,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "orchid",
     name: "Orchid",
     family: "ghost",
+    blurb: "Plum-black and a soft white, with lilac.",
     // Plum-black and a soft white, with lilac for what marks the place.
     dark: {
       bg: "#141017",
@@ -256,9 +305,123 @@ export const THEMES: readonly ThemeDefinition[] = [
     },
   },
   {
+    id: "gruvbox",
+    name: "Gruvbox",
+    family: "classic",
+    blurb: "Retro groove: warm cream and brown, with Gruvbox's faded colour everywhere.",
+    // Gruvbox by Pavel Pertsev (morhetz/gruvbox, MIT), medium contrast, worn whole: its grounds,
+    // its ink, its orange for what marks the place, and its colours in code, the terminal, status,
+    // diffs and project dots. The terminal's sixteen are Gruvbox's exactly. Where a canonical
+    // colour fell under the 4.5:1 that every theme keeps for text, it moved the least step along
+    // its own hue that clears it:
+    //   dark: red #fb4934 as text and the destructive fill -> #fc7b6c, in code -> #fb5c49;
+    //         comment grey #928374 -> #9d9083; the strong line #7c6f64 -> #857868.
+    //   light: orange #af3a03 -> #ad3903; green #79740e as status -> #67630c, in code -> #726d0d;
+    //          yellow #b57614 as status -> #86570f, in code -> #946010; grey #928374 -> #75695d.
+    dark: {
+      bg: "#282828",
+      surfaces: ["#2c2b2a", "#32302f", "#373432", "#3c3836"],
+      lines: ["#32302f", "#3c3836", "#857868"],
+      fg: ["#ebdbb2", "#d5c4a1", "#bdae93", "#928374"],
+      primary: ["#ebdbb2", "#fbf1c7", "#d5c4a1"],
+      onPrimary: "#282828",
+      accent: "#fe8019",
+      selection: "#504945",
+      window: "#1d2021",
+      glass: { layer: [40, 40, 40], pop: [50, 48, 47] },
+      code: {
+        keyword: "#fb5c49",
+        string: "#b8bb26",
+        number: "#d3869b",
+        function: "#b8bb26",
+        type: "#fabd2f",
+        attr: "#83a598",
+        builtin: "#fe8019",
+        comment: "#9d9083",
+      },
+      ansi: [
+        "#282828",
+        "#cc241d",
+        "#98971a",
+        "#d79921",
+        "#458588",
+        "#b16286",
+        "#689d6a",
+        "#a89984",
+        "#928374",
+        "#fb4934",
+        "#b8bb26",
+        "#fabd2f",
+        "#83a598",
+        "#d3869b",
+        "#8ec07c",
+        "#ebdbb2",
+      ],
+      terminal: { bg: "#282828", fg: "#ebdbb2" },
+      status: {
+        green: "#b8bb26",
+        red: "#fc7b6c",
+        redHover: "#fd968a",
+        warning: "#fabd2f",
+        onDanger: "#282828",
+      },
+      projects: ["#83a598", "#fabd2f", "#8ec07c", "#fe8019"],
+    },
+    light: {
+      bg: "#fbf1c7",
+      surfaces: ["#f9f5d7", "#f5edca", "#f2e5bc", "#ebdbb2"],
+      lines: ["#ebdbb2", "#d5c4a1", "#7c6f64"],
+      fg: ["#3c3836", "#504945", "#665c54", "#928374"],
+      primary: ["#3c3836", "#504945", "#282828"],
+      onPrimary: "#fbf1c7",
+      accent: "#ad3903",
+      selection: "#d5c4a1",
+      window: "#f2e5bc",
+      glass: { layer: [251, 241, 199], pop: [249, 245, 215] },
+      code: {
+        keyword: "#9d0006",
+        string: "#726d0d",
+        number: "#8f3f71",
+        function: "#726d0d",
+        type: "#946010",
+        attr: "#076678",
+        builtin: "#af3a03",
+        comment: "#75695d",
+      },
+      ansi: [
+        "#fbf1c7",
+        "#cc241d",
+        "#98971a",
+        "#d79921",
+        "#458588",
+        "#b16286",
+        "#689d6a",
+        "#7c6f64",
+        "#928374",
+        "#9d0006",
+        "#79740e",
+        "#b57614",
+        "#076678",
+        "#8f3f71",
+        "#427b58",
+        "#3c3836",
+      ],
+      terminal: { bg: "#fbf1c7", fg: "#3c3836" },
+      status: {
+        green: "#67630c",
+        red: "#9d0006",
+        redHover: "#7e0005",
+        warning: "#86570f",
+        onDanger: "#fbf1c7",
+      },
+      projects: ["#076678", "#b57614", "#427b58", "#af3a03"],
+    },
+  },
+  {
     id: "claude",
     name: "Claude Code",
     family: "agent",
+    blurb: "Warm graphite and ivory paper, terracotta for what you act on.",
     agent: "claude",
     // Warm graphite and ivory paper, terracotta for what you act on.
     dark: {
@@ -292,6 +455,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "codex",
     name: "Codex",
     family: "agent",
+    blurb: "Cool slate with an ice-blue mark.",
     agent: "codex",
     // Cool slate with an ice-blue mark.
     dark: {
@@ -325,6 +489,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "grok",
     name: "Grok Build",
     family: "agent",
+    blurb: "The Grok Bot app's graphite in dark, black on white in light.",
     agent: "grok",
     // The Grok Bot app's own colours in dark, read from the live app on its page (owner, 10
     // November 2026; docs/design/reference-audit.md): a graphite window, a lighter chat over it,
@@ -360,6 +525,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "pi",
     name: "Pi",
     family: "agent",
+    blurb: "Charcoal and amber.",
     agent: "pi",
     // Charcoal and amber.
     dark: {
@@ -393,6 +559,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "antigravity",
     name: "Antigravity",
     family: "agent",
+    blurb: "Indigo night with a violet mark.",
     agent: "antigravity",
     // Indigo night with a violet mark.
     dark: {
@@ -426,6 +593,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "cursor",
     name: "Cursor",
     family: "agent",
+    blurb: "Ink with a periwinkle mark.",
     agent: "cursor",
     // Ink with a periwinkle mark.
     dark: {
@@ -459,6 +627,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "opencode",
     name: "OpenCode",
     family: "agent",
+    blurb: "A terminal at night: green-black and phosphor green.",
     agent: "opencode",
     // A terminal at night: deep green-black, phosphor green.
     dark: {
@@ -492,6 +661,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "oh_my_pi",
     name: "oh-my-pi",
     family: "agent",
+    blurb: "Plum dark and a magenta mark.",
     agent: "oh-my-pi",
     // Plum dark and a magenta mark.
     dark: {
@@ -525,6 +695,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     id: "hermes",
     name: "Hermes",
     family: "agent",
+    blurb: "Warm black and gold.",
     agent: "hermes",
     // Warm black and gold.
     dark: {
@@ -582,6 +753,66 @@ function channels(hex: string): readonly [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** `top` laid over `under` at `share`, as an opaque `#rrggbb`: a light tint cut from a colour. */
+function tint(under: string, top: string, share: number): string {
+  const [a, b] = [channels(under), channels(top)];
+  return hex(
+    [0, 1, 2].map((index) => {
+      const [u, t] = [a[index] ?? 0, b[index] ?? 0];
+      return Math.round(u + (t - u) * share);
+    }) as unknown as readonly [number, number, number],
+  );
+}
+
+/** The terminal's sixteen, in the order a seed lists them and the tokens are named. */
+export const ANSI_NAMES = [
+  "black",
+  "red",
+  "green",
+  "yellow",
+  "blue",
+  "magenta",
+  "cyan",
+  "white",
+  "bright-black",
+  "bright-red",
+  "bright-green",
+  "bright-yellow",
+  "bright-blue",
+  "bright-magenta",
+  "bright-cyan",
+  "bright-white",
+] as const;
+
+/**
+ * Status and diff tokens from a seed's status colours, at the strengths tokens.css gives the base
+ * palette: dark lays a colour over the page at 10% for a line and 24% for a word, light cuts solid
+ * tints from the page (8% and 20%; 8% for a notice's tint).
+ */
+function statusTokens(
+  status: NonNullable<ThemeSeed["status"]>,
+  bg: string,
+  dark: boolean,
+): Record<string, string> {
+  const line = (color: string) => (dark ? rgba(channels(color), 0.1) : tint(bg, color, 0.08));
+  const word = (color: string) => (dark ? rgba(channels(color), 0.24) : tint(bg, color, 0.2));
+  const quiet = dark ? 0.1 : 0.08;
+  return {
+    green: status.green,
+    red: status.red,
+    "red-hover": status.redHover,
+    warning: status.warning,
+    "on-danger": status.onDanger,
+    "green-tint": tint(bg, status.green, quiet),
+    "red-tint": tint(bg, status.red, quiet),
+    "warning-tint": tint(bg, status.warning, quiet),
+    "diff-add-line": line(status.green),
+    "diff-add-word": word(status.green),
+    "diff-del-line": line(status.red),
+    "diff-del-word": word(status.red),
+  };
+}
+
 /**
  * The strengths fills and hairlines take of a theme's ink, by appearance: the same ones
  * tokens.css gives the base palette. Light has no raised fill; what is raised there is white.
@@ -628,6 +859,8 @@ export function themeTokens(
   const [primary, hover, active] = seed.primary;
   const codeBg = dark ? s1 : s2;
   const codeFg = mid(fg1, fg2);
+  const { code } = seed;
+  const terminalBg = seed.terminal?.bg ?? codeBg;
   const ink = channels(seed.ink ?? fg1);
   return {
     // Graphite sets the logo plate once, in dark; light keeps it.
@@ -660,15 +893,18 @@ export function themeTokens(
     "code-bg": codeBg,
     "code-fg": codeFg,
     "code-bright": fg1,
-    "code-dim": fg3,
-    "code-keyword": seed.code.keyword,
-    "code-string": seed.code.string,
-    "code-number": seed.code.number,
-    "code-function": fg1,
-    "terminal-bg": codeBg,
-    "terminal-fg": codeFg,
+    "code-dim": code.comment ?? fg3,
+    "code-keyword": code.keyword,
+    "code-string": code.string,
+    "code-number": code.number,
+    "code-function": code.function ?? fg1,
+    "code-type": code.type ?? code.keyword,
+    "code-builtin": code.builtin ?? code.keyword,
+    "code-attr": code.attr ?? fg1,
+    "terminal-bg": terminalBg,
+    "terminal-fg": seed.terminal?.fg ?? codeFg,
     "terminal-cursor": fg1,
-    "terminal-cursor-text": codeBg,
+    "terminal-cursor-text": terminalBg,
     "terminal-selection": seed.selection,
     window: seed.window,
     "window-tint": rgba(channels(seed.window), 0.6),
@@ -681,6 +917,21 @@ export function themeTokens(
     ...Object.fromEntries(
       Object.entries(INK[appearance]).map(([name, alpha]) => [name, rgba(ink, alpha)]),
     ),
+    // A classic's own colours for what every other theme leaves to the base palette.
+    ...(seed.ansi
+      ? Object.fromEntries(
+          ANSI_NAMES.map((name, index) => [`ansi-${name}`, seed.ansi?.[index] ?? ""]),
+        )
+      : {}),
+    ...(seed.status ? statusTokens(seed.status, seed.bg, dark) : {}),
+    ...(seed.projects
+      ? {
+          "project-slate": seed.projects[0],
+          "project-sand": seed.projects[1],
+          "project-sage": seed.projects[2],
+          "project-clay": seed.projects[3],
+        }
+      : {}),
   };
 }
 

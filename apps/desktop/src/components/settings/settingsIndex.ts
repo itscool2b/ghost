@@ -60,7 +60,7 @@ export const PAGE_LABELS: Readonly<Record<Page, string>> = {
  */
 export const PAGE_LEADS: Readonly<Record<Page, string | null>> = {
   general: "How new chats start, and what Ghost does while agents work.",
-  appearance: "Light or dark, Ghost's colorways and the agents' themes, motion and text size.",
+  appearance: "Light or dark, the theme Ghost wears, motion and text size.",
   chats: "How a chat opens, folds its steps and keeps its changes.",
   voice: "Dictation and reading aloud, both done on this computer.",
   shortcuts: "Every key Ghost answers to.",
@@ -121,12 +121,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "general", title: "Tour", words: "walkthrough guide show me around wing help" },
   { page: "voice", title: "Read aloud", words: "speak speech tts text to speech listen audio" },
   { page: "voice", title: "Voice", words: "speaker narrator accent read aloud sound" },
-  { page: "appearance", title: "Appearance", words: "dark light system mode" },
+  { page: "appearance", title: "Mode", words: "appearance dark light system night day" },
   {
     page: "appearance",
     title: "Theme",
     words:
-      "palette colours colors colorway colorways ghost void bone obsidian moss orchid claude codex grok cursor",
+      "palette colours colors colorway colorways classic classics ghost void bone obsidian moss orchid gruvbox retro groove claude codex grok pi antigravity cursor opencode oh-my-pi hermes",
   },
   { page: "appearance", title: "Motion", words: "animation reduced off" },
   { page: "appearance", title: "Text size", words: "font density compact comfortable" },

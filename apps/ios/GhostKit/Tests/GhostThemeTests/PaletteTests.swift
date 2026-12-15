@@ -49,10 +49,10 @@ struct RGBATests {
 
 @Suite("Themes")
 struct ThemeTests {
-    @Test("lists the desktop's themes: Ghost, its colorways, then the agents'")
+    @Test("lists the desktop's themes: Ghost, its colorways, the classics, then the agents'")
     func order() {
         #expect(ThemeID.allCases.map(\.rawValue) == [
-            "aura", "void", "bone", "obsidian", "moss", "orchid",
+            "aura", "void", "bone", "obsidian", "moss", "orchid", "gruvbox",
             "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
         ])
         #expect(ThemeID.aura.name == "Ghost")
@@ -61,6 +61,9 @@ struct ThemeTests {
         #expect(ThemeID.obsidian.name == "Obsidian")
         #expect(ThemeID.obsidian.agent == nil)
         #expect(ThemeID.void.name == "Void")
+        // A classic shows Ghost's wing too.
+        #expect(ThemeID.gruvbox.name == "Gruvbox")
+        #expect(ThemeID.gruvbox.agent == nil)
         #expect(ThemeID.ohMyPi.name == "oh-my-pi")
         #expect(ThemeID.ohMyPi.agent == "oh-my-pi")
         #expect(ThemeID.default == .aura)
@@ -76,6 +79,7 @@ struct ThemeTests {
         #expect(ThemeID(lenient: "Ghost") == .aura)
         #expect(ThemeID(lenient: "bone") == .bone)
         #expect(ThemeID(lenient: "Orchid") == .orchid)
+        #expect(ThemeID(lenient: "Gruvbox") == .gruvbox)
         #expect(ThemeID(lenient: "solarized") == .aura)
         #expect(ThemeID(lenient: "") == .aura)
         #expect(Appearance(lenient: "Dark") == .dark)

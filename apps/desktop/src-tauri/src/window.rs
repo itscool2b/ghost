@@ -617,7 +617,7 @@ mod tests {
                 assert_eq!(colors, colorrefs(block), "{name} {appearance}");
             }
         }
-        // No two themes share a window: each of the fifteen is told apart in both appearances.
+        // No two themes share a window: each of the sixteen is told apart in both appearances.
         assert_eq!(seen.len(), ThemePreference::NAMES.len() * 2);
     }
 

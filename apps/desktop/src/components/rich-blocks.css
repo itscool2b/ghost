@@ -6,11 +6,18 @@
 
 .hljs .hljs-keyword,
 .hljs .hljs-selector-tag,
-.hljs .hljs-built_in,
 .hljs .hljs-doctag,
-.hljs .hljs-template-tag,
-.hljs .hljs-type {
+.hljs .hljs-template-tag {
   color: var(--g-code-keyword);
+}
+
+/* Types and built-ins share the keyword's colour unless a theme gives them their own (Gruvbox's yellow and orange). */
+.hljs .hljs-type {
+  color: var(--g-code-type);
+}
+
+.hljs .hljs-built_in {
+  color: var(--g-code-builtin);
 }
 
 .hljs .hljs-string,
@@ -42,7 +49,7 @@
 .hljs .hljs-property,
 .hljs .hljs-params,
 .hljs .hljs-variable {
-  color: var(--g-code-bright);
+  color: var(--g-code-attr);
 }
 
 .hljs .hljs-comment,

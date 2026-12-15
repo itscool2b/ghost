@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-15
+
+- New theme: Gruvbox, in light and dark. It colours everything the way Gruvbox does, down to the terminal, code, changes and status dots. Settings, Appearance is redone too: light or dark and every theme are now pictures of the window you can pick, with a large preview of the theme under your pointer. ([#287](https://github.com/itscool2b/ghost/pull/287))
+
 ## 2026-12-12
 
 - Give the Software Factory a task and it splits the work among your agents. The coordinator experiment is now Software Factory, with its own sidebar row: it plans and runs each part on the agent, model and thinking level to suit it, by your rules or Lowest cost, Balanced or Best quality. A project's name opens its page; its variables and secrets are a click away in every chat. After a usage limit, one click continues on another account or agent; usage shows your model's limit. Fixed: big checkpoints timing out and stray programs in the Dashboard on Windows, and a jumpy transcript on slow Macs. ([#284](https://github.com/itscool2b/ghost/pull/284))

@@ -10,7 +10,7 @@ import XCTest
 /// screenshot_themes input); empty means every theme.
 final class ScreenshotTests: XCTestCase {
     static let themes = [
-        "aura", "void", "bone", "obsidian", "moss", "orchid",
+        "aura", "void", "bone", "obsidian", "moss", "orchid", "gruvbox",
         "claude", "codex", "grok", "pi", "antigravity", "cursor", "opencode", "oh_my_pi", "hermes",
     ]
     static let sizes = [("usual", "UICTContentSizeCategoryL"), ("large", "UICTContentSizeCategoryAccessibilityL")]

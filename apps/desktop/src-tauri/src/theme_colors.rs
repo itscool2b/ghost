@@ -65,6 +65,14 @@ pub const fn native_colors(theme: ThemePreference, dark: bool) -> NativeColors {
             window: [241, 237, 245],
             text: [81, 71, 92],
         },
+        (ThemePreference::Gruvbox, true) => NativeColors {
+            window: [29, 32, 33],
+            text: [213, 196, 161],
+        },
+        (ThemePreference::Gruvbox, false) => NativeColors {
+            window: [242, 229, 188],
+            text: [80, 73, 69],
+        },
         (ThemePreference::Claude, true) => NativeColors {
             window: [18, 17, 16],
             text: [201, 195, 182],
