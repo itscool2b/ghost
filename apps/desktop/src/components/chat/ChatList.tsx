@@ -290,7 +290,7 @@ export function ChatList({
   readonly onFactory?: (project: ProjectSummary | null) => void;
   /** Software Factory is open over the window (its row says so to assistive technology). */
   readonly factoryOpen?: boolean;
-  /** Coordinator and worker chats, by chat: each wears its part's mark before its title. */
+  /** Membership groups each project's running workers under its coordinator. */
   readonly members?: ReadonlyMap<string, CoordinationMember>;
 }) {
   const [query, setQuery] = useState("");

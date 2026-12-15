@@ -491,6 +491,9 @@ export function ChatsScreen({
   );
   const selectedProject =
     organization.data?.projects.find((project) => project.id === selectedEntry?.project_id) ?? null;
+  const projectCoordinator = [...members.values()].find(
+    (entry) => entry.role === "coordinator" && entry.project_id === selectedProject?.id,
+  );
   // A new chat in a project: from its sidebar heading and from its page.
   const newChatIn = workspace
     ? (project: ProjectSummary) => {
@@ -929,6 +932,22 @@ export function ChatsScreen({
                           detail: "Its board, agents, context, decisions and routines",
                           run: () =>
                             setFactory({ projectId: selectedProject?.id ?? null, task: false }),
+                        },
+                        {
+                          id: "coordinator-chat",
+                          title: projectCoordinator
+                            ? "Open coordinator chat"
+                            : "Start coordinator chat",
+                          detail: selectedProject?.name ?? "Choose a project in Software Factory",
+                          run: () => {
+                            if (!projectCoordinator) {
+                              setFactory({ projectId: selectedProject?.id ?? null, task: true });
+                              return;
+                            }
+                            setArchived(false);
+                            setComposing(false);
+                            setSelected(projectCoordinator.chat_id);
+                          },
                         },
                         {
                           id: "factory-task",
