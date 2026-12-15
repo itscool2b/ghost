@@ -142,6 +142,18 @@ impl OptionModel {
             .collect();
         if self.execution_choice(&current) {
             self.execution_mode = Some(current.clone());
+        } else if current == "plan"
+            && self.controls_dialect == "opencode"
+            && access.iter().any(|choice| choice.value == "build")
+        {
+            // Build is OpenCode's only execution partner for Plan. A session
+            // opened in Plan still needs an explicit approval to switch to it.
+            self.execution_mode = Some("build".into());
+        } else if !access
+            .iter()
+            .any(|choice| Some(&choice.value) == self.execution_mode.as_ref())
+        {
+            self.execution_mode = None;
         }
         if !access.is_empty() {
             self.controls.push(Entry {
@@ -1272,6 +1284,45 @@ mod native_control_tests {
             );
         }
     }
+    #[test]
+    fn native_plan_modes_follow_the_agent_and_never_restore_removed_access() {
+        use crate::controls::WORKFLOW;
+        let choice = |s: &str| ConfigValue::Choice { value: s.into() };
+        let modes = |access: &str, current: &str| json!([{"id":"mode","name":"Mode","category":"mode","type":"select","currentValue":current,"options":[{"value":access,"name":"Work"},{"value":"plan","name":"Plan"}]}]);
+        for (dialect, execution) in [
+            ("opencode", "build"),
+            ("opencode-v2", "build"),
+            ("cursor", "agent"),
+            ("claude-acp", "acceptEdits"),
+            ("codex-acp", "auto"),
+        ] {
+            let mut model = OptionModel::default();
+            model.enable_native_controls(super::super::dialect::dialect_for(dialect).id());
+            model.replace_real(modes(execution, execution).as_array().unwrap());
+            model.applied(WORKFLOW, &choice("plan"), None);
+            let (_, params) = model.request("s", WORKFLOW, &choice("execute")).unwrap();
+            assert_eq!(params["value"], execution);
+        }
+        for dialect in ["hermes", "antigravity", "grok", "omp", "generic"] {
+            let mut model = OptionModel::default();
+            model.enable_native_controls(dialect);
+            model.replace_real(modes("agent", "agent").as_array().unwrap());
+            assert!(model.get(WORKFLOW).is_none());
+            assert!(model.request("s", WORKFLOW, &choice("plan")).is_none());
+            assert!(model.request("s", "mode", &choice("plan")).is_some());
+        }
+        let mut model = model(true);
+        model.replace_real(modes("default", "plan").as_array().unwrap());
+        assert!(model.request("s", WORKFLOW, &choice("execute")).is_none());
+        let mut open = OptionModel::default();
+        open.enable_native_controls("opencode");
+        open.replace_real(modes("build", "plan").as_array().unwrap());
+        assert_eq!(
+            open.request("s", WORKFLOW, &choice("execute")).unwrap().1["value"],
+            "build"
+        );
+    }
+
     #[test]
     fn unclassified_generic_modes_do_not_claim_plan_semantics() {
         let mut model = model(false);
