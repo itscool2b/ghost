@@ -696,16 +696,19 @@ try {
           },
           true,
         );
-      });
-      // Probe before loading the studio. Allocating another WebGL context while
-      // the first frame is being drawn can evict the studio on a constrained runner.
-      const webgl = await motion.evaluate(() => {
-        const gl = document
-          .createElement("canvas")
-          .getContext("webgl2", { alpha: true, antialias: true });
-        if (!gl) return false;
-        gl.getExtension("WEBGL_lose_context")?.loseContext();
-        return true;
+        // Observe the studio's own context. Creating a second one can evict the
+        // first, and WebKit can return an object with no usable drawing buffer.
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const context = getContext.apply(this, args);
+          if (args[0] === "webgl2")
+            window.studioContext = !context
+              ? "missing"
+              : context.isContextLost()
+                ? "lost"
+                : "ready";
+          return context;
+        };
       });
       await motion.goto(base);
       // A page whose scripts have not come alive four seconds after its first one ran gives up its
@@ -713,28 +716,28 @@ try {
       // one load, and this pass is about the motion: it loads again until the page has kept it. A
       // page that is late three times running is late for its readers too, and fails here.
       let kept = false;
-      const opening = motion.locator('[data-model="opening"][data-painted]');
       for (let load = 0; load < 3 && !kept; load += 1) {
         if (load > 0) await motion.reload();
         await motion.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
-        if (!(await motion.evaluate(() => document.documentElement.classList.contains("js"))))
-          continue;
-        await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
-        if (webgl) {
-          // A lost context leaves the ink drawing visible. Retry a cold load, but
-          // require a real painted frame and keep console failures from every load.
-          try {
-            await opening.waitFor({ state: "attached", timeout: 15000 });
-          } catch (error) {
-            if (error.name !== "TimeoutError" || load === 2) throw error;
-            assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
-            continue;
-          }
-          assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
-        }
-        kept = true;
+        kept = await motion.evaluate(() => document.documentElement.classList.contains("js"));
       }
-      assert.ok(kept, "the page hydrates and paints the opening model when supported");
+      assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
+      await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
+      await motion.waitForFunction(() => window.studioContext);
+      const contextState = await motion.evaluate(() => window.studioContext);
+      const webgl = contextState === "ready";
+      if (webgl) {
+        await motion.locator('[data-model="opening"][data-painted]').waitFor({ state: "attached" });
+        assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
+      } else {
+        assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
+        assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
+        assert.equal(await motion.locator(".replay").isVisible(), false);
+        // WebKit reports the loss at creation as a console error. Allow only that one.
+        const loss = motionFailures.indexOf("WebGL: context lost.");
+        if (name === "webkit" && contextState === "lost" && loss !== -1)
+          motionFailures.splice(loss, 1);
+      }
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       // In view, the handoff moves on from its first frame by itself.
