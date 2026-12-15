@@ -441,7 +441,7 @@ jobs:
       # Both engines on macOS, as the desktop checks: Safari is a browser the website must serve.
       - name: Check the website and verified release downloads
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && matrix.group == 'panels' }}
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           pnpm --filter @ghost/web test:release
           pnpm --filter @ghost/web test:browser

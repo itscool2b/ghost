@@ -1778,6 +1778,13 @@ impl SessionManager {
         let worker = self
             .worker_named(&member.project_id, &text_arg(arguments, "worker")?)
             .await?;
+        let mode = match optional_text(arguments, "delivery")?.as_deref() {
+            None | Some("auto") => actor::WorkerMode::Auto,
+            Some("steer") => actor::WorkerMode::Steer,
+            Some("redirect") => actor::WorkerMode::Redirect,
+            Some("queue") => actor::WorkerMode::Queue,
+            _ => return Err("Use auto, steer, redirect or queue for delivery.".into()),
+        };
         let message = text_arg(arguments, "message")?;
         if message.len() > limits::ASSIGNMENT_BYTES {
             return Err(
@@ -1804,17 +1811,55 @@ impl SessionManager {
                 ));
             }
         }
-        self.send_from(
-            &worker.chat_id,
-            format!("{EVENT_PREFIX}Message from the coordinator\n\n{message}"),
-            ghost_protocol::PromptOrigin::Project,
-        )
-        .await
-        .map_err(said)?;
+        let text = format!("{EVENT_PREFIX}Message from the coordinator\n\n{message}");
+        let outcome = self
+            .deliver_worker_message(&worker.chat_id, text, mode)
+            .await?;
         Ok(format!(
-            "Sent to worker \"{}\". You are sent its report when that turn ends.",
+            "Worker {}: {outcome} You are sent its report when the turn ends.",
             worker.name
         ))
+    }
+
+    pub(super) async fn deliver_worker_message(
+        &self,
+        chat_id: &str,
+        text: String,
+        mode: actor::WorkerMode,
+    ) -> Result<&'static str, String> {
+        use actor::WorkerDelivery;
+        use ghost_protocol::composer::SteeringState;
+        let delivery = self
+            .ask(chat_id, |reply| ChatMsg::WorkerMessage {
+                text: text.clone(),
+                mode,
+                reply,
+            })
+            .await
+            .map_err(said)?;
+        match delivery {
+            WorkerDelivery::Sent => Ok("Sent as a new turn."),
+            WorkerDelivery::Queued => Ok("Queued. Not delivered to the current turn."),
+            WorkerDelivery::Redirecting => {
+                Ok("Interrupt requested. The correction is next in the queue.")
+            }
+            WorkerDelivery::Steering(answer) => {
+                let ack = answer
+                    .await
+                    .map_err(|_| "Delivery unconfirmed. Do not resend.")?
+                    .map_err(said)?;
+                match ack.state {
+                    SteeringState::Accepted => Ok("Delivered to the running turn."),
+                    SteeringState::Rejected => Err(format!(
+                        "Steering rejected. Nothing queued. {}",
+                        ack.detail.unwrap_or_default()
+                    )),
+                    SteeringState::Unconfirmed | SteeringState::Pending => {
+                        Err("Delivery unconfirmed. Nothing queued. Do not resend.".into())
+                    }
+                }
+            }
+        }
     }
 
     /// A chat's turn ended. For a worker, its report (what it filed, else its last message) is

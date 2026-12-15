@@ -97,7 +97,7 @@ describe("Settings' search", () => {
   });
   it("finds a setting by its name, other words for it, or its page", () => {
     expect(searchSettings("theme")[0]).toMatchObject({ page: "appearance", title: "Theme" });
-    expect(searchSettings("dark")[0]).toMatchObject({ page: "appearance", title: "Appearance" });
+    expect(searchSettings("dark")[0]).toMatchObject({ page: "appearance", title: "Mode" });
     expect(searchSettings("mcp")[0]).toMatchObject({ page: "plugins" });
     expect(searchSettings("worked for")[0]).toMatchObject({ title: "Keep steps open" });
     // A title that names it comes first; where new chats open is found by its other words too.

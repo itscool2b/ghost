@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  ANSI_NAMES,
+  BASE_THEME_BLURB,
   BASE_THEME_NAME,
   nativeColors,
   nativeColorsRust,
@@ -81,20 +83,28 @@ const CASES = THEMES.flatMap((theme) =>
 );
 
 describe("Desktop themes", () => {
-  it("lists every theme once: Ghost, its colorways, then the agents'", () => {
+  it("lists every theme once: Ghost, its colorways, the classics, then the agents'", () => {
     expect(THEME_IDS[0]).toBe("aura");
     expect(THEMES.map((theme) => theme.id)).toEqual(THEME_IDS.slice(1));
     // The iPhone app and Settings find a theme by its name.
     const names = [BASE_THEME_NAME, ...THEMES.map((theme) => theme.name)];
     expect(new Set(names).size).toBe(names.length);
+    expect(BASE_THEME_BLURB.endsWith("."), "Ghost's sentence").toBe(true);
     for (const theme of THEMES) {
       expect(theme.name.length, theme.id).toBeGreaterThan(1);
+      // One sentence under the name in Settings, short enough for one line.
+      expect(theme.blurb.endsWith("."), theme.id).toBe(true);
+      expect(theme.blurb.length, theme.id).toBeLessThanOrEqual(80);
       if (theme.family === "agent") expect(theme.agent?.length, theme.id).toBeGreaterThan(1);
       else expect(theme.agent, theme.id).toBeUndefined();
     }
-    // Colorways first, so the gallery reads Ghost's own before the agents'.
+    // Colorways first, then the classics, so the gallery reads Ghost's own before the agents'.
     const families = THEMES.map((theme) => theme.family);
-    expect(families.lastIndexOf("ghost")).toBeLessThan(families.indexOf("agent"));
+    expect(families.lastIndexOf("ghost")).toBeLessThan(families.indexOf("classic"));
+    expect(families.lastIndexOf("classic")).toBeLessThan(families.indexOf("agent"));
+    expect(THEMES.filter((theme) => theme.family === "classic").map((theme) => theme.id)).toEqual([
+      "gruvbox",
+    ]);
     expect(THEMES.filter((theme) => theme.family === "ghost").map((theme) => theme.id)).toEqual([
       "void",
       "bone",
@@ -104,15 +114,42 @@ describe("Desktop themes", () => {
     ]);
   });
 
-  it("keeps a colorway's button in ink and its colour small", () => {
+  it("keeps a colorway's and a classic's button in ink and its colour small", () => {
     for (const theme of THEMES) {
-      if (theme.family !== "ghost") continue;
+      if (theme.family === "agent") continue;
       for (const appearance of ["dark", "light"] as const) {
         const seed = theme[appearance];
         // The button that acts is the ink itself, never the colorway's colour.
         expect(seed.primary[0], `${theme.name} ${appearance}`).toBe(seed.fg[0]);
         expect(seed.primary[0]).not.toBe(seed.accent);
       }
+    }
+  });
+
+  it("lets only a classic set what the base palette keeps, and whole", () => {
+    for (const theme of THEMES)
+      for (const appearance of ["dark", "light"] as const) {
+        const seed = theme[appearance];
+        const label = `${theme.name} ${appearance}`;
+        const own = [seed.ansi, seed.terminal, seed.status, seed.projects].some(Boolean);
+        if (theme.family !== "classic") {
+          expect(own, label).toBe(false);
+          continue;
+        }
+        // A classic is worn whole: every block, in both appearances.
+        expect(seed.ansi?.length, label).toBe(ANSI_NAMES.length);
+        expect(seed.terminal && seed.status && seed.projects, label).toBeTruthy();
+        for (const kind of ["function", "type", "attr", "builtin", "comment"] as const)
+          expect(seed.code[kind], `${label}: code ${kind}`).toBeDefined();
+      }
+  });
+
+  it("gives every other theme its code kinds as it drew them before they had their own", () => {
+    for (const { label, own } of CASES) {
+      if (label.startsWith("Gruvbox")) continue;
+      expect(own["code-type"], label).toBe(own["code-keyword"]);
+      expect(own["code-builtin"], label).toBe(own["code-keyword"]);
+      expect(own["code-attr"], label).toBe(own["code-bright"]);
     }
   });
 
@@ -190,7 +227,7 @@ describe("Desktop themes", () => {
       const texts =
         appearance === "light"
           ? ["fg-1", "fg-2", "fg-3", "volt", "green", "red", "warning"]
-          : ["fg-1", "fg-2", "volt", "green", "red"];
+          : ["fg-1", "fg-2", "volt", "green", "red", "warning"];
       for (const surface of surfaces)
         for (const fg of texts)
           expect(
@@ -238,12 +275,19 @@ describe("Desktop themes", () => {
         "code-string",
         "code-number",
         "code-function",
-        "terminal-fg",
+        "code-type",
+        "code-builtin",
+        "code-attr",
       ])
         expect(
           contrastRatio(color(name), color("code-bg")),
           `${label}: ${name} on code-bg`,
         ).toBeGreaterThanOrEqual(4.5);
+      // The terminal's text on its own ground, which a classic may set apart from the code card.
+      expect(
+        contrastRatio(color("terminal-fg"), color("terminal-bg")),
+        `${label}: terminal-fg on terminal-bg`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 

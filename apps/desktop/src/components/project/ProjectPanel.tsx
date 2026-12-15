@@ -57,8 +57,7 @@ export function factoryLine(
 ): string {
   const own = [...members.values()].filter((member) => member.project_id === projectId);
   const coordinator = own.find((member) => member.role === "coordinator");
-  if (!coordinator)
-    return "Give it a task: a coordinator plans it, hands the work to worker chats and reports back.";
+  if (!coordinator) return "Start one coordinator chat for this project and follow the team there.";
   const workers = own.filter((member) => member.role === "worker");
   const busy = workers.filter((member) => working(member.chat_id)).length;
   const lead = working(coordinator.chat_id)
@@ -183,7 +182,12 @@ export function ProjectPanel({
     removed.current = true;
     overlay.current?.close();
   }, [exists]);
-  const chats = projectChats(project.id, organization, listed, overview);
+  const coordinator = [...(members?.values() ?? [])].find(
+    (member) => member.project_id === project.id && member.role === "coordinator",
+  );
+  const chats = projectChats(project.id, organization, listed, overview).filter(
+    (entry) => entry.archived || members?.get(entry.chat.id)?.role !== "worker",
+  );
   const now = useClock(true);
   const live = chats.filter((entry) => !entry.archived);
   const summary =
@@ -267,10 +271,11 @@ export function ProjectPanel({
             onFactory
               ? {
                   line: factoryLine(project.id, members ?? new Map(), (id) => running.has(id)),
-                  started: [...(members ?? new Map()).values()].some(
-                    (member) => member.project_id === project.id && member.role === "coordinator",
-                  ),
-                  open: (task) => leaveFor(() => onFactory(project, task)),
+                  started: Boolean(coordinator),
+                  open: (task) =>
+                    leaveFor(() =>
+                      coordinator ? onOpenChat(coordinator.chat_id) : onFactory(project, task),
+                    ),
                 }
               : null
           }
@@ -338,7 +343,7 @@ function FactorySection({ factory }: { readonly factory: FactoryEntry }) {
             data-testid="project-factory-open"
             onClick={() => factory.open(!factory.started)}
           >
-            {factory.started ? "Open" : "Give it a task"}
+            {factory.started ? "Open coordinator chat" : "Give it a task"}
           </button>
         </Row>
       </Card>

@@ -26,7 +26,7 @@ export function ExperimentsPage({
         <Row
           title="Software Factory"
           mark={<Factory size={16} />}
-          detail="Give a project a task: a coordinator plans it and hands each part to a worker on the agent, model and thinking level you chose for that kind of work. Open it from the sidebar."
+          detail="Each project gets one coordinator chat. Give it a task from the sidebar and follow the workers it assigns across your agents and models."
         >
           <Switch
             label="Software Factory"

@@ -200,6 +200,38 @@ describe("New chat", () => {
 });
 
 describe("the chat list", () => {
+  it("keeps worker requests reachable through the coordinator, including in the rail", () => {
+    const chats = [
+      chatSummary("lead", { title: "Coordinator" }),
+      chatSummary("worker", { title: "Worker transcript", needs_attention: true }),
+    ];
+    const render = (rail: boolean) =>
+      renderToStaticMarkup(
+        <ChatList
+          chats={chats}
+          members={
+            new Map([
+              [
+                "lead",
+                { chat_id: "lead", project_id: "one", name: "coordinator", role: "coordinator" },
+              ],
+              ["worker", { chat_id: "worker", project_id: "one", name: "test", role: "worker" }],
+            ])
+          }
+          error={null}
+          rail={rail}
+          selected={null}
+          onSelect={noop}
+          onNewChat={noop}
+        />,
+      );
+    const expanded = render(false);
+    expect(expanded).toContain("Needs you");
+    expect(expanded).toContain('data-test-attention="true"');
+    expect(expanded).not.toContain("Worker transcript");
+    expect(render(true)).toContain("Coordinator, Demo agent, waiting for your answer");
+    expect(render(true)).not.toContain("Worker transcript");
+  });
   it("groups chats into projects by folder, with titles, status, folder state and attention", () => {
     const chats = [
       chatSummary("a", {
@@ -938,10 +970,15 @@ describe("the queue and the composer's stop button", () => {
   });
 
   it("says an agent that cannot steer takes a typed message after the turn", () => {
-    const controls = (status: "running" | "starting" | "ready", steerable: boolean) =>
+    const controls = (
+      status: "running" | "starting" | "ready",
+      steerable: boolean,
+      liveFirst = false,
+    ) =>
       renderToStaticMarkup(
         <SendControls
           status={status}
+          liveFirst={liveFirst}
           steerable={steerable}
           disabled={false}
           agentName="Claude Code"
@@ -961,6 +998,10 @@ describe("the queue and the composer's stop button", () => {
     const codex = controls("running", true);
     expect(buttons(codex).map((b) => b.label)).toEqual(["Steer", "Queue message"]);
     expect(codex).not.toContain("After this turn");
+    expect(buttons(controls("running", true, true)).map((b) => b.label)).toEqual([
+      "Queue",
+      "Steer coordinator",
+    ]);
     // While the agent starts nothing can steer yet, and idle the disc simply sends.
     expect(controls("starting", false)).not.toContain("After this turn");
     expect(buttons(controls("ready", false))).toEqual([{ label: "Send message", disabled: false }]);

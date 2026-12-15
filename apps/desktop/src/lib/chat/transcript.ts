@@ -422,19 +422,19 @@ class Draft {
         // The same revision is attached again each time the agent's process starts. Once in a
         // chat is worth a line; again is not, until the memory changes.
         const repeat = memory !== null && this.#memoryBefore(key) === memory.revision;
-        // The prompt that started the turn is its `.u` message, and only it carries the turn's
-        // origin. Any other message in a turn was typed while it ran, and is the person's whatever
-        // it says: Ghost queues what it sends, it never steers it into a turn.
+        // Only the actor can mint a project steering id. A typed marker stays personal.
         const open = this.#openTurn();
         const turn = open === null ? undefined : this.#segments[open];
         const origin =
           previous?.kind === "user" && previous.origin
             ? previous.origin
-            : turn === undefined
-              ? undefined
-              : event.message_id === `${turn.turnId}.u`
-                ? turn.origin
-                : "person";
+            : event.message_id.startsWith("project.")
+              ? "project"
+              : turn === undefined
+                ? undefined
+                : event.message_id === `${turn.turnId}.u`
+                  ? turn.origin
+                  : "person";
         this.#place(key, seq, {
           kind: "user",
           key,

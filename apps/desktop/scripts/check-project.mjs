@@ -167,14 +167,20 @@ try {
         assert.equal(await fold.getAttribute("aria-expanded"), "true");
         assert.equal(await name.getAttribute("title"), "Open billing", "the name opens the page");
         assert.equal(await words(name), "billing");
-        await counts(rows, 5, "the project's chats show");
+        await counts(rows, 2, "the coordinator and the ordinary chat show");
+        assert.equal(await rows.first().getAttribute("data-test-role"), "coordinator");
+        assert.equal(
+          await rows.first().getAttribute("data-running"),
+          "",
+          "worker activity reaches its coordinator",
+        );
         // The square folds; a folded project says a chat of it is working.
         await fold.click();
         assert.equal(await fold.getAttribute("aria-expanded"), "false");
         await counts(rows, 0, "folded");
         assert.equal(await name.locator(".chat-project-state").count(), 1);
         await fold.click();
-        await counts(rows, 5, "unfolded");
+        await counts(rows, 2, "unfolded");
         // Left and Right on the name fold and unfold; Enter opens the page.
         await name.focus();
         await page.keyboard.press("ArrowLeft");
@@ -392,11 +398,15 @@ try {
         // Software Factory on the Overview, while the experiment is on.
         await page.goto(`${origin}/?preview=project&factory&theme=${scheme}`);
         await page.getByTestId("project-factory").waitFor();
-        assert.equal(await words(page.getByTestId("project-factory-open")), "Open");
+        assert.equal(
+          await words(page.getByTestId("project-factory-open")),
+          "Open coordinator chat",
+        );
         await page.getByTestId("project-factory-open").click();
-        // The page rolls up first, then hands over to the Software Factory for this project.
-        await page.waitForFunction(() => document.body.dataset.factoryFor !== undefined);
-        assert.equal(await dataset(page, "factoryFor"), "project-ghost");
+        // Return directly to the one existing coordinator.
+        await page.waitForFunction(() => document.body.dataset.openedChat !== undefined);
+        assert.equal(await dataset(page, "openedChat"), "chat-review");
+        assert.equal(await dataset(page, "factoryFor"), null);
         // No secure storage: the Variables tab says so and offers nothing to add.
         await page.goto(
           `${origin}/?preview=project&case=unavailable&tab=variables&theme=${scheme}`,

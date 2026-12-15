@@ -383,7 +383,7 @@ fn workers(conn: &Connection, project_id: &str) -> rusqlite::Result<Vec<Coordina
         "SELECT w.chat_id,w.name,w.task_number,w.report,w.turns,w.delivered,w.closed,w.created_at,w.reported_at,\
          w.kind,w.agent,w.model,w.effort,w.route_source,w.route_note \
          FROM coordinator_workers w JOIN chats c ON c.id=w.chat_id \
-         WHERE w.project_id=?1 AND c.deleted=0 ORDER BY w.created_at DESC, w.chat_id DESC",
+         WHERE w.project_id=?1 AND c.project_id=w.project_id AND c.deleted=0 ORDER BY w.created_at DESC, w.chat_id DESC",
     )?
     .query_map([project_id], |row| {
         let turns: u32 = row.get(4)?;

@@ -1,7 +1,7 @@
 /**
  * Scripted theme checks (`?preview=settings`, `?preview=plan`, `?preview=permission`,
- * `?preview=new`, `?preview=settings&page=agents`). The gallery lists Ghost and its colorways, then
- * one theme per agent, each named by its theme alone; a click or an arrow key applies a theme at
+ * `?preview=new`, `?preview=settings&page=agents`). The gallery lists Ghost and its colorways, the
+ * classics (Gruvbox), then one theme per agent, each named by its theme alone; a click or an arrow key applies a theme at
  * once, a reload keeps it, and Ghost sets no palette. The drawn window follows the theme the
  * pointer is on. Every theme then passes axe, contrast included, over the chat's busiest surfaces,
  * New chat's stage and Settings > Agents, in both appearances.
@@ -21,6 +21,7 @@ const THEMES = [
   ["obsidian", "Obsidian"],
   ["moss", "Moss"],
   ["orchid", "Orchid"],
+  ["gruvbox", "Gruvbox"],
   ["claude", "Claude Code"],
   ["codex", "Codex"],
   ["grok", "Grok Build"],
@@ -112,9 +113,12 @@ export async function checkThemes(browser, url, out, engine) {
 
       // The drawn window shows the chosen theme, and the one the pointer rests on while it does.
       const stage = gallery.locator(".theme-stage");
-      // The stage is drawn a render after the pointer moves, so each name is waited for.
+      // The stage is drawn a render after the pointer moves, so each name (in the caption under
+      // it) is waited for.
       const drawn = (name) =>
-        stage.locator(".theme-stage-name", { hasText: new RegExp(`^${name}$`) }).waitFor();
+        gallery
+          .locator(".theme-preview-caption .theme-stage-name", { hasText: new RegExp(`^${name}$`) })
+          .waitFor();
       assert.equal(await stage.getAttribute("aria-hidden"), "true");
       await drawn("Ghost");
       await gallery.getByTestId("theme-obsidian").hover();
@@ -132,6 +136,21 @@ export async function checkThemes(browser, url, out, engine) {
         );
         await chosen(id);
         await audit(`settings ${id}`);
+        // A classic is worn whole: Gruvbox repaints the terminal, status and every kind of code.
+        if (id === "gruvbox") {
+          const token = (name) =>
+            page.evaluate(
+              (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
+              name,
+            );
+          assert.equal(
+            await token("--g-ansi-red"),
+            "#cc241d",
+            `${engine} ${appearance} gruvbox ansi`,
+          );
+          assert.equal(await token("--g-code-type"), appearance === "dark" ? "#fabd2f" : "#946010");
+          assert.equal(await token("--g-green"), appearance === "dark" ? "#b8bb26" : "#67630c");
+        }
       }
       await settled(page);
       await gallery.screenshot({

@@ -44,7 +44,7 @@ export function Agents({
     <>
       <Section
         title="Agents"
-        note="The coordinator plans and hands out the work. Each worker is a chat of its own with a fresh context, and reports back when its turn ends."
+        note="Talk to your coordinator. It assigns work and brings each worker’s report back to the same chat."
       >
         {!snapshot.coordinator_chat_id && snapshot.workers.length === 0 ? (
           <Empty title="No agents yet" testId="factory-agents-empty">

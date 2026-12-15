@@ -34,6 +34,8 @@ export function Composer({
   error,
   onSend,
   onSteer,
+  preferSteer = false,
+  onRedirect,
   onStop,
   onForceStop,
   controls,
@@ -50,6 +52,8 @@ export function Composer({
   readonly error: string | null;
   /** Answers whether the text was taken. */
   readonly onSend: (text: string, context?: ComposerContext) => Promise<boolean>;
+  readonly preferSteer?: boolean;
+  readonly onRedirect?: (text: string, context?: ComposerContext) => Promise<boolean>;
   readonly onSteer?: (text: string, context?: ComposerContext) => Promise<boolean>;
   readonly onStop: () => void;
   readonly onForceStop: () => void;
@@ -203,7 +207,8 @@ ${value}`
   const working = status === "running" || status === "starting";
   const steerable = onSteer !== undefined && status === "running";
 
-  const send = async (steer = false): Promise<void> => {
+  const liveFirst = preferSteer && steerable;
+  const send = async (steer = liveFirst, redirect = false): Promise<void> => {
     if (sending || dictating || context.busy || blocked || empty) return;
     if (steer && (!onSteer || status !== "running")) return;
     setSending(true);
@@ -213,7 +218,7 @@ ${value}`
         attachments: context.attachments.map((item) => item.id),
         mentions: [...context.mentions],
       };
-      const submit = steer && onSteer ? onSteer : onSend;
+      const submit = redirect && onRedirect ? onRedirect : steer && onSteer ? onSteer : onSend;
       const accepted =
         context.attachments.length || context.mentions.length
           ? await submit(text, sent)
@@ -307,7 +312,9 @@ ${value}`
           disabled={!context.ready}
           readOnly={dictating}
           onBlur={() => void context.flush()}
-          placeholder={composerPlaceholder(status, agentName)}
+          placeholder={
+            liveFirst ? "Steer the coordinator…" : composerPlaceholder(status, agentName)
+          }
           title="Enter sends, Shift+Enter adds a line, / lists commands, @ mentions a file"
           aria-controls={mentionOpen ? mentionId : menuOpen ? menuId : undefined}
           onPaste={(event) => {
@@ -431,10 +438,12 @@ ${value}`
             <SendControls
               status={status}
               steerable={steerable}
+              liveFirst={liveFirst}
+              onRedirect={onRedirect ? () => void send(false, true) : undefined}
               disabled={sending || dictating || context.busy || blocked || empty}
               agentName={agentName}
               onSend={() => void send()}
-              onSteer={() => void send(true)}
+              onSteer={() => void send(!liveFirst)}
             />
           )}
         </div>
@@ -579,12 +588,16 @@ export function AddMenu({
 export function SendControls({
   status,
   steerable,
+  liveFirst = false,
+  onRedirect,
   disabled,
   agentName,
   onSend,
   onSteer,
 }: {
   readonly status: SessionStatus;
+  readonly liveFirst?: boolean;
+  readonly onRedirect?: () => void;
   readonly steerable: boolean;
   readonly disabled: boolean;
   readonly agentName: string;
@@ -616,9 +629,21 @@ export function SendControls({
           data-testid="composer-steer"
           disabled={disabled}
           onClick={onSteer}
-          title="Send this message into the running turn"
+          title={liveFirst ? "Queue after this turn" : "Send this message into the running turn"}
         >
-          Steer
+          {liveFirst ? "Queue" : "Steer"}
+        </button>
+      ) : afterTurn && onRedirect ? (
+        <button
+          id={after}
+          type="button"
+          className="chat-steer"
+          disabled={disabled}
+          data-testid="composer-redirect"
+          onClick={onRedirect}
+          title="Interrupt the coordinator and send this message next. Enter queues it instead."
+        >
+          Interrupt and send
         </button>
       ) : afterTurn ? (
         <span
@@ -636,16 +661,26 @@ export function SendControls({
         data-testid="composer-send"
         disabled={disabled}
         onClick={onSend}
-        aria-label={afterStart ? "Send once started" : working ? "Queue message" : "Send message"}
-        aria-describedby={afterTurn || afterStart ? after : undefined}
-        title={
-          afterStart
-            ? `Send once ${agentName} has started (Enter)`
-            : afterTurn
-              ? `Queue for ${agentName} after this turn (Enter)`
+        aria-label={
+          liveFirst
+            ? "Steer coordinator"
+            : afterStart
+              ? "Send once started"
               : working
-                ? "Queue message (Enter)"
-                : "Send message (Enter)"
+                ? "Queue message"
+                : "Send message"
+        }
+        aria-describedby={(afterTurn && !onRedirect) || afterStart ? after : undefined}
+        title={
+          liveFirst
+            ? "Steer the running coordinator (Enter)"
+            : afterStart
+              ? `Send once ${agentName} has started (Enter)`
+              : afterTurn
+                ? `Queue for ${agentName} after this turn (Enter)`
+                : working
+                  ? "Queue message (Enter)"
+                  : "Send message (Enter)"
         }
       >
         <ArrowUp size={16} strokeWidth={2.25} />

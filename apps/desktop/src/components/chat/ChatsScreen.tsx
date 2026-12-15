@@ -52,6 +52,7 @@ import { markTourSeen } from "../../lib/tour/seen";
 import { reachable, seenAfter, TOUR_STOPS, type TourStop, tourOffer } from "../../lib/tour/stops";
 import type { UpdatesApi } from "../../lib/updates";
 import { EMPTY_WORKSPACE, type WorkspaceStore, type WorkspaceView } from "../../lib/workspace";
+import { CoordinatorTeam } from "../factory/CoordinatorTeam";
 import { SoftwareFactory } from "../factory/SoftwareFactory";
 import { ProjectPanel } from "../project/ProjectPanel";
 import { Tour, type TourState } from "../tour/Tour";
@@ -268,7 +269,7 @@ export function ChatsScreen({
   readonly onSettings?: () => void;
   /** Opens Settings on Remote access: its light at the sidebar's foot, and the palette. */
   readonly onRemote?: () => void;
-  /** Opens Settings on the theme and its colorways, from the palette. */
+  /** Opens Settings on the themes, from the palette. */
   readonly onTheme?: () => void;
   /** Opens Settings > Software Factory, where its rules for each kind of work are. */
   readonly onFactorySettings?: () => void;
@@ -371,6 +372,7 @@ export function ChatsScreen({
     readonly task: boolean;
   } | null>(null);
   const members = useCoordinationMembers(coordinator, coordination);
+  const member = coordination && selected ? members.get(selected) : undefined;
   // Leaving the chats for Settings ends what was being read aloud, as closing its chat does
   // (ChatView): no voice is left talking with its stop button out of reach.
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the view is what ends it.
@@ -489,6 +491,9 @@ export function ChatsScreen({
   );
   const selectedProject =
     organization.data?.projects.find((project) => project.id === selectedEntry?.project_id) ?? null;
+  const projectCoordinator = [...members.values()].find(
+    (entry) => entry.role === "coordinator" && entry.project_id === selectedProject?.id,
+  );
   // A new chat in a project: from its sidebar heading and from its page.
   const newChatIn = workspace
     ? (project: ProjectSummary) => {
@@ -757,6 +762,18 @@ export function ChatsScreen({
           />
         ) : (
           <ChatView
+            coordinator={member?.role === "coordinator"}
+            team={
+              member ? (
+                <CoordinatorTeam
+                  api={coordinator}
+                  member={member}
+                  chats={snapshot.chats ?? []}
+                  onOpenChat={setSelected}
+                  onBoard={() => setFactory({ projectId: member.project_id, task: false })}
+                />
+              ) : null
+            }
             active={active}
             onOpenChat={(id) => {
               setSelected(id);
@@ -818,7 +835,7 @@ export function ChatsScreen({
                   {
                     id: "theme",
                     title: "Change theme",
-                    detail: "Ghost's colorways and the agents' themes",
+                    detail: "Ghost's colorways, Gruvbox and the agents' themes",
                     run: onTheme,
                   },
                 ]
@@ -917,9 +934,25 @@ export function ChatsScreen({
                             setFactory({ projectId: selectedProject?.id ?? null, task: false }),
                         },
                         {
+                          id: "coordinator-chat",
+                          title: projectCoordinator
+                            ? "Open coordinator chat"
+                            : "Start coordinator chat",
+                          detail: selectedProject?.name ?? "Choose a project in Software Factory",
+                          run: () => {
+                            if (!projectCoordinator) {
+                              setFactory({ projectId: selectedProject?.id ?? null, task: true });
+                              return;
+                            }
+                            setArchived(false);
+                            setComposing(false);
+                            setSelected(projectCoordinator.chat_id);
+                          },
+                        },
+                        {
                           id: "factory-task",
                           title: "Give the Software Factory a task",
-                          detail: "A coordinator plans it and hands the work to workers",
+                          detail: "Start or continue the project’s coordinator chat",
                           run: () =>
                             setFactory({ projectId: selectedProject?.id ?? null, task: true }),
                         },
@@ -1074,6 +1107,8 @@ export function ChatsScreen({
             setArchived(false);
             setComposing(false);
             setSelected(chatId);
+            void app.reloadChats();
+            void workspace.refresh();
           }}
           onNewProject={() => setNewProject(true)}
           onSettings={onFactorySettings}

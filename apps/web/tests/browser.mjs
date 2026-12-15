@@ -696,6 +696,19 @@ try {
           },
           true,
         );
+        // Observe the studio's own context. Creating a second one can evict the
+        // first, and WebKit can return an object with no usable drawing buffer.
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const context = getContext.apply(this, args);
+          if (args[0] === "webgl2")
+            window.studioContext = !context
+              ? "missing"
+              : context.isContextLost()
+                ? "lost"
+                : "ready";
+          return context;
+        };
       });
       await motion.goto(base);
       // A page whose scripts have not come alive four seconds after its first one ran gives up its
@@ -710,12 +723,20 @@ try {
       }
       assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
       await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
-      const webgl = await motion.evaluate(
-        () => !!document.createElement("canvas").getContext("webgl2"),
-      );
+      await motion.waitForFunction(() => window.studioContext);
+      const contextState = await motion.evaluate(() => window.studioContext);
+      const webgl = contextState === "ready";
       if (webgl) {
         await motion.locator('[data-model="opening"][data-painted]').waitFor({ state: "attached" });
         assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
+      } else {
+        assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
+        assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
+        assert.equal(await motion.locator(".replay").isVisible(), false);
+        // WebKit reports the loss at creation as a console error. Allow only that one.
+        const loss = motionFailures.indexOf("WebGL: context lost.");
+        if (name === "webkit" && contextState === "lost" && loss !== -1)
+          motionFailures.splice(loss, 1);
       }
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
@@ -791,8 +812,8 @@ try {
       if (webgl) {
         await bring(motion, '[data-model="game"]');
         const replay = motion.getByRole("button", { name: "Replay jump" });
+        await motion.locator('[data-model="game"][data-painted]').waitFor({ state: "attached" });
         await replay.click();
-        assert.equal(await motion.locator('[data-model="game"][data-painted]').count(), 1);
         await bring(motion, '[data-model="devices"]');
         await motion.locator('[data-model="devices"][data-painted]').waitFor({ state: "attached" });
         assert.equal(await motion.locator("canvas.studio").count(), 1);

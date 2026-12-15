@@ -122,6 +122,8 @@ export function ChatView({
   onManageAccounts,
   roles = null,
   onSetRole,
+  team,
+  coordinator,
   roleCatalog = generalApi,
   onOpenAgents,
   onRefreshAgents,
@@ -154,6 +156,8 @@ export function ChatView({
   /** This chat's Plan with and Build with (lib/roles.ts), as the workspace has them. */
   readonly roles?: ChatRoles | null;
   /** Saves one of them; none: the chat has no Plan and build part (New chat, a fixture). */
+  readonly team?: React.ReactNode;
+  readonly coordinator?: boolean;
   readonly onSetRole?: (role: ChatRole, choice: RoleModel | null) => Promise<void>;
   /** What a role's other agent last listed: its models and thinking levels. */
   readonly roleCatalog?: RoleCatalog;
@@ -1692,6 +1696,7 @@ export function ChatView({
                     />
                   ) : (
                     <TaskLinkContext.Provider value={taskLinks}>
+                      {team}
                       <Transcript
                         dockedRequests={dockedRequests}
                         state={state}
@@ -1961,6 +1966,7 @@ export function ChatView({
                     ) : null}
                     <div className="chat-compose-slot" hidden={pendingRequests.length > 0}>
                       <Composer
+                        preferSteer={coordinator}
                         blocked={
                           pendingRequests.length > 0 ||
                           !handoffLoaded ||
@@ -1981,6 +1987,18 @@ export function ChatView({
                         commands={state.lists?.commands ?? []}
                         error={state.sendError}
                         onSend={(text, context) => store.send(text, context)}
+                        onRedirect={
+                          coordinator &&
+                          state.phase === "live" &&
+                          status === "running" &&
+                          state.openTurnId &&
+                          !state.queue.length &&
+                          state.lists?.capabilities?.interrupt &&
+                          !state.lists.capabilities.steer
+                            ? (text, context) =>
+                                store.send(text, context, state.openTurnId ?? undefined)
+                            : undefined
+                        }
                         onSteer={
                           state.phase === "live" &&
                           status === "running" &&

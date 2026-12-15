@@ -73,7 +73,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Software Factory",
-    body: "An experiment: give it a task and a coordinator plans it, then hands each part to a worker on the agent and model your rules pick for that kind of work. The number counts its agents at work.",
+    body: "Start with a task. Each project keeps one coordinator chat. Follow the workers, their models and their reports there. Send changes in that chat to steer the team.",
     experiment: "software-factory",
   },
   {
@@ -196,11 +196,12 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "Themes, agents, voices, a more accurate dictation model, phone access and updates. While phone access is on, a light beside the bell says who is connected. General has this tour again.",
   },
   {
-    id: "colorways",
+    // Was "colorways" until Gruvbox (14 December 2026): a new name, so everyone sees it once more.
+    id: "themes",
     place: "window",
     side: "right",
-    title: "Ghost's own theme",
-    body: "Ghost wears a theme of its own in six colorways, from Void's black to Bone's cream, beside a theme for each agent. Settings, Appearance has them all, in light and dark.",
+    title: "Themes",
+    body: "Ghost's own theme in six colorways, Gruvbox worn whole down to its terminal and diffs, and a theme for each agent. Settings, Appearance shows each as a picture of the window.",
   },
   {
     id: "assistants",

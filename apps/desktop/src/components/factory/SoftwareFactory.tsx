@@ -107,7 +107,7 @@ export function SoftwareFactory({
         className="factory"
         testId="factory"
         title={FACTORY}
-        summary="Give it a task and a coordinator plans it, hands the work to worker chats and reports back."
+        summary="Each project has one coordinator chat. Give it a task and follow the team there."
         closeLabel="Close Software Factory"
         size="page"
         handle={setHandle}
@@ -290,7 +290,7 @@ function FactoryProject({
                   if (snapshot.coordinator_chat_id) onOpenChat(snapshot.coordinator_chat_id);
                 }}
               >
-                Open coordinator
+                Open coordinator chat
               </button>
             </>
           ) : null}
@@ -299,6 +299,7 @@ function FactoryProject({
       under={
         <>
           <TaskBox
+            onStarted={onOpenChat}
             project={project}
             snapshot={snapshot}
             coordination={coordination}

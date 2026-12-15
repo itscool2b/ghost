@@ -127,7 +127,7 @@ export interface ProjectCoordination {
   readonly give: (
     task: string,
     options?: { readonly mode?: FactoryMode | null; readonly folderId?: string | null },
-  ) => Promise<boolean>;
+  ) => Promise<CoordinatorSnapshot | null>;
   readonly clearError: () => void;
 }
 
@@ -181,17 +181,17 @@ export function useProjectCoordination(
       const next = await work();
       reads.current++;
       if (alive.current) setSnapshot(next);
-      return true;
+      return next;
     } catch (failure) {
       if (alive.current) setError(errorMessage(failure));
-      return false;
+      return null;
     } finally {
       if (alive.current) setBusy(false);
     }
   }, []);
 
   const apply = useCallback(
-    (action: CoordinatorAction) => run(() => api.apply(projectId, action)),
+    async (action: CoordinatorAction) => Boolean(await run(() => api.apply(projectId, action))),
     [api, projectId, run],
   );
   const give = useCallback(
@@ -225,10 +225,13 @@ export function useCoordinationMembers(
       return;
     }
     let live = true;
+    let latest = 0;
     const read = () => {
+      const request = ++latest;
       api.members().then(
         (found) => {
-          if (live) setMembers(new Map(found.map((member) => [member.chat_id, member])));
+          if (live && request === latest)
+            setMembers(new Map(found.map((member) => [member.chat_id, member])));
         },
         () => undefined,
       );

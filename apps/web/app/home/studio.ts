@@ -6,7 +6,9 @@ import { createModel } from "./models";
 export function mountStudio(nodes: HTMLElement[]) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
-  if (!context) return;
+  // WebKit can return an already lost context. Its attributes are null, so the
+  // renderer cannot initialise. Leave the ink drawing in place.
+  if (!context || context.isContextLost()) return;
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   canvas.className = "studio";
   canvas.setAttribute("aria-hidden", "true");

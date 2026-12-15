@@ -13,11 +13,32 @@ Stored names keep the old ones on purpose, so nothing saved is lost: the switch 
 ## Where it is
 
 - **The sidebar's Software Factory row**, under the Dashboard while the experiment is on, with a count of its agents at work. It opens over the window in the Dashboard's frame (`components/OverlayPanel.tsx`): a project switcher in its head (the open chat's project first), one line of how it stands ("Coordinator working, 2 workers working, 4 open tasks", "Ready for a task", "Paused: why"), Pause or Resume once a coordinator exists, Open coordinator, and close.
-- **The task box** under the head: "What should it build?", the mode (Lowest cost, Balanced, Best quality; the project's own, else Settings'), the folder for a first start in a project with several, and one filled button, Start or Send. A task sent to a paused factory resumes it. Then Board, Agents, Context, Decisions and Routines.
+- **The task box** under the head asks what the team should work on and shows the project settings, the mode (Lowest cost, Balanced, Best quality; the project's own, else Settings'), the folder for a first start in a project with several, and one filled button, Start chat or Send. A task sent to a paused factory resumes it. Then Board, Agents, Context, Decisions and Routines.
 - **A project's heading menu** (Software Factory), **the project's page** (a section on Overview), **the command palette** ("Open Software Factory", "Give the Software Factory a task"), **Settings > Software Factory** (who does what and the router) and **Settings > Experiments** (the switch).
 - **In a chat**, a prompt Ghost sent for the project (a task, an assignment, a report, a routine) reads as one quiet line that opens what was sent, never as the person's message. The prompt carries its origin from the core (`PromptOrigin::Project` on `TurnStarted`, kept with a queued row across a restart), so typed text that begins like an event is still the person's. The phone folds them the same way, and the bots' digest says "Ghost, for the Software Factory".
 
 Escape inside the overlay is careful with what was typed: a dialog's Escape closes only the dialog, and the task box, the brief, a file name or an unsaved Context edit asks before the overlay closes on it.
+
+## One coordinator per project
+
+Start chat opens the coordinator on the first task. Return from the project list or Overview for the next one. The board’s task box still sends a separate assignment. Archiving the coordinator retires it. Starting again creates a new conversation and keeps the project’s board and records.
+
+While the experiment is on, the desktop project list and rail group workers under the coordinator. The chat shows a collapsible list with the assignment, agent, model and state. Open a row for the last report or to inspect its transcript. A worker waiting for permission puts the coordinator in Needs you. Review request goes to that worker’s own permission card. The Dashboard still accounts for the underlying sessions.
+
+### Changing direction
+
+In the coordinator chat, Enter steers the running turn where supported. Queue sets a separate follow-up aside. For an agent that only supports interruption, choose Interrupt and send to stop the current turn and send the new prompt next. Enter on that connection queues normally.
+
+Only the project’s coordinator can call `project_worker_message`. It names the worker, the message and optionally how to deliver it.
+
+| Delivery | Active worker | Idle worker |
+| --- | --- | --- |
+| `auto` (default) | Steer the live turn. Without steering, request a safe interrupt and put the correction next. | Send a new prompt. |
+| `steer` | Ask the current turn to take the message. Require an acknowledgement. | Refuse. |
+| `redirect` | Interrupt for a replacement prompt in the same session. | Send a new prompt. |
+| `queue` | Wait for the current turn to end. | Send a new prompt. |
+
+The chat actor chooses delivery while it owns the turn. A redirect requires interruption support and cannot displace queued work, a checkpoint, pending steering or a request awaiting the person. A connection starting or stopping may queue a prompt. A queued result says so. Rejection and uncertain delivery never trigger a second send. Steering carries a core-generated `project.` message ID so the transcript can tell who sent it even inside the person’s turn.
 
 ## What it is modelled on
 

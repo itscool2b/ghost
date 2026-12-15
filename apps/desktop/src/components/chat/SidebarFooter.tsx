@@ -48,7 +48,7 @@ export function SidebarFooter({
           >
             {/* Two more of the tour's stops stand here, for what is done in Settings: choosing
                 Ghost's theme (the glyph's box) and linking an assistant (the glyph). */}
-            <span data-tour="colorways">
+            <span data-tour="themes">
               <Settings size={16} aria-hidden="true" data-tour="assistants" />
             </span>
           </button>

@@ -851,10 +851,12 @@ describe("who sent a prompt", () => {
       numbered([
         [null, started],
         [null, ev.user("t1.u", "[auracode project event] Worker report\nDone.")],
+        [null, ev.user("project.123", "[auracode project event] Correction")],
         [null, ev.user("typed", "[auracode project event] Not Ghost\nI typed this.")],
       ]),
     );
     expect(user(model, "t1.u").origin).toBe("project");
+    expect(user(model, "project.123").origin).toBe("project");
     expect(user(model, "typed").origin).toBe("person");
   });
 });

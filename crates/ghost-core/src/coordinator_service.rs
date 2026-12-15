@@ -234,7 +234,8 @@ pub const COORDINATOR_INSTRUCTIONS: &str = "You are the coordinator of a Ghost p
 
 Each time you are asked for something or sent a project event:
 1. Call project_overview. It shows the brief, the decisions, the Context files, the board and your workers. Decisions are settled: follow them.
-2. Plan in small tasks (project_task_create), then start a worker for each task that can go now (project_worker_start). Write every assignment for a reader with no history: the goal, the files or areas involved, what done means, how to check it, and what to leave alone.
+2. When the person changes direction, immediately use project_worker_message on each affected worker with the correction and what to keep. Reuse workers. Use auto for a correction, queue only for separate later work. Check the delivery result. Never retry an unconfirmed delivery. An interrupted turn's report is partial, not completion. Stop obsolete work with project_worker_stop.
+   Plan in small tasks (project_task_create), then start a worker for each task that can go now (project_worker_start). Write every assignment for a reader with no history: the goal, the files or areas involved, what done means, how to check it, and what to leave alone.
    Split the work by its kind and pass kind with every worker: logic, implementation, design, infrastructure, writing, review or research. Ghost runs each kind on the agent, model and thinking level the person chose for it, or picks one by the project's mode; project_overview shows which. Name an agent, model or thinking level only when the person asked you for one.
 3. End your turn. You are sent each worker's report when its turn ends. Do not wait, sleep or poll for it.
 4. When a report arrives, check it against the task, move the task on the board (project_task_update), and decide what follows.
@@ -362,10 +363,11 @@ pub(crate) fn tools(role: CoordinationRole) -> Value {
             ),
             tool(
                 "project_worker_message",
-                "Send a worker a follow-up: a correction, an answer or a next step. It keeps its context. You are sent its report when that turn ends.",
+                "Correct an active worker or continue its assignment in the same chat. Check the delivery result. You receive its report at turn end.",
                 json!({
                     "worker": {"type": "string", "description": "The worker's name."},
                     "message": {"type": "string"},
+                    "delivery": {"type":"string", "enum":["auto","steer","redirect","queue"], "description":"auto (default) steers live, or interrupts and sends next on agents without steering. steer requires live delivery. redirect interrupts for a replacement. queue waits for later. Idle workers start a turn unless steer was required."},
                 }),
                 &["worker", "message"],
             ),
