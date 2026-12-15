@@ -40,6 +40,81 @@ async function ready() {
   throw new Error(`The preview server did not start.\n${serverOutput}`);
 }
 
+async function agentControls(page, url) {
+  for (const [connection, plan, levels] of [
+    ["codex", true, 3],
+    ["codex-acp", true, 4],
+    ["claude", true, 3],
+    ["claude-acp", true, 3],
+    ["cursor", true, 2],
+    ["opencode", true, 1],
+    ["opencode-v2", true, 1],
+    ["pi", true, 3],
+    ["grok", false, 3],
+    ["hermes", false, 3],
+    ["antigravity", false, 3],
+    ["omp", false, 1],
+    ["agy-stream", false, 1],
+    ["grok-stream", false, 1],
+  ]) {
+    await page.goto(`${url}/?preview=settled&connection=${connection}`);
+    const controls = page.getByTestId("picker-autonomy").first();
+    const access = controls.locator(".chat-access-popover > summary");
+    const mode = controls.locator(".chat-workflow-popover");
+    const trigger = mode.locator(":scope > summary");
+    const choices = controls.getByTestId("picker-access-choice");
+    await page
+      .locator('[data-testid="picker-autonomy"]:not([data-test-effective=""])')
+      .first()
+      .waitFor();
+    await access.click();
+    assert.equal(await choices.count(), levels, connection);
+    const target = await choices.last().getAttribute("data-picker-value");
+    await choices.last().click();
+    await page
+      .locator(`[data-testid="picker-autonomy"][data-test-effective="${target}"]`)
+      .first()
+      .waitFor();
+    await trigger.click();
+    if (plan) {
+      await mode.getByRole("button", { name: /^Plan/ }).click();
+      await trigger.getByText("Plan", { exact: true }).waitFor();
+      await access.click();
+      assert.equal(await choices.last().isDisabled(), true, connection);
+      await page.keyboard.press("Escape");
+      await trigger.click();
+      await mode.getByRole("button", { name: /Approve and execute/ }).click();
+      await page
+        .locator(".chat-workflow-popover:not(.chat-workflow-plan) > summary")
+        .first()
+        .waitFor();
+      assert.equal(await controls.getAttribute("data-test-effective"), target, connection);
+    } else {
+      await mode.getByText("Native Plan mode is not available on this connection.").waitFor();
+      assert.equal(await mode.getByRole("button", { name: /^Plan/ }).count(), 0, connection);
+      await page.keyboard.press("Escape");
+    }
+    const models = page.locator(".chat-model-popover").first();
+    await models.locator(":scope > summary").click();
+    if (connection.endsWith("-stream")) {
+      assert.equal(await models.getByTestId("picker-option").count(), 0, connection);
+    } else {
+      await models.getByRole("button", { name: /Second model/ }).click();
+      await page
+        .getByTestId("picker-current-model")
+        .filter({ hasText: "Second model" })
+        .first()
+        .waitFor();
+      if (!(await models.evaluate((element) => element.open)))
+        await models.locator(":scope > summary").click();
+      await models.locator('[data-test-option-id="effort"] [data-picker-value="high"]').click();
+      await page
+        .locator('[data-test-option-id="effort"][data-test-value="high"]')
+        .first()
+        .waitFor({ state: "attached" });
+    }
+  }
+}
 async function inspect(engine, launcher) {
   const browser = await launcher.launch();
   try {
@@ -226,6 +301,49 @@ async function inspect(engine, launcher) {
       await page.locator(".chat-permission-dock").focus();
       await page.keyboard.press("Control+Enter");
       await answered.getByText("Plan accepted.", { exact: true }).waitFor();
+      // Rejecting a role change must never approve a different model or
+      // change the planning model after the workflow itself was refused.
+      await page.goto(`${url}/?preview=plan&roles=1&refuse=model`);
+      await waiting.getByRole("button", { name: /Accept and build with/ }).click();
+      await page
+        .locator(
+          '[data-testid="plan-build-error"],[data-kind="plan-approval"][data-resolved="true"]',
+        )
+        .first()
+        .waitFor();
+      assert.deepEqual(await calls(), [], what("refused build leaves approval open"));
+      assert.match(
+        await waiting.getByTestId("plan-build-error").textContent(),
+        /refused this model/,
+      );
+      await page.goto(`${url}/?preview=settled&roles=1&refuse=workflow`);
+      await page.locator(".chat-workflow-popover > summary").first().click();
+      await page
+        .locator(".chat-workflow-popover")
+        .first()
+        .getByRole("button", { name: /^Plan/ })
+        .click();
+      await page.locator(".chat-picker-error-dot").first().waitFor();
+      assert.equal(
+        await page.getByTestId("picker-current-model").first().textContent(),
+        "Sonnet 5.5",
+      );
+      await page.goto(`${url}/?preview=plan&connection=codex`);
+      await waiting
+        .getByText(/Codex's plan/)
+        .first()
+        .waitFor();
+      await waiting.getByRole("button", { name: "Accept plan", exact: true }).click();
+      await answered.getByText("Plan accepted.", { exact: true }).waitFor();
+      await page.goto(`${url}/?preview=plan&connection=codex&roles=1&agents=lineup`);
+      await waiting.getByRole("button", { name: /Accept and build with Claude Code/ }).click();
+      await page.waitForFunction(
+        () =>
+          window.planPreview.calls().length > 0 ||
+          document.querySelector('[data-testid="plan-handover"][role="alert"]'),
+      );
+      assert.deepEqual(await calls(), ["build:claude:opus"], what("builder uses its own models"));
+      if (theme === "dark") await agentControls(page, url);
       assert.deepEqual(errors, [], what("no page errors"));
       await context.close();
     }

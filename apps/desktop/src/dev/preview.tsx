@@ -11,6 +11,7 @@ import type {
   GhostEvent,
   QueuedPrompt,
   QueueWait,
+  SessionLists,
   SessionStatus,
   UsageLimit,
 } from "../bindings";
@@ -228,8 +229,106 @@ const BUSY_SIDEBAR = new URLSearchParams(location.search).get("sidebar") === "bu
 /** `&remote=on`: remote access is on, so its light stands at the sidebar's foot. */
 const REMOTE = new URLSearchParams(location.search).has("remote") ? remoteFixture() : null;
 const TERMINAL_VIEW = new URLSearchParams(location.search).has("terminal");
+// Exercise the same composer with the different control shapes offered by
+// the drivers. The choices are examples. Wire values are tested by the drivers.
+const connection = new URLSearchParams(location.search).get("connection");
+const agentKey = connection === "agy-stream" ? "antigravity" : connection?.split("-")[0];
+const previewAgent =
+  LINEUP.find((entry) => entry.id === agentKey) ??
+  (agentKey === "antigravity" ? { ...AGENT, id: agentKey, name: "Antigravity" } : AGENT);
+function connectionLists(base: SessionLists): SessionLists {
+  if (!connection) return base;
+  const stream = connection.endsWith("-stream");
+  const fullOnly = stream || connection === "omp";
+  const plan = [
+    "claude",
+    "codex",
+    "claude-acp",
+    "codex-acp",
+    "pi",
+    "cursor",
+    "opencode",
+    "opencode-v2",
+  ].includes(connection);
+  const access: [string, string][] =
+    connection === "codex-acp"
+      ? [
+          ["read-only", "Read-only"],
+          ["workspace-write", "Workspace access"],
+          ["agent", "Auto review"],
+          ["agent-full-access", "Full access"],
+        ]
+      : agentKey === "claude"
+        ? [
+            ["default", "Ask for approval"],
+            ["acceptEdits", "Allow edits"],
+            ["bypassPermissions", "Full access"],
+          ]
+        : agentKey === "cursor"
+          ? [
+              ["ask", "Ask"],
+              ["agent", "Agent"],
+            ]
+          : agentKey === "opencode"
+            ? [["build", "Build"]]
+            : fullOnly
+              ? [["legacy:full_auto", "Full access"]]
+              : [
+                  ["legacy:ask", "Ask for approval"],
+                  ["legacy:auto_edit", "Allow edits"],
+                  ["legacy:full_auto", "Full access"],
+                ];
+  const choices = access.map(([value, name]) => ({
+    value,
+    name,
+    description: null,
+    legacy_autonomy: null,
+  }));
+  const controls = lists(1).controls;
+  if (!controls || !base.controls || !choices[0]) throw new Error("Missing preview controls");
+  const current = choices[0].value;
+  return {
+    ...base,
+    capabilities: {
+      ...NATIVE_REWIND_CAPABILITIES,
+      autonomy_levels: fullOnly ? ["full_auto"] : ["ask", "auto_edit", "full_auto"],
+      set_model: !stream,
+      set_effort: !stream,
+      plan_edits: plan,
+      plan_notes: plan,
+      rewind: false,
+    },
+    loaded: null,
+    controls: {
+      ...controls,
+      access: { ...controls.access, choices, effective: current, requested: current },
+      workflow: plan ? base.controls.workflow : controls.workflow,
+    },
+    options: stream
+      ? []
+      : base.options.map((o) =>
+          o.category === "model"
+            ? {
+                ...o,
+                kind: {
+                  type: "select",
+                  current: "first",
+                  choices: ["first", "second"].map((value) => ({
+                    value,
+                    name: value === "first" ? "First model" : "Second model",
+                    description: null,
+                    group: null,
+                  })),
+                },
+              }
+            : o,
+        ),
+  };
+}
 const CHAT_AGENTS: readonly AgentEntry[] = (
-  new URLSearchParams(location.search).get("agents") === "lineup" ? LINEUP : [AGENT]
+  new URLSearchParams(location.search).get("agents") === "lineup"
+    ? LINEUP
+    : [{ ...previewAgent, availability: AGENT.availability }]
 ).map((entry) => ({
   ...entry,
   ...(TERMINAL_VIEW ? { terminal: true } : {}),
@@ -277,7 +376,7 @@ function previewRoles(): ChatRoles {
   return {
     plan: { agent: "claude", model: "fable", effort: "high" },
     build:
-      params.get("agents") === "lineup"
+      params.get("agents") === "lineup" && agentKey !== "codex"
         ? { agent: "codex", model: "gpt-5.5-codex", effort: null }
         : { agent: "claude", model: "opus", effort: "medium" },
   };
@@ -1271,8 +1370,8 @@ function Preview() {
     () =>
       chatSummary("preview", {
         title: "Make the sidebar easier to scan",
-        agent_id: "claude",
-        agent_name: AGENT.name,
+        agent_id: previewAgent.id,
+        agent_name: previewAgent.name,
         folder: shown === "missing-worktree" ? MISSING_FOLDER : "/workspace/auracode",
         folder_state: shown === "missing-worktree" ? "missing" : "ok",
         status,
@@ -1396,7 +1495,7 @@ function Preview() {
     Object.assign(window, { queuePreview: { calls: () => [...queueCalls] } });
     const header = () =>
       sessionInfo({
-        agent_name: AGENT.name,
+        agent_name: previewAgent.name,
         status: currentStatus,
         queue_held: queue.some((row) => row.held),
         queue_wait: queue.length > 0 ? wait : null,
@@ -1541,6 +1640,7 @@ function Preview() {
         },
       ],
     });
+    choices = connectionLists(choices);
     const publish = (updates: GhostEvent[]) => {
       receive?.(frame("preview", seq, updates));
       seq += updates.length;
@@ -1557,8 +1657,15 @@ function Preview() {
               ? 92
               : 34,
         }),
-        lists: async () => choices,
+        lists: async () => {
+          // Loading a new builder's models crosses the desktop bridge after attach.
+          if (mode === "plan" && switchedTo)
+            await new Promise((resolve) => setTimeout(resolve, 80));
+          return choices;
+        },
         setControl: async (_chatId, change) => {
+          if (new URLSearchParams(location.search).get("refuse") === change.type)
+            throw new Error("The agent refused this mode.");
           if (currentStatus !== "ready" || queue.length > 0)
             throw new Error("Wait until the agent is idle.");
           const control = choices.controls?.[change.type];
@@ -1582,6 +1689,8 @@ function Preview() {
           return choices;
         },
         setOption: async (_chatId, id, value) => {
+          if (new URLSearchParams(location.search).get("refuse") === id)
+            throw new Error("The agent refused this model.");
           const option = choices.options.find((option) => option.id === id);
           if (option?.kind.type !== "select" || value.type !== "choice")
             throw new Error(`This agent has no option "${id}".`);
@@ -1685,6 +1794,12 @@ function Preview() {
           publish([ev.permissionResolved(requestId, optionId, "user", undefined, note)]);
         },
         send: async (_chatId, text) => {
+          if (mode === "plan" && switchedTo) {
+            const model = choices.options.find((o) => o.category === "model");
+            planCalls.push(
+              `build:${switchedTo.agent_id}:${model?.kind.type === "select" ? model.kind.current : "default"}`,
+            );
+          }
           sends += 1;
           const turn = sends === 1 ? "preview-send" : `preview-send-${sends}`;
           const answer = sends === 1 ? "preview-answer" : `preview-answer-${sends}`;
@@ -1717,6 +1832,17 @@ function Preview() {
           const to = CHAT_AGENTS.find((entry) => entry.id === asked);
           if (to) {
             switchedTo = { agent_id: to.id, agent_name: to.name };
+            if (mode === "plan") {
+              const models = await ROLE_CATALOG.models(to.id);
+              choices = {
+                ...choices,
+                options: choices.options.map((o) =>
+                  o.category === "model"
+                    ? { ...o, kind: { type: "select", current: "default", choices: [...models] } }
+                    : o,
+                ),
+              };
+            }
             // As Rust's switch does: the old agent's limit stays behind, and what still waits
             // (taken along, not removed) goes at once, the first message with the handoff and
             // the rest behind its turn.
