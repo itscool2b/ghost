@@ -297,6 +297,14 @@ impl Harness {
             .unwrap()
     }
     async fn ready(&mut self) -> crate::driver::ReadyInfo {
+        self.open_thread().await;
+        loop {
+            if let DriverEvent::Ready(info) = self.event().await {
+                return info;
+            }
+        }
+    }
+    async fn open_thread(&mut self) {
         let init = self.wire().await;
         assert_eq!(init["method"], "initialize");
         assert_eq!(init["params"]["clientInfo"]["name"], "ghost");
@@ -312,11 +320,6 @@ impl Harness {
         self.send(json!({"id":models["id"],"result":{"data":[{"id":"m","model":"model-a","displayName":"Model A","defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"medium","description":"Balanced"},{"reasoningEffort":"high","description":"High"}]}],"nextCursor":null}}));
         assert_eq!(open["params"]["approvalsReviewer"], "user");
         self.send(json!({"id":open["id"],"result":{"thread":{"id":"thread-1","sessionId":"tree-1","status":{"type":"idle"},"cliVersion":"0.162.1"},"model":"model-a","approvalPolicy":"untrusted","approvalsReviewer":"user","sandbox":{"type":"readOnly"}}}));
-        loop {
-            if let DriverEvent::Ready(info) = self.event().await {
-                return info;
-            }
-        }
     }
     fn prompt(&self) {
         self.tx
@@ -1175,4 +1178,155 @@ async fn native_plan_uses_advertised_collaboration_and_builtin_instructions() {
         json!({"mode":"plan","settings":{"model":"model-a","reasoning_effort":"medium","developer_instructions":null}})
     );
     h.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn native_plan_verifies_the_saved_workflow_before_the_first_prompt() {
+    let mut s = setup();
+    s.desired.insert(
+        crate::controls::WORKFLOW.into(),
+        ghost_protocol::session::ConfigValue::Choice {
+            value: "plan".into(),
+        },
+    );
+    let mut h = Harness::start_with(s).await;
+    h.open_thread().await;
+    h.prompt();
+    let turn = h.wire().await;
+    assert_eq!(turn["params"]["collaborationMode"]["mode"], "plan");
+    h.stop().await;
+}
+
+async fn plan_proposal(h: &mut Harness, status: &str) {
+    h.ready().await;
+    let list: Value = serde_json::from_str(&h.end.from_client.recv().await.unwrap()).unwrap();
+    h.send(json!({"id":list["id"],"result":{"data":[{"mode":"plan"},{"mode":"default"}]}}));
+    while !matches!(h.event().await,DriverEvent::Options(ref o) if o.iter().any(|c|c.id==crate::controls::WORKFLOW))
+    {
+    }
+    let (reply, result) = tokio::sync::oneshot::channel();
+    h.tx.send(DriverCommand::SetOption {
+        option_id: crate::controls::WORKFLOW.into(),
+        value: ghost_protocol::session::ConfigValue::Choice {
+            value: "plan".into(),
+        },
+        reply,
+    })
+    .unwrap();
+    result.await.unwrap().unwrap();
+    h.begin().await;
+    h.send(json!({"method":"item/plan/delta","params":{"threadId":"thread-1","turnId":"turn-1","itemId":"p","delta":"old draft"}}));
+    h.send(json!({"method":"item/completed","params":{"threadId":"thread-1","turnId":"turn-1","item":{"id":"p","type":"plan","text":"# Final proposal"}}}));
+    h.send(json!({"method":"item/completed","params":{"threadId":"other","turnId":"turn-1","item":{"id":"other","type":"plan","text":"other thread"}}}));
+    h.send(json!({"method":"thread/status/changed","params":{"threadId":"thread-1","status":{"type":"idle"}}}));
+    h.send(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":status}}}));
+}
+
+#[tokio::test(start_paused = true)]
+async fn native_plan_reviews_the_final_text_and_only_an_approval_executes() {
+    use crate::driver::PermissionOutcome;
+    for answer in [
+        "accept",
+        "edit",
+        "revise",
+        "decline",
+        "interrupt",
+        "cancelled",
+    ] {
+        let mut h = Harness::start().await;
+        plan_proposal(
+            &mut h,
+            if answer == "cancelled" {
+                "interrupted"
+            } else {
+                "completed"
+            },
+        )
+        .await;
+        let request = loop {
+            match h.event().await {
+                DriverEvent::Permission { turn, request } => {
+                    assert_eq!(turn.as_deref(), Some("aura-turn"));
+                    break Some(request);
+                }
+                DriverEvent::TurnEnded { .. } => break None,
+                DriverEvent::Event {
+                    event: GhostEvent::MessageDelta { .. },
+                    ..
+                } => panic!("do not duplicate the plan as a chat message"),
+                _ => {}
+            }
+        };
+        if answer == "cancelled" {
+            assert!(request.is_none());
+            h.stop().await;
+            continue;
+        }
+        let request = request.expect("review before ending the turn");
+        assert_eq!(request.kind, Some(ghost_protocol::ToolKind::SwitchMode));
+        assert_eq!(request.raw_input.unwrap()["plan"], "# Final proposal");
+        let request_id = request.request_id;
+        h.tx.send(DriverCommand::RespondPermission {
+            request_id: "unrelated".into(),
+            outcome: PermissionOutcome::Selected("allow".into()),
+        })
+        .unwrap();
+        if answer == "edit" {
+            h.tx.send(DriverCommand::EditPlan {
+                request_id: request_id.clone(),
+                plan: "Only do step one".into(),
+            })
+            .unwrap();
+        }
+        h.tx.send(match answer {
+            "interrupt" => DriverCommand::Interrupt,
+            "revise" | "decline" => DriverCommand::DeclinePlan {
+                request_id,
+                note: (answer == "revise").then(|| "Consider tests".to_owned()),
+            },
+            _ => DriverCommand::RespondPermission {
+                request_id,
+                outcome: PermissionOutcome::Selected("allow".into()),
+            },
+        })
+        .unwrap();
+        if matches!(answer, "interrupt" | "decline") {
+            while !matches!(
+                h.event().await,
+                DriverEvent::TurnEnded {
+                    stop_reason: StopReason::Cancelled,
+                    ..
+                }
+            ) {}
+        } else {
+            let next = h.wire().await;
+            assert_eq!(next["method"], "turn/start");
+            let params = &next["params"];
+            assert_eq!(params["threadId"], "thread-1");
+            assert_eq!(
+                params["collaborationMode"]["mode"],
+                if answer == "revise" {
+                    "plan"
+                } else {
+                    "default"
+                }
+            );
+            assert_eq!(params["approvalsReviewer"], "user");
+            assert_ne!(params["clientUserMessageId"], "aura-turn");
+            let prompt = params["input"][0]["text"].as_str().unwrap();
+            assert!(prompt.contains(match answer {
+                "edit" => "Only do step one",
+                "revise" => "Consider tests",
+                _ => "implement",
+            }));
+            h.send(
+                json!({"id":next["id"],"result":{"turn":{"id":"turn-2","status":"inProgress"}}}),
+            );
+            h.send(json!({"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-2","status":"completed"}}}));
+            while !matches!(h.event().await,DriverEvent::TurnEnded{turn_id,stop_reason:StopReason::EndTurn,..} if turn_id=="aura-turn")
+            {
+            }
+        }
+        h.stop().await;
+    }
 }

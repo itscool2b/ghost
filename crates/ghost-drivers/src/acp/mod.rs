@@ -1578,6 +1578,14 @@ impl Session {
             }));
         }
         for (option_id, value) in self.setup.desired.clone() {
+            // A pre-upgrade chat can still have a raw Codex preset saved.
+            // Never let it override a newer explicit workflow.
+            if self.dialect.id() == "codex-acp"
+                && option_id == "collaboration_mode"
+                && self.setup.desired.contains_key(crate::controls::WORKFLOW)
+            {
+                continue;
+            }
             if restored_plan && option_id == crate::controls::ACCESS {
                 continue;
             }
@@ -2316,8 +2324,8 @@ impl Session {
                 // The latest pick wins: a mode change parked for the turn's end goes.
                 self.drop_parked_mode_changes();
                 self.set_pending_mode(None);
-                if let ConfigValue::Choice { value } = &op.value {
-                    self.check_hand_picked(value);
+                if let Some(mode) = self.current_mode() {
+                    self.check_hand_picked(&mode);
                 }
             }
             send(op.reply, Ok(()));
@@ -2442,7 +2450,11 @@ impl Session {
     }
 
     fn finish_set_option(&mut self, op: SetOptionOp, result: Result<Value, Failure>) {
-        let is_mode = self.mode_option_id().as_deref() == Some(op.option_id.as_str());
+        let is_mode = self.mode_option_id().as_deref() == Some(op.option_id.as_str())
+            || matches!(
+                op.option_id.as_str(),
+                crate::controls::ACCESS | crate::controls::WORKFLOW
+            );
         match result {
             Ok(value) => {
                 let list = wire::config_options_reply(&value);

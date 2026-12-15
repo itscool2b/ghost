@@ -452,7 +452,18 @@ export class ChatStore {
     this.#buffer = [];
     this.#attaching = true;
     this.#endedWhileAttaching = false;
-    this.#set({ ...this.#state, phase: "attaching", attachError: null, controlSaving: null });
+    // Requests belong to the old subscription. Its late replies must neither
+    // restart a build nor leave the new chat's picker stuck on Saving.
+    for (const timer of this.#heldOptions.values()) clearTimeout(timer);
+    this.#heldOptions.clear();
+    this.#optionRequests.clear();
+    this.#set({
+      ...this.#state,
+      phase: "attaching",
+      attachError: null,
+      controlSaving: null,
+      optionsSaving: new Map(),
+    });
     let attached: ChatAttach;
     try {
       attached = await this.#transport.attach(
@@ -473,14 +484,18 @@ export class ChatStore {
     }
     this.#attaching = false;
     this.#subscriptionId = attached.subscription_id;
+    const switching =
+      this.#state.chat != null && this.#state.chat.agent_id !== attached.snapshot.chat.agent_id;
     this.#applyAttach(attached);
     const buffered = this.#buffer;
     this.#buffer = [];
     for (const frame of buffered) {
       if (!this.#applyFrame(frame)) return;
     }
-    this.#refreshLists();
+    const refreshed = this.#refreshLists();
     if (this.#endedWhileAttaching) this.#lost();
+    // Build with must select from the new agent's catalog after a handoff.
+    if (switching) await refreshed;
   }
 
   #applyAttach(attached: ChatAttach): void {
@@ -503,6 +518,7 @@ export class ChatStore {
       phase: "live",
       attachError: null,
       chat: snapshot.chat,
+      lists: this.#state.chat?.agent_id === snapshot.chat.agent_id ? this.#state.lists : null,
       session: snapshot.session,
       openTurnId: snapshot.open_turn_id,
       queue: snapshot.queue,
@@ -806,9 +822,9 @@ export class ChatStore {
     }, LISTS_DEBOUNCE_MS);
   }
 
-  #refreshLists(): void {
+  #refreshLists(): Promise<void> {
     const request = ++this.#listsRequest;
-    this.#transport.lists(this.chatId).then(
+    return this.#transport.lists(this.chatId).then(
       (lists) => {
         if (request !== this.#listsRequest || this.#closed) return;
         // The session's own lists: a change held for them now shows as they say.
@@ -834,7 +850,8 @@ export class ChatStore {
    * whose lists do not show the change yet (they follow it) keeps the value asked for in view
    * until the refetch its revision brings, so the picker never snaps back. A refusal says why.
    */
-  async setOption(optionId: string, value: ConfigValue): Promise<void> {
+  async setOption(optionId: string, value: ConfigValue): Promise<boolean> {
+    const generation = this.#generation;
     const request = ++this.#listsRequest;
     this.#optionRequests.set(optionId, request);
     this.#release(optionId);
@@ -844,25 +861,25 @@ export class ChatStore {
     const answer = await this.#listsAnswer(() =>
       this.#transport.setOption(this.chatId, optionId, value),
     );
-    if (this.#closed) return;
+    if (this.#closed || generation !== this.#generation) return false;
+    if (this.#optionRequests.get(optionId) !== request) return false;
     let state = this.#state;
-    if (this.#optionRequests.get(optionId) === request) {
-      if (
-        !("error" in answer) &&
-        request === this.#listsRequest &&
-        !showsValue(answer.lists, optionId, value)
-      ) {
-        this.#hold(optionId, request);
-      } else {
-        this.#optionRequests.delete(optionId);
-        state = { ...state, optionsSaving: without(state.optionsSaving, optionId) };
-      }
+    if (
+      !("error" in answer) &&
+      request === this.#listsRequest &&
+      !showsValue(answer.lists, optionId, value)
+    ) {
+      this.#hold(optionId, request);
+    } else {
+      this.#optionRequests.delete(optionId);
+      state = { ...state, optionsSaving: without(state.optionsSaving, optionId) };
     }
     if ("error" in answer) {
       this.#set({ ...state, optionError: answer.error });
-      return;
+      return false;
     }
     this.#set({ ...this.#withAnswer(state, request, answer), optionError: null });
+    return true;
   }
 
   /** Keeps change `request` of `optionId` in view until the next lists, or for a moment. */
@@ -903,13 +920,13 @@ export class ChatStore {
   }
 
   /** Native controls keep their requested value visible until the same session acknowledges it. */
-  async setControl(change: SessionControlChange): Promise<void> {
+  async setControl(change: SessionControlChange): Promise<boolean> {
     if (!this.#transport.setControl) {
       this.#set({
         ...this.#state,
         listsError: "Native session controls are unavailable on this connection.",
       });
-      return;
+      return false;
     }
     const request = ++this.#listsRequest;
     const generation = this.#generation;
@@ -918,17 +935,18 @@ export class ChatStore {
     this.#controlRequest = request;
     this.#set({ ...this.#state, controlSaving: change, listsError: null });
     const answer = await this.#listsAnswer(() => this.#transport.setControl!(this.chatId, change));
-    if (this.#closed || generation !== this.#generation) return;
+    if (this.#closed || generation !== this.#generation) return false;
     if (
       nativeId !== this.#state.session?.native_session_id ||
       agentId !== this.#state.chat?.agent_id
     ) {
       if (this.#controlRequest === request) this.#set({ ...this.#state, controlSaving: null });
-      return;
+      return false;
     }
-    if (this.#controlRequest !== request) return;
+    if (this.#controlRequest !== request) return false;
     const state = { ...this.#state, controlSaving: null };
     this.#set(this.#withAnswer(state, request, answer));
+    return !("error" in answer);
   }
 
   async #listsAnswer(

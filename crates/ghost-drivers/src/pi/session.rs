@@ -984,7 +984,7 @@ impl Session {
                     Some((true, false)) => {
                         let plan = frame["prefill"].as_str().unwrap_or_default().to_owned();
                         Some((
-                            ui::plan_review(&id, &plan),
+                            crate::controls::plan_review(&id, &plan),
                             DialogKind::Plan { plan, edited: None },
                         ))
                     }

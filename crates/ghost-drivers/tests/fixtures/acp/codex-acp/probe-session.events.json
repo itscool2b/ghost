@@ -57,31 +57,6 @@
           "pending": null
         },
         {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
           "id": "model",
           "name": "Model",
           "description": "Model Codex uses for the session",
@@ -197,18 +172,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "",
+            "current": "agent",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -258,31 +276,6 @@
           "pending": null
         },
         {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
           "id": "model",
           "name": "Model",
           "description": "Model Codex uses for the session",
@@ -398,18 +391,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "",
+            "current": "agent-full-access",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -501,31 +537,6 @@
                 "value": "agent-full-access",
                 "name": "Full access",
                 "description": "Unrestricted access to the internet and any file on your computer",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
                 "group": null
               }
             ]
@@ -642,18 +653,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "",
+            "current": "agent-full-access",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -696,31 +750,6 @@
                 "value": "agent-full-access",
                 "name": "Full access",
                 "description": "Unrestricted access to the internet and any file on your computer",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
                 "group": null
               }
             ]
@@ -843,18 +872,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "",
+            "current": "agent-full-access",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -904,31 +976,6 @@
           "pending": null
         },
         {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
           "id": "model",
           "name": "Model",
           "description": "Model Codex uses for the session",
@@ -1044,18 +1091,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "",
+            "current": "workspace-write",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -1105,31 +1195,6 @@
           "pending": null
         },
         {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
           "id": "model",
           "name": "Model",
           "description": "Model Codex uses for the session",
@@ -1245,6 +1310,31 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
@@ -1257,6 +1347,24 @@
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]
@@ -1306,31 +1414,6 @@
           "pending": null
         },
         {
-          "id": "collaboration_mode",
-          "name": "Collaboration mode",
-          "description": "How Codex collaborates for subsequent turns",
-          "category": "other",
-          "kind": {
-            "type": "select",
-            "current": "default",
-            "choices": [
-              {
-                "value": "default",
-                "name": "Default",
-                "description": null,
-                "group": null
-              },
-              {
-                "value": "plan",
-                "name": "Plan",
-                "description": "Plan before making changes",
-                "group": null
-              }
-            ]
-          },
-          "pending": null
-        },
-        {
           "id": "model",
           "name": "Model",
           "description": "Model Codex uses for the session",
@@ -1446,18 +1529,61 @@
           "pending": null
         },
         {
+          "id": "aura.workflow",
+          "name": "Workflow",
+          "description": null,
+          "category": "other",
+          "kind": {
+            "type": "select",
+            "current": "execute",
+            "choices": [
+              {
+                "value": "execute",
+                "name": "Execute",
+                "description": "Run with the remembered native access setting. Leaving Plan requires implementation approval.",
+                "group": null
+              },
+              {
+                "value": "plan",
+                "name": "Plan",
+                "description": "Use the harness native planning workflow. Access remains separate; implementation requires your approval.",
+                "group": null
+              }
+            ]
+          },
+          "pending": null
+        },
+        {
           "id": "aura.access",
           "name": "Access",
           "description": null,
           "category": "other",
           "kind": {
             "type": "select",
-            "current": "read-only",
+            "current": "agent-full-access",
             "choices": [
               {
                 "value": "read-only",
                 "name": "Read-only",
                 "description": "Requires approval to edit files and access the internet.",
+                "group": null
+              },
+              {
+                "value": "workspace-write",
+                "name": "Workspace access",
+                "description": "Edit workspace files; ask before writing outside the workspace or accessing the network.",
+                "group": null
+              },
+              {
+                "value": "agent",
+                "name": "Auto review",
+                "description": "Only ask for actions detected as potentially unsafe",
+                "group": null
+              },
+              {
+                "value": "agent-full-access",
+                "name": "Full access",
+                "description": "Unrestricted access to the internet and any file on your computer",
                 "group": null
               }
             ]

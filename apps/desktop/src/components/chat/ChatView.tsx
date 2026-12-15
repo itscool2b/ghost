@@ -952,9 +952,15 @@ export function ChatView({
         ["effort", role.effort],
       ] as const) {
         const choice = roleChoice(store.getSnapshot().lists, category, wanted);
-        if (choice && !choice.current)
-          await store.setOption(choice.option.id, { type: "choice", value: choice.value });
+        if (wanted && !choice) return false;
+        if (
+          choice &&
+          !choice.current &&
+          !(await store.setOption(choice.option.id, { type: "choice", value: choice.value }))
+        )
+          return false;
       }
+      return true;
     },
     [store],
   );
@@ -982,8 +988,15 @@ export function ChatView({
         throw new Error(
           "Your Build with model is not available now. Accept plan continues with this chat's agent.",
         );
+      const selectBuilder = async () => {
+        if (!(await applyRole(now.role)))
+          throw new Error(
+            store.getSnapshot().optionError ??
+              "The chosen model or thinking level is unavailable. The build did not start.",
+          );
+      };
       if (now.sameAgent) {
-        await applyRole(now.role);
+        await selectBuilder();
         await store.respondPermission(requestId, approval.accept.option_id);
         return;
       }
@@ -1013,7 +1026,17 @@ export function ChatView({
           setHandoffRevision((value) => value + 1);
         }
         onOpenChat?.(result.chat_id);
-        await applyRole(now.role);
+        const builder = store.getSnapshot();
+        if (
+          result.chat_id !== chatId ||
+          builder.phase !== "live" ||
+          builder.chat?.agent_id !== now.role.agent ||
+          !builder.lists
+        )
+          throw new Error(
+            builder.listsError ?? "The new agent is not ready. The plan was not sent.",
+          );
+        await selectBuilder();
         await store.send(buildPrompt(approval.plan, chatAgentName));
         setHandover(null);
       } catch (failure) {
@@ -1105,8 +1128,7 @@ export function ChatView({
   /** "Continue on Opus 5.5": the chat's model changes, then the held turn carries on. */
   const continueOnModel = useCallback(
     async (optionId: string, value: string) => {
-      await store.setOption(optionId, { type: "choice", value });
-      await store.resumeQueue();
+      if (await store.setOption(optionId, { type: "choice", value })) await store.resumeQueue();
     },
     [store],
   );
@@ -1149,7 +1171,7 @@ export function ChatView({
   const plan = planRole(roles, chatAgentId);
   const setControl = useCallback(
     async (change: SessionControlChange) => {
-      await store.setControl(change);
+      if (!(await store.setControl(change))) return;
       if (change.type === "workflow" && change.value === "plan" && plan) await applyRole(plan);
     },
     [store, plan, applyRole],

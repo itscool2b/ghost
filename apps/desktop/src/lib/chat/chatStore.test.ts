@@ -1979,6 +1979,16 @@ describe("still working", () => {
 });
 
 describe("native controls", () => {
+  it("stops dependent actions when a model or planning workflow is refused", async () => {
+    const reject = () => Promise.reject(new CommandError("option_invalid", "Refused"));
+    const store = await opened(new FakeTransport({ setOption: reject, setControl: reject }));
+    expect(await store.setOption("model", { type: "choice", value: "other" })).toBe(false);
+    expect(
+      await store.setControl({ type: "workflow", value: "plan", implementation_approved: false }),
+    ).toBe(false);
+    expect(store.getSnapshot()).toMatchObject({ optionError: "Refused", listsError: "Refused" });
+    store.close();
+  });
   it("keeps requested and effective state distinct and reports native rejection", async () => {
     let answer!: (value: SessionLists) => void;
     const fake = new FakeTransport({
@@ -2006,6 +2016,26 @@ describe("native controls", () => {
       listsError: "The native mode is unavailable.",
       lists: { revision: 8 },
     });
+  });
+  it("discards a pending model choice when the chat reconnects", async () => {
+    let answer!: (value: SessionLists) => void;
+    const fake = new FakeTransport({
+      setOption: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const store = await opened(fake);
+    const pending = store.setOption("model", { type: "choice", value: "other" });
+    const joining = store.reattach();
+    await settled();
+    fake.lastAttach().resolve(attachResult(CHAT, 0, historyPage(CHAT, [])));
+    await joining;
+    answer(lists(100));
+    expect(await pending).toBe(false);
+    expect(store.getSnapshot().optionsSaving.size).toBe(0);
+    expect(store.getSnapshot().lists?.revision).not.toBe(100);
+    store.close();
   });
   it("ignores a late native control reply after a fresh subscription", async () => {
     let answer!: (value: SessionLists) => void;

@@ -134,38 +134,6 @@ pub fn approval(
     })
 }
 
-/// Ghost's plan approval card for the plan Pi submitted in Plan mode.
-pub fn plan_review(id: &str, plan: &str) -> ghost_protocol::PermissionRequest {
-    use ghost_protocol::{
-        PermissionOption, PermissionOptionKind, PermissionRequest, ToolContent, ToolKind,
-    };
-    PermissionRequest {
-        request_id: id.into(),
-        tool_call_id: None,
-        title: "Carry out this plan?".into(),
-        kind: Some(ToolKind::SwitchMode),
-        raw_input: Some(json!({ "plan": plan })),
-        content: vec![ToolContent::Text {
-            text: plan.into(),
-            truncated: None,
-        }],
-        locations: vec![],
-        options: vec![
-            PermissionOption {
-                option_id: "allow".into(),
-                kind: PermissionOptionKind::AllowOnce,
-                label: "Approve plan".into(),
-            },
-            PermissionOption {
-                option_id: "deny".into(),
-                kind: PermissionOptionKind::RejectOnce,
-                label: "Keep planning".into(),
-            },
-        ],
-        truncated: None,
-    }
-}
-
 /// The answer to a tool-call question: only Allow runs the call; anything else blocks it.
 pub fn approval_response(frame: &Value, allowed: Option<bool>) -> Value {
     match allowed {
@@ -393,7 +361,7 @@ mod tests {
 
     #[test]
     fn a_plan_review_is_a_plan_approval_and_its_answers_are_what_the_extension_reads() {
-        let card = plan_review("p", "1. Build\n2. Test");
+        let card = crate::controls::plan_review("p", "1. Build\n2. Test");
         assert_eq!(card.kind, Some(ghost_protocol::ToolKind::SwitchMode));
         assert_eq!(
             card.raw_input.as_ref().unwrap()["plan"],

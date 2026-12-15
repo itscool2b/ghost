@@ -101,7 +101,15 @@ struct Pending {
     purpose: Purpose,
     deadline: Instant,
 }
+struct PlanReview {
+    request_id: String,
+    turn_id: String,
+    usage: Option<TokenUsage>,
+    edited: Option<String>,
+}
+
 struct ActiveTurn {
+    proposal: Option<String>,
     aura_id: String,
     native_id: Option<String>,
     interrupt: bool,
@@ -135,6 +143,7 @@ struct Session {
     thread: Option<String>,
     native_turn: Option<String>,
     active: Option<ActiveTurn>,
+    review: Option<PlanReview>,
     idle: bool,
     ready: bool,
     opened: bool,
@@ -259,6 +268,14 @@ impl Session {
         {
             return;
         }
+        // A saved choice is binding on the very first turn, including a prompt
+        // already waiting for this process. Do not publish Ready ahead of it.
+        if self.setup.desired.contains_key(crate::controls::WORKFLOW)
+            && self.collaboration_modes.is_empty()
+        {
+            self.request("collaborationMode/list", json!({}), Purpose::Collaboration);
+            return;
+        }
         self.ready = true;
         self.keep_offered_model();
         self.run_state(self.idle);
@@ -287,13 +304,17 @@ impl Session {
                 set_effort: !self.models.is_empty(),
                 permissions: true,
                 plans: true,
+                plan_notes: true,
+                plan_edits: true,
                 usage: true,
                 limits: true,
                 autonomy_levels: vec![Autonomy::FullAuto, Autonomy::AutoEdit, Autonomy::Ask],
                 ..Default::default()
             },
         }));
-        self.request("collaborationMode/list", json!({}), Purpose::Collaboration);
+        if self.collaboration_modes.is_empty() {
+            self.request("collaborationMode/list", json!({}), Purpose::Collaboration);
+        }
         self.refresh_limits();
         while let Some((method, params)) = self.deferred.pop_front() {
             self.notification(&method, params);
@@ -668,6 +689,7 @@ impl Session {
                         value.as_str()
                     };
                     if !matches!(value.as_str(), "plan" | "execute")
+                        || self.collaboration_modes.len() != 2
                         || !self.collaboration_modes.contains(native)
                     {
                         self.fail(protocol_error("The saved Codex workflow is unavailable. Select an offered native workflow before sending."));
@@ -675,7 +697,11 @@ impl Session {
                     }
                     self.workflow = value.clone();
                 }
-                self.options();
+                if self.ready {
+                    self.options();
+                } else {
+                    self.ready();
+                }
             }
             Purpose::Models => match serde_json::from_value::<wire::ModelListResponse>(value) {
                 Ok(page) => {
@@ -891,6 +917,17 @@ impl Session {
                 {
                     active.usage = token_usage(&params["tokenUsage"]["last"]);
                 }
+                // Codex emits a proposal as a plan item, separate from its
+                // progress checklist. Only the final snapshot can be approved.
+                if method == "item/completed" && params["item"]["type"] == "plan"
+                    && self.workflow == "plan" && turn.is_some()
+                    && params["turnId"].as_str().is_some()
+                    && params["item"]["id"].as_str().is_some_and(|id| !id.is_empty())
+                    && let Some(active) = self.active.as_mut()
+                {
+                    active.proposal = params["item"]["text"].as_str().filter(|t| !t.trim().is_empty()).map(str::to_owned);
+                    return;
+                }
                 for event in self.translator.notification(method, &params) {
                     self.outbox.push_back(DriverEvent::Event {
                         turn: turn.clone(),
@@ -929,6 +966,27 @@ impl Session {
                 wire::TurnStatus::Interrupted => (StopReason::Cancelled, false),
                 _ => (StopReason::Error, true),
             };
+            if turn.status == wire::TurnStatus::Completed
+                && !active.interrupt
+                && !self.stopping
+                && let Some(plan) = active.proposal
+            {
+                self.next_callback += 1;
+                let request_id = format!("{}.request.{}", self.spawn_id, self.next_callback);
+                self.outbox.push_back(DriverEvent::Permission {
+                    turn: Some(active.aura_id.clone()),
+                    request: crate::controls::plan_review(&request_id, &plan),
+                });
+                self.review = Some(PlanReview {
+                    request_id,
+                    turn_id: active.aura_id,
+                    usage: active.usage,
+                    edited: None,
+                });
+                self.translator.finish_turn();
+                self.refresh_limits();
+                return;
+            }
             let limited = failed && turn.error.as_ref().is_some_and(usage_limit_error);
             let message = turn
                 .error
@@ -1153,6 +1211,12 @@ impl Session {
         }
     }
     fn withdraw_all(&mut self) {
+        if let Some(review) = self.review.take() {
+            self.outbox.push_back(DriverEvent::PermissionWithdrawn {
+                request_id: review.request_id.clone(),
+            });
+            self.finish_review(review, None);
+        }
         if let Some(recovery) = self.model_recovery.take() {
             if let Some(request_id) = recovery.request_id {
                 self.outbox
@@ -1188,6 +1252,27 @@ impl Session {
             ));
         }
     }
+    // A native plan ends the Codex turn. The Ghost turn remains open until
+    // the person declines or explicitly continues in the same thread.
+    fn finish_review(&mut self, review: PlanReview, prompt: Option<String>) {
+        if let Some(text) = prompt {
+            self.prompt(
+                crate::driver::TurnRef {
+                    turn_id: review.turn_id,
+                },
+                vec![ghost_protocol::PromptPart::Text { text }],
+                review.request_id,
+            );
+        } else {
+            self.outbox.push_back(DriverEvent::TurnEnded {
+                turn_id: review.turn_id,
+                stop_reason: StopReason::Cancelled,
+                usage: review.usage,
+                error: None,
+            });
+        }
+    }
+
     fn command(&mut self, command: DriverCommand) {
         log_command(&self.log, &command);
         if !self.ready
@@ -1287,51 +1372,8 @@ impl Session {
                 self.request("turn/steer", json!({"threadId":self.thread,"expectedTurnId":native_turn,"clientUserMessageId":message_id,"input":input}), Purpose::Steer { native_turn, reply });
             }
             DriverCommand::Prompt { turn, parts } => {
-                if self.active.is_some() || !self.idle || !self.callbacks.is_empty() {
-                    self.outbox.push_back(DriverEvent::TurnEnded {
-                        turn_id: turn.turn_id,
-                        stop_reason: StopReason::Error,
-                        usage: None,
-                        error: Some(protocol_error("Codex is not ready for another prompt.")),
-                    });
-                    return;
-                }
-                let input =
-                    match crate::attachments::codex(&parts, self.setup.attachment_dir.as_deref()) {
-                        Ok(input) => input,
-                        Err(message) => {
-                            self.outbox.push_back(DriverEvent::TurnEnded {
-                                turn_id: turn.turn_id,
-                                stop_reason: StopReason::Error,
-                                usage: None,
-                                error: Some(protocol_error(&message)),
-                            });
-                            return;
-                        }
-                    };
-                let (approval, _, sandbox) = options::policies(self.setup.autonomy);
-                let mut params = json!({"threadId":self.thread,"input":input,"model":self.model,"cwd":self.setup.agent_folder,"approvalPolicy":approval,"approvalsReviewer":"user","sandboxPolicy":sandbox,"clientUserMessageId":turn.turn_id});
-                if let Some(effort) = self.effort.as_ref().or_else(|| {
-                    self.models
-                        .iter()
-                        .find(|model| model.model == self.model)
-                        .map(|model| &model.default_reasoning_effort)
-                }) {
-                    params["effort"] = json!(effort);
-                }
-                self.active = Some(ActiveTurn {
-                    aura_id: turn.turn_id.clone(),
-                    native_id: None,
-                    interrupt: false,
-                    usage: None,
-                });
-                self.run_state(false);
-                if self.collaboration_modes.contains("plan")
-                    && self.collaboration_modes.contains("default")
-                {
-                    params["collaborationMode"] = json!({"mode": if self.workflow == "plan" { "plan" } else { "default" }, "settings":{"model":self.model,"reasoning_effort":params.get("effort").cloned().unwrap_or(Value::Null),"developer_instructions":null}});
-                }
-                self.request("turn/start", params, Purpose::Start(turn.turn_id));
+                let client_id = turn.turn_id.clone();
+                self.prompt(turn, parts, client_id);
             }
             DriverCommand::Interrupt => {
                 while let Some(command) = self.held.pop_front() {
@@ -1346,11 +1388,50 @@ impl Session {
                 }
                 self.interrupt();
             }
-            DriverCommand::EditPlan { .. } | DriverCommand::DeclinePlan { .. } => {}
+            DriverCommand::EditPlan { request_id, plan } => {
+                if let Some(review) = self.review.as_mut().filter(|r| r.request_id == request_id) {
+                    review.edited = Some(plan);
+                }
+            }
+            DriverCommand::DeclinePlan { request_id, note } => {
+                if self
+                    .review
+                    .as_ref()
+                    .is_some_and(|r| r.request_id == request_id)
+                    && let Some(review) = self.review.take()
+                {
+                    self.finish_review(
+                        review,
+                        note.map(|note| format!("Revise the plan. Do not implement it.\n\n{note}")),
+                    );
+                }
+            }
             DriverCommand::RespondPermission {
                 request_id,
                 outcome,
             } => {
+                if self
+                    .review
+                    .as_ref()
+                    .is_some_and(|r| r.request_id == request_id)
+                    && let Some(mut review) = self.review.take()
+                {
+                    let prompt = if matches!(&outcome,PermissionOutcome::Selected(id) if id=="allow")
+                    {
+                        self.workflow = "execute".into();
+                        self.options();
+                        Some(match review.edited.take() {
+                            Some(plan) => {
+                                format!("Please implement only this edited plan:\n\n{plan}")
+                            }
+                            None => "Please implement the plan you proposed.".into(),
+                        })
+                    } else {
+                        None
+                    };
+                    self.finish_review(review, prompt);
+                    return;
+                }
                 let result = self
                     .callbacks
                     .get(&request_id)
@@ -1399,6 +1480,7 @@ impl Session {
                             && self.collaboration_modes.contains(native)
                             && self.idle
                             && self.active.is_none()
+                            && self.review.is_none()
                             && self.callbacks.is_empty()
                         {
                             self.workflow = value.clone();
@@ -1443,6 +1525,62 @@ impl Session {
             }
         }
     }
+    fn prompt(
+        &mut self,
+        turn: crate::driver::TurnRef,
+        parts: Vec<ghost_protocol::PromptPart>,
+        client_id: String,
+    ) {
+        if self.active.is_some()
+            || self.review.is_some()
+            || !self.idle
+            || !self.callbacks.is_empty()
+        {
+            self.outbox.push_back(DriverEvent::TurnEnded {
+                turn_id: turn.turn_id,
+                stop_reason: StopReason::Error,
+                usage: None,
+                error: Some(protocol_error("Codex is not ready for another prompt.")),
+            });
+            return;
+        }
+        let input = match crate::attachments::codex(&parts, self.setup.attachment_dir.as_deref()) {
+            Ok(input) => input,
+            Err(message) => {
+                self.outbox.push_back(DriverEvent::TurnEnded {
+                    turn_id: turn.turn_id,
+                    stop_reason: StopReason::Error,
+                    usage: None,
+                    error: Some(protocol_error(&message)),
+                });
+                return;
+            }
+        };
+        let (approval, _, sandbox) = options::policies(self.setup.autonomy);
+        let mut params = json!({"threadId":self.thread,"input":input,"model":self.model,"cwd":self.setup.agent_folder,"approvalPolicy":approval,"approvalsReviewer":"user","sandboxPolicy":sandbox,"clientUserMessageId":client_id});
+        if let Some(effort) = self.effort.as_ref().or_else(|| {
+            self.models
+                .iter()
+                .find(|model| model.model == self.model)
+                .map(|model| &model.default_reasoning_effort)
+        }) {
+            params["effort"] = json!(effort);
+        }
+        self.active = Some(ActiveTurn {
+            proposal: None,
+            aura_id: turn.turn_id.clone(),
+            native_id: None,
+            interrupt: false,
+            usage: None,
+        });
+        self.run_state(false);
+        if self.collaboration_modes.contains("plan") && self.collaboration_modes.contains("default")
+        {
+            params["collaborationMode"] = json!({"mode": if self.workflow == "plan" { "plan" } else { "default" }, "settings":{"model":self.model,"reasoning_effort":params.get("effort").cloned().unwrap_or(Value::Null),"developer_instructions":null}});
+        }
+        self.request("turn/start", params, Purpose::Start(turn.turn_id));
+    }
+
     fn refresh_limits(&mut self) {
         if !self.ready || self.stopping || self.failure.is_some() {
             return;
@@ -1689,6 +1827,7 @@ pub(super) async fn run(ctx: DriverContext) -> DriverExit {
         thread: None,
         native_turn: None,
         active: None,
+        review: None,
         idle: false,
         ready: false,
         opened: false,
