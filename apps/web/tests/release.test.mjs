@@ -28,7 +28,8 @@ function run(command, args, variables = env, cwd = repo) {
     env: variables,
     encoding: "utf8",
     windowsHide: true,
-    timeout: 180000,
+    // The first locked build on a cold Intel Mac also fetches and compiles the release tool.
+    timeout: command === cargo ? 360000 : 180000,
     maxBuffer: 2 * 1024 * 1024,
   });
   assert.equal(result.error, undefined, result.error?.message);

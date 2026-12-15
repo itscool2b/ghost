@@ -697,26 +697,44 @@ try {
           true,
         );
       });
+      // Probe before loading the studio. Allocating another WebGL context while
+      // the first frame is being drawn can evict the studio on a constrained runner.
+      const webgl = await motion.evaluate(() => {
+        const gl = document
+          .createElement("canvas")
+          .getContext("webgl2", { alpha: true, antialias: true });
+        if (!gl) return false;
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return true;
+      });
       await motion.goto(base);
       // A page whose scripts have not come alive four seconds after its first one ran gives up its
       // motion (the root loses "js") and shows everything whole. A starved machine can do that to
       // one load, and this pass is about the motion: it loads again until the page has kept it. A
       // page that is late three times running is late for its readers too, and fails here.
       let kept = false;
+      const opening = motion.locator('[data-model="opening"][data-painted]');
       for (let load = 0; load < 3 && !kept; load += 1) {
         if (load > 0) await motion.reload();
         await motion.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
-        kept = await motion.evaluate(() => document.documentElement.classList.contains("js"));
+        if (!(await motion.evaluate(() => document.documentElement.classList.contains("js"))))
+          continue;
+        await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
+        if (webgl) {
+          // A lost context leaves the ink drawing visible. Retry a cold load, but
+          // require a real painted frame and keep console failures from every load.
+          try {
+            await opening.waitFor({ state: "attached", timeout: 15000 });
+          } catch (error) {
+            if (error.name !== "TimeoutError" || load === 2) throw error;
+            assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
+            continue;
+          }
+          assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
+        }
+        kept = true;
       }
-      assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
-      await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
-      const webgl = await motion.evaluate(
-        () => !!document.createElement("canvas").getContext("webgl2"),
-      );
-      if (webgl) {
-        await motion.locator('[data-model="opening"][data-painted]').waitFor({ state: "attached" });
-        assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
-      }
+      assert.ok(kept, "the page hydrates and paints the opening model when supported");
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       // In view, the handoff moves on from its first frame by itself.
@@ -791,8 +809,8 @@ try {
       if (webgl) {
         await bring(motion, '[data-model="game"]');
         const replay = motion.getByRole("button", { name: "Replay jump" });
+        await motion.locator('[data-model="game"][data-painted]').waitFor({ state: "attached" });
         await replay.click();
-        assert.equal(await motion.locator('[data-model="game"][data-painted]').count(), 1);
         await bring(motion, '[data-model="devices"]');
         await motion.locator('[data-model="devices"][data-painted]').waitFor({ state: "attached" });
         assert.equal(await motion.locator("canvas.studio").count(), 1);
