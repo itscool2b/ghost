@@ -39,3 +39,35 @@ pub fn workflow(current: &str) -> ConfigOption {
     plan.description = Some("Use the harness native planning workflow. Access remains separate; implementation requires your approval.".into());
     select(WORKFLOW, "Workflow", current, vec![execute, plan])
 }
+
+/// Ghost's plan approval card for a completed native proposal.
+pub(crate) fn plan_review(id: &str, plan: &str) -> ghost_protocol::PermissionRequest {
+    use ghost_protocol::{
+        PermissionOption, PermissionOptionKind, PermissionRequest, ToolContent, ToolKind,
+    };
+    PermissionRequest {
+        request_id: id.into(),
+        tool_call_id: None,
+        title: "Carry out this plan?".into(),
+        kind: Some(ToolKind::SwitchMode),
+        raw_input: Some(serde_json::json!({ "plan": plan })),
+        content: vec![ToolContent::Text {
+            text: plan.into(),
+            truncated: None,
+        }],
+        locations: vec![],
+        options: vec![
+            PermissionOption {
+                option_id: "allow".into(),
+                kind: PermissionOptionKind::AllowOnce,
+                label: "Approve plan".into(),
+            },
+            PermissionOption {
+                option_id: "deny".into(),
+                kind: PermissionOptionKind::RejectOnce,
+                label: "Keep planning".into(),
+            },
+        ],
+        truncated: None,
+    }
+}

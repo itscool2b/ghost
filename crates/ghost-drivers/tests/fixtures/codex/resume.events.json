@@ -105,6 +105,8 @@
           "limits": true,
           "slash_commands": false,
           "add_dirs": false,
+          "plan_edits": true,
+          "plan_notes": true,
           "autonomy_levels": [
             "full_auto",
             "auto_edit",

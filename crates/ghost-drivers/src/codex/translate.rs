@@ -132,7 +132,10 @@ impl Translator {
                     return events;
                 }
                 match item["type"].as_str() {
-                    Some("agentMessage" | "reasoning") => {
+                    // A completed proposal outside an active Plan turn is still readable.
+                    // Plan deltas are provisional and can differ from this snapshot.
+                    Some("plan") if !finished => return events,
+                    Some("agentMessage" | "reasoning" | "plan") => {
                         let thought = item["type"] == "reasoning";
                         let text = if thought {
                             let summary = item["summary"]
@@ -616,6 +619,41 @@ mod tests {
         let completed=translator.notification("item/completed",&json!({"item":{"type":"reasoning","id":long,"summary":["summary"],"content":["raw duplicate"]}}));
         assert_eq!(completed.len(), 1);
         assert!(matches!(completed[0], GhostEvent::ThoughtCompleted { .. }));
+    }
+
+    #[test]
+    fn native_plan_fallback_uses_only_the_completed_snapshot_once() {
+        for streamed in [true, false] {
+            let mut translator = Translator::new("spawn".into());
+            let item = json!({"item":{"type":"plan","id":"p","text":"# Café\n1. Verify"}});
+            let mut events = translator.notification(
+                "item/started",
+                &json!({"item":{"type":"plan","id":"p","text":""}}),
+            );
+            if streamed {
+                events.extend(translator.notification(
+                    "item/plan/delta",
+                    &json!({"itemId":"p","delta":"superseded draft"}),
+                ));
+                assert!(events.is_empty());
+            }
+            events.extend(translator.notification("item/completed", &item));
+            events.extend(translator.notification("item/completed", &item));
+            events.extend(
+                translator.notification("item/plan/delta", &json!({"itemId":"p","delta":"late"})),
+            );
+            assert!(
+                matches!(events.pop(),Some(GhostEvent::MessageCompleted {message_id}) if message_id=="p")
+            );
+            let text: String = events
+                .into_iter()
+                .map(|event| match event {
+                    GhostEvent::MessageDelta { message_id, text } if message_id == "p" => text,
+                    _ => panic!("expected a visible plan"),
+                })
+                .collect();
+            assert_eq!(text, "# Café\n1. Verify");
+        }
     }
 
     #[test]

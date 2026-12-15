@@ -88,14 +88,47 @@ impl OptionModel {
     fn execution_choice(&self, value: &str) -> bool {
         match self.controls_dialect.as_str() {
             "claude-acp" => matches!(value, "default" | "acceptEdits" | "bypassPermissions"),
-            "codex-acp" => matches!(value, "read-only" | "auto" | "full-access"),
+            "codex-acp" => matches!(
+                value,
+                "read-only"
+                    | "auto"
+                    | "full-access"
+                    | "workspace-write"
+                    | "agent"
+                    | "agent-full-access"
+            ),
             "opencode" => value == "build",
             "cursor" => matches!(value, "agent" | "ask"),
             _ => false,
         }
     }
+    // Current Codex ACP separates its collaboration preset from the sandbox.
+    // Older builds and other agents may expose a single mode instead.
+    fn collaboration(&self) -> Option<&str> {
+        if self.controls_dialect != "codex-acp" {
+            return None;
+        }
+        let option = self.get("collaboration_mode")?;
+        let ConfigKind::Select { current, .. } = &option.kind else {
+            return None;
+        };
+        if !offers(option, "plan") || !offers(option, "default") {
+            return None;
+        }
+        match current.as_str() {
+            "plan" => Some("plan"),
+            "default" => Some("execute"),
+            _ => None,
+        }
+    }
     fn rebuild_controls(&mut self) {
         self.controls.clear();
+        if let Some(current) = self.collaboration() {
+            self.controls.push(Entry {
+                option: crate::controls::workflow(current),
+                route: Route::NativeControl,
+            });
+        }
         let Some(mode) = self.mode().cloned() else {
             return;
         };
@@ -120,6 +153,9 @@ impl OptionModel {
                 ),
                 route: Route::NativeControl,
             });
+        }
+        if self.collaboration().is_some() {
+            return;
         }
         if self.execution_mode.is_none()
             && current == "plan"
@@ -156,6 +192,24 @@ impl OptionModel {
         let ConfigValue::Choice { value } = value else {
             return None;
         };
+        if id == crate::controls::WORKFLOW {
+            if !offers(self.get(id)?, value) {
+                return None;
+            }
+            if self.collaboration().is_some() {
+                let preset = if value == "execute" {
+                    "default"
+                } else {
+                    "plan"
+                };
+                return Some((
+                    "collaboration_mode".into(),
+                    ConfigValue::Choice {
+                        value: preset.into(),
+                    },
+                ));
+            }
+        }
         let native = match id {
             crate::controls::ACCESS if self.execution_choice(value) => value.clone(),
             crate::controls::WORKFLOW if value == "plan" => "plan".into(),
@@ -170,7 +224,13 @@ impl OptionModel {
 
     /// The full list with current values: real options first, then the synthesized ones.
     pub fn options(&self) -> Vec<ConfigOption> {
-        self.entries().map(|entry| entry.option.clone()).collect()
+        // Keep one reviewed route for leaving Plan. The underlying option
+        // stays internal so it cannot be changed from the generic picker.
+        let dedicated = self.collaboration().is_some();
+        self.entries()
+            .filter(|entry| !dedicated || entry.option.id != "collaboration_mode")
+            .map(|entry| entry.option.clone())
+            .collect()
     }
 
     fn entries(&self) -> impl Iterator<Item = &Entry> {
@@ -1140,6 +1200,36 @@ mod native_control_tests {
         model.enable_native_controls("claude-acp");
         model
     }
+    #[test]
+    fn native_plan_codex_acp_uses_collaboration_without_changing_access() {
+        use crate::controls::{ACCESS, WORKFLOW};
+        let raw = json!({"configOptions":[
+            {"id":"mode","name":"Mode","category":"mode","type":"select","currentValue":"workspace-write","options":[
+                {"value":"read-only","name":"Read-only"},{"value":"workspace-write","name":"Workspace access"},{"value":"agent","name":"Auto review"},{"value":"agent-full-access","name":"Full access"}]},
+            {"id":"collaboration_mode","name":"Collaboration mode","type":"select","currentValue":"default","options":[{"value":"default","name":"Default"},{"value":"plan","name":"Plan"}]}
+        ]});
+        let mut model = OptionModel::from_open(&OpenReply::parse(&raw));
+        model.enable_native_controls("codex-acp");
+        let choice = |s: &str| ConfigValue::Choice { value: s.into() };
+        assert!(model.is_current(ACCESS, &choice("workspace-write")));
+        for access in ["read-only", "workspace-write", "agent", "agent-full-access"] {
+            model.validate(ACCESS, &choice(access)).unwrap();
+        }
+        for (from, to, native) in [("execute", "plan", "plan"), ("plan", "execute", "default")] {
+            assert!(model.is_current(WORKFLOW, &choice(from)));
+            let (method, params) = model.request("s", WORKFLOW, &choice(to)).unwrap();
+            assert_eq!(method, "session/set_config_option");
+            assert_eq!(params["configId"], "collaboration_mode");
+            assert_eq!(params["value"], native);
+            model.applied(WORKFLOW, &choice(to), None);
+            assert!(model.is_current(WORKFLOW, &choice(to)));
+            assert_eq!(model.current_mode(), Some("workspace-write"));
+        }
+        model.replace_real(&raw["configOptions"].as_array().unwrap()[..1]);
+        assert!(model.get(WORKFLOW).is_none());
+        assert!(model.request("s", WORKFLOW, &choice("plan")).is_none());
+    }
+
     #[test]
     fn native_plan_keeps_config_and_legacy_routes_and_remembers_execution_access() {
         for config in [true, false] {
