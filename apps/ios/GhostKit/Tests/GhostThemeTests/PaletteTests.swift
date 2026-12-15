@@ -104,7 +104,7 @@ struct ThemeTests {
 
     @Test("holds every theme in both appearances")
     func lookup() {
-        #expect(Palettes.all.count == 30)
+        #expect(Palettes.all.count == ThemeID.allCases.count * 2)
         for id in ThemeID.allCases {
             for dark in [true, false] {
                 let palette = Palettes.palette(id, dark: dark)
@@ -137,8 +137,15 @@ struct ThemeTests {
         #expect(claudeDark.primary == RGBA(hex: 0xd97757))
         #expect(claudeDark.accentTint == RGBA(hex: 0xe3896b, alpha: 0.12))
         #expect(claudeDark.codeText == RGBA(hex: 0xdfdacf))
-        // Status colours are Graphite's in every theme.
-        for palette in Palettes.all {
+        // Status colours are Graphite's in every theme but a classic, which wears its own (Gruvbox's faded green, red and yellow).
+        let gruvboxDark = Palettes.palette(.gruvbox, dark: true)
+        #expect(gruvboxDark.page == RGBA(hex: 0x282828))
+        #expect(gruvboxDark.green == RGBA(hex: 0xb8bb26))
+        #expect(gruvboxDark.amber == RGBA(hex: 0xfabd2f))
+        let gruvboxLight = Palettes.palette(.gruvbox, dark: false)
+        #expect(gruvboxLight.page == RGBA(hex: 0xfbf1c7))
+        #expect(gruvboxLight.red == RGBA(hex: 0x9d0006))
+        for palette in Palettes.all where palette.theme != .gruvbox {
             let base = Palettes.palette(.aura, dark: palette.isDark)
             #expect(palette.green == base.green)
             #expect(palette.red == base.red)
