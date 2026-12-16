@@ -1,19 +1,63 @@
 {
+  "handoff": {
+    "width": 2400,
+    "height": 1308
+  },
+  "handoff-detail": {
+    "width": 760,
+    "height": 682
+  },
+  "factory": {
+    "width": 2000,
+    "height": 924
+  },
+  "factory-detail": {
+    "width": 760,
+    "height": 543
+  },
+  "team": {
+    "width": 1360,
+    "height": 325
+  },
+  "team-detail": {
+    "width": 760,
+    "height": 279
+  },
+  "report": {
+    "width": 1200,
+    "height": 287
+  },
+  "report-detail": {
+    "width": 760,
+    "height": 305
+  },
+  "appearance": {
+    "width": 1440,
+    "height": 950
+  },
+  "remote": {
+    "width": 780,
+    "height": 1688
+  },
   "window": {
     "width": 2400,
     "height": 1500
   },
+  "terminal": {
+    "width": 1348,
+    "height": 1808
+  },
   "changes": {
-    "width": 2560,
-    "height": 1600
+    "width": 1712,
+    "height": 976
   },
   "browser": {
-    "width": 1240,
-    "height": 794
+    "width": 1860,
+    "height": 1191
   },
   "project": {
-    "width": 1760,
-    "height": 1130
+    "width": 1456,
+    "height": 1738
   },
   "environment": {
     "width": 1760,

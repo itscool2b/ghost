@@ -1,20 +1,21 @@
 import type { CSSProperties } from "react";
 import { Boil, LineWing } from "../ui";
 import { boxPath, ringPath } from "./lines";
+import { Punches, Sheet, Trace } from "./Paper";
 import { Words } from "./Words";
 
 const WAYS: readonly { title: string; text: string }[] = [
   {
     title: "Step through a jump",
-    text: "Time stops while your agent thinks. Each step returns a strip of frames so it can see where the landing went wrong.",
+    text: "The game pauses between steps. Your agent sees each landing as a strip of frames.",
   },
   {
-    title: "Point at what is wrong",
-    text: "Freeze the game, click the thing, write a note. Your agent gets that object with its scene and its script.",
+    title: "Mark an object",
+    text: "Pause Godot and select an object. Your note goes with its scene and script.",
   },
   {
-    title: "Your run, played again",
-    text: "Send the last 15 seconds. Your agent plays the same run frame for frame, finds the bug, and plays it again to check the fix.",
+    title: "Replay the last 15 seconds",
+    text: "Send your Godot run to the agent. It can repeat the same inputs to test a fix.",
   },
 ];
 
@@ -60,7 +61,7 @@ function GameDrawing() {
     <Boil
       id="boil-game"
       className="scene-drawing"
-      viewBox="0 0 560 412"
+      viewBox="0 0 560 300"
       wobble={4}
       grain={0.05}
       over={
@@ -70,12 +71,6 @@ function GameDrawing() {
           </text>
           <text x="354" y="37">
             Frozen while the agent plays
-          </text>
-          <text x="252" y="85.5" textAnchor="middle" className="ink">
-            Player
-          </text>
-          <text x="16" y="402">
-            Held Right for half a second, then Jump
           </text>
         </>
       }
@@ -126,26 +121,17 @@ function GameDrawing() {
       </g>
       <g style={{ "--i": 4 } as CSSProperties}>
         <path className="dash" d="M92 240Q210 30 392 178" />
-        <Player x={93} y={183} width={56} faded />
-        <Player x={135} y={138} width={56} faded />
-        <Player x={183} y={111} width={56} faded />
       </g>
-      <g style={{ "--i": 5 } as CSSProperties}>
-        <Player x={235} y={105} width={56} />
-        <path className="dash" d={boxPath(225, 96, 76, 42, 8)} />
-        <path className="label" d={boxPath(225, 72, 54, 19, 9.5)} pathLength={1} />
-      </g>
-      {FRAMES.map((frame, index) => {
-        const x = 16 + index * 135;
-        return (
-          <g key={x} style={{ "--i": 6 + index } as CSSProperties}>
-            <path d={boxPath(x, 300, 123, 72, 8)} pathLength={1} />
-            <path d={`M${x + 10} 356h103`} pathLength={1} />
-            <path d={boxPath(x + 72, 334, 40, 7, 2.5)} pathLength={1} />
-            <Player x={x + frame.dx} y={frame.y} width={26} />
-          </g>
-        );
-      })}
+      {[
+        [93, 183],
+        [143, 104],
+        [245, 83],
+        [349, 135],
+      ].map(([x, y], i) => (
+        <g key={x} className={`pose pose-${i}`}>
+          <Player x={x ?? 0} y={y ?? 0} width={56} />
+        </g>
+      ))}
     </Boil>
   );
 }
@@ -155,6 +141,35 @@ function GameDrawing() {
  * Game pane drawn by hand, standing on the page in its white line and boiling while it is on
  * screen. The drawing is an illustration of a supported state, hidden from assistive technology.
  */
+function Reel() {
+  return (
+    <fieldset className="reel">
+      <legend className="sr-only">Inspect a frame of the jump</legend>
+      <Sheet name="large-sheet" size="1120 216">
+        <Trace d="M4 14Q490 4 1110 10M4 202Q728 210 1116 201" />
+        <Punches d="M16 29H1105M15 186H1102" />
+      </Sheet>
+      <Sheet name="small-sheet" size="350 88">
+        <Trace d="M0 6Q114 3 350 6M0 82Q131 84 350 82" />
+        <Punches d="M10 13H344M10 75H344" />
+      </Sheet>
+      {FRAMES.map(({ dx, y }, index) => (
+        <label key={dx}>
+          <input
+            name="frame"
+            type="radio"
+            value={index}
+            aria-label={["Takeoff", "Climbing", "Near the top", "Landing"][index]}
+          />
+          <Sheet name="reel-frame" size="124 72">
+            <path d="M10 58H113M72 35h40v7H72Z" />
+            <Player x={dx} y={y - 300} width={26} />
+          </Sheet>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 export function Games() {
   return (
     <section className="section scene games" id="games" aria-labelledby="games-title">
@@ -166,17 +181,13 @@ export function Games() {
               <Words text="Frame by frame." from={3} />
             </span>
           </h2>
-          <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Play a Godot or web game beside your chat. Let your agent run the same scene and inspect
-            each frame. Unity, Unreal and Roblox connect through their own tools.
+          <p className="lead">
+            Play a Godot or web game beside your chat. Unity, Unreal and Roblox connect through
+            their own tools.
           </p>
           <ul className="spec">
-            {WAYS.map((way, index) => (
-              <li
-                key={way.title}
-                data-reveal="soft"
-                style={{ "--delay": `${320 + index * 90}ms` } as CSSProperties}
-              >
+            {WAYS.map((way) => (
+              <li key={way.title}>
                 <h3>{way.title}</h3>
                 <p>{way.text}</p>
               </li>
@@ -186,12 +197,16 @@ export function Games() {
         <div className="scene-art" data-model="game">
           <GameDrawing />
         </div>
+        <Reel />
         <button
           type="button"
           className="btn btn-quiet replay"
-          onClick={(event) =>
-            event.currentTarget.previousElementSibling?.dispatchEvent(new Event("replay"))
-          }
+          onClick={(event) => {
+            const root = event.currentTarget.closest(".games");
+            const choice = root?.querySelector<HTMLInputElement>("input:checked");
+            if (choice) choice.checked = false;
+            root?.querySelector(".scene-art")?.dispatchEvent(new Event("replay"));
+          }}
         >
           <svg
             viewBox="0 0 20 20"

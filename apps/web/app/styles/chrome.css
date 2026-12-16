@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------------------ top bar */
 
 /*
- * The bar (header.tsx), as Grok's: 56px at the top of every page as it scrolls, in the page's own
+ * The 56px bar (header.tsx) stays at the top as each page scrolls. It keeps the page’s own
  * warm black, with a hairline that draws in under it over the first 64px of scroll. The wing and
  * "Ghost" at left, grey links in the middle that a pill glides between under the pointer, Download
  * at right. Under 768px the links fold into a menu, a solid sheet over the page. No blur and no
@@ -60,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  height: 40px;
+  height: var(--s-target);
   color: var(--s-ink);
   text-decoration: none;
 }
@@ -70,7 +70,7 @@
     transition: transform var(--d-swap) var(--s-glide);
   }
   .nav-home:is(:hover, :focus-visible) .g-logo {
-    transform: perspective(120px) rotateY(-23deg) rotateZ(-9deg);
+    transform: translateY(-1px);
   }
 }
 .nav-links {
@@ -81,17 +81,18 @@
 }
 
 /*
- * Venice's rail: one pill behind the links that glides to the one under the pointer and fades when
+ * Navigation rail: one pill behind the links that glides to the one under the pointer and fades when
  * the pointer leaves (header.tsx sets its place). Without scripts each link takes its own fill.
  */
 .nav-glide {
   position: absolute;
-  top: 0;
+  top: 50%;
+  translate: 0 -50%;
   left: 0;
   width: var(--glide-w, 0);
   height: 32px;
   border-radius: var(--r-pill);
-  background-color: var(--s-quiet-hover);
+  background-color: var(--s-quiet);
   opacity: 0;
   transform: translateX(var(--glide-x, 0));
   transition:
@@ -110,7 +111,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 32px;
+  height: var(--s-target);
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   color: var(--s-soft);
@@ -152,7 +153,26 @@
   display: none;
 }
 
-@media (max-width: 820px) {
+/* Leave the right slot in place so the links never move when Download changes hands. */
+.nav-cta {
+  transition:
+    opacity var(--d-press) var(--s-swift),
+    visibility 0s,
+    background-color var(--d-fast) var(--s-swift);
+}
+
+:where(html:not(.js) body:has(.hero)) .nav-cta,
+.site-nav[data-body-action] .nav-cta:not(:focus),
+.nav-end:has(.nav-menu[open]) .nav-cta {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--d-press) var(--s-swift),
+    visibility 0s var(--d-press);
+}
+
+/* Keep the platform suffix clear of GitHub between the menu and the wide bar. */
+@media (max-width: 919px) {
   .nav-cta-for {
     display: none;
   }
@@ -165,27 +185,6 @@
 
   .nav-links {
     display: none;
-  }
-
-  .nav-cta {
-    transition:
-      opacity var(--d-fast) var(--s-swift),
-      visibility 0s,
-      background-color var(--d-fast) var(--s-swift);
-  }
-
-  :where(html:not(.js) body:has(main .btn-primary)) .nav-cta {
-    visibility: hidden;
-  }
-
-  /* Keep its place beside the disc even while a page action or the open sheet takes over. */
-  .site-nav[data-body-action] .nav-cta,
-  .nav-end:has(.nav-menu[open]) .nav-cta {
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity var(--d-fast) var(--s-swift),
-      visibility 0s var(--d-fast);
   }
 
   .nav-menu {
@@ -242,7 +241,7 @@
 
   /*
    * The menu: a solid sheet in the page's colour from under the bar to the screen's foot, its links
-   * as large rows between hairlines that arrive one after another, and Download at the foot.
+   * as large rows between hairlines, and Download at the foot.
    */
   .nav-sheet {
     display: flex;
@@ -273,30 +272,6 @@
     line-height: var(--l-5);
     font-weight: 500;
     text-decoration: none;
-  }
-
-  :where(html.js) .nav-sheet nav a {
-    animation: arrive-soft var(--d-soft) var(--s-out) both;
-  }
-
-  .nav-sheet nav a:nth-child(2) {
-    animation-delay: 40ms;
-  }
-
-  .nav-sheet nav a:nth-child(3) {
-    animation-delay: 80ms;
-  }
-
-  .nav-sheet nav a:nth-child(4) {
-    animation-delay: 120ms;
-  }
-
-  .nav-sheet nav a:nth-child(5) {
-    animation-delay: 160ms;
-  }
-
-  .nav-sheet nav a:nth-child(6) {
-    animation-delay: 200ms;
   }
 
   .nav-sheet nav a:hover,
@@ -401,7 +376,7 @@
 
 /*
  * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
- * its parts stay), laid out as Grok's: the wordmark and its line at left, a hairline standing
+ * its parts stay): the wordmark and its line at left, a hairline standing
  * between it and the columns of grey links, and the operator's copyright under them. Under it the
  * name drawn very large in one hairline and cut off by the page's foot, drawing itself as it comes
  * up the screen.
@@ -530,24 +505,17 @@
 }
 
 .footer-mark svg {
-  color: var(--s-art);
+  color: var(--s-engraving);
 }
 .footer-mark text {
   fill: url("#engraving");
-  stroke: var(--s-art);
-  stroke-width: 2px;
+  stroke: currentColor;
+  stroke-width: 1px;
   paint-order: stroke;
   vector-effect: non-scaling-stroke;
   font-family: var(--g-sans);
   font-weight: 500;
   letter-spacing: -0.03em;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html.js .footer-mark[data-scroll] text {
-    stroke-dasharray: 5000;
-    stroke-dashoffset: calc(5000 * (1 - min(1, var(--p, 0) * 1.6)));
-  }
 }
 
 @media (max-width: 1023px) {
@@ -563,11 +531,26 @@
 
 @media (max-width: 639px) {
   .footer-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-8) var(--sp-6);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-3);
+    overflow-wrap: anywhere;
   }
 
   .footer-legal {
     margin-top: var(--sp-12);
+  }
+}
+
+@media (max-width: 370px) {
+  .footer-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .footer-col:first-child {
+    grid-row: span 2;
+  }
+  .footer-col a {
+    display: inline-flex;
+    min-height: var(--s-target);
+    align-items: center;
   }
 }

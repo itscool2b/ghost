@@ -17,6 +17,14 @@
  * phone does not zoom into the field. On a wide screen the column stays at a reading width.
  */
 
+/* Before useLook supplies a theme, including the script-free recovery screen. */
+:root:not([data-theme]):has(.remote) {
+  color-scheme: dark;
+  --g-window: var(--s-bg);
+  --g-fg-1: var(--s-ink);
+  --g-fg-2: var(--s-soft);
+}
+
 .remote {
   --remote-column: 720px;
   --remote-pad: 16px;
@@ -1015,5 +1023,38 @@
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+  }
+}
+
+/* A paired session keeps its host's palette and its own viewport. */
+.remote-centered:has(.remote-art) {
+  row-gap: var(--sp-5);
+}
+.remote-centered .remote-art {
+  width: min(60%, 216px);
+  margin-bottom: var(--sp-5);
+  justify-self: center;
+}
+.remote-centered .g-statement {
+  text-wrap: balance;
+  letter-spacing: var(--s-serif-tight);
+}
+.remote-centered p {
+  text-wrap: pretty;
+}
+@media (min-width: 768px) {
+  .remote-centered:has(.remote-art) {
+    width: min(100%, 880px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: var(--sp-20);
+  }
+  .remote-centered:has(.remote-art) > :not(.remote-art) {
+    grid-column: 2;
+  }
+  .remote-centered .remote-art {
+    width: 92%;
+    margin-bottom: 0;
+    grid-row: 1 / span 3;
+    align-self: center;
   }
 }

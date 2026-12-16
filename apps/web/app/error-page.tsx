@@ -1,3 +1,4 @@
+import { Break } from "./home/Paper";
 import { BoilWing } from "./ui";
 
 /** A page that is not there, in the tab and to search engines. */
@@ -22,8 +23,11 @@ export function ErrorPage({ missing }: { missing: boolean }) {
   return (
     <main id="main" className="page error-page">
       <div className="wrap center-head">
-        <div className="sculpture" data-model="error">
-          <BoilWing id="boil-error" />
+        <div className="error-illustration">
+          <Break />
+          <div className="sculpture" data-model="error">
+            <BoilWing id="boil-error" />
+          </div>
         </div>
         <h1 className="title">
           {missing ? "This page does not exist." : "This page could not load."}{" "}

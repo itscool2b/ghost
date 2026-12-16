@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import catalog from "#release-catalog";
-import { useLook } from "../motion";
 import { type Platform, usePlatform } from "../platform";
-import { GitHubMark, REPOSITORY } from "../repo";
 import { BoilWing } from "../ui";
-import { HeroWindow, turnAt, useHandoffLoop } from "./HeroWindow";
+import { Fold } from "./Paper";
+import { Shot } from "./Shot";
 import { Words } from "./Words";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
@@ -42,67 +39,42 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
 
 export function Hero() {
   const platform = usePlatform();
-  const release = catalog.release;
-  const frame = useRef<HTMLDivElement>(null);
-  const perch = useRef<HTMLDivElement>(null);
-  const state = useHandoffLoop(frame);
-  useLook(perch);
-  // Until its message is sent a turn is only being prepared: the chat is still with the agent
-  // before it.
-  const sent = state.phase !== "pick" && state.phase !== "type";
-  const holder = turnAt(sent ? state.k : state.k - 1).agent;
-  // How many times the chat has changed hands since the page opened: the wing hops at each.
-  const [hops, setHops] = useState(0);
-  const held = useRef(holder);
-  useEffect(() => {
-    if (held.current === holder) return;
-    held.current = holder;
-    setHops((count) => count + 1);
-  }, [holder]);
   return (
-    <section className="hero" id="top" aria-labelledby="hero-title">
+    <section className="hero" data-scroll="opening" id="top" aria-labelledby="hero-title">
       <div className="wrap hero-grid">
+        <Fold />
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-title serif">
+          <h1 id="hero-title" className="hero-title serif" data-reveal="words">
             <span className="hero-line">
-              <Words text="Every coding agent," />
+              <Words text="Many agents." />
             </span>{" "}
             <span className="hero-line">
-              <Words text="one ecosystem." from={3} />
+              <Words text="One window." from={2} />
             </span>
           </h1>
-          <p className="lead hero-lead">
-            Run Claude Code, Codex and your other coding agents side by side in one desktop app.
-            Free and MIT licensed for Windows, macOS and Linux.
-          </p>
+          <p className="lead hero-lead">Switch coding agents mid-chat.</p>
           <div className="hero-actions">
             <a className="btn btn-primary btn-lg" href="/download">
               {platform ? <SystemGlyph platform={platform} /> : null}
               {platform ? `Download for ${platform}` : "Download"}
             </a>
-            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
-              <GitHubMark />
-              Star on GitHub
-            </a>
           </div>
-          {release ? <p className="hero-version">Version {release.version}</p> : null}
         </div>
         <div className="sculpture" data-model="opening" aria-hidden="true">
           <BoilWing id="boil-hero" />
         </div>
       </div>
-      <div className="wrap hero-stage" data-zone="" data-scroll="">
-        <div className="hero-tilt">
-          <div
-            className="hero-perch"
-            ref={perch}
-            data-hop={hops === 0 ? undefined : hops % 2 ? "a" : "b"}
-          >
-            <BoilWing id="boil-perch" />
-          </div>
-          <div className="handoff-window" ref={frame} aria-hidden="true">
-            <HeroWindow state={state} />
-          </div>
+      <div className="wrap hero-stage" data-zone="">
+        <div className="hero-perch">
+          <BoilWing id="boil-perch" />
+        </div>
+        <div className="handoff-window">
+          <Shot
+            name="handoff"
+            detail="handoff-detail"
+            alt="A Ghost chat handed to Codex. Preview what comes along or undo the switch before sending."
+            eager
+          />
         </div>
       </div>
     </section>

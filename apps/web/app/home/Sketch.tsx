@@ -55,7 +55,7 @@ export function PlanSketch() {
       }
     >
       <g style={step(0)}>
-        <path d={boxPath(20, 28, 96, 108, 8)} pathLength={1} />
+        <path d="M20 31L95 27L116 49L116 136L22 133ZM95 27L96 50L116 49" pathLength={1} />
         <path d="M48 44h40" pathLength={1} />
       </g>
       <Spot agent="codex" cx={35} cy={44} r={4.5} index={0} />
@@ -118,7 +118,7 @@ export function LimitSketch() {
       }
     >
       <g style={step(0)}>
-        <path d="M20 64H171" pathLength={1} />
+        <path d="M20 64C66 64 53 44 94 47S122 69 171 64" pathLength={1} />
       </g>
       <g style={step(2)}>
         <path d={ringPath(180, 64, 9)} pathLength={1} />
@@ -126,7 +126,7 @@ export function LimitSketch() {
         <path d="M180 32v16" pathLength={1} />
       </g>
       <g style={step(3)}>
-        <path d="M189 64H340" pathLength={1} />
+        <path d="M189 64C211 70 248 32 267 45S292 70 340 64" pathLength={1} />
         <path d="M333 58l7 6-7 6" pathLength={1} />
       </g>
       <g style={step(4)}>
@@ -143,29 +143,22 @@ export function LimitSketch() {
 /** A question asked, and the wing answering it in three plain lines. */
 export function QuestionSketch() {
   return (
-    <Boil id="boil-faq" className="sketch faq-sketch" viewBox="0 0 220 96" wobble={3} grain={0.06}>
-      <g style={step(0)}>
-        <path
-          d="M22 30h40a16 16 0 0 1 16 16v14a16 16 0 0 1-16 16H36L23 88V76h-1a16 16 0 0 1-16-16V46a16 16 0 0 1 16-16Z"
-          pathLength={1}
-        />
-        <path d="M35.5 46.5a7 7 0 1 1 10 6.3c-2.4 1.1-3.3 2.5-3.3 4.7" pathLength={1} />
-        <path d="M42.2 63.4v.4" pathLength={1} />
-      </g>
-      <g style={step(2)}>
-        <LineWing x={148} y={0} width={56} />
-      </g>
-      <g style={step(3)}>
-        <path
-          d="M114 38h52l9-11 5 11h18a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16h-84a16 16 0 0 1-16-16V54a16 16 0 0 1 16-16Z"
-          pathLength={1}
-        />
-      </g>
-      <g style={step(5)}>
-        <path d="M116 56h80" pathLength={1} />
-        <path d="M116 67h62" pathLength={1} />
-        <path className="soft" d="M116 78h38" pathLength={1} />
-      </g>
+    <Boil
+      id="boil-faq"
+      className="sketch faq-sketch"
+      viewBox="0 0 220 96"
+      wobble={2.8}
+      grain={0.08}
+    >
+      <path
+        pathLength={1}
+        d="M5 71C93 83 137 4 80 11C46 17 67 55 117 46S167 5 184 10C213 19 188 38 170 46S152 63 156 67"
+      />
+      <path
+        pathLength={1}
+        d="M7 80Q73 90 103 53M131 40Q168 7 182 4Q203 1 207 24M151 82a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
+      />
+      <LineWing x={97} y={54} width={40} />
     </Boil>
   );
 }

@@ -276,13 +276,14 @@ have to change with every pull request; the question is asked with every one.
 
 What on the site follows the app:
 
-- **Its pictures of the app.** The chapters and index show real pictures of the browser,
-  agent terminal, Changes, project, variables and Dashboard. Refresh them with
-  `apps/web/scripts/product-images.mjs`. The link preview uses the same window and wing model.
-- **The app drawn in the page.** Compare the opening handoff and the selected agent’s turn with
-  the app whenever the sidebar, chat or composer changes. Both use the Ghost palette in
-  `apps/web/app/styles/mock.css`. Static tests check the desktop accents and the two neutral ink substitutions.
-- **Its lists.** Check `apps/web/app/agents.ts`, the chapters and index in
+- **Pictures.** Check the pending handoff, Software Factory board, team and report, browser
+  annotation, terminal, diff, project, Variables, Appearance, dashboard and remote browser request.
+  Refresh with `apps/web/scripts/product-images.mjs` and include the narrow crops. See the
+  [web instructions](../apps/web/README.md#design-and-pictures). The link preview pairs the
+  handoff with the same wing. Never use a private session.
+- **Drawings.** Check the handoff, usage limit, worktrees, memory, permission and game against
+  what the app does. The selector changes example prompts. Product UI comes from the app itself.
+- **Its lists.** Check `apps/web/app/home/Agents.tsx`, the chapters and index in
   `apps/web/app/home/Features.tsx` and the questions in `Faq.tsx`. Keep the illustrations in
   `home/models.ts` and their inline SVG alternatives consistent with each other and the app.
 - **What it claims.** The lines on games, remote access, sign-ins and approvals, the systems on

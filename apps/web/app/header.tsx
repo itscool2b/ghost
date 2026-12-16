@@ -3,25 +3,27 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { usePlatform } from "./platform";
 import { GitHubMark, REPOSITORY } from "./repo";
+import { SectionLink } from "./ui";
 
-/** The bar's links: two parts of the home page and the changelog, then the repository. */
+/** The bar's links: three parts of the home page and the changelog, then the repository. */
 const LINKS: readonly { href: string; text: string; page?: string }[] = [
   { href: "/#agents", text: "Agents" },
+  { href: "/#factory", text: "Factory" },
   { href: "/#features", text: "Features" },
   { href: "/changelog", text: "Changelog", page: "/changelog" },
 ];
 
-/** The phone menu's links: the bar's, the questions and the download page. */
+/** The phone sheet has one Download action at its foot. */
 const MENU: readonly { href: string; text: string; page?: string }[] = [
   { href: "/#agents", text: "Agents" },
+  { href: "/#factory", text: "Factory" },
   { href: "/#features", text: "Features" },
   { href: "/#faq", text: "FAQ" },
   { href: "/changelog", text: "Changelog", page: "/changelog" },
-  { href: "/download", text: "Download", page: "/download" },
 ];
 
 /**
- * The bar across the top of every page (docs/design/visual-language.md, "Website"), as Grok's: the
+ * The bar across the top of every page (docs/design/visual-language.md, "Website"). The
  * wing and "Ghost" at left, grey links in the middle with one pill gliding between them under the
  * pointer, and Download at right, naming the visitor's system once the page knows it. It stays at
  * the top as the page scrolls, in the page's own colour, and a hairline draws in under it once the
@@ -36,7 +38,7 @@ export function SiteHeader() {
 
   // Default to quiet in the printed page. Once the page runs, the bar can take over when
   // neither the opening nor the close (or the way home on an error page) is in view.
-  const [inBody, setInBody] = useState<boolean | null>(null);
+  const [inBody, setInBody] = useState<boolean | null>(path === "/" ? true : null);
   const here = path === "/download";
   const quiet = inBody !== false || here || path === "/admin";
   useEffect(() => {
@@ -139,9 +141,9 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main" ref={links}>
           <span className="nav-glide" aria-hidden="true" />
           {LINKS.map((link) => (
-            <a key={link.href} href={link.href} aria-current={current(link)}>
+            <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
               {link.text}
-            </a>
+            </SectionLink>
           ))}
           <a className="nav-github" href={REPOSITORY}>
             <GitHubMark />
@@ -171,15 +173,16 @@ export function SiteHeader() {
             <div className="nav-sheet">
               <nav aria-label="Menu">
                 {MENU.map((link) => (
-                  <a key={link.href} href={link.href} aria-current={current(link)}>
+                  <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
                     {link.text}
-                  </a>
+                  </SectionLink>
                 ))}
                 <a href={REPOSITORY}>GitHub</a>
               </nav>
               <a
                 className={`btn ${here || inBody === null ? "btn-quiet" : "btn-primary"} btn-lg`}
                 href="/download"
+                aria-current={here ? "page" : undefined}
               >
                 Download Ghost
               </a>

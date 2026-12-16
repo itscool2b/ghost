@@ -10,13 +10,13 @@
 .admin-root {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-6);
+  gap: var(--sp-8);
   margin-top: var(--sp-8);
 }
 
 .admin-root .admin-card {
   display: grid;
-  gap: var(--sp-4);
+  gap: var(--sp-5);
   max-width: 520px;
   padding: var(--sp-8);
 }
@@ -637,5 +637,73 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-root :is(.tab, .segmented-option, .chart-bar) {
     transition: none;
+  }
+}
+
+/* Keep a single sign-in card aligned with the page title. The signed-in views retain their full column. */
+.page-column:has(.admin-root > .admin-card) {
+  max-width: 520px;
+}
+.page-column:has(.admin-root > .admin-card) .page-head {
+  margin-bottom: var(--sp-10);
+}
+.admin-root > .admin-card {
+  background: var(--s-card);
+  box-shadow: none;
+  border-radius: var(--r-md);
+  border: 1px solid var(--s-line);
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-root > .admin-card:focus-within {
+  border-color: var(--s-line-strong);
+}
+.admin-root .numbers-error {
+  overflow-wrap: anywhere;
+}
+.admin-root .chart-table summary {
+  min-height: var(--s-target);
+  align-content: center;
+}
+.admin-root :is(.chart-table, .numbers-table) tbody tr:focus-within {
+  background: var(--s-panel);
+}
+@media (max-width: 639px) {
+  .admin-root > .admin-card {
+    padding: var(--sp-5);
+  }
+  .admin-root .chart-readout {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .admin-root .chart-title,
+  .admin-root .numbers-heading {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 639px) {
+  .admin-root .tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto 1fr 1fr;
+    border-radius: var(--r);
+  }
+  .admin-root .tab {
+    padding-inline: var(--sp-1);
+    min-height: var(--s-target);
+    height: auto;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    border-radius: var(--r-xs);
+  }
+}
+@media (pointer: coarse) {
+  .admin-root :is(.field-input, .segmented-option, .tab) {
+    min-height: var(--s-target);
+  }
+  .admin-root .field-input {
+    font-size: var(--t-4);
   }
 }

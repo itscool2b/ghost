@@ -115,13 +115,15 @@ try {
     // The website is always dark, so it is captured once, with the desktop's dark views.
     if (theme === "dark") {
       await page.goto(`${siteUrl}/`);
-      await page.getByRole("heading", { name: "Every coding agent, one ecosystem." }).waitFor();
+      await page.getByRole("heading", { name: "Many agents. One window." }).waitFor();
       // Bring every picture in: those under the opening load as they near the window.
-      for (const image of await page.locator("main img").all())
+      for (const image of await page.locator("main img:visible").all())
         await image.scrollIntoViewIfNeeded();
       await page
         .waitForFunction(() =>
-          [...document.querySelectorAll("main img")].every((i) => i.complete && i.naturalWidth > 0),
+          [...document.querySelectorAll("main img")].every(
+            (i) => !i.getClientRects().length || (i.complete && i.naturalWidth > 0),
+          ),
         )
         .catch(async () => {
           throw new Error(

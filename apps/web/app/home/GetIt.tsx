@@ -7,6 +7,7 @@ import { GitHubMark, REPOSITORY } from "../repo";
 import { Arrow, Boil } from "../ui";
 import { SystemGlyph } from "./Hero";
 import { boxPath } from "./lines";
+import { Tear } from "./Paper";
 import { Flight } from "./Sketch";
 import { Words } from "./Words";
 
@@ -39,15 +40,6 @@ const SYSTEMS: readonly {
   },
 ];
 
-/**
- * The close, a plain statement on the page as Grok closes its own: the closing words large in the
- * serif with the way to get Ghost under them, and beside them the wing drawn large in one boiling
- * line with the nine agents flying after it, each a spot of its own colour (Sketch.tsx, Flight; it
- * draws itself as it arrives). Then a card for each system, its glyph drawn by hand and boiling
- * under the pointer, with its installers straight from the release catalog, each through the
- * site's download counter. Before a release is published, each card leads to the download page
- * instead.
- */
 export function GetIt() {
   const release = catalog.release;
   const platform = usePlatform();
@@ -55,31 +47,26 @@ export function GetIt() {
   return (
     <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
       <div className="wrap">
+        <Tear />
         <div className="close" data-scroll="">
           <div className="close-text">
             <h2 id="get-title" className="close-title serif" data-reveal="words">
               <span className="close-line">
-                <Words text="Bring your agents." />
+                <Words text="Take Ghost" />
               </span>{" "}
               <span className="close-line">
-                <Words text="Open Ghost." from={3} />
+                <Words text="with you." from={2} />
               </span>
             </h2>
-            <p className="lead" data-reveal="soft" style={{ "--delay": "300ms" } as CSSProperties}>
-              Free and MIT licensed for Windows, macOS and Linux.
-            </p>
-            <div
-              className="close-actions"
-              data-reveal="soft"
-              style={{ "--delay": "420ms" } as CSSProperties}
-            >
+            <p className="lead">Free and MIT licensed for Windows, macOS and Linux.</p>
+            <div className="close-actions" data-reveal="soft">
               <a className="btn btn-primary btn-lg" href="/download">
                 {platform ? <SystemGlyph platform={platform} /> : null}
                 {platform ? `Download for ${platform}` : "Download Ghost"}
               </a>
-              <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+              <a className="text-link" href={REPOSITORY}>
                 <GitHubMark />
-                Star on GitHub
+                GitHub
               </a>
             </div>
           </div>
@@ -88,18 +75,12 @@ export function GetIt() {
           </div>
         </div>
         <ul className="get-cards">
-          {SYSTEMS.map((system, index) => {
+          {SYSTEMS.map((system) => {
             const downloads = (release?.downloads ?? []).filter((download) =>
               system.kinds.includes(download.kind),
             );
             return (
-              <li
-                key={system.name}
-                className="get-card"
-                data-boil-host=""
-                data-reveal="card"
-                style={{ "--delay": `${index * 90}ms` } as CSSProperties}
-              >
+              <li key={system.name} className="get-card" data-boil-host="">
                 <Boil
                   id={`get-${system.name.toLowerCase()}`}
                   className="get-glyph"

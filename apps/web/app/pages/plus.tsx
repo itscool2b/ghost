@@ -1,40 +1,11 @@
 import { WingSprite } from "../home/Sprite";
+import { FREE_FOR_NOW } from "../remote-access";
 import { Arrow, Page } from "../ui";
 import { ConnectionsSketch } from "./sketches";
 
 export const meta = () => [{ title: "Ghost Plus · More remote connections" }];
 
-/** What each plan holds. The numbers are the site Worker's (`apps/web-worker/src/account.rs`). */
-const PLANS = [
-  {
-    name: "Free",
-    sub: "What every Ghost account has",
-    price: "$0",
-    per: "for good",
-    rows: [
-      ["Connections", "2 at once"],
-      ["Computers", "Up to 5"],
-      ["The app", "All of it"],
-    ],
-  },
-  {
-    name: "Ghost Plus",
-    sub: "For more phones, assistants and automations",
-    price: "$5",
-    per: "a month, or $48 a year",
-    rows: [
-      ["Connections", "25 at once"],
-      ["Computers", "Up to 5"],
-      ["The app", "All of it"],
-    ],
-  },
-] as const;
-
-/**
- * What Ghost Plus is, and where it is bought: in the app, since the site has no sign-in. Stripe's
- * Checkout comes back here when it is left without paying. Served only where accounts are on
- * (`apps/web-worker/src/lib.rs`).
- */
+/** The account-gated page also handles a cancelled checkout. No billing actions on the web. */
 export default function Plus() {
   return (
     <Page
@@ -46,42 +17,60 @@ export default function Plus() {
         </>
       }
       title="Ghost Plus."
-      tone="More remote connections."
-      lead="Ghost is free and stays free. Remote access through Ghost's relay comes with 2 connections, and Ghost Plus raises that to 25."
+      lead={FREE_FOR_NOW}
     >
-      <div className="download-grid plan-grid">
-        {PLANS.map((plan) => (
-          <article className="download-cell" key={plan.name}>
-            <div>
-              <h2 className="download-name">{plan.name}</h2>
-              <p className="download-sub">{plan.sub}</p>
-            </div>
-            <p className="plan-price">
-              <strong>{plan.price}</strong> {plan.per}
-            </p>
-            <dl className="data-rows">
-              {plan.rows.map(([name, value]) => (
-                <div className="data-row" key={name}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        ))}
-      </div>
+      <section className="plans">
+        <h2>When the plans start</h2>
+        <p>
+          Right now, a free Ghost account gives you 25 connections at once. You make the account in
+          the app. Ghost on your computer is free and needs no account.
+        </p>
+        <table>
+          <caption className="sr-only">Remote access after the free period</caption>
+          <thead>
+            <tr>
+              <td />
+              <th scope="col">Free</th>
+              <th scope="col">Ghost Plus</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Connections at once</th>
+              <td>2</td>
+              <td>25</td>
+            </tr>
+            <tr>
+              <th scope="row">Computers</th>
+              <td>Up to 5</td>
+              <td>Up to 5</td>
+            </tr>
+            <tr>
+              <th scope="row">Ghost desktop app</th>
+              <td>All of it</td>
+              <td>All of it</td>
+            </tr>
+            <tr>
+              <th scope="row">Price</th>
+              <td>$0</td>
+              <td>
+                $5 a month <span>or $48 a year</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
       <div className="prose-sections">
         <section className="prose prose-section" aria-labelledby="plus-get">
           <h2 id="plus-get">Getting it</h2>
           <p>
-            Ghost Plus is bought from the app. Open Settings, then Remote access, sign in with your
-            email address and choose Upgrade. Payment is on Stripe's page in your browser, and Ghost
-            notices by itself when it is done.
+            Once plans start, you’ll be able to choose Upgrade in Settings under Remote access.
+            Payment will open on Stripe’s page in your browser.
           </p>
           <p>
-            It renews until you cancel. Manage subscription, on the same page of Settings, opens
-            your invoices, your card and Cancel. After you cancel, Ghost Plus stays until the time
-            you paid for runs out.
+            Subscriptions will renew until cancelled. Manage subscription in the same settings will
+            open invoices, payment details and cancellation. You’ll keep Ghost Plus until the end of
+            the period you paid for.
           </p>
           <a className="text-link" href="/download">
             Download Ghost <Arrow />
@@ -90,13 +79,13 @@ export default function Plus() {
         <section className="prose prose-section" aria-labelledby="plus-counted">
           <h2 id="plus-counted">What a connection is</h2>
           <p>
-            A phone or browser you paired, an assistant you linked, or an automation's address. What
-            counts is how many you have at once, over every computer signed in to your account.
-            Removing one frees its place at once.
+            A paired phone or browser, a linked assistant or an automation’s address counts as one
+            connection. The limit covers all computers on your account. Removing a connection frees
+            its place immediately.
           </p>
           <p>
-            Over the limit, the extra connections are paused, never deleted, and they work again
-            when there is room.
+            If you go over the limit, extra connections pause. They stay saved and work again when
+            there’s room.
           </p>
         </section>
       </div>

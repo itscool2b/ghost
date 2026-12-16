@@ -62,8 +62,8 @@ function relayOrigin(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 }
 
-/** Ghost's own default, the Ghost colorway (saved as "aura"), until the computer says otherwise. */
-const DEFAULT_LOOK: Look = { theme: "aura", appearance: "system" };
+/** Pairing starts on the site’s warm black. The connected computer supplies its own look. */
+const DEFAULT_LOOK: Look = { theme: "aura", appearance: "dark" };
 
 /**
  * Puts the computer's theme on the page: its palette, its appearance (the system's when it follows

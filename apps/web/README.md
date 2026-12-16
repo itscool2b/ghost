@@ -25,7 +25,7 @@ as the Worker does, the styled page with status 404 for a missing page. They cov
 staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
 overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
 alt text, the agent selector, four chapters and twelve index entries, the FAQ (one
-answer open at a time), the header's Download waiting for the hero's on phones, the phone menu
+answer open at a time), the header’s Download waiting for the hero’s at every width, the phone menu
 (links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
 settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
 every page. Chromium verifies native Tab order; Windows WebKit lacks the OS full-keyboard-access
@@ -39,21 +39,25 @@ shared Geist font package and semantic tokens from `@ghost/ui`.
 ## Design and pictures
 
 See [Website composition](../../docs/design/visual-language.md#website-composition) and the
-[review record](../../docs/design/checkpoint-2026-12-14-site.md). The wing, game and devices in
+[review record](../../docs/design/checkpoint-2026-12-15-site.md). The wing, game and devices in
 `app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The hand-drawn
 alternatives remain available without scripts, WebGL or motion. Keep text, controls and product
 pictures in the document. The site takes its colour, type, layout and corner scales from
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
 and fails on blur, soft shadows and raw colours outside `base.css`.
 
-The pictures in `public/product` are the real desktop app, in Ghost and dark, at twice the size
-they are shown. `scripts/product-images.mjs` takes them from the desktop's own preview states
-(it starts the desktop's Vite server itself, or takes `--server`), writes their sizes to
-`app/product-images.json` for `home/Shot.tsx`, and makes the link-preview card
-`public/og.jpg` from the opening model and window picture (`--only og` makes the card alone). Take them again
-whenever a pictured surface changes; never edit or fake one. The handoff and agent chat examples are built from the drawn
-window’s parts. When the product changes, update its illustrations too. The favicons are generated at build time by
-`scripts/site-images.ts` from the logo's own paths.
+Run `pnpm --filter @ghost/web dev` on port 1429 for the remote browser fixture. From the
+repository root, run `node apps/web/scripts/product-images.mjs`. It starts the desktop preview
+on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture data only.
+Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
+annotation and 4× for the diff. Capture the full window for the laptop and the chat with
+its terminal for the gallery. Widen the Changes pane until its code fits before capturing it.
+The mobile crops of handoff, factory, team and report have a `-detail` suffix.
+Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`
+and dimensions to `app/product-images.json` for `home/Shot.tsx`. Its `--only og` option
+renders the link card with the wing and `handoff.webp`. Regenerate whenever the app
+changes a pictured state. Keep the desktop, browser client and native iPhone app distinct.
+The favicons come from the logo paths in `scripts/site-images.ts`.
 
 To refresh the browser example, run `node scripts/product-images.mjs --only browser` from
 `apps/web`. The script opens Annotate in the desktop preview, loads a local Skyhop page from
@@ -62,7 +66,7 @@ It types the note into Ghost and checks the mark and note fit inside the capture
 exists only for this picture. The script sends nothing to an agent.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
-handoff is its printed frame and the selector, index and FAQ work natively. The notices page is the site's own too,
+handoff is a real still and both selectors, the index, archive links and FAQ work natively. The notices page is the site's own too,
 in its frame like Privacy and Terms, the verified text prerendered from
 `virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
 `scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds

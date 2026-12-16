@@ -13,9 +13,9 @@ export const BOOT_SCRIPT =
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * The page-wide motion layer (Venice's arrivals, docs/design/visual-language.md, "Motion"):
+ * The page-wide motion layer (docs/design/visual-language.md, Motion):
  * - arrivals: a block marked [data-reveal] is marked [data-revealed] once it enters (at once under
- *   reduced motion), and the sheets bring it in then: it sharpens out of a blur as it rises. A
+ *   reduced motion), so the artwork can start drawing. A
  *   block that takes focus arrives then too, wherever it is;
  * - scroll: [data-scroll] parts are told how far through the window they are (--p);
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
@@ -27,16 +27,27 @@ export function Enhancements() {
   useEffect(() => {
     const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
     if (!nodes.length || reduced || matchMedia(REDUCED).matches) return;
+    const device = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    if (device.connection?.saveData || (device.deviceMemory && device.deviceMemory <= 2)) return;
     let gone = false;
     let dispose: (() => void) | undefined;
-    import("./home/studio")
-      .then(({ mountStudio }) => {
-        if (!gone) dispose = mountStudio(nodes);
-      })
-      .catch(() => {
-        /* Static artwork is already visible. */
-      });
+    const afterPaint = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (gone) return;
+        import("./home/studio")
+          .then(({ mountStudio }) => {
+            if (!gone) dispose = mountStudio(nodes);
+          })
+          .catch(() => {
+            /* Static artwork is already visible. */
+          });
+      }),
+    );
     return () => {
+      cancelAnimationFrame(afterPaint);
       gone = true;
       dispose?.();
     };
@@ -83,8 +94,7 @@ export function Enhancements() {
     // The keyboard reaches a control before the scroll has brought its block in: the browser
     // shows what takes focus only just inside the window, which can be that same strip at the
     // foot, and the reader would be on a control they cannot see. So a block that takes focus
-    // arrives at once, with every block it stands in, and without its turn among its siblings
-    // (--delay): it is wanted now.
+    // arrives at once, with every block it stands in.
     const onFocus = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
       for (
@@ -93,7 +103,6 @@ export function Enhancements() {
         block = block.parentElement?.closest<HTMLElement>("[data-reveal]") ?? null
       ) {
         if (block.hasAttribute("data-revealed")) continue;
-        block.style.setProperty("--delay", "0ms");
         arrive(block);
       }
     };
@@ -103,7 +112,7 @@ export function Enhancements() {
       onScroll();
     }
 
-    // Scroll-linked parts ([data-scroll]: the large drawings, product chapters, the footer's name) get
+    // Scroll-linked parts ([data-scroll]: the large drawings and annotations) get
     // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
     // at its top. Only where motion is welcome; the sheets read it only then too.
     const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));
@@ -111,24 +120,34 @@ export function Enhancements() {
     const follow = () => {
       tick = 0;
       const height = window.innerHeight;
-      for (const part of linked) {
-        const box = part.getBoundingClientRect();
+      const boxes = linked.map((part) => part.getBoundingClientRect());
+      for (const [index, part] of linked.entries()) {
+        const box = boxes[index];
+        if (!box) continue;
         if (box.bottom < -height || box.top > height * 2) continue;
         const progress = Math.min(1, Math.max(0, (height - box.top) / (height + box.height)));
-        part.style.setProperty("--p", progress.toFixed(4));
+        if (part.dataset.scroll === "factory") {
+          const run = (height * 0.3 - box.top) / Math.max(1, box.height - height * 0.6);
+          part.style.setProperty("--run", Math.min(1, Math.max(0, run)).toFixed(4));
+        } else if (part.dataset.scroll === "opening") {
+          part.style.setProperty(
+            "--opening",
+            Math.min(1, Math.max(0, window.scrollY / (height * 0.52))).toFixed(4),
+          );
+        } else part.style.setProperty("--p", progress.toFixed(4));
       }
     };
     const onFollow = () => {
       if (!tick) tick = requestAnimationFrame(follow);
     };
-    const following = linked.length > 0 && !matchMedia(REDUCED).matches;
+    const following = !reduced && linked.length > 0 && !matchMedia(REDUCED).matches;
     if (following) {
       window.addEventListener("scroll", onFollow, { passive: true });
       window.addEventListener("resize", onFollow, { passive: true });
       follow();
     }
 
-    // Zones with ambient motion (the hero's live window, the capability views) hold it while
+    // Zones with ambient motion (the drawings and punched paper) hold it while
     // offscreen, and the whole page holds it while its tab is hidden.
     let zones: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {

@@ -26,6 +26,10 @@ export function DownloadSketch() {
           <LineWing x={44} y={4} width={120} />
         </g>
         <g style={step(2)}>
+          <path
+            pathLength={1}
+            d="M61 63Q58 107 71 127H141Q131 92 144 63M69 73l-1 8m0 9 1 9m1 9 3 11M134 74v8m-3 9v9m2 9 2 9"
+          />
           <path className="dash" d="M104 64v34" />
           <path d="M93 91l11 11 11-11" pathLength={1} />
         </g>
@@ -58,7 +62,7 @@ export function ChangelogSketch() {
         <path d="M39 80Q56 76 78 82M37 91Q63 86 87 96M35 102Q47 99 61 101" pathLength={1} />
         <path d="M143 80Q156 77 169 80M143 91Q157 88 171 91M142 102L155 101" pathLength={1} />
       </g>
-      <g style={step(2)}>
+      <g className="leaf" style={step(2)}>
         <path d="M104 135V74Q119 52 119 37Q146 77 133 111Q116 120 104 135Z" pathLength={1} />
         <path className="dash" d="M177 52Q165 29 139 30" />
       </g>
@@ -97,10 +101,17 @@ export function ConnectionsSketch() {
         <g className="drawn-mark" style={step(0)}>
           <LineWing x={106} y={4} width={88} />
         </g>
-        <g style={step(2)}>
-          {LINKS.map((link) => (
-            <path key={link.d} className="dash" d={link.d} />
-          ))}
+        <g className="routes">
+          {LINKS.map(({ cx, cy }, i) =>
+            [-2, -1, 0, 1, 2].map((k) => (
+              <path
+                key={cx * 10 + k}
+                style={step(k === 0 && i < 2 ? 0 : 2 + i)}
+                pathLength={1}
+                d={`M${148 + k * 3} 44 Q${cx + k * 7} 75 ${cx + k * 2} ${cy - 5}`}
+              />
+            )),
+          )}
         </g>
         <g style={step(3)}>
           <path d={boxPath(23, 116, 22, 40, 5.5)} pathLength={1} />
