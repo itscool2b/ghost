@@ -25,7 +25,7 @@ as the Worker does, the styled page with status 404 for a missing page. They cov
 staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
 overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
 alt text, the agent selector, four chapters and twelve index entries, the FAQ (one
-answer open at a time), the header's Download waiting for the hero's on phones, the phone menu
+answer open at a time), the header’s Download waiting for the hero’s at every width, the phone menu
 (links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
 settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
 every page. Chromium verifies native Tab order; Windows WebKit lacks the OS full-keyboard-access
