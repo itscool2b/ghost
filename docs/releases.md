@@ -34,14 +34,11 @@ preserved, while CI explicitly selects its ad-hoc identity.
 
 ## Published builds and in-app updates
 
-A build is published when a piece of work is finished: all of it built, tested and merged
-(owner, 10 December 2026: "always publish if u have built and done eveyrthing"). Whoever finished
-the work starts the build, without asking first, once for the whole of it and never for a part.
-Merges collect on main in between; the build puts everything merged since the last one in front
-of people, and every installed copy offers it as an update. (From 19 November 2026 every merge
-that changed the app was built and published by itself. From 23 November until 10 December a
-build waited for the owner to approve it: "dont make a build unless i approve a build ... money
-gets wasted".)
+The owner tests the finished change locally and explicitly approves it before push, pull
+request, remote checks, CI, release builds, merge, deployment or publication (16 December 2026).
+Use an isolated preview or development app for this review. If changes are requested, repeat
+the local review. After approval, run the checks, merge and publish once for the whole change.
+The update includes everything merged since the last release.
 
 ### How main reaches people
 

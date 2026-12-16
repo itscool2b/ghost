@@ -8,11 +8,19 @@ the work. This page covers what the code guarantees, how to build and test a cha
 next to the running app, how to get the change into the installed app, and how to recover when
 the new build is broken.
 
+## Local testing and approval come first
+
+Finish the whole change on one local branch. Check it locally and give the owner a working
+preview or isolated development app to try hands-on. Wait for the owner to test it and explicitly
+approve that version. If the owner requests changes, make them and repeat the local review.
+Until approval, keep the branch local. No push, pull request, remote checks, CI, release builds,
+merge, deployment or publication. One approval covers the complete release process for the
+reviewed change (owner, 16 December 2026).
+
 ## Heavy work runs on GitHub
 
-Builds and tests do not run on the owner's PC (owner, 24 November 2026). Compiling Ghost takes every
-core and many gigabytes of memory, and other programs crashed beside it. They run on GitHub's
-machines instead:
+After approval, run heavy jobs on GitHub's machines. Compiling Ghost can use every core and
+many gigabytes of memory.
 
 - **Check** (`.github/workflows/check.yml`) runs what one change needs on one system. Push the
   branch, then start it with `node .github/scripts/remote-check.mjs`: it waits, prints each step,
@@ -39,15 +47,14 @@ machines instead:
   (CI once took 27 minutes of Clippy on Windows), so after a merge that changes dependencies, run
   Check on `main` too: `--ref main` (a worktree cannot check main out).
 - **CI** is the full run on every system, before a release.
-- **Publish** is yours to start, without asking, once a request is fully built, tested and
-  merged (owner, 10 December 2026: "always publish if u have built and done eveyrthing"): once
-  for the whole of it, never for a part ([releases.md](releases.md)).
+- **Publish** once for the whole approved change after testing and merge
+  ([releases.md](releases.md)).
 - **Each time you start a build or a CI run, tell the owner the GitHub bill so far.** The helper
   prints it. It needs `gh`'s `user` scope once: `gh auth refresh -h github.com -s user`.
 
-What stays local is what cannot go elsewhere: editing, quick scripts, and checks against a copy of
-someone's real data, which never goes to a public repository's machines. Before anything local
-that compiles, check that no game is running; WSL is capped at 8 GB and 6 cores (`.wslconfig`).
+Keep real profile data local. Before a local test or development build, check the process table
+in plain `nvidia-smi` and wait if a game is running. WSL is capped at 8 GB and 6 cores
+(`.wslconfig`).
 
 ## What a development build cannot do
 
@@ -111,8 +118,8 @@ Get-ChildItem $target -Recurse -Depth 2 -Directory -Filter .fingerprint |
 
 ## Testing a change next to the running app
 
-On the owner's machine, Check's smoke runs and browser checks come first (see "Heavy work runs on
-GitHub"). Build here only for what needs real data.
+Start with an isolated local preview. Use the development app for behavior a fixture cannot
+reproduce. Give the owner a way to try the finished change before any remote run.
 
 - **The UI:** the browser fixtures first (`check:*` scripts, `?preview=` modes). They need no
   native window and touch no data. Each surface has its own check, in Chromium and WebKit, both
