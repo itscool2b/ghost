@@ -116,7 +116,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "chat",
     side: "below",
     title: "A browser beside the chat",
-    body: "Open pages next to the conversation. Your agents can use it too, and Annotate lets you point at what should change.",
+    body: "Open a page, choose Annotate and pick an element. Add to chat keeps your words editable. Open the selection to see the screenshot and details.",
   },
   {
     id: "device",
@@ -168,6 +168,13 @@ export const TOUR_STOPS: readonly TourStop[] = [
     body: "+ adds files, images or a drawing. Dictate, and choose the model and how hard it thinks. A message sent while the agent works can wait its turn or steer it.",
   },
   {
+    id: "review-plans",
+    place: "chat",
+    side: "above",
+    title: "Review a plan",
+    body: "Choose Plan when your agent supports it. Expand the plan to read it, jump to a section, then accept it or ask for changes.",
+  },
+  {
     id: "chat-agent",
     place: "chat",
     side: "above",
@@ -201,7 +208,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Themes",
-    body: "Ghost's own theme in six colorways, Gruvbox worn whole down to its terminal and diffs, and a theme for each agent. Settings, Appearance shows each as a picture of the window.",
+    body: "New installs start in Gruvbox Dark. In Settings, Appearance, choose a Ghost colorway or an agent theme and set Light, Dark or System.",
   },
   {
     id: "assistants",

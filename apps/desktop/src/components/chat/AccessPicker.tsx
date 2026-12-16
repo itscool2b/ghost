@@ -202,7 +202,7 @@ export function AccessPicker({
         tip={planShown ? undefined : `Working mode: ${workflowLabel}`}
         trigger={
           <>
-            <ListChecks size={14} />
+            <ListChecks size={14} data-tour="review-plans" />
             {planShown ? <span>{workflowLabel}</span> : null}
             {workflowPending ? <span className="chat-control-pending">Saving…</span> : null}
           </>
