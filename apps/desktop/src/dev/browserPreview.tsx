@@ -340,6 +340,8 @@ export class FixtureBrowser implements BrowserApi {
     for (const [id, frame] of this.#frames) if (id !== tabId) frame.style.display = "none";
     if (!tabId) return;
     let frame = this.#frames.get(tabId);
+    // The final placement after closing a tab must not recreate its frame.
+    if (!frame && (!visible || !rect)) return;
     if (!frame) {
       frame = document.createElement("iframe");
       frame.title = "Page";

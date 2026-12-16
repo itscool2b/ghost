@@ -1039,10 +1039,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .browser-annotate.g-button,
+  .browser-annotate-icon svg,
+  .browser-pick-help {
+    transition-property: none;
+  }
   .browser-tab-spinner,
   .browser-note {
     animation: none;
   }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"])
+  :is(.browser-annotate, .browser-annotate-icon svg, .browser-pick-help) {
+  transition-property: none;
 }
 
 :root:is([data-motion="reduced"], [data-motion="off"]) :is(.browser-tab-spinner, .browser-note) {

@@ -7,10 +7,10 @@ function field(line: string): [string, string] {
   if (page) return ["Page", page[1] ?? ""];
   const element = /^(?:-|([0-9]+)\.) (.+)$/.exec(line);
   if (element) return [element[1] ? `Element ${element[1]}` : "Element", element[2] ?? ""];
-  const fact = /^   (Selector|Component|Styles|HTML): (.+)$/.exec(line);
+  const fact = /^ {3}(Selector|Component|Styles|HTML): (.+)$/.exec(line);
   if (fact) return [fact[1] ?? "", fact[2] ?? ""];
   if (line.startsWith("The area marked: ")) return ["Area", line.slice("The area marked: ".length)];
-  if (/^   \d+×\d+ at /.test(line)) return ["Bounds", line.trim()];
+  if (/^ {3}\d+×\d+ at /.test(line)) return ["Bounds", line.trim()];
   return ["Context", line];
 }
 

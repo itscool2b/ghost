@@ -183,13 +183,14 @@ export async function checkBrowser(browser, url, out, engine) {
       assert.equal(await help.evaluate((el) => el.getAnimations().length), 0, "reduced motion");
       assert.deepEqual(await viewport.boundingBox(), bounds);
       // Where the element is on screen as the page shows, before the note freezes it.
+      await until(() => frameShown(page), "The selected tab is visible");
       const element = await page.evaluate(() => {
-        const frame = document.querySelector("iframe[data-fixture-page]");
+        const frame = window.browserFixture.page()?.defaultView?.frameElement;
         const box = frame?.contentDocument?.querySelector(".hero .cta")?.getBoundingClientRect();
         const at = frame?.getBoundingClientRect();
         return box && at ? { x: at.x + box.x, y: at.y + box.y, width: box.width } : null;
       });
-      await page.frameLocator("iframe[data-fixture-page]").locator(".hero .cta").click();
+      await page.frameLocator("iframe[data-fixture-page]:visible").locator(".hero .cta").click();
       const note = page.getByTestId("browser-note");
       await note.waitFor();
       assert.equal(await panel.locator(".browser-mark").count(), 1, `${label}: one mark`);
@@ -228,7 +229,7 @@ export async function checkBrowser(browser, url, out, engine) {
         await sentMessage.locator(".annotation-note").textContent(),
         sent.annotations[0].note,
       );
-      assert.doesNotMatch(await sentMessage.innerText(), /Selector:|<button/);
+      assert.doesNotMatch(await sentMessage.textContent(), /Selector:|<button/);
       assert.equal(await sentMessage.locator(".chat-image-gallery").count(), 0);
       await until(() => frameShown(page), `${label}: the page shows after sending`);
 
@@ -309,7 +310,7 @@ export async function checkBrowser(browser, url, out, engine) {
       assert.match(submitted.annotations[1].details, /<button/);
       assert.notEqual(submitted.annotations[0].image, submitted.annotations[1].image);
       await message
-        .getByRole("button", { name: /View details/ })
+        .getByRole("button", { name: /HTML and details/ })
         .last()
         .click();
       await selectionDialog.locator("pre").waitFor();
@@ -430,7 +431,7 @@ export async function checkBrowser(browser, url, out, engine) {
     const annotate = plain.getByTestId("browser-annotate");
     await annotate.waitFor();
     const label = annotate.locator(".browser-annotate-label");
-    assert.equal(await label.innerText(), "Annotate");
+    assert.equal(await label.textContent(), "Annotate");
     assert.ok((await label.boundingBox()).width > 1);
     await annotate.click();
     await until(() => frameShown(plain), "The page is ready to pick");

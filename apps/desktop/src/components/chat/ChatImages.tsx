@@ -106,7 +106,7 @@ function Preview({
         role={full ? "status" : undefined}
         aria-hidden={full ? undefined : true}
       >
-        Loading image…
+        <span>Loading image…</span>
       </span>
     );
   return (
@@ -225,7 +225,7 @@ export function AnnotationCard({
           <button
             type="button"
             className="g-button g-button-ghost g-button-24"
-            aria-label={`View details for ${label}${html ? " (HTML)" : ""}`}
+            aria-label={`${html ? "HTML and details" : "Details"} for ${label}`}
             title="View element details"
             aria-haspopup="dialog"
             onClick={() => setOpen("details")}
