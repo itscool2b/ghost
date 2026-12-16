@@ -1,4 +1,44 @@
 {
+  "handoff": {
+    "width": 2400,
+    "height": 1500
+  },
+  "handoff-detail": {
+    "width": 760,
+    "height": 458
+  },
+  "factory": {
+    "width": 2000,
+    "height": 924
+  },
+  "factory-detail": {
+    "width": 760,
+    "height": 543
+  },
+  "team": {
+    "width": 1360,
+    "height": 325
+  },
+  "team-detail": {
+    "width": 760,
+    "height": 279
+  },
+  "report": {
+    "width": 1200,
+    "height": 287
+  },
+  "report-detail": {
+    "width": 760,
+    "height": 305
+  },
+  "appearance": {
+    "width": 1440,
+    "height": 950
+  },
+  "remote": {
+    "width": 780,
+    "height": 1688
+  },
   "window": {
     "width": 2400,
     "height": 1500

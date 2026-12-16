@@ -5,6 +5,8 @@
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
+ * - handoff, factory, team and report: a change of agent and three stages of one experiment.
+ * - appearance: Ghost’s six colorways. remote: the web client’s pending permission.
  * - window: a chat at work, its worked turn open, with the agent's terminal docked under it.
  * - changes: a turn's changes beside the chat, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
@@ -19,6 +21,7 @@
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
  *   [--png folder]   (--only og makes the card alone, from the window picture already there)
  * Without --server it starts the desktop's Vite on 127.0.0.1:1427 (strictPort) and stops it after.
+ * Run the web dev server on localhost:1429 for remote. Use --only to recapture a subset.
  * --png also writes each capture as PNG into a folder of your choice, to look at.
  */
 import { spawn } from "node:child_process";
@@ -72,7 +75,96 @@ if (shooting && !values.server) {
  * Each picture: the window's size, how to bring the app to the state, and what to keep. `target`
  * is the element kept (the whole window without one). `width` is the WebP's width in pixels.
  */
+const desktopSize = { width: 1440, height: 1180 };
+
+async function switchAgent(page) {
+  await open(page, "preview=settled&agents=lineup");
+  await page.locator(".chat-composer .chat-agent-pill summary").click();
+  await page.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).first().click();
+  await page.getByTestId("pending-handoff").waitFor();
+  await page.getByTestId("composer-input").fill("Fix the last layout check, then run it again.");
+}
+
+async function board(page) {
+  await open(page, "preview=factory", { composer: false });
+  await page.getByTestId("project-board").waitFor();
+}
+
+async function coordinator(page, report) {
+  await board(page);
+  await page.getByTestId("project-tab-agents").click();
+  await page.getByRole("button", { name: "Open Coordinator's chat" }).click();
+  const team = page.getByTestId("coordinator-team");
+  await team.getByTestId("team-worker").first().waitFor();
+  if (report) {
+    await team
+      .getByTestId("team-worker")
+      .filter({ hasText: "runbook" })
+      .locator(".g-card-open")
+      .click();
+    await team.getByText(/Rewrote docs/).waitFor();
+    await team
+      .getByText("View transcript")
+      .evaluate((link) => link.scrollIntoView({ block: "end" }));
+  }
+}
+
+// Clip the actual team card. Its intrinsic height keeps the unrelated test transcript out.
+const teamPictures = ["team", "report"].flatMap((name) =>
+  [false, true].map((compact) => ({
+    name: compact ? name + "-detail" : name,
+    viewport: compact ? { width: 765, height: 1180 } : desktopSize,
+    stage: (page) => coordinator(page, name === "report"),
+    target:
+      name === "report"
+        ? '[data-testid="team-worker"]:has-text("runbook")'
+        : '[data-testid="coordinator-team"]',
+    width: compact ? 760 : name === "team" ? 1360 : 1200,
+  })),
+);
+
 const SHOTS = [
+  { name: "handoff", viewport: { width: 1200, height: 750 }, stage: switchAgent, width: 2400 },
+  {
+    name: "handoff-detail",
+    viewport: { width: 796, height: 560 },
+    stage: switchAgent,
+    width: 760,
+    clip: async () => ({ x: 263, y: 176, width: 524, height: 316 }),
+  },
+  { name: "factory", viewport: desktopSize, stage: board, width: 2000, target: ".overlay-panel" },
+  {
+    name: "factory-detail",
+    viewport: desktopSize,
+    width: 760,
+    stage: board,
+    async clip(page) {
+      const { x, y } = await page.getByTestId("project-board").boundingBox();
+      return { x: x + 284, y: y - 8, width: 266, height: 190 };
+    },
+  },
+  ...teamPictures,
+  {
+    name: "appearance",
+    viewport: { width: 1440, height: 1200 },
+    async stage(page) {
+      await open(page, "preview=settings&page=appearance", { composer: false });
+      await page.getByText("Obsidian", { exact: true }).first().waitFor();
+    },
+    async clip(page) {
+      const { y } = await page.getByText("Obsidian", { exact: true }).first().boundingBox();
+      return { x: 484, y: Math.round(y) - 425, width: 720, height: 475 };
+    },
+  },
+  {
+    name: "remote",
+    viewport: { width: 390, height: 844 },
+    async stage(page) {
+      await page.goto("http://127.0.0.1:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
+      await page.getByRole("button", { name: "Allow once", exact: true }).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+    },
+  },
   {
     name: "window",
     viewport: { width: 1440, height: 900 },
@@ -224,7 +316,7 @@ try {
           Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
         )
       : 12;
-    const width = clip ? Math.round(clip.width * 2) : (shot.width ?? Math.round(cssWidth * 2));
+    const width = shot.width ?? Math.round(cssWidth * 2);
     if (values.png) await writeFile(resolve(values.png, `${shot.name}.png`), capture);
     sizes[shot.name] = await encode(
       context,
@@ -292,7 +384,7 @@ async function encode(context, capture, name, width, radius) {
       context.roundRect(0, 0, canvas.width, canvas.height, radius);
       context.clip();
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/webp", 0.9);
+      return canvas.toDataURL("image/webp", 0.85);
     },
     { source: `data:image/png;base64,${capture.toString("base64")}`, width, radius },
   );
@@ -337,7 +429,7 @@ async function socialCard() {
     "@fontsource-variable/source-serif-4",
     "source-serif-4-latin-opsz-normal.woff2",
   );
-  const picture = await readFile(resolve(out, "window.webp"));
+  const picture = await readFile(resolve(out, "handoff.webp"));
   const [vw, vh] = LOGO_VIEWBOX;
   // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
   // alone with no height.
@@ -366,13 +458,13 @@ async function socialCard() {
     body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #131211; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
     header { display: flex; align-items: center; gap: 12px; font-size: 26px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
     header svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
-    h1 { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 69px; line-height: 70px; font-weight: 400; letter-spacing: -0.02em; }
-    figure { position: relative; margin: 70px 0 0; }
-    figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
+    h1 { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.02em; }
+    figure { position: relative; margin: 42px 0 0; }
+    figure img { display: block; height: 310px; object-fit:cover; object-position:50% 84%; width: 100%; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
     canvas { position:absolute; top: 4px; right: 12px; width: 500px; height: 330px; }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
-    <h1>Every coding agent,<br>one ecosystem.</h1>
+    <h1>Many agents.<br>One window.</h1>
     <canvas></canvas><figure>
       <img src="data:image/webp;base64,${picture.toString("base64")}" alt="">
     </figure>
