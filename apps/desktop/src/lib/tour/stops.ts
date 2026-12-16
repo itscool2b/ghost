@@ -116,7 +116,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "chat",
     side: "below",
     title: "A browser beside the chat",
-    body: "Open a page, choose Annotate and pick an element. Add to chat keeps your words editable. Open the selection to see the screenshot and details.",
+    body: "Open a page, choose Annotate and pick an element. Add to chat keeps your note, screenshot and element details together. Use the pencil to edit the note.",
   },
   {
     id: "device",

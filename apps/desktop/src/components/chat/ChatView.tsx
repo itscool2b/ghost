@@ -1500,12 +1500,12 @@ export function ChatView({
             }
           }
           const sent = await store.send(
-            text,
+            selection ? "" : text,
             selection
               ? {
                   attachments: [],
                   mentions: [],
-                  annotations: [{ ...selection, image: attachments[0] ?? null }],
+                  annotations: [{ ...selection, note: text.trim(), image: attachments[0] ?? null }],
                 }
               : attachments.length
                 ? { attachments, mentions: [] }
@@ -1524,7 +1524,7 @@ export function ChatView({
             const file = image
               ? await transport.composer.paste(chatId, Array.from(image), "Annotation.png")
               : null;
-            draft.addAnnotation({ ...selection, image: file?.id ?? null }, text);
+            draft.addAnnotation({ ...selection, note: text.trim(), image: file?.id ?? null });
             composer.announce();
             return null;
           }

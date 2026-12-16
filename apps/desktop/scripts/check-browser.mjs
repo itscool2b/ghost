@@ -135,7 +135,7 @@ export async function checkBrowser(browser, url, out, engine) {
         const at = frame?.getBoundingClientRect();
         return box && at ? { x: at.x + box.x, y: at.y + box.y, width: box.width } : null;
       });
-      await page.evaluate(() => window.browserFixture.pick(".hero .cta"));
+      await page.frameLocator("iframe[data-fixture-page]").locator(".hero .cta").click();
       const note = page.getByTestId("browser-note");
       await note.waitFor();
       assert.equal(await panel.locator(".browser-mark").count(), 1, `${label}: one mark`);
@@ -157,19 +157,30 @@ export async function checkBrowser(browser, url, out, engine) {
       await note.getByRole("button", { name: /^Send to / }).click();
       await note.waitFor({ state: "detached" });
       const sent = await page.evaluate(() => window.browserFixture.sent.at(-1));
-      assert.match(sent.text, /Make the button match the brand/, `${label}: the note is sent`);
-      assert.equal(sent.text, "Make the button match the brand");
+      assert.equal(sent.text, "");
+      assert.equal(sent.annotations[0].note, "Make the button match the brand");
       assert.match(sent.annotations[0].label, /Start free · Button/);
       assert.match(sent.annotations[0].details, /HTML: <button/);
       assert.ok(sent.annotations[0].image);
       assert.deepEqual(sent.attachments, []);
-      const sentMessage = page.locator(".chat-user-wrap").filter({ hasText: sent.text }).first();
-      await sentMessage.locator(".annotation-chip img").waitFor();
-      assert.equal(await sentMessage.getByTestId("prompt-text").textContent(), sent.text);
+      const sentMessage = page
+        .locator(".chat-user-wrap")
+        .filter({ hasText: sent.annotations[0].note })
+        .first();
+      await sentMessage.locator(".annotation-card img").waitFor();
+      assert.equal(await sentMessage.getByTestId("prompt-text").count(), 0);
+      assert.equal(
+        await sentMessage.locator(".annotation-note").textContent(),
+        sent.annotations[0].note,
+      );
+      assert.doesNotMatch(await sentMessage.innerText(), /Selector:|<button/);
       assert.equal(await sentMessage.locator(".chat-image-gallery").count(), 0);
       await until(() => frameShown(page), `${label}: the page shows after sending`);
 
-      // Add to chat puts the note in the message box instead.
+      // A note belongs to its selection. Existing prose stays separate throughout.
+      const composer = page.getByTestId("composer-input");
+      const ownText = "Keep the current spacing.";
+      await composer.fill(ownText);
       await page.evaluate(() => window.browserFixture.pick(".card h2"));
       await note.waitFor();
       await page.evaluate(() => window.browserFixture.pick(".hero .cta", true));
@@ -181,20 +192,74 @@ export async function checkBrowser(browser, url, out, engine) {
       await field.fill("Larger headings");
       await note.getByRole("button", { name: "Add to chat" }).click();
       await note.waitFor({ state: "detached" });
-      const composer = page.locator(".chat-composer textarea").first();
-      assert.equal(await composer.inputValue(), "Larger headings");
-      const chip = page.locator(".chat-composer .annotation-chip");
-      await chip.getByRole("button", { name: /View selection/ }).click();
+      assert.equal(await composer.inputValue(), ownText);
+      const cards = page.locator(".chat-composer .annotation-card");
+      const first = cards.first();
+      await first.locator("img").waitFor();
+      assert.equal(await first.locator(".annotation-note").textContent(), "Larger headings");
+      await axe(page, label, ".chat-composer .annotation-card");
+      await first.getByRole("button", { name: /View selection/ }).click();
       const selectionDialog = page
         .getByRole("dialog")
         .filter({ has: page.locator(".annotation-description") });
       await selectionDialog.locator("img").waitFor();
       await selectionDialog.getByText("Details", { exact: true }).click();
-      assert.match(await selectionDialog.locator("pre").textContent(), /Selector:/);
+      await selectionDialog.getByText("Selector", { exact: true }).waitFor();
+      assert.match(await selectionDialog.locator("pre").textContent(), /<h2/);
+      assert.equal(await selectionDialog.locator("pre h2").count(), 0);
       await page.keyboard.press("Escape");
-      await chip.getByRole("button", { name: /Remove selection/ }).click();
-      assert.equal(await chip.count(), 0);
-      assert.equal(await composer.inputValue(), "Larger headings");
+      await first.getByRole("button", { name: /Edit note/ }).click();
+      const edit = selectionDialog.getByRole("textbox");
+      await edit.fill("Discard this");
+      await page.keyboard.press("Escape");
+      assert.equal(await first.locator(".annotation-note").textContent(), "Larger headings");
+      await first.getByRole("button", { name: /Edit note/ }).click();
+      const revised = "Increase the font size.\nKeep the weight.";
+      await edit.fill(revised);
+      await selectionDialog.getByRole("button", { name: "Save note" }).click();
+      assert.equal(await first.locator(".annotation-note").textContent(), revised);
+      await until(() => frameShown(page), "The page returns after editing");
+      await page.evaluate(() => window.browserFixture.pick(".hero .cta"));
+      await field.fill("Change the button");
+      await note.getByRole("button", { name: "Add to chat" }).click();
+      await note.waitFor({ state: "detached" });
+      assert.equal(await cards.count(), 2);
+      await cards
+        .last()
+        .getByRole("button", { name: /Remove selection/ })
+        .click();
+      assert.equal(await cards.count(), 1);
+      assert.equal(await composer.inputValue(), ownText);
+      await page.evaluate(() => window.browserFixture.pick(".hero .cta"));
+      await field.fill("Keep this one green");
+      await note.getByRole("button", { name: "Add to chat" }).click();
+      await note.waitFor({ state: "detached" });
+      await composer.press("Enter");
+      const message = page.locator(".chat-user-wrap").filter({ hasText: ownText });
+      await message.locator(".annotation-card img").nth(1).waitFor();
+      assert.equal(await message.getByTestId("prompt-text").textContent(), ownText);
+      assert.deepEqual(await message.locator(".annotation-note").allTextContents(), [
+        revised,
+        "Keep this one green",
+      ]);
+      assert.equal(await message.locator(".chat-image-gallery").count(), 0);
+      assert.equal(await cards.count(), 0);
+      const submitted = await page.evaluate(() => window.browserFixture.sent.at(-1));
+      assert.equal(submitted.text, ownText);
+      assert.deepEqual(
+        submitted.annotations.map((a) => a.note),
+        [revised, "Keep this one green"],
+      );
+      assert.match(submitted.annotations[0].details, /<h2/);
+      assert.match(submitted.annotations[1].details, /<button/);
+      assert.notEqual(submitted.annotations[0].image, submitted.annotations[1].image);
+      await message
+        .getByRole("button", { name: /View details/ })
+        .last()
+        .click();
+      await selectionDialog.locator("pre").waitFor();
+      assert.match(await selectionDialog.locator("pre").textContent(), /<button/);
+      await page.keyboard.press("Escape");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor({ state: "detached" });
 
@@ -301,28 +366,41 @@ export async function checkBrowser(browser, url, out, engine) {
     }
   }
   const plain = await browser.newPage({
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 960, height: 640 },
     reducedMotion: "reduce",
   });
   try {
     await plain.goto(`${url}/?preview=browser&textOnly`);
-    await plain.getByTestId("browser-annotate").click();
+    const annotate = plain.getByTestId("browser-annotate");
+    await annotate.waitFor();
+    const label = annotate.locator(".browser-annotate-label");
+    assert.equal(await label.innerText(), "Annotate");
+    assert.ok((await label.boundingBox()).width > 1);
+    await annotate.click();
     await until(() => frameShown(plain), "The page is ready to pick");
     await plain.evaluate(() => window.browserFixture.pick(".hero .cta"));
     const note = plain.getByTestId("browser-note");
     await note.getByText(/cannot see images/).waitFor();
     await note.getByRole("button", { name: "Add to chat" }).click();
-    const chip = plain.locator(".chat-composer .annotation-chip");
-    await chip.waitFor();
-    assert.equal(await chip.locator("img").count(), 0);
+    const card = plain.locator(".chat-composer .annotation-card");
+    await card.waitFor();
+    await plain.getByTestId("browser-panel").waitFor({ state: "detached" });
+    assert.equal(await card.locator("img").count(), 0);
+    await card.getByRole("button", { name: /Add note/ }).click();
+    const editor = plain.getByRole("textbox", { name: "Annotation note" });
+    await editor.fill("Change the button text");
+    await editor.press("Control+Enter");
+    await editor.waitFor({ state: "detached" });
+    assert.equal(await card.locator(".annotation-note").textContent(), "Change the button text");
     const input = plain.getByTestId("composer-input");
     assert.equal(await input.inputValue(), "");
     await input.fill("Try a shorter label");
     await input.press("Enter");
-    await plain.locator(".chat-user-wrap .annotation-chip").waitFor();
+    await plain.locator(".chat-user-wrap .annotation-card").waitFor();
     const sent = await plain.evaluate(() => window.browserFixture.sent.at(-1));
     assert.equal(sent.text, "Try a shorter label");
     assert.equal(sent.annotations[0].image, null);
+    assert.equal(sent.annotations[0].note, "Change the button text");
     assert.doesNotMatch(sent.annotations[0].details, /attached image/);
   } finally {
     await plain.close();

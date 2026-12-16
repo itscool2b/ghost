@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { BrowserPick, PickedElement } from "../bindings";
 import { looksLikeAddress } from "../components/browser/AddressBar";
 import { notePosition } from "../components/browser/AnnotationComposer";
-import { type Annotation, annotationText, cropBox, elementLabel, marks } from "./annotation";
+import {
+  type Annotation,
+  annotationText,
+  cropBox,
+  elementLabel,
+  marks,
+  messageWithCards,
+} from "./annotation";
 
 const button: PickedElement = {
   tag: "button",
@@ -26,6 +33,23 @@ const pick = (change: Partial<BrowserPick> = {}): BrowserPick => ({
   elements: [button],
   screenshot: null,
   ...change,
+});
+
+describe("an annotation in the transcript", () => {
+  const element = { label: "Button", details: "Button details", image: null };
+  const notes = [{ ...element, note: "One" }, element, { ...element, note: "Two" }];
+  it("keeps repeated words in the message, and never hides prose without matching cards", () => {
+    const text = "One\n\nOne\n\nTwo";
+    expect(messageWithCards(text)).toBe(text);
+    expect(messageWithCards(text, [element])).toBe(text);
+    expect(messageWithCards(text, notes)).toBe("One");
+    expect(messageWithCards("One\n\nTwo", notes)).toBe("One\n\nTwo");
+    expect(messageWithCards("\n\nOne\n\nTwo", notes)).toBe("");
+  });
+  it("folds a standalone selection placeholder and keeps literal text", () => {
+    expect(messageWithCards("\n\nBrowser selection", [element])).toBe("");
+    expect(messageWithCards("Browser selection", [element])).toBe("Browser selection");
+  });
 });
 
 describe("what Annotate sends", () => {

@@ -530,8 +530,16 @@ export function BrowserPanel({
         details: annotationText("", current, image !== null),
       };
       const why = await (how === "send" ? target.send : target.add)(text, image, selection);
-      if (why) setNoteError(why);
-      else closeNote();
+      if (why) {
+        setNoteError(why);
+        return;
+      }
+      closeNote();
+      // Show the draft immediately, even when the page was covering the chat.
+      if (how === "add") {
+        if (narrow) onClose();
+        else if (placement.full) onPlacement({ full: false });
+      }
     } catch (error) {
       setNoteError(errorMessage(error));
     } finally {

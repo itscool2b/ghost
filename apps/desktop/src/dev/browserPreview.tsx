@@ -26,6 +26,7 @@ import type {
   PickedElement,
 } from "../bindings";
 import { ChatView } from "../components/chat/ChatView";
+import { annotationNotes } from "../lib/annotation";
 import { type BrowserApi, BrowserStore, browserPanels } from "../lib/browser";
 import {
   attachResult,
@@ -47,7 +48,7 @@ interface FixtureControls {
   readonly pastes: { name: string | undefined; bytes: number; png: boolean }[];
   readonly outside: string[];
   readonly annotate: { tab: string; on: boolean }[];
-  pick(selector: string, add?: boolean): Promise<void>;
+  pick(selector: string | Element, add?: boolean): Promise<void>;
   agent(label: string | null, opened?: boolean): void;
   emit(event: BrowserEvent): void;
   page(): Document | null;
@@ -200,7 +201,8 @@ export class FixtureBrowser implements BrowserApi {
       pick: async (selector, add = false) => {
         const tab = this.#active(CHAT);
         const frame = tab ? this.#frames.get(tab.id) : null;
-        const element = frame?.contentDocument?.querySelector(selector);
+        const element =
+          typeof selector === "string" ? frame?.contentDocument?.querySelector(selector) : selector;
         if (!tab || !element) throw new Error(`nothing matches ${selector}`);
         const pick: BrowserPick = {
           mode: "element",
@@ -341,6 +343,27 @@ export class FixtureBrowser implements BrowserApi {
     if (!frame) {
       frame = document.createElement("iframe");
       frame.title = "Page";
+      // Let a person try the complete flow in the local preview without an agent.
+      frame.addEventListener("load", () => {
+        const doc = frame?.contentDocument;
+        if (!doc) return;
+        doc.addEventListener("click", (event) => {
+          const tab = this.#active(CHAT);
+          if (
+            tab?.id !== tabId ||
+            !tab.annotating ||
+            !doc.defaultView ||
+            !(event.target instanceof doc.defaultView.Element)
+          )
+            return;
+          event.preventDefault();
+          void this.controls.pick(event.target, event.shiftKey);
+        });
+        doc.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && this.#active(CHAT)?.annotating)
+            void this.annotate(tabId, false);
+        });
+      });
       frame.srcdoc = PAGE;
       frame.setAttribute("data-fixture-page", tabId);
       // The native page is no stop in the window's own tab order; the panel hands focus to it.
@@ -414,7 +437,15 @@ export class FixtureBrowser implements BrowserApi {
   }
   async devtools(): Promise<void> {}
   async focus(): Promise<void> {}
-  async annotate(tabId: string, on: boolean): Promise<boolean> {
+  async annotate(tabId: string, on: boolean, accent = "Highlight"): Promise<boolean> {
+    const doc = this.#frames.get(tabId)?.contentDocument;
+    doc?.getElementById("picker-style")?.remove();
+    if (on && doc) {
+      const style = doc.createElement("style");
+      style.id = "picker-style";
+      style.textContent = `body * {cursor:crosshair!important} body :hover:not(:has(:hover)) {outline:2px solid ${accent}}`;
+      doc.head.append(style);
+    }
     this.controls.annotate.push({ tab: tabId, on });
     this.#patch(tabId, { annotating: on });
     return on;
@@ -564,7 +595,8 @@ function Preview() {
         browser.controls.sent.push(input);
         const id = `picked-${browser.controls.sent.length}`;
         const images: MessageMedia["images"] = [];
-        const annotations = (input.annotations ?? []).map(({ label, details, image }) => ({
+        const annotations = (input.annotations ?? []).map(({ label, details, image, note }) => ({
+          note,
           label,
           details,
           image: image
@@ -572,7 +604,12 @@ function Preview() {
             : null,
         }));
         media.set(id, { images, annotations });
-        const update = [ev.turnStarted(id), ev.user(`${id}.u`, input.text), ev.turnEnded(id)];
+        const display = input.text + annotationNotes(annotations);
+        const update = [
+          ev.turnStarted(id),
+          ev.user(`${id}.u`, display || "\n\nBrowser selection"),
+          ev.turnEnded(id),
+        ];
         const start = history.length;
         history.push(...update);
         receive?.(frame(chat.id, start, update));

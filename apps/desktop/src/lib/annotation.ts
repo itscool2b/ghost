@@ -3,7 +3,21 @@
  * picked element as an agent can find it in the code (its tag, text, selector, component, size,
  * styles and markup), and a screenshot cropped around it with the selection drawn on.
  */
-import type { BrowserPick, PickedElement, PickRect } from "../bindings";
+import type { BrowserPick, MessageAnnotation, PickedElement, PickRect } from "../bindings";
+
+/** Matches the plain-text version saved by session/composer.rs for search and text-only clients. */
+export function annotationNotes(annotations: readonly MessageAnnotation[]): string {
+  return annotations.map(({ note }) => (note ? `\n\n${note}` : "")).join("");
+}
+
+/** Fold only the exact trailing copy of the notes, once the cards are available.
+ * Older selections have no stored note. Their original prose stays intact. */
+export function messageWithCards(text: string, annotations?: readonly MessageAnnotation[]): string {
+  if (!annotations?.length) return text;
+  const suffix = annotationNotes(annotations);
+  if (!suffix) return text === "\n\nBrowser selection" ? "" : text;
+  return text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
+}
 
 export interface Annotation {
   readonly pick: BrowserPick;

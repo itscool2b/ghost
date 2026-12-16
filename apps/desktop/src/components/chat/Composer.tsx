@@ -319,7 +319,11 @@ ${value}`
           readOnly={dictating}
           onBlur={() => void context.flush()}
           placeholder={
-            liveFirst ? "Steer the coordinator…" : composerPlaceholder(status, agentName)
+            context.annotations.length
+              ? "Add a message (optional)"
+              : liveFirst
+                ? "Steer the coordinator…"
+                : composerPlaceholder(status, agentName)
           }
           title="Enter sends, Shift+Enter adds a line, / lists commands, @ mentions a file"
           aria-controls={mentionOpen ? mentionId : menuOpen ? menuId : undefined}

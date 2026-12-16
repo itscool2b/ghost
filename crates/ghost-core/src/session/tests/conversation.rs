@@ -1124,3 +1124,57 @@ async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_im
     assert_eq!(media.annotations[0].label, "Save · Button");
     stop(&rig, &chat.id).await;
 }
+
+#[tokio::test]
+async fn browser_note_sent_alone_keeps_the_editor_empty_and_the_request_on_retry() {
+    use ghost_protocol::composer::{ChatImageContext, ComposerAnnotation, ComposerInput};
+    let (driver, handle) = turn_driver("single-selection", "done");
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    let input = ComposerInput {
+        annotations: vec![ComposerAnnotation {
+            note: "Move the link".into(),
+            label: "Link".into(),
+            details: "HTML: <a>Contact</a>".into(),
+            image: None,
+        }],
+        ..Default::default()
+    };
+    rig.manager.composer_send(&chat.id, input).await.unwrap();
+    handle.wait_for(CommandMatch::Prompt).await;
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    stop(&rig, &chat.id).await;
+    let turn_id = rig
+        .manager
+        .conversation_turns(&chat.id, None)
+        .await
+        .unwrap()
+        .turns[0]
+        .turn_id
+        .clone();
+    let editable = rig
+        .manager
+        .conversation_editable(&chat.id, &turn_id)
+        .await
+        .unwrap();
+    assert!(editable.text.is_empty() && editable.has_context);
+    let media = rig
+        .manager
+        .chat_message_images(
+            &chat.id,
+            ChatImageContext::Turn {
+                turn_id: turn_id.clone(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(media.images.is_empty());
+    assert_eq!(media.annotations[0].note, "Move the link");
+    let preview = rig
+        .manager
+        .continuation_preview(&chat.id, ContinuationAction::Retry { turn_id })
+        .await
+        .unwrap();
+    assert_eq!(preview.prompt.as_deref(), Some("\n\nMove the link"));
+}
