@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "react-router";
 // The repository's CHANGELOG.md, parsed when the site is built (scripts/changelog.ts).
 
 import catalog from "#release-catalog";
@@ -7,7 +8,7 @@ import type { ChangelogDay } from "../changelog-types";
 import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
-import { Arrow, Page } from "../ui";
+import { Arrow, Page, SectionLink } from "../ui";
 import { ChangelogSketch } from "./sketches";
 
 export const meta = () =>
@@ -52,9 +53,9 @@ function MonthLinks() {
   return (
     <nav aria-label="Months">
       {months.map((month) => (
-        <a key={month.key} href={`#month-${month.key}`}>
+        <SectionLink key={month.key} href={`#month-${month.key}`}>
           {month.label}
-        </a>
+        </SectionLink>
       ))}
     </nav>
   );
@@ -62,6 +63,29 @@ function MonthLinks() {
 
 export default function Changelog() {
   const rail = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  useEffect(() => {
+    // A late font swap can change thousands of line breaks above an early jump. Use the
+    // native anchor again once the text settles, unless the reader has moved on.
+    if (!hash.startsWith("#month-") || document.fonts.status !== "loading") return;
+    let moved = false;
+    const cancel = () => {
+      moved = true;
+    };
+    const events = ["pointerdown", "touchstart", "wheel", "keydown"];
+    for (const event of events) window.addEventListener(event, cancel, { passive: true });
+    const cleanup = () => {
+      cancel();
+      for (const event of events) window.removeEventListener(event, cancel);
+    };
+    void document.fonts.ready.then(() => {
+      if (!moved && hash === location.hash) {
+        document.getElementById(hash.slice(1))?.scrollIntoView();
+      }
+      cleanup();
+    });
+    return cleanup;
+  }, [hash]);
   useEffect(() => {
     const root = rail.current;
     if (!root || !window.IntersectionObserver) return;
@@ -158,9 +182,9 @@ export default function Changelog() {
                   </ul>
                 </div>
               ))}
-              <a className="text-link month-return" href="#months">
+              <SectionLink className="text-link month-return" href="#months">
                 Back to months <Arrow direction="up-right" />
-              </a>
+              </SectionLink>
             </section>
           ))}
         </div>

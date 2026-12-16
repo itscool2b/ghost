@@ -615,6 +615,36 @@ try {
       assert.ok(await sideways(page), "the changelog scrolls sideways at 320px");
       await settled(page);
       await audit(page, "the changelog page");
+      // A different fragment was visited on home. It must not restore that scroll position
+      // over this jump. Choose by keyboard, then return and jump again.
+      await page.locator(".month-menu summary").click();
+      const monthLink = page.locator(".month-menu a").nth(1);
+      // The URL changes first. Wait for the router to finish positioning its destination.
+      const belowBar = () =>
+        page.waitForFunction(
+          () => {
+            const top = document
+              .getElementById(location.hash.slice(1))
+              ?.getBoundingClientRect().top;
+            return top >= 56 && top < 260;
+          },
+          null,
+          { timeout: 3000 },
+        );
+      await monthLink.press("Enter");
+      await page.waitForURL(/#month-\d{4}-\d{2}$/);
+      await belowBar();
+      const month = page.locator(".release-month h2").nth(1);
+      assert.ok(
+        await month.evaluate((heading) => document.activeElement === heading),
+        "month focus",
+      );
+      await page.locator(".month-return").nth(1).click();
+      await page.waitForURL(/#months$/);
+      await belowBar();
+      await monthLink.click();
+      await page.waitForURL(/#month-\d{4}-\d{2}$/);
+      await belowBar();
       // The Ghost Plus pages, which the Worker serves only where accounts are on: the two plans,
       // and where Stripe's Checkout comes back to. Both hold at the narrowest width.
       await page.goto(`${base}/plus`);
@@ -901,6 +931,13 @@ try {
         assert.equal(await motion.locator(".replay").isVisible(), false);
         assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
       }
+      await motion.locator(".choice").first().hover();
+      await motion.emulateMedia({ reducedMotion: "reduce" });
+      await motion.waitForFunction(
+        () => !document.getAnimations().some((effect) => effect.playState === "running"),
+        null,
+        { timeout: 1500 },
+      );
       assert.deepEqual(motionFailures, []);
       // A glide reaches the part it set out for, and the page then stands. On a page just opened
       // the blocks on the way arrive as the glide passes them, rising into place by transform.

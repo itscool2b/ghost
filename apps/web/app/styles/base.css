@@ -288,6 +288,13 @@ html {
   html {
     scroll-behavior: auto;
   }
+  /* Explicitly stop an in-flight transition when the preference changes mid-gesture. */
+  html body.site *,
+  html body.site *::before,
+  html body.site *::after {
+    transition: none;
+    animation: none;
+  }
 }
 
 body {

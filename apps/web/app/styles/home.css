@@ -1238,6 +1238,20 @@
   outline: 2px solid var(--s-ink);
   outline-offset: 4px;
 }
+@media (forced-colors: active) {
+  .sheet,
+  .notation,
+  .choice .stroke {
+    stroke: currentColor;
+  }
+  .choice:has(:checked) {
+    text-decoration: underline;
+  }
+  .reel label:has(:checked) {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+}
 .games .pose {
   opacity: 0;
 }

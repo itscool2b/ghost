@@ -2,6 +2,7 @@ import { Wordmark } from "@ghost/ui/graphite";
 import { useLocation } from "react-router";
 import { Tear } from "./home/Paper";
 import { REPOSITORY } from "./repo";
+import { SectionLink } from "./ui";
 
 const COLUMNS: readonly { heading: string; links: readonly { href: string; text: string }[] }[] = [
   {
@@ -58,7 +59,7 @@ export function SiteFooter() {
                   <ul>
                     {column.links.map((link) => (
                       <li key={link.text}>
-                        <a href={link.href}>{link.text}</a>
+                        <SectionLink href={link.href}>{link.text}</SectionLink>
                       </li>
                     ))}
                   </ul>

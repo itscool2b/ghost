@@ -1,6 +1,40 @@
 import { Boil } from "@ghost/ui/art";
 import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+
+/**
+ * Same-document jumps get their own router history entries. Otherwise every native fragment
+ * shares the "default" scroll position, even with a fragment visited on a different page.
+ * Keep the ordinary link across documents and in the static HTML.
+ */
+export function SectionLink({
+  href,
+  ...props
+}: Pick<ComponentPropsWithoutRef<"a">, "aria-current" | "className" | "children"> & {
+  href: string;
+}) {
+  const { pathname } = useLocation();
+  if (!href.startsWith("#") && !(pathname === "/" && href.startsWith("/#"))) {
+    return <a href={href} {...props} />;
+  }
+  return (
+    <Link
+      to={href}
+      discover="none"
+      {...props}
+      onClick={(event) => {
+        if (event.detail || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        // A keyboard jump moves the tab stop, just like a browser's own fragment link.
+        const target = document.getElementById(event.currentTarget.hash.slice(1));
+        if (!target) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }}
+    />
+  );
+}
 
 /**
  * An inner page, in the home page's language: a title in one ink at the statement's size (its

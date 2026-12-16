@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { usePlatform } from "./platform";
 import { GitHubMark, REPOSITORY } from "./repo";
+import { SectionLink } from "./ui";
 
 /** The bar's links: three parts of the home page and the changelog, then the repository. */
 const LINKS: readonly { href: string; text: string; page?: string }[] = [
@@ -140,9 +141,9 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main" ref={links}>
           <span className="nav-glide" aria-hidden="true" />
           {LINKS.map((link) => (
-            <a key={link.href} href={link.href} aria-current={current(link)}>
+            <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
               {link.text}
-            </a>
+            </SectionLink>
           ))}
           <a className="nav-github" href={REPOSITORY}>
             <GitHubMark />
@@ -172,9 +173,9 @@ export function SiteHeader() {
             <div className="nav-sheet">
               <nav aria-label="Menu">
                 {MENU.map((link) => (
-                  <a key={link.href} href={link.href} aria-current={current(link)}>
+                  <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
                     {link.text}
-                  </a>
+                  </SectionLink>
                 ))}
                 <a href={REPOSITORY}>GitHub</a>
               </nav>

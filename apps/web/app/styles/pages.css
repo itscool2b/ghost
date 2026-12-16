@@ -654,6 +654,10 @@
   stroke-width: 0.7;
   opacity: 0.75;
 }
+/* Jump straight to a month. The distance can be dozens of screens. */
+html:has(.archive) {
+  scroll-behavior: auto;
+}
 .archive {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
