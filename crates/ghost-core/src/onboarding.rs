@@ -476,7 +476,14 @@ impl OnboardingStore {
         let path = profile_dir.join("onboarding.json");
         let mut notice = None;
         let record = match read(&path)? {
-            None => Record::default(),
+            // Only a genuinely new profile starts in Gruvbox Dark. Saved, legacy,
+            // inherited and recovery preferences keep their existing semantics.
+            None => {
+                let mut fresh = Record::default();
+                fresh.preferences.theme = ThemePreference::Gruvbox;
+                fresh.preferences.appearance = AppearancePreference::Dark;
+                fresh
+            }
             Some(value) => {
                 // Check the version before deserializing fields so future layouts stay intact.
                 if value
@@ -1400,6 +1407,19 @@ mod tests {
     }
 
     #[test]
+    fn fresh_install_opens_in_gruvbox_dark_and_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path()).unwrap();
+        let first = store.snapshot().unwrap().preferences;
+        assert_eq!(first.theme, ThemePreference::Gruvbox);
+        assert_eq!(first.appearance, AppearancePreference::Dark);
+        drop(store);
+        let saved = OnboardingStore::open(dir.path()).unwrap().preferences();
+        assert_eq!(saved.theme, first.theme);
+        assert_eq!(saved.appearance, first.appearance);
+    }
+
+    #[test]
     fn appearance_defaults_migrate_and_changes_survive_reopening() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
@@ -1412,7 +1432,7 @@ mod tests {
         assert!(migrated.notice.is_none());
         assert_eq!(
             migrated.preferences.appearance,
-            AppearancePreference::System
+            AppearancePreference::Dark
         );
         assert_eq!(migrated.preferences.revision, 3);
         assert_eq!(migrated.preferences.motion, MotionPreference::Reduced);
