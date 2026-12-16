@@ -1,12 +1,12 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { File as FileIcon, Folder, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ComposerAttachment, FileMention } from "../../bindings";
 import type { ComposerTransport } from "../../lib/composer";
 import { composerDraft } from "../../lib/composerDraft";
 import { errorMessage } from "../../lib/errors";
-import { AnnotationChip, ChatImageTile } from "./ChatImages";
+import { AnnotationCard, ChatImageTile } from "./ChatImages";
 
 export function useComposerContext(chatId: string | undefined, api: ComposerTransport | undefined) {
   const [draft] = useState(() => composerDraft(chatId, api));
@@ -79,6 +79,12 @@ export function useComposerContext(chatId: string | undefined, api: ComposerTran
   return {
     attachments,
     annotations: saved.annotations,
+    editAnnotation: (index: number, note: string) =>
+      draft.update({
+        annotations: draft
+          .getSnapshot()
+          .annotations.map((item, at) => (at === index ? { ...item, note } : item)),
+      }),
     removeAnnotation: (index: number) =>
       draft.update({
         annotations: draft.getSnapshot().annotations.filter((_, at) => at !== index),
@@ -148,20 +154,28 @@ export function ContextChips({
 }: {
   readonly context: ReturnType<typeof useComposerContext>;
 }) {
-  if (
-    !context.annotations.length &&
-    !context.attachments.length &&
-    !context.mentions.length &&
-    !context.busy
-  )
+  const tray = useRef<HTMLElement>(null);
+  const count = context.annotations.length;
+  const previous = useRef(0);
+  useLayoutEffect(() => {
+    if (count > previous.current) {
+      tray.current
+        ?.querySelectorAll(".annotation-card")
+        [count - 1]?.scrollIntoView({ block: "nearest" });
+    }
+    previous.current = count;
+  }, [count]);
+  if (!count && !context.attachments.length && !context.mentions.length && !context.busy)
     return null;
   return (
-    <section className="composer-context" aria-label="Message context">
+    <section ref={tray} className="composer-context" aria-label="Message context">
       {context.annotations.map((note, index) => (
-        <AnnotationChip
+        <AnnotationCard
           // biome-ignore lint/suspicious/noArrayIndexKey: Multiple picks can describe the same element.
           key={`${note.label}-${index}`}
           label={note.label}
+          note={note.note}
+          onEdit={(text) => context.editAnnotation(index, text)}
           details={note.details}
           source={note.image ? { type: "attachment", id: note.image } : undefined}
           onRemove={() => context.removeAnnotation(index)}

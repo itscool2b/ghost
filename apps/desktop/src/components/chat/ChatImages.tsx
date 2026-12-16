@@ -1,4 +1,4 @@
-import { ImageOff, MousePointer2, RotateCcw, X } from "lucide-react";
+import { CodeXml, ImageOff, MousePointer2, Pencil, RotateCcw, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -12,6 +12,7 @@ import {
 import type { ChatImage, ChatImageContext, ChatImageSource, MessageMedia } from "../../bindings";
 import { type ChatImagesApi, ImagePreviews } from "../../lib/chatImages";
 import { errorMessage } from "../../lib/errors";
+import { AnnotationDetails } from "../browser/AnnotationDetails";
 import { Modal } from "./Modal";
 
 const Context = createContext<{
@@ -105,7 +106,7 @@ function Preview({
         role={full ? "status" : undefined}
         aria-hidden={full ? undefined : true}
       >
-        Loading image…
+        <span>Loading image…</span>
       </span>
     );
   return (
@@ -173,62 +174,158 @@ export function ChatImageTile({
   );
 }
 
-export function AnnotationChip({
+/** The same selection travels from the draft to a sent or steered message. */
+export function AnnotationCard({
   label,
+  note = "",
   details,
   source,
+  onEdit,
   onRemove,
 }: {
   readonly label: string;
+  readonly note?: string;
   readonly details: string;
   readonly source?: ChatImageSource;
+  readonly onEdit?: (note: string) => void;
   readonly onRemove?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"preview" | "edit" | "details" | null>(null);
+  const [draft, setDraft] = useState(note);
   const context = useContext(Context);
+  const save = () => {
+    onEdit?.(draft.trim());
+    setOpen(null);
+  };
+  const html = details.includes("\n   HTML: ");
   return (
-    <span className="composer-context-chip annotation-chip">
-      <button
-        type="button"
-        className="annotation-open"
-        aria-label={`View selection: ${label}`}
-        title={label}
-        onClick={() => setOpen(true)}
-      >
-        {source && context ? (
+    <div className="g-card annotation-card" data-testid="annotation-card">
+      <div className="g-card-row annotation-row">
+        <button
+          type="button"
+          className="annotation-open"
+          aria-label={`View selection: ${label}`}
+          aria-haspopup="dialog"
+          title="View annotation"
+          onClick={() => setOpen("preview")}
+        >
           <span className="annotation-thumb">
-            <Preview source={source} name={label} />
+            {source && context ? (
+              <Preview source={source} name={label} />
+            ) : (
+              <MousePointer2 size={20} aria-hidden="true" />
+            )}
           </span>
-        ) : (
-          <MousePointer2 size={14} aria-hidden="true" />
-        )}
-        <span className="annotation-label">{label}</span>
-      </button>
-      {onRemove ? (
-        <button type="button" aria-label={`Remove selection: ${label}`} onClick={onRemove}>
-          <X size={14} />
         </button>
-      ) : null}
+        <span className="annotation-label" title={label}>
+          {label}
+        </span>
+        {note ? <span className="annotation-note">{note}</span> : null}
+        <div className="annotation-actions">
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-24"
+            aria-label={`${html ? "HTML and details" : "Details"} for ${label}`}
+            title="View element details"
+            aria-haspopup="dialog"
+            onClick={() => setOpen("details")}
+          >
+            <CodeXml size={14} aria-hidden="true" />
+            {html ? "HTML" : "Details"}
+          </button>
+          {onEdit ? (
+            <button
+              type="button"
+              className={`g-button g-button-ghost g-button-24${note ? " g-button-icon" : ""}`}
+              aria-label={`${note ? "Edit" : "Add"} note for ${label}`}
+              title={note ? "Edit note" : "Add note"}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setDraft(note);
+                setOpen("edit");
+              }}
+            >
+              <Pencil size={14} aria-hidden="true" />
+              {note ? null : "Add note"}
+            </button>
+          ) : null}
+          {onRemove ? (
+            <button
+              type="button"
+              className="g-button g-button-ghost g-button-icon g-button-24"
+              aria-label={`Remove selection: ${label}`}
+              title="Remove annotation"
+              onClick={onRemove}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
       {open ? (
-        <Modal title={label} size="lg" className="chat-image-dialog" onClose={() => setOpen(false)}>
+        <Modal
+          title={label}
+          size="md"
+          className="chat-image-dialog annotation-dialog"
+          onClose={() => setOpen(null)}
+        >
+          {open === "edit" ? (
+            <textarea
+              className="g-textarea"
+              aria-label="Annotation note"
+              data-autofocus=""
+              rows={3}
+              value={draft}
+              placeholder="What should change here?"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  (event.metaKey || event.ctrlKey) &&
+                  event.key === "Enter" &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  save();
+                }
+              }}
+            />
+          ) : note ? (
+            <p className="annotation-full-note">{note}</p>
+          ) : null}
           {source ? <Preview source={source} name={label} full /> : null}
-          <details className="g-fold" open={!source}>
+          <details className="g-fold" open={open === "details" || !source}>
             <summary>Details</summary>
-            <pre className="g-fold-body annotation-description">{details}</pre>
+            <div className="g-fold-body">
+              <AnnotationDetails details={details} />
+            </div>
           </details>
+          {open === "edit" ? (
+            <footer className="g-dialog-actions">
+              <button
+                type="button"
+                className="g-button g-button-ghost"
+                onClick={() => setOpen(null)}
+              >
+                Cancel
+              </button>
+              <button type="button" className="g-button g-button-primary" onClick={save}>
+                Save note
+              </button>
+            </footer>
+          ) : null}
         </Modal>
       ) : null}
-    </span>
+    </div>
   );
 }
 
-export function MessageImages({ context: message }: { readonly context: ChatImageContext }) {
+export function useMessageMedia(message?: ChatImageContext) {
   const context = useContext(Context);
   const [media, setMedia] = useState<MessageMedia | null>(null);
   const key = JSON.stringify(message);
   useEffect(() => {
     setMedia(null);
-    if (!context) return;
+    if (!context || !key) return;
     let active = true;
     void context.api.list(context.chatId, JSON.parse(key) as ChatImageContext).then(
       (value) => {
@@ -240,7 +337,10 @@ export function MessageImages({ context: message }: { readonly context: ChatImag
       active = false;
     };
   }, [context, key]);
-  if (!media) return null;
+  return media;
+}
+
+export function MessageImages({ media }: { readonly media: MessageMedia }) {
   const attached = new Set(media.annotations.map((note) => note.image));
   const images = media.images.filter((_, index) => !attached.has(index));
   return (
@@ -248,10 +348,11 @@ export function MessageImages({ context: message }: { readonly context: ChatImag
       {media.annotations.length ? (
         <div className="chat-selections">
           {media.annotations.map((note, index) => (
-            <AnnotationChip
+            <AnnotationCard
               // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list is immutable.
               key={index}
               label={note.label}
+              note={note.note}
               details={note.details}
               source={note.image === null ? undefined : media.images[note.image]?.source}
             />

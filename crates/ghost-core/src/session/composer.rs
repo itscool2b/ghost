@@ -1,6 +1,6 @@
 //! Explicit, bounded context imports. File discovery never reads file contents.
 use super::*;
-use crate::chatstore::composer::{ComposerCommand, selection_text};
+use crate::chatstore::composer::{ComposerCommand, selection_note, selection_text};
 use ghost_protocol::{
     PromptPart,
     composer::{ComposerAttachment, ComposerInput, FileMention},
@@ -43,7 +43,7 @@ fn validate_annotations(input: &ComposerInput, limit: usize) -> Result<(), Sessi
         {
             return Err(invalid("Invalid browser selection."));
         }
-        size += note.label.len() + note.details.len();
+        size += note.note.len() + note.label.len() + note.details.len();
         if size > limit {
             return Err(SessionError::PromptTooLarge { bytes: size, limit });
         }
@@ -383,7 +383,12 @@ impl SessionManager {
                         parts.push(PromptPart::Text { text: context });
                     }
                 }
-                for note in input.annotations {
+                for note in &input.annotations {
+                    if !note.note.is_empty() {
+                        let text = selection_note(&note.note);
+                        payload_bytes += text.len();
+                        parts.push(PromptPart::Text { text });
+                    }
                     let text = selection_text(&note.label, &note.details, note.image.is_some());
                     payload_bytes += text.len();
                     parts.push(PromptPart::Text { text });
@@ -410,15 +415,23 @@ impl SessionManager {
                         });
                     }
                 }
-                if display.trim().is_empty() && parts.len() > 1 && input.attachments.is_empty() {
-                    display.push_str("Browser selection");
-                }
                 for mention in input.mentions {
                     let absolute = checked_mention(&folder, &mention)?;
                     let path = absolute.to_string_lossy().into_owned();
                     payload_bytes += path.len() + 2;
                     display.push_str(&format!("\n@{mention}"));
                     parts.push(PromptPart::Mention { path });
+                }
+                // Queues, search, handoffs and clients without cards still need the
+                // person's words. Keep the typed prefix editable and append only notes.
+                for annotation in &input.annotations {
+                    if !annotation.note.is_empty() {
+                        display.push_str("\n\n");
+                        display.push_str(&annotation.note);
+                    }
+                }
+                if display.trim().is_empty() && !input.annotations.is_empty() {
+                    display.push_str("\n\nBrowser selection");
                 }
                 if payload_bytes > limit || display.len() > limit {
                     return Err(SessionError::PromptTooLarge {

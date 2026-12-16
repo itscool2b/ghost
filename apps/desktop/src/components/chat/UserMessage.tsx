@@ -9,12 +9,13 @@ import {
 } from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { ChatImageContext } from "../../bindings";
+import { messageWithCards } from "../../lib/annotation";
 import { parseHandoff } from "../../lib/chat/handoff";
 import { type MemoryContext, memoryParts } from "../../lib/chat/memoryContext";
 import { type ProjectEvent, sentPrompt } from "../../lib/chat/projectEvent";
 import { steeringState, type UserItem } from "../../lib/chat/transcript";
 import { Answer } from "../Markdown";
-import { MessageImages } from "./ChatImages";
+import { MessageImages, useMessageMedia } from "./ChatImages";
 import { CopyAction } from "./CopyAction";
 import { useDisclosure } from "./DisclosureMemory";
 import { HandoffView, handoffSummary } from "./HandoffView";
@@ -37,6 +38,8 @@ export function UserMessage({
   const delivery = steeringState(item, settled);
   const sent = sentPrompt(item.text, item.origin);
   const event = sent.kind === "event" ? sent.event : null;
+  const media = useMessageMedia(sent.kind === "continuation" || event ? undefined : images);
+  const prose = messageWithCards(item.text, media?.annotations);
   const [expanded, setExpanded] = useDisclosure(item.key, "prompt", false);
   const [long, setLong] = useState(() => item.text.split("\n").length > 12);
   const measure = useCallback((node: HTMLDivElement | null) => {
@@ -89,21 +92,24 @@ export function UserMessage({
       {/* The block and its actions keep to the words' width when memory opens wider below. */}
       {item.text || !item.memory ? (
         <div className="chat-user-row">
-          <div className="chat-user" data-folded={long && !expanded}>
-            <div className="chat-user-text" data-testid="prompt-text">
-              <div ref={measure}>{item.text}</div>
+          {prose.trim() || !media?.annotations.length ? (
+            <div className="chat-user" data-folded={long && !expanded}>
+              <div className="chat-user-text" data-testid="prompt-text">
+                <div ref={measure}>{prose}</div>
+              </div>
+              {long ? (
+                <button
+                  className="chat-user-expand"
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? "Show less" : "Show all"}
+                </button>
+              ) : null}
             </div>
-            {long ? (
-              <button
-                className="chat-user-expand"
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? "Show less" : "Show all"}
-              </button>
-            ) : null}
-          </div>
+          ) : null}
+          {media?.annotations.length ? <MessageImages media={media} /> : null}
           <div className="chat-user-actions">
             {onEdit && !item.steering ? (
               <button
@@ -127,11 +133,14 @@ export function UserMessage({
                 <History size={16} />
               </button>
             ) : null}
-            <CopyAction text={item.text} label="Copy prompt" />
+            <CopyAction
+              text={media?.annotations.length && !prose ? item.text.trimStart() : item.text}
+              label="Copy prompt"
+            />
           </div>
         </div>
       ) : null}
-      {images ? <MessageImages context={images} /> : null}
+      {media && !media.annotations.length ? <MessageImages media={media} /> : null}
       {item.memory && !item.memoryRepeat ? (
         <AttachedMemory itemKey={item.key} memory={item.memory} />
       ) : null}

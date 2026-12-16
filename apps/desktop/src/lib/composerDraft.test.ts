@@ -140,23 +140,28 @@ it("keeps selections out of text and restores them across a draft reload", async
   await Promise.resolve();
   const first = {
     label: "Save · Button",
+    note: "Make it bigger",
     details: "HTML: <button>Save</button>",
     image: "picture",
   };
   const second = { label: "Cancel · Button", details: "Selector: .cancel", image: null };
-  store.addAnnotation(first, "Make it bigger");
-  store.addAnnotation(second, "");
+  store.addAnnotation(first);
+  store.addAnnotation(second);
   const sent = store.input();
-  expect(sent.text).toBe("saved\n\nMake it bigger");
+  expect(sent.text).toBe("saved");
   expect(sent.attachments).toEqual([]);
   await store.flush();
   expect(api.saveDraft).toHaveBeenCalledWith("chat", sent);
-  api.draft = async () => ({ input: sent, files: [] });
+  api.draft = async () => ({ input: structuredClone(sent), files: [] });
   const restored = new ComposerDraftStore("chat", api);
   await Promise.resolve();
   expect(restored.input().annotations).toEqual([first, second]);
-  restored.addAnnotation(first, "Also here");
-  restored.consume(sent);
-  expect(restored.input().annotations).toEqual([first]);
+  restored.update({ annotations: restored.getSnapshot().annotations.slice(1) });
+  expect(restored.input().text).toBe("saved");
+  const submitted = restored.input();
+  restored.addAnnotation({ ...first, note: "Also here" });
+  restored.consume(submitted);
+  expect(restored.input().annotations).toEqual([{ ...first, note: "Also here" }]);
+  expect(restored.input().text).toBe("");
   await restored.flush();
 });

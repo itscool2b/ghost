@@ -302,21 +302,106 @@
   gap: var(--g-space-6);
 }
 
+.browser-annotate-icon {
+  display: grid;
+}
+
+.browser-annotate-icon svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--g-dur-base) var(--g-ease),
+    transform var(--g-dur-glide) var(--g-ease-glide);
+}
+
+.browser-annotate-icon svg:last-child {
+  color: var(--g-volt);
+  opacity: 0;
+  transform: rotate(-40deg) scale(0.55);
+}
+
+.browser-annotate[aria-pressed="true"] .browser-annotate-icon svg:first-child {
+  opacity: 0;
+  transform: rotate(25deg) scale(0.55);
+}
+
+.browser-annotate[aria-pressed="true"] .browser-annotate-icon svg:last-child {
+  opacity: 1;
+  transform: none;
+}
+
 .browser-annotate[aria-pressed="true"] {
   background-color: var(--g-glass-raised);
   box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
   color: var(--g-fg-1);
 }
 
-/* Narrow panes keep Annotate to its icon; its name stays in its tooltip and for screen readers. */
-@container browser (max-width: 520px) {
-  .browser-annotate-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+/* Reveal the controls in the tab strip. Resizing the native page during a
+   transition would move the target and invalidate its screenshot coordinates. */
+.browser-pick-help {
+  container: pick-help / inline-size;
+  flex: 1 0 0;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(var(--g-space-12));
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
+  white-space: nowrap;
+  transition:
+    transform var(--g-dur-glide) var(--g-ease-glide),
+    opacity var(--g-dur-fast) var(--g-ease);
+}
+
+.browser-pick-help[data-active="true"] {
+  min-width: 16ch;
+  pointer-events: auto;
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--g-dur-glide);
+}
+
+.browser-pick-keys {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: flex-end;
+  gap: var(--g-space-12);
+}
+
+.browser-pick-keys > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--g-space-4);
+}
+
+.browser-pick-keys > span:last-child {
+  margin-right: var(--g-space-8);
+}
+
+.browser-pick-levels .g-keycap + .g-keycap {
+  margin-left: var(--g-space-4);
+}
+
+@container pick-help (max-width: 46ch) {
+  .browser-pick-keys .browser-pick-levels {
+    display: none;
+  }
+}
+
+@container pick-help (max-width: 28ch) {
+  .browser-pick-keys .browser-pick-escape {
+    display: none;
+  }
+}
+
+/* Keep the action named even when the site shares a narrow split with chat. */
+@container browser (max-width: 420px) {
+  .browser-annotate.g-button {
+    gap: var(--g-space-4);
+    padding-inline: var(--g-space-6);
   }
 }
 
@@ -831,8 +916,8 @@
   color: var(--g-volt);
   margin-right: var(--g-space-4);
 }
-.browser-note-details pre {
-  max-height: 16vh;
+.browser-note-details {
+  max-height: 20vh;
   overflow: auto;
 }
 .browser-note:focus-within {
@@ -954,10 +1039,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .browser-annotate.g-button,
+  .browser-annotate-icon svg,
+  .browser-pick-help {
+    transition-property: none;
+  }
   .browser-tab-spinner,
   .browser-note {
     animation: none;
   }
+}
+
+:root:is([data-motion="reduced"], [data-motion="off"])
+  :is(.browser-annotate, .browser-annotate-icon svg, .browser-pick-help) {
+  transition-property: none;
 }
 
 :root:is([data-motion="reduced"], [data-motion="off"]) :is(.browser-tab-spinner, .browser-note) {

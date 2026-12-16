@@ -2026,6 +2026,7 @@ export type CommitResult = {
 };
 
 export type ComposerAnnotation = {
+	note?: string,
 	label: string,
 	details: string,
 	image: string | null,
@@ -3729,6 +3730,7 @@ export type MemoryRevision = {
 };
 
 export type MessageAnnotation = {
+	note?: string,
 	label: string,
 	details: string,
 	image: number | null,

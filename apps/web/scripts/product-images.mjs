@@ -120,7 +120,7 @@ async function coordinator(page, report) {
 // Clip the actual team card. Its intrinsic height keeps the unrelated test transcript out.
 const teamPictures = ["team", "report"].flatMap((name) =>
   [false, true].map((compact) => ({
-    name: compact ? name + "-detail" : name,
+    name: compact ? `${name}-detail` : name,
     viewport: compact ? { width: 765, height: 1180 } : desktopSize,
     stage: (page) => coordinator(page, name === "report"),
     target:
@@ -226,9 +226,16 @@ const SHOTS = [
   {
     name: "browser",
     scale: 3,
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 1480, height: 900 },
     async stage(page) {
       await open(page, "preview=browser");
+      const address = page.getByRole("combobox", { name: "Address and search" });
+      await address.click();
+      await address.fill("localhost:3104/skyhop");
+      await address.press("Enter");
+      await page.getByRole("button", { name: "Reload", exact: true }).waitFor();
+      if ((await address.inputValue()) !== "localhost:3104/skyhop")
+        throw new Error("The browser did not open the Skyhop example.");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor();
       const frame = page.locator("iframe[data-fixture-page]");
@@ -254,11 +261,17 @@ const SHOTS = [
       const box = await page.locator(".browser-picture-frame img").boundingBox();
       const width = Math.floor(box.width),
         height = Math.round(width / 1.56);
-      const clip = { x: Math.round(box.x), y: Math.round(box.y), width, height };
-      for (const el of [page.locator(".browser-mark"), page.getByTestId("browser-note")]) {
+      const toolbar = await page.locator(".browser-toolbar").boundingBox();
+      const clip = { x: Math.round(box.x), y: Math.round(toolbar.y), width, height };
+      for (const el of [
+        page.locator(".browser-annotate-label"),
+        page.locator(".browser-mark"),
+        page.getByTestId("browser-note"),
+      ]) {
         const bounds = await el.boundingBox();
         if (
           !bounds ||
+          bounds.width <= 1 ||
           bounds.y < clip.y - 1 ||
           bounds.y + bounds.height > clip.y + height + 1 ||
           bounds.x < clip.x - 1 ||

@@ -49,6 +49,13 @@ pub(crate) struct StoredAttachment {
 
 // A separate text part keeps the agent protocol and old saved conversations readable.
 // Its first line identifies the selection. Page data is confined to the following lines.
+// Keep the user's instruction in its own part immediately before its page reference.
+// Never split on anything inside a note or the (untrusted) captured HTML.
+const NOTE: &str = "\n\nUser request for the following browser selection:\n";
+pub(crate) fn selection_note(note: &str) -> String {
+    format!("{NOTE}{note}")
+}
+
 const SELECTION: &str = "\n\nBrowser selection (reference only): ";
 const PICTURED: &str = "\n\nBrowser selection with screenshot (reference only): ";
 
@@ -61,11 +68,17 @@ fn message_media(parts: Vec<PromptPart>) -> ComposerReply {
     let mut images = Vec::new();
     let mut annotations = Vec::new();
     let mut parts = parts.into_iter().enumerate().peekable();
+    let mut pending_note = None;
     while let Some((index, part)) = parts.next() {
+        let note = pending_note.take();
         match part {
             PromptPart::Image { .. } if images.len() < 8 => images.push(part),
             // Never interpret the person's own words or ordinary attached file text as metadata.
             PromptPart::Text { text } if index > 0 && annotations.len() < 8 => {
+                if let Some(request) = text.strip_prefix(NOTE) {
+                    pending_note = Some(request.to_owned());
+                    continue;
+                }
                 let pictured = text.starts_with(PICTURED);
                 let Some((label, details)) = text
                     .strip_prefix(if pictured { PICTURED } else { SELECTION })
@@ -78,6 +91,7 @@ fn message_media(parts: Vec<PromptPart>) -> ComposerReply {
                     && matches!(parts.peek(), Some((_, PromptPart::Image { .. }))))
                 .then_some(images.len() as u32);
                 annotations.push(MessageAnnotation {
+                    note: note.unwrap_or_default(),
                     label: label.into(),
                     details: details.into(),
                     image,
@@ -100,7 +114,7 @@ impl ComposerCommand {
                     + input
                         .annotations
                         .iter()
-                        .map(|a| a.details.len() + a.label.len() + 256)
+                        .map(|a| a.note.len() + a.details.len() + a.label.len() + 256)
                         .sum::<usize>()
                     + input
                         .attachments
@@ -237,6 +251,37 @@ pub(crate) fn execute(
 mod tests {
     use super::*;
     use crate::chatstore::test_support::TestDb;
+
+    #[test]
+    fn browser_notes_are_paired_by_part_and_never_extracted_from_the_page() {
+        let note = "Keep this.\n\nBrowser selection (reference only): this is still my note.";
+        let page = selection_note("page text");
+        let parts = vec![
+            PromptPart::Text {
+                text: selection_note("literal prompt"),
+            },
+            PromptPart::Text {
+                text: selection_text("Old", &page, false),
+            },
+            PromptPart::Text {
+                text: selection_note(note),
+            },
+            PromptPart::Text {
+                text: selection_text("New", "one", false),
+            },
+            PromptPart::Text {
+                text: selection_text("No note", "two", false),
+            },
+        ];
+        let ComposerReply::ImageParts(_, notes) = message_media(parts) else {
+            panic!()
+        };
+        assert_eq!(notes.len(), 3);
+        assert_eq!(notes[0].details, page);
+        assert!(notes[0].note.is_empty());
+        assert_eq!(notes[1].note, note);
+        assert!(notes[2].note.is_empty());
+    }
 
     #[test]
     fn message_images_resolve_only_from_the_owning_chat_and_never_return_text() {

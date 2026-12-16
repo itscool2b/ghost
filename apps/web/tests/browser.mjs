@@ -457,6 +457,10 @@ try {
       assert.equal(await page.locator("main img").count(), 14);
       const annotation = page.locator('.chapter img[src="/product/browser.webp"]');
       assert.match(await annotation.getAttribute("alt"), /Annotate.*Skyhop.*Play now.*hover/);
+      assert.match(
+        await page.locator('.chapter[data-id="browser"] .caption').textContent(),
+        /Click Annotate/,
+      );
       await annotation.scrollIntoViewIfNeeded();
       await annotation.evaluate((picture) => picture.decode());
       assert.ok(await annotation.evaluate((picture) => picture.naturalWidth >= picture.width * 2));

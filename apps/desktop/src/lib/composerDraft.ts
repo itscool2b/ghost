@@ -83,14 +83,13 @@ export class ComposerDraftStore {
       void this.flush();
     }, 200);
   }
-  addAnnotation(note: ComposerAnnotation, text: string) {
+  addAnnotation(note: ComposerAnnotation) {
     const current = this.#state;
     if (!current.ready) throw new Error("Wait for the saved draft to open.");
     if (current.attachments.length + current.annotations.length >= 8)
       throw new Error("Send up to eight attachments and selections at a time.");
     this.update({
       annotations: [...current.annotations, { ...note }],
-      text: text.trim() ? current.text + (current.text.trim() ? "\n\n" : "") + text : current.text,
     });
   }
   input(): ComposerInput {

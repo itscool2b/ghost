@@ -14,6 +14,7 @@ import {
   selectionLabel,
 } from "../../lib/annotation";
 import { fitTextarea } from "../../lib/fitTextarea";
+import { AnnotationDetails } from "./AnnotationDetails";
 
 /** Where the note sits: below what was picked, or above it when there is no room, inside the page. */
 export function notePosition(
@@ -213,7 +214,7 @@ export function AnnotationComposer({
       />
       {annotation && details ? (
         <div className="browser-note-details">
-          <pre>{annotationText("", annotation, false)}</pre>
+          <AnnotationDetails details={annotationText("", annotation, false)} />
         </div>
       ) : null}
       {error ? (
