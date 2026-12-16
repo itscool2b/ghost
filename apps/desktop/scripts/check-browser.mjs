@@ -38,7 +38,44 @@ async function until(fn, label, ms = 5000) {
   }
 }
 
+// Exercise the script used by the native picker as well as the simulated panel.
+async function checkPicker(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      '<form style="padding:32px"><input type="hidden" value="hidden-data"><textarea>field-data</textarea><button>Continue</button></form>',
+    );
+    await page.evaluate(() => {
+      window.picks = [];
+      window.ipc = {
+        postMessage: (message) => {
+          const event = JSON.parse(message);
+          if (event.kind === "pick") window.picks.push(event);
+        },
+      };
+    });
+    await page.addScriptTag({
+      path: fileURLToPath(new URL("../src-tauri/src/browser/page.js", import.meta.url)),
+    });
+    await page.evaluate(() => window.__auraBrowser.annotate(true));
+    await page.locator("button").click();
+    await page.locator("textarea").click();
+    await page.locator("form").click({ position: { x: 10, y: 10 } });
+    await page.waitForFunction(() => window.picks.length === 3);
+    const picks = await page.evaluate(() => window.picks.map((pick) => pick.elements[0]));
+    assert.deepEqual(
+      picks.map((element) => element.tag),
+      ["button", "textarea", "form"],
+    );
+    assert.match(picks[0].html, /Continue/);
+    assert.doesNotMatch(JSON.stringify(picks), /hidden-data|field-data/);
+  } finally {
+    await page.close();
+  }
+}
+
 export async function checkBrowser(browser, url, out, engine) {
+  await checkPicker(browser);
   for (const theme of ["light", "dark"]) {
     const label = `${engine} ${theme}`;
     const context = await browser.newContext({
