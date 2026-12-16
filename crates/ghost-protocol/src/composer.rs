@@ -43,6 +43,9 @@ pub struct ComposerInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct ComposerAnnotation {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[specta(optional)]
+    pub note: String,
     pub label: String,
     pub details: String,
     pub image: Option<String>,
@@ -50,6 +53,9 @@ pub struct ComposerAnnotation {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct MessageAnnotation {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[specta(optional)]
+    pub note: String,
     pub label: String,
     pub details: String,
     pub image: Option<u32>,

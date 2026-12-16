@@ -1034,6 +1034,7 @@ async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_im
     let mut input = ComposerInput {
         text: "Change the label".into(),
         annotations: vec![ComposerAnnotation {
+            note: "Round the corners.\nKeep the text.".into(),
             label: "Save · Button".into(),
             details: "HTML: <button>Save</button>".into(),
             image: Some("unknown".into()),
@@ -1053,8 +1054,21 @@ async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_im
             .is_err()
     );
     input.annotations[0].image = Some(image.id.clone());
+    let mut oversized = input.clone();
+    oversized.annotations[0].note = "x".repeat(ManagerLimits::STANDARD.max_prompt_bytes);
+    assert!(matches!(
+        rig.manager
+            .composer_save_draft(&chat.id, oversized.clone())
+            .await,
+        Err(SessionError::PromptTooLarge { .. })
+    ));
+    assert!(matches!(
+        rig.manager.composer_send(&chat.id, oversized).await,
+        Err(SessionError::PromptTooLarge { .. })
+    ));
     input.attachments.push(image.id);
     input.annotations.push(ComposerAnnotation {
+        note: "Move the link.".into(),
         label: "Link".into(),
         details: "Selector: a".into(),
         image: None,
@@ -1079,8 +1093,13 @@ async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_im
         })
         .unwrap();
     assert!(matches!(&parts[0],PromptPart::Text{text} if text=="Change the label"));
-    assert!(matches!(&parts[2],PromptPart::Text{text} if text.contains("HTML: <button>")));
-    assert!(matches!(&parts[3], PromptPart::Image { .. }));
+    assert!(
+        matches!(&parts[2],PromptPart::Text{text} if text.ends_with("Round the corners.\nKeep the text."))
+    );
+    assert!(matches!(&parts[3],PromptPart::Text{text} if text.contains("HTML: <button>")));
+    assert!(matches!(&parts[4], PromptPart::Image { .. }));
+    assert!(matches!(&parts[5],PromptPart::Text{text} if text.ends_with("Move the link.")));
+    assert!(matches!(&parts[6],PromptPart::Text{text} if text.contains("Selector: a")));
     let turn_id = rig
         .manager
         .conversation_turns(&chat.id, None)
@@ -1095,6 +1114,11 @@ async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_im
         .await
         .unwrap();
     assert_eq!(media.images.len(), 2);
+    assert_eq!(
+        media.annotations[0].note,
+        "Round the corners.\nKeep the text."
+    );
+    assert_eq!(media.annotations[1].note, "Move the link.");
     assert_eq!(media.annotations[0].image, Some(1));
     assert_eq!(media.annotations[1].image, None);
     assert_eq!(media.annotations[0].label, "Save · Button");
