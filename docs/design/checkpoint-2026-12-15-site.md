@@ -29,7 +29,7 @@ Software Factory is an experiment you turn on, and you decide when the job is re
   frame changes around the legal documents. Missing pages and failures have distinct
   recovery instructions.
 
-## Evidence
+## Initial review, 15 December
 
 The [capture script](../../apps/web/scripts/product-images.mjs) uses the real desktop
 components and remote browser client with public fixture data. It saves seventeen WebPs,
@@ -56,7 +56,7 @@ motion preference change, FAQ, a checksum and month navigation. Chromium also ra
 colours. Check the generated site after minification. The SVG strokes must stay visible
 through all three held takes and settle without an idle loop.
 
-## Performance
+## Initial performance measurements
 
 Measured on the production build against the previous live home page. The comparison
 gzips the HTML and each unique initial stylesheet and script separately.
@@ -82,9 +82,39 @@ are already in the page. At 1.6 Mbps and an emulated 2 GB of memory the site sta
 with a 2.212 s largest paint, 0.00145 layout shift as the type settled and a 95th percentile
 interval at or below 16.8 ms. One frame in the opening took 50 ms.
 
+## Follow-up, 16 December
+
+The owner reviewed the uncropped preview and asked for a quieter finish before shipping.
+We compared both [references](reference-audit.md) beside the preview at 1440 and 390 CSS
+pixels. The new opening has one action. A single fold carries the wing. The photographs
+and devices rest while the line travels, the sorter turns less and the reel shows one jump.
+The closing statement and the installer rows have their own space.
+
+We inspected every route listed above at 1024, 1132, 1280, 1440 and 390 pixels and the
+opening at 320. The top, the scrolled window and the return to the top agreed at each width,
+including 1366. At 1132 the frame has 71px gutters and a 96px gap to the next heading.
+On phones the detail keeps 20px gutters. The tablet bar shortens Download before it
+could touch GitHub. The receipt wing scales with its column. We checked the script-free
+Remote screen under a light system as well as the normal pairing screen. The computer
+can still supply its own palette after pairing.
+
+| Initial transfer | Previous live page, bytes | Final build, bytes | Allowed increase |
+| --- | ---: | ---: | ---: |
+| JavaScript | 163,237 | 161,447 | 12 KiB |
+| CSS | 24,732 | 22,944 | 6 KiB |
+| HTML | 41,527 | 40,069 | 12 KiB |
+
+The optional renderer is 154,994 bytes gzipped. The seventeen photographs are unchanged.
+With the same Chromium emulation and four 2.5-second scroll samples, largest contentful
+paint was 1.204 s at 4 Mbps and 2.380 s at 1.6 Mbps. Layout shift was zero and 0.0017
+respectively. Both runs averaged 60 fps in each scene, with a 95th percentile interval
+of at most 16.8 ms. The longest setup task took 330 ms with CPU throttling. The 2 GB
+profile stayed with the drawings. A regression check compares the position of the
+opening window before and after the lead changes font.
+
 ## Review boundary
 
 These are browser and fixture checks. They do not establish native phone performance, live
 pairing, sign-in, billing or installer execution. Remote sessions and the admin tools require
-scripts and retain recovery guidance without them. No legal text changed. The owner reviews
-the branch preview before shipping. This record does not establish an approved visual baseline.
+scripts and retain recovery guidance without them. No legal text changed. The owner approved
+shipping after this refinement. This record does not establish an approved visual baseline.

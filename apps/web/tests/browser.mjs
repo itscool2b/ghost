@@ -555,6 +555,17 @@ try {
       await page.screenshot({ path: join(artifacts, `${name}-mobile.png`), fullPage: true });
       assert.ok(await sideways(page));
       await settled(page);
+      // A measure in ch used to change by a line when Geist arrived on a slow phone.
+      const stable = await page.locator(".hero-lead").evaluate((lead) => {
+        const frame = document.querySelector(".handoff-window");
+        const top = () => frame.getBoundingClientRect().top + window.scrollY;
+        const loaded = top();
+        lead.style.fontFamily = "system-ui";
+        const fallback = top();
+        lead.style.removeProperty("font-family");
+        return Math.abs(loaded - fallback) < 1;
+      });
+      assert.ok(stable, "the display stays in place when the lead changes font at 390px");
       await roster(page, "claude-code");
       await agent("cursor").click();
       await roster(page, "cursor");

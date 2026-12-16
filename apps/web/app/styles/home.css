@@ -57,7 +57,8 @@
   fill: var(--s-bg);
 }
 .hero-actions .btn {
-  min-width: min(100%, 224px);
+  /* Hold room for the longest platform name before hydration. */
+  min-width: min(100%, 248px);
 }
 .hero-stage {
   margin-top: var(--sp-20);
@@ -913,7 +914,6 @@
   }
   .hero-lead {
     margin: var(--sp-4) auto 0;
-    max-width: 33ch;
   }
   .hero-stage {
     margin-top: var(--sp-10);
