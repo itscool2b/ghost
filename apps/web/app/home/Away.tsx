@@ -1,20 +1,18 @@
-import type { CSSProperties } from "react";
 import { Boil, LineWing } from "../ui";
 import { Shot } from "./Shot";
-import { Words } from "./Words";
 
 const WAYS: readonly { title: string; text: string }[] = [
   {
     title: "Pair your phone with a code",
-    text: "Scan it with the camera, or open the link in any browser. The link opens once, within ten minutes.",
+    text: "Scan the code or open the link in a browser. It works once, for ten minutes.",
   },
   {
-    title: "Nothing listens on your computer",
-    text: "Ghost connects out to its relay. A paired phone's session is encrypted end to end: the relay passes it along and cannot read it.",
+    title: "An outbound connection",
+    text: "Ghost connects to the relay. Your phone session stays encrypted end to end.",
   },
   {
-    title: "Hand your assistant whole tasks",
-    text: "Link Grok Bot, Muse, Hermes or OpenClaw. Each task runs on its own branch, gets a second agent's review, and your assistant hears when it is done.",
+    title: "Link an assistant",
+    text: "Grok Bot, Muse, Hermes and OpenClaw can send tasks to Ghost and receive the results.",
   },
 ];
 
@@ -52,16 +50,15 @@ export function Away() {
     <section className="section scene away" id="remote" aria-labelledby="away-title">
       <div className="wrap scene-grid" data-flip="">
         <div className="scene-text">
-          <h2 id="away-title" className="title" data-reveal="words">
-            <Words text="Step away." />{" "}
+          <h2 id="away-title" className="title">
+            Step away.{" "}
             <span className="title-line">
-              <Words text="Stay in the chat." from={2} />
+              Stay in the chat.
             </span>
           </h2>
-          <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Use Ghost for iPhone or a phone browser to check progress, answer a request or start a
-            task. The work stays on your computer. Remote access needs a free Ghost account, made in
-            the app.
+          <p className="lead">
+            Use Ghost for iPhone or a browser to start a task or review a request. Work runs on
+            your computer. Remote access needs a free Ghost account, made in the app.
           </p>
           <div className="phone-request">
             <Shot
@@ -70,12 +67,8 @@ export function Away() {
             />
           </div>
           <ul className="spec">
-            {WAYS.map((way, index) => (
-              <li
-                key={way.title}
-                data-reveal="soft"
-                style={{ "--delay": `${320 + index * 90}ms` } as CSSProperties}
-              >
+            {WAYS.map((way) => (
+              <li key={way.title}>
                 <h3>{way.title}</h3>
                 <p>{way.text}</p>
               </li>

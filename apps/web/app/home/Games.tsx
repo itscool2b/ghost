@@ -7,15 +7,15 @@ import { Words } from "./Words";
 const WAYS: readonly { title: string; text: string }[] = [
   {
     title: "Step through a jump",
-    text: "Time stops while your agent thinks. Each step returns a strip of frames so it can see where the landing went wrong.",
+    text: "The game pauses between steps. Your agent sees each landing as a strip of frames.",
   },
   {
-    title: "Point at what is wrong",
-    text: "In Godot, freeze the game, click the thing, write a note. Your agent gets that object with its scene and its script.",
+    title: "Mark an object",
+    text: "Pause Godot and select an object. Your note goes with its scene and script.",
   },
   {
-    title: "Your run, played again",
-    text: "In Godot, send the last 15 seconds. Your agent plays the same run frame for frame, finds the bug, and plays it again to check the fix.",
+    title: "Replay the last 15 seconds",
+    text: "Send your Godot run to the agent. It can repeat the same inputs to test a fix.",
   },
 ];
 
@@ -181,17 +181,13 @@ export function Games() {
               <Words text="Frame by frame." from={3} />
             </span>
           </h2>
-          <p className="lead" data-reveal="soft" style={{ "--delay": "240ms" } as CSSProperties}>
-            Play a Godot or web game beside your chat. Let your agent run the same scene and inspect
-            each frame. Unity, Unreal and Roblox connect through their own tools.
+          <p className="lead">
+            Play a Godot or web game beside your chat. Unity, Unreal and Roblox connect through
+            their own tools.
           </p>
           <ul className="spec">
-            {WAYS.map((way, index) => (
-              <li
-                key={way.title}
-                data-reveal="soft"
-                style={{ "--delay": `${320 + index * 90}ms` } as CSSProperties}
-              >
+            {WAYS.map((way) => (
+              <li key={way.title}>
                 <h3>{way.title}</h3>
                 <p>{way.text}</p>
               </li>

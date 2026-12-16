@@ -6,7 +6,6 @@ import { Arrow } from "../ui";
 import { keepSummary } from "./disclosures";
 import { QuestionSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
-import { Words } from "./Words";
 
 const agentList = `${AGENT_NAMES.slice(0, -1).join(", ")} and ${AGENT_NAMES.at(-1) ?? ""}`;
 
@@ -14,13 +13,13 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Is Ghost free?",
     answer:
-      "Yes. The desktop app is free, MIT licensed, and needs no account. Remote access from a phone or an assistant is the one part that needs a Ghost account, and that account is free too.",
+      "Yes. The desktop app is free, MIT licensed, and needs no account. Only remote access needs a free Ghost account.",
   },
   {
     question: "Is remote access free?",
     answer:
       FREE_FOR_NOW +
-      " Reaching your computer through Ghost's relay needs a free Ghost account: an email address you confirm with a code, made in the app under Settings, Remote access. Everything else in Ghost stays free.",
+      " Create a free account in Settings under Remote access and confirm your email with a code. Everything else in Ghost stays free.",
   },
   {
     question: "Which agents does it run?",
@@ -30,7 +29,7 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Can my assistant use Ghost?",
     answer:
-      "Yes. Link Grok Bot, Muse, Hermes, OpenClaw or any assistant that takes an MCP server in Settings, Remote access. It hands Ghost a goal; Ghost runs it on its own branch with your agents, has another agent review it, and tells your assistant when it is done. It can leave work for the night, and Ghost's skill teaches it the rest: onghost.dev/skill.md.",
+      "Yes. Link Grok Bot, Muse, Hermes, OpenClaw or another MCP assistant in Settings under Remote access. Ghost runs each task on its own branch, asks a second agent to review it and reports back to your assistant.",
   },
   {
     question: "Does Ghost see my agent logins?",
@@ -40,12 +39,12 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Can my agents use my project's secrets?",
     answer:
-      "Yes, the ones you add to the project. They are sealed on your computer, the key kept in your system's secure storage, and given only to that project's chats. Ghost hides secret values in transcripts, but an agent that prints one has still read it, so add only what the work needs.",
+      "Yes. Ghost seals secrets locally and shares them only with chats in that project. Agents can read them even when the transcript hides them. Add only what they need.",
   },
   {
     question: "Does it work offline?",
     answer:
-      "Yes. Projects, chats and sessions are stored on your computer and the app needs no connection. Your agents may still need one for their own services.",
+      "Yes. Your projects and chats live on your computer. Agents may need a connection to their own services.",
   },
   {
     question: "Does Ghost sync or upload my work?",
@@ -73,8 +72,6 @@ export function Faq() {
     const timers = new Set<number>();
 
     const open = (item: HTMLDetailsElement) => {
-      const index = items.indexOf(item);
-      root.closest("section")?.style.setProperty("--answer", String(index));
       item.dataset.state = "opening";
       item.open = true;
       void item.offsetHeight;
@@ -131,8 +128,8 @@ export function Faq() {
     <section className="section faq" id="faq" aria-labelledby="faq-title">
       <div className="wrap center-head">
         <QuestionSketch />
-        <h2 id="faq-title" className="title" data-reveal="words">
-          <Words text="Questions, answered." />
+        <h2 id="faq-title" className="title">
+          Questions.
         </h2>
         <a className="text-link" href="/privacy">
           Read the privacy notice <Arrow />

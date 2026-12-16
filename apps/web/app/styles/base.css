@@ -54,7 +54,10 @@
   /* The display face: Source Serif 4 at its display optical size, for the statements and examples. */
   --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --s-serif-display: "opsz" 60;
-  --s-serif-tight: -0.04em;
+  --s-serif-tight: -0.032em;
+  --s-tracking: -0.014em;
+  --s-thread: rgb(246 245 243 / 0.55);
+  --s-engraving: rgb(246 245 243 / 0.12);
 
   /*
    * Product frames and details, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
@@ -115,16 +118,16 @@
   --l-2: 20px;
   --t-3: 15px;
   --l-3: 24px;
-  --t-4: 18px;
-  --l-4: 30px;
-  --t-5: 24px;
+  --t-4: 17px;
+  --l-4: 28px;
+  --t-5: 22px;
   --l-5: 28px;
   --t-6: 34px;
   --l-6: 40px;
-  --t-7: 52px;
-  --l-7: 56px;
-  --t-8: 72px;
-  --l-8: 74px;
+  --t-7: 48px;
+  --l-7: 52px;
+  --t-8: clamp(50px, 4.6vw, 64px);
+  --l-8: calc(var(--t-8) * 1.06);
   --t-9: 80px;
   --l-9: 78px;
 
@@ -138,9 +141,9 @@
   /* Time and easing. */
   --s-fold: 32px;
   --s-feed: 64px;
-  --s-stagger: 60ms;
+  --s-stagger: 42ms;
   --s-bank: 6deg;
-  --s-boil: 375ms;
+  --s-boil: 540ms;
   --d-fast: 150ms;
   --d-press: 240ms;
   --d-base: 300ms;
@@ -148,9 +151,9 @@
   --d-soft: 500ms;
   --d-rail: 600ms;
   --d-slow: 700ms;
-  --d-word: 750ms;
-  --d-arrive: 900ms;
-  --d-draw: 2400ms;
+  --d-word: 980ms;
+  --d-arrive: 1100ms;
+  --d-draw: 2000ms;
   /* An arrival: quick to leave, long to land. */
   --s-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Arrive fast, land softly. */
@@ -162,11 +165,13 @@
   /* A colour change under the hand. */
   --s-swift: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Layout: a column of 1216 between 32px gutters, a document column inside it, the bar. */
-  --s-max: 1216px;
+  /* Layout: a reading column inside fluid gutters, a document column inside it, the bar. */
+  --s-max: 1120px;
+  --s-narrow: 920px;
   --s-text: 680px;
-  --s-gutter: var(--sp-8);
-  --s-section: var(--sp-40);
+  --s-gutter: clamp(var(--sp-8), 6.25vw, var(--sp-24));
+  --s-section: clamp(var(--sp-36), 14vw, 208px);
+  --s-break: clamp(var(--sp-20), 8vw, var(--sp-32));
   --s-nav-h: 56px;
   --s-target: 44px;
   /* The field radius in the miniature app. */
@@ -176,12 +181,12 @@
 
 @media (max-width: 1023px) {
   :root {
-    --s-gutter: var(--sp-6);
+    --s-gutter: var(--sp-10);
     --s-section: var(--sp-32);
     --t-9: 64px;
     --l-9: 64px;
-    --t-8: 60px;
-    --l-8: 62px;
+    --t-8: 48px;
+    --l-8: 52px;
     --t-7: 44px;
     --l-7: 48px;
   }
@@ -190,18 +195,19 @@
 @media (max-width: 639px) {
   :root {
     --s-gutter: var(--sp-5);
-    --s-section: var(--sp-24);
+    --s-section: 112px;
+    --s-break: var(--sp-16);
     /* Leave room for the longer first line. Words can still wrap at text zoom. */
     --t-9: clamp(34px, (100vw - 2 * var(--s-gutter)) / 8.25, 46px);
     --l-9: calc(var(--t-9) + var(--sp-1));
-    --t-8: min(44px, var(--t-9));
+    --t-8: min(40px, var(--t-9));
     --l-8: calc(var(--t-8) + var(--sp-1));
     --t-7: 36px;
     --l-7: 40px;
     --t-6: 28px;
     --l-6: 34px;
-    --t-5: 22px;
-    --l-5: 28px;
+    --t-5: 20px;
+    --l-5: 26px;
     --t-4: 16px;
     --l-4: 26px;
   }
@@ -485,7 +491,7 @@ svg {
 /*
  * Tactile pills, on the dark page: the one that acts is a sheet of light with a bright top
  * edge and a shaded foot, the quiet one a dark sheet with the same edge. Both give under the
- * finger and spring back. 36px; 32 small; 44 medium; 52 where a statement ends.
+ * finger and spring back. 36px; 32 small; 44 medium; 48 where a statement ends.
  */
 .btn {
   display: inline-flex;
@@ -518,7 +524,7 @@ svg {
   }
 }
 .btn:active {
-  scale: 0.97;
+  scale: 0.985;
   transition-duration: var(--d-fast), var(--d-fast), var(--d-fast), 120ms;
 }
 
@@ -532,7 +538,7 @@ svg {
 }
 
 .btn-lg {
-  height: 52px;
+  height: var(--sp-12);
   gap: var(--sp-3);
   padding: 0 var(--sp-7);
   font-size: var(--t-3);
@@ -694,7 +700,7 @@ svg {
 
   html.js .boil[data-boil="always"][data-revealed] .boil-take,
   html.js [data-boil-host]:is(:hover, :focus-within) .boil[data-boil="hover"] .boil-take {
-    animation: boil var(--s-boil) steps(1) 5;
+    animation: boil var(--s-boil) steps(1) 2;
   }
 
   /* One clock for all three drawings. Ending the last two early flashes blank paper. */
@@ -772,56 +778,28 @@ svg {
 
 /* -------------------------------------------------------------------------------- arrivals */
 
-/*
- * Arrivals. A block marked data-reveal waits, once scripts are in (html.js, set
- * by the hashed boot script), until enhance.tsx marks it data-revealed; then it sharpens out of a
- * blur into place. "card" rises 24px out of a 14px blur over 900ms, "soft" 8px out of 6px over
- * 500ms, "words" brings each word of a heading in 60ms after the one before, "line" draws a part's
- * opening hairline, and "rise" lifts a card's picture into it. A bare data-reveal only marks the
- * arrival, for a drawing that starts then. --delay staggers siblings. Without scripts, or where
- * motion is not welcome, everything simply stands.
- */
+/* The text is already readable before hydration. Only the three display statements
+   and the final action take a small breath as they come into view. */
 @media (prefers-reduced-motion: no-preference) {
-  html.js :is([data-reveal="card"], [data-reveal="soft"]):not([data-revealed]) {
-    opacity: 0;
-  }
-
-  html.js [data-reveal="card"][data-revealed] {
-    animation: arrive var(--d-arrive) var(--s-out) var(--delay, 0ms) both;
-  }
-
-  html.js [data-reveal="soft"][data-revealed] {
-    animation: arrive-soft var(--d-soft) var(--s-out) var(--delay, 0ms) both;
-  }
-
-  html.js [data-reveal="words"]:not([data-revealed]) .word-in {
-    opacity: 0;
+  html.js [data-reveal="soft"][data-revealed]:not(:focus-within) {
+    animation: arrive-soft var(--d-soft) var(--s-out) both;
   }
 
   html.js [data-reveal="words"][data-revealed] .word-in {
-    animation: word-in var(--d-word) var(--s-out)
-      calc(var(--delay, 0ms) + var(--w, 0) * var(--s-stagger)) both;
-  }
-}
-
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
+    animation: word-in var(--d-word) var(--s-out) calc(var(--w, 0) * var(--s-stagger)) both;
   }
 }
 
 @keyframes arrive-soft {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.75;
   }
 }
 
 @keyframes word-in {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.72;
+    transform: translateY(var(--sp-1));
   }
 }
 

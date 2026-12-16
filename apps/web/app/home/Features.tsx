@@ -3,7 +3,6 @@ import { Boil } from "../ui";
 import { boxPath, ringPath } from "./lines";
 import { Detail, Sheet } from "./Paper";
 import { type PictureName, Shot } from "./Shot";
-import { Words } from "./Words";
 
 type Art =
   | {
@@ -16,7 +15,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "browser",
     title: "Point to the change.",
-    text: "Select a button in Ghost’s browser and tell your agent how it should behave.",
+    text: "Select a button in the browser and describe the interaction.",
     art: {
       picture: "browser",
       alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
@@ -25,7 +24,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "terminal",
     title: "Run the fix.",
-    text: "Run tests and dev servers in the terminal under the chat. Take over whenever you need to.",
+    text: "Run tests and servers in the terminal below your chat.",
     art: {
       picture: "terminal",
       alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
@@ -34,7 +33,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "changes",
     title: "Check the diff.",
-    text: "See each file a turn changed, comment on any line, and take back what you do not want.",
+    text: "Comment on any line. Undo the changes you don’t want.",
     art: {
       picture: "changes",
       alt: "A comment on the changed line of Sidebar.tsx asks to keep the active chat in view when the list scrolls.",
@@ -43,13 +42,13 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "worktrees",
     title: "A worktree for each chat",
-    text: "A chat in a Git folder can start in a worktree of its own, so its work stays apart from the others'.",
+    text: "Give each chat a separate Git worktree so edits stay apart.",
     art: { drawing: "worktrees" },
   },
   {
     id: "project",
     title: "See the whole project.",
-    text: "See the chats, time spent, tokens used and lines changed across a project.",
+    text: "Compare time, tokens and lines changed across chats.",
     art: {
       picture: "project",
       alt: "A project's page: its chats, turns, time agents worked, lines changed and tokens, the agents used most, and its turns over the last 30 days.",
@@ -66,14 +65,14 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   },
   {
     id: "memory",
-    title: "Memory every agent reads",
-    text: "Project notes that follow the work from agent to agent. You can review or undo each edit.",
+    title: "Shared memory",
+    text: "Agents share project notes. Review or undo any edit.",
     art: { drawing: "memory" },
   },
   {
     id: "dashboard",
-    title: "A dashboard over every chat",
-    text: "Which agents are working, which need you and which have finished, over a year of the lines they changed.",
+    title: "All chats at a glance",
+    text: "See which agents need you, who’s working and a year of changes.",
     art: {
       picture: "dashboard",
       alt: "The Dashboard: chats that need you, that are working and that have finished, over a year of AI line edits.",
@@ -86,7 +85,7 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
     id: "queue",
     glyph: ["M3.5 6h13", "M3.5 10h13", "M3.5 14h7", "m14 12.5 2.5 2-2.5 2"],
     title: "Queue and steer",
-    text: "Type while a turn runs. Your next message waits in a queue, or steers the turn already under way.",
+    text: "Send a follow-up now or queue it for the next turn.",
   },
   {
     id: "tasks",
@@ -98,19 +97,19 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
     id: "phone",
     glyph: [boxPath(6, 2.5, 8, 15, 2), "M9 15h2"],
     title: "A phone beside the chat",
-    text: "An Android emulator, or an iPhone simulator on a Mac, that you and the agent both use.",
+    text: "Share an Android emulator or, on a Mac, an iPhone simulator with your agent.",
   },
   {
     id: "tui",
     glyph: [boxPath(2.5, 4, 15, 12, 2), "m6 8.5 2 1.5-2 1.5", "M10 12h4"],
     title: "Chat or terminal",
-    text: "Open any chat in its agent's own interface, right inside Ghost. Back in Chat, the turns are already there.",
+    text: "Open the agent’s own terminal. Return to Chat with the same history.",
   },
   {
     id: "dictation",
     glyph: [boxPath(7.5, 2.5, 5, 9, 2.5), "M4.5 9.5a5.5 5.5 0 0 0 11 0", "M10 15v2.5"],
     title: "Dictation on your device",
-    text: "Talk instead of typing. Your words appear as you speak, and recognition runs on your computer.",
+    text: "Dictate as you work. Speech recognition runs locally.",
   },
   {
     id: "aloud",
@@ -120,19 +119,19 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
       "M15.5 5.5a6.5 6.5 0 0 1 0 9",
     ],
     title: "Replies read aloud",
-    text: "Have any reply read to you, by a voice that runs on your computer.",
+    text: "Listen to a reply in a voice that runs on your computer.",
   },
   {
     id: "canvas",
     glyph: ["M3.5 13.5 12 5l3 3-8.5 8.5H3.5v-3Z", "M10.5 6.5l3 3"],
     title: "A canvas to draw on",
-    text: "Sketch the flow and say what you mean while you draw. The drawing goes with your message.",
+    text: "Draw as you talk. Send the sketch with your message.",
   },
   {
     id: "themes",
     glyph: [ringPath(10, 10, 7), "M10 3v14", "M10 6.5a3.5 3.5 0 0 1 0 7"],
     title: "Ghost's own theme",
-    text: "Six colorways, Gruvbox worn whole, and a theme for each agent, all in light and dark.",
+    text: "Choose a Ghost colorway, Gruvbox or an agent theme in light or dark.",
   },
 ];
 
@@ -157,18 +156,18 @@ export function Features() {
     <section className="section features" id="features" aria-labelledby="features-title">
       <div className="wrap">
         <div className="section-head">
-          <h2 className="title" id="features-title" data-reveal="words">
-            <Words text="Look closer." />
+          <h2 className="title" id="features-title">
+            Look closer.
           </h2>
-          <p className="lead" data-reveal="soft">
-            Open the page, run the code and review the diff alongside the conversation.
+          <p className="lead">
+            Test a change and review the diff beside your chat.
           </p>
         </div>
         <div className="chapters">
           {FEATURES.filter((f) => Object.hasOwn(ANNOTATIONS, f.id)).map(
             ({ id, title, text, art }) => (
               <article className="chapter" data-id={id} data-scroll="" key={id}>
-                <div className="caption" data-reveal="soft">
+                <div className="caption">
                   <h3>{title}</h3>
                   <p className="lead">{text}</p>
                 </div>
@@ -186,12 +185,12 @@ export function Features() {
         </div>
         <section className="project-spread">
           <div className="caption">
-            <h2 className="title" data-reveal="words">
-              <Words text="One project. Every chat." />
+            <h2 className="title">
+              Project settings.
             </h2>
             <p>
-              Add an environment variable once. Every chat in the project gets it immediately.
-              Secrets stay sealed on your computer until a project chat needs them.
+              Set a variable once for every chat in the project. Secrets stay sealed on your
+              computer until a chat needs them.
             </p>
           </div>
           <article data-id="environment" className="project-photo">
@@ -218,11 +217,10 @@ export function Features() {
           />
           <div className="caption">
             <h2 className="title">
-              <Words text="Make it yours." />
+              Make it yours.
             </h2>
             <p>
-              Ghost comes in six colorways. Try them in light or dark, alongside Gruvbox and the
-              agents’ own themes.
+              Six colorways, each in light and dark. Or choose Gruvbox or your agent’s theme.
             </p>
             <div className="palette">
               <Sheet name="swatches" size="336 64">
@@ -234,7 +232,6 @@ export function Features() {
                     cy={36}
                     r={5}
                     className="swatch"
-                    style={{ "--i": index } as CSSProperties}
                   />
                 ))}
               </Sheet>

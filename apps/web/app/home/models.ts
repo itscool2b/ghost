@@ -39,8 +39,8 @@ function wing(width: number) {
         float light = dot(N, normalize(vec3(-.42, .76, .65)));
         float face = smoothstep(27., 37., p.z);
         float wash = smoothstep(-.95,.56, p.y/260.-p.x/920.);
-        vec3 paper = mix(vec3(.79,.80,.87),vec3(1.,.997,.98),wash);
-        vec3 side = mix(vec3(.32,.33,.42),vec3(.86,.86,.91),smoothstep(-1.,.73,light));
+        vec3 paper = mix(vec3(.82,.81,.79),vec3(1.,.997,.99),wash);
+        vec3 side = mix(vec3(.32,.31,.29),vec3(.88,.87,.84),smoothstep(-1.,.73,light));
         side *= .81+.19*smoothstep(-37.,26.,p.z);
         float eye = (1.-smoothstep(116.,144.,abs(p.x))) * (1.-smoothstep(42.,68.,abs(p.y-23.)));
         side *= 1.-.7*eye;
@@ -198,7 +198,7 @@ function heart() {
   return mesh;
 }
 
-type Frame = (progress: number, x: number, y: number, elapsed: number, lift?: number) => void;
+type Frame = (progress: number, elapsed: number, x: number, y: number) => void;
 
 function plate(
   parent: T.Group,
@@ -322,18 +322,15 @@ function phoneScene(root: T.Group, wake: () => void): Frame {
     new T.Vector3(154, 126, 246),
   ]);
   const route = ink(root, path.getPoints(90), 0.7);
-  return (p, x, y, t) => {
+  return (_p, t) => {
+    // The link travels once. Hold both screens still so the request stays readable.
     const travel = T.MathUtils.smoothstep(t, 0, 2.3);
-    laptop.rotation.set(-0.015 + y * 0.06, 0.22 + x * 0.18, -0.025);
-    phone.rotation.set(
-      0.08 + y * 0.12,
-      -0.3 + x * 0.25 + (p - 0.5) * 0.65,
-      -0.11 + 0.12 * (1 - travel),
-    );
-    phone.position.y = -20 - (1 - travel) * 36;
+    laptop.rotation.set(-0.015, 0.12, 0);
+    phone.rotation.set(0.04, -0.14, -0.04);
+    phone.position.y = -20;
     route.geometry.setDrawRange(0, 1 + Math.floor(90 * travel));
     relay.position.copy(path.getPoint(travel * 0.58));
-    relay.rotation.set(-0.38, 0.4 + 0.14 * x, 0.25);
+    relay.rotation.set(-0.38, 0.4, 0.25);
   };
 }
 
@@ -365,7 +362,7 @@ function gameScene(root: T.Group): Frame {
   moon.position.set(125, 107, -106);
   root.add(moon);
   const sky = [];
-  for (let i = 1; i < 165; i++) {
+  for (let i = 1; i < 74; i++) {
     const a = (Math.sin(i * 876.45) * 821.7) % 241;
     const b = Math.abs((Math.cos(i * 42.83) * 452.97) % 149) + 31;
     sky.push(a, b, -140 - (i % 38));
@@ -378,10 +375,10 @@ function gameScene(root: T.Group): Frame {
       new T.PointsMaterial({ color: 0xe3edff, size: 1.25, transparent: true, opacity: 0.55 }),
     ),
   );
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < 18; i++) {
     const ridge = Array.from({ length: 161 }, (_, j) => {
       const a = (j - 80) * 3;
-      const u = i / 34;
+      const u = i / 17;
       const height =
         80 * Math.exp(-(((a + 138 - u * 54) / 55) ** 2)) +
         64 * Math.exp(-(((a - 159 + 39 * u) / 52) ** 2));
@@ -391,7 +388,7 @@ function gameScene(root: T.Group): Frame {
         2 * Math.cos(a * 0.46 + i * 0.12);
       return new T.Vector3(a, -51 + (1 - u) * (height + folds + 40) - u * 10, -72 + i * 1.7);
     });
-    ink(root, ridge, 0.24 + 0.22 * (1 - i / 34)).material.color.set(0x9585ee);
+    ink(root, ridge, 0.18 + 0.25 * (1 - i / 17)).material.color.set(0xa69cdf);
   }
   for (const [x, y] of [
     [-192, 124],
@@ -433,7 +430,7 @@ function gameScene(root: T.Group): Frame {
     Array.from({ length: 61 }, (_, i) => arc(i / 60)),
     0.6,
   );
-  return (p, x, y, t) => {
+  return (_p, t) => {
     // Freeze midway as the filmstrip fans out, then complete the jump.
     const u = Math.min(1, t < 0.72 ? t / 1.4 : Math.max(0.72 / 1.4, (t - 0.7) / 1.4));
     player.position.copy(arc(u));
@@ -452,7 +449,7 @@ function gameScene(root: T.Group): Frame {
     bonus.scale.setScalar(0.6 * T.MathUtils.smoothstep(t, 1.8, 2.15));
     bonus.rotation.z = 0.2;
     track.geometry.setDrawRange(0, Math.floor(60 * u) + 1);
-    root.rotation.set(-0.05 + y * 0.13, 0.045 + x * 0.12 - (p - 0.5) * 0.3, 0);
+    root.rotation.set(-0.04, 0.025, 0);
     root.position.y = -32;
   };
 }
@@ -471,15 +468,16 @@ export function createModel(kind: string, wake = () => {}) {
   else if (kind === "download" || kind === "relay") {
     const mark = wing(414);
     root.add(mark);
-    pose = (p, x, y, t) => {
+    pose = (_p, t) => {
       const k = 1 - T.MathUtils.smoothstep(t, 0, 1.25);
-      mark.position.y = kind === "download" ? k * 46 : 0;
-      mark.rotation.set(-0.09 + 0.17 * y, 0.22 * x + (p - 0.5) * 0.35, 0.06 * x + k * 0.24);
+      mark.position.y = kind === "download" ? k * 24 : 0;
+      mark.rotation.set(-0.1, 0.05, k * 0.08);
     };
   } else {
-    const sculpture = wing(kind === "opening" ? 447 : 420);
+    const span = kind === "opening" ? 420 : 400;
+    const sculpture = wing(span);
     root.add(sculpture);
-    pose = (p, x, y, t, lift = 0) => {
+    pose = (p, t, x, y) => {
       const intro = 1 - T.MathUtils.smoothstep(t, 0, 1.55);
       const travel =
         kind === "opening"
@@ -489,14 +487,12 @@ export function createModel(kind: string, wake = () => {}) {
             : 0;
       const tilt = 1 - travel;
       sculpture.rotation.set(
-        (-0.23 + 0.17 * y + 0.46 * intro + 0.18 * lift) * tilt,
-        (-0.29 + 0.27 * x + 0.63 * intro + 0.16 * lift) * tilt,
-        (0.11 + 0.105 * x + 0.2 * intro - lift * 0.13) * tilt,
+        (-0.25 + 0.065 * y + 0.15 * intro) * tilt,
+        (-0.25 + 0.12 * x + 0.22 * intro) * tilt,
+        (0.13 + 0.04 * x + 0.07 * intro) * tilt,
       );
-      sculpture.position.y =
-        (-6 + Math.sin(t * 5) * intro * 34 + lift * 22) * tilt +
-        (kind === "closing" ? travel * 94 : 0);
-      sculpture.scale.setScalar((kind === "opening" ? 447 : 420 + travel * 110) / LOGO_VIEWBOX[0]);
+      sculpture.position.y = (intro * 13 - 4) * tilt + (kind === "closing" ? travel * 94 : 0);
+      sculpture.scale.setScalar((span + travel * (kind === "opening" ? 68 : 130)) / LOGO_VIEWBOX[0]);
     };
   }
   return { scene, camera, pose };

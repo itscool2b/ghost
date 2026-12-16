@@ -1,11 +1,7 @@
 import { type CSSProperties, Fragment } from "react";
 
-/**
- * A line whose words arrive one after another: each word sharpens out of
- * a 6px blur as it rises 6px into place, 60ms after the one before (base.css, home.css). Every word
- * is in the markup, so the line reads whole without scripts and to everyone else. `from` continues
- * the count of a line that runs on from another.
- */
+/** Only the opening, the film and the close use this beat. Keep every word in the
+ * document so a line reads whole before hydration and without motion. */
 export function Words({ text, from = 0 }: { text: string; from?: number }) {
   return text.split(" ").map((word, index) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: a word's place in a fixed line is its identity

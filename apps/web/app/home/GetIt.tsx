@@ -58,21 +58,17 @@ export function GetIt() {
                 <Words text="with you." from={2} />
               </span>
             </h2>
-            <p className="lead" data-reveal="soft" style={{ "--delay": "300ms" } as CSSProperties}>
+            <p className="lead">
               Free and MIT licensed for Windows, macOS and Linux.
             </p>
-            <div
-              className="close-actions"
-              data-reveal="soft"
-              style={{ "--delay": "420ms" } as CSSProperties}
-            >
+            <div className="close-actions" data-reveal="soft">
               <a className="btn btn-primary btn-lg" href="/download">
                 {platform ? <SystemGlyph platform={platform} /> : null}
                 {platform ? `Download for ${platform}` : "Download Ghost"}
               </a>
-              <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+              <a className="text-link" href={REPOSITORY}>
                 <GitHubMark />
-                Star on GitHub
+                GitHub
               </a>
             </div>
           </div>
@@ -81,7 +77,7 @@ export function GetIt() {
           </div>
         </div>
         <ul className="get-cards">
-          {SYSTEMS.map((system, index) => {
+          {SYSTEMS.map((system) => {
             const downloads = (release?.downloads ?? []).filter((download) =>
               system.kinds.includes(download.kind),
             );
@@ -90,8 +86,6 @@ export function GetIt() {
                 key={system.name}
                 className="get-card"
                 data-boil-host=""
-                data-reveal="card"
-                style={{ "--delay": `${index * 90}ms` } as CSSProperties}
               >
                 <Boil
                   id={`get-${system.name.toLowerCase()}`}

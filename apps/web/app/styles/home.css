@@ -3,51 +3,33 @@
   margin-top: var(--s-section);
 }
 
-/* A part's heading and its line, at the column's left under its hairline. */
-.section-head {
-  display: grid;
-  gap: var(--sp-4);
-  max-width: 920px;
-}
-
-.section-head .lead {
-  max-width: var(--s-text);
-}
-
+/* The opening, chapter headings and close share a single display face. Keep the
+   reading column and all four edges of the capture still while the paper moves. */
 .home {
   overflow: clip;
 }
 .home .title,
 .trust .heading {
-  font-size: var(--t-7);
-  line-height: var(--l-7);
-  letter-spacing: -0.04em;
-  font-weight: 500;
-  text-wrap: balance;
-}
-.agents .title,
-.games .title,
-.away .title,
-.faq .title {
   font-family: var(--s-serif);
   font-size: var(--t-8);
   line-height: var(--l-8);
   font-weight: 400;
   letter-spacing: var(--s-serif-tight);
+  text-wrap: balance;
 }
 .hero {
-  padding-top: var(--sp-6);
+  padding-top: var(--sp-20);
   isolation: isolate;
 }
 .hero-grid {
   position: relative;
   display: grid;
-  grid-template-columns: 55% 45%;
+  grid-template-columns: 54% 46%;
   align-items: center;
 }
 .hero-title {
-  --t-9: clamp(52px, 8.5vw, 108px);
-  --l-9: calc(var(--t-9) * 0.965);
+  --t-9: clamp(56px, 7.25vw, 96px);
+  --l-9: calc(var(--t-9) * 1.01);
   font-size: var(--t-9);
   line-height: var(--l-9);
   letter-spacing: var(--s-serif-tight);
@@ -56,45 +38,28 @@
   display: block;
 }
 .hero-lead {
-  max-width: 610px;
-  margin-top: var(--sp-4);
-  text-wrap: pretty;
+  margin-top: var(--sp-6);
+  text-wrap: balance;
 }
 .hero-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-3) var(--sp-6);
-  margin-top: var(--sp-6);
+  margin-top: var(--sp-8);
 }
 .hero .sculpture {
-  width: 110%;
-  margin-left: -9%;
-  margin-top: -10%;
+  width: 92%;
+  justify-self: center;
 }
 .hero .sculpture .boil-wing {
-  width: 76%;
+  width: 74%;
   stroke-width: 5;
 }
 .hero .wing-outline {
   fill: var(--s-bg);
 }
-.hero-version {
-  color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-}
-.hero-actions .text-link {
-  min-height: var(--s-target);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
 .hero-actions .btn {
-  min-width: 248px;
+  min-width: min(100%, 224px);
 }
 .hero-stage {
-  margin-top: var(--sp-6);
+  margin-top: var(--sp-20);
   position: relative;
 }
 .hero-perch {
@@ -127,34 +92,25 @@
    so the desktop window keeps its gutters and all four edges throughout the scroll. */
 @media (min-width: 768px) {
   .hero + .agents {
-    margin-top: var(--sp-20);
+    margin-top: var(--sp-24);
   }
 }
 .home .section-head {
   display: grid;
-  max-width: none;
-  align-items: end;
+  align-items: center;
   grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
-  gap: var(--sp-10);
+  gap: var(--sp-12);
 }
 .home .section-head .lead {
-  max-width: 500px;
-}
-.factory .title,
-.appearance-story .title {
-  font-family: var(--s-serif);
-  font-size: var(--t-8);
-  line-height: var(--l-8);
-  font-weight: 400;
-  letter-spacing: var(--s-serif-tight);
+  max-width: 42ch;
 }
 .roster {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 2fr);
-  gap: var(--sp-4) var(--sp-6);
+  gap: var(--sp-2) var(--sp-6);
   border-block: 1px solid var(--s-line);
-  margin-block: var(--sp-12);
-  padding-block: var(--sp-10);
+  margin-block: var(--sp-16);
+  padding-block: var(--sp-12);
 }
 .candidate {
   display: contents;
@@ -166,10 +122,9 @@
   min-height: var(--s-target);
   gap: var(--sp-2);
   color: var(--s-soft);
-  font-family: var(--s-serif);
-  letter-spacing: var(--s-serif-tight);
-  font-size: var(--t-5);
-  line-height: var(--l-5);
+  letter-spacing: var(--s-tracking);
+  font-size: var(--t-4);
+  line-height: var(--l-4);
   width: fit-content;
   min-width: 0;
   max-width: 100%;
@@ -202,7 +157,7 @@
 }
 .choice .stroke {
   position: absolute;
-  bottom: calc(-1 * var(--sp-2));
+  bottom: 0;
   left: 0;
   width: 100%;
   height: var(--sp-3);
@@ -234,6 +189,7 @@
   font-size: var(--t-6);
   line-height: var(--l-6);
   letter-spacing: var(--s-serif-tight);
+  max-width: 23ch;
   text-wrap: pretty;
 }
 .turn-summary {
@@ -280,8 +236,8 @@
 .chapters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-16) var(--sp-8);
-  margin-top: var(--sp-12);
+  gap: var(--sp-20) var(--sp-10);
+  margin-top: var(--sp-16);
 }
 .chapter {
   display: flex;
@@ -312,8 +268,15 @@
   line-height: var(--l-4);
   text-wrap: pretty;
 }
-.stack {
-  perspective: 1400px;
+.chapter .caption p {
+  font-size: var(--t-3);
+  line-height: var(--l-3);
+  max-width: 50ch;
+}
+.project-spread .title,
+.appearance-story .title {
+  font-size: var(--t-7);
+  line-height: var(--l-7);
 }
 .sheets {
   position: relative;
@@ -327,7 +290,7 @@
   width: 100%;
   height: 100%;
   stroke: var(--s-ink);
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   fill: none;
   pointer-events: none;
@@ -367,7 +330,7 @@
   line-height: var(--l-3);
 }
 .appearance-story {
-  margin-block: var(--sp-20);
+  margin-block: var(--s-break);
   grid-template-columns: 1.05fr 1fr;
 }
 .appearance-story .shot {
@@ -425,25 +388,8 @@
 .index details[open] summary::after {
   content: "−";
 }
-.index details[open] summary {
-  position: relative;
-}
-.index details[open] summary::before {
-  content: "";
-  position: absolute;
-  bottom: var(--sp-3);
-  left: 0;
-  height: var(--sp-2);
-  width: var(--s-feed);
-  border: solid var(--s-art-strong);
-  border-width: 0 0 1px 1px;
-  border-bottom-left-radius: var(--r-xs);
-  transform-origin: left;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .index details[open] summary::before {
-    animation: draw-x var(--d-rail) var(--s-glide) both;
-  }
+.index summary:is(:hover, :focus-visible)::after {
+  color: var(--s-ink);
 }
 .index summary::-webkit-details-marker {
   display: none;
@@ -502,34 +448,14 @@
   .choice .stroke {
     transition: stroke-dashoffset var(--d-swap) var(--s-glide);
   }
-  .die {
-    transition: transform var(--d-swap) var(--s-glide);
-  }
-  .choice:hover .die {
-    transform: perspective(180px) translateY(-6%) rotateY(-18deg) rotateX(12deg);
-  }
   .candidate:has(:checked) .sample {
-    animation: turn-in var(--d-swap) var(--s-expo) both;
+    animation: turn-in var(--d-soft) var(--s-out) both;
   }
   @keyframes turn-in {
     from {
-      transform: translateY(var(--sp-3)) rotateX(-9deg) scale(0.97);
-      opacity: 0.55;
+      transform: translateY(var(--sp-1));
+      opacity: 0.6;
     }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  .chapter {
-    --fan: clamp(0, calc((0.46 - var(--p, 0.46)) * 3), 1);
-  }
-  .sheets {
-    transform: rotateX(calc(var(--fan) * -14deg)) translateY(calc(var(--fan) * 11%));
-    transition: translate var(--d-rail) var(--s-expo);
-  }
-  .chapter:hover .sheets {
-    translate: 0 -2%;
   }
   .notation path {
     stroke-dasharray: 1;
@@ -559,7 +485,7 @@
   }
 }
 .games .lead {
-  max-width: var(--s-text);
+  max-width: 55ch;
   text-wrap: balance;
 }
 .scene-art {
@@ -569,7 +495,7 @@
   width: 100%;
 }
 .games .scene-art {
-  max-width: 900px;
+  max-width: 760px;
   grid-row: 3;
   aspect-ratio: 560 / 300;
 }
@@ -587,6 +513,7 @@
 }
 .games .replay {
   display: none;
+  min-height: var(--s-target);
   grid-row: 5;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -628,7 +555,7 @@
   padding-top: var(--sp-5);
 }
 .away .scene-grid {
-  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: var(--sp-14);
 }
 .away .scene-art {
@@ -647,6 +574,8 @@
 }
 .trust-cards {
   display: grid;
+  max-width: var(--s-narrow);
+  margin-inline: auto;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: var(--sp-12);
 }
@@ -683,7 +612,7 @@
 }
 .faq-sketch {
   --line: 1.25;
-  width: 220px;
+  width: 164px;
   order: 1;
   margin-top: var(--sp-8);
 }
@@ -778,7 +707,7 @@
   line-height: var(--l-8);
 }
 .close-line {
-  display: block;
+  display: inline;
 }
 .close-text .lead {
   margin: var(--sp-5) auto 0;
@@ -786,14 +715,15 @@
 }
 .close-actions {
   display: flex;
+  align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--sp-3);
+  gap: var(--sp-6);
   margin-top: var(--sp-8);
 }
 .close-art {
   grid-row: 1;
-  width: 220px;
+  width: 168px;
   max-width: 100%;
 }
 .close .boil-wing {
@@ -801,7 +731,7 @@
   stroke-width: 7;
 }
 .get-cards {
-  max-width: 900px;
+  max-width: var(--s-narrow);
   margin: var(--sp-20) auto 0;
   padding: 0;
   list-style: none;
@@ -814,6 +744,17 @@
   gap: var(--sp-6);
   padding: var(--sp-6) 0;
   border-top: 1px solid var(--s-line);
+}
+.close-actions .text-link {
+  min-height: var(--s-target);
+}
+.get-actions .btn {
+  font-weight: 400;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--s-line-strong);
+}
+.get-actions .btn:hover {
+  background: var(--s-quiet);
 }
 .get-actions {
   justify-content: end;
@@ -878,12 +819,15 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-4);
   }
-  .hero .sculpture {
-    margin-top: -24%;
+  .hero {
+    padding-top: var(--sp-16);
+  }
+  .hero-stage {
+    margin-top: var(--sp-16);
   }
   .choice {
-    font-size: var(--t-4);
-    line-height: var(--l-4);
+    font-size: var(--t-3);
+    line-height: var(--l-3);
   }
   .transfer article,
   .project-drawings article {
@@ -944,42 +888,34 @@
 }
 @media (max-width: 767px) {
   .hero {
-    padding-top: var(--sp-5);
+    padding-top: var(--sp-6);
   }
   .hero-grid {
     display: flex;
     flex-direction: column;
+    gap: var(--sp-6);
+    text-align: center;
   }
   .hero-copy {
     width: 100%;
-    padding-top: min(32vw, var(--sp-40));
   }
   .hero .sculpture {
-    position: absolute;
-    top: 0;
-    right: -3%;
-    width: min(70%, 325px);
-    margin: 0;
+    order: -1;
+    width: min(54%, 220px);
   }
   .hero-title {
-    --t-9: clamp(38px, 12.3vw, 64px);
+    --t-9: clamp(38px, 12.6vw, 64px);
     --l-9: calc(var(--t-9) * 1.04);
   }
   .hero-actions {
-    gap: var(--sp-2) var(--sp-4);
-    margin-top: var(--sp-4);
-  }
-  .hero-actions .btn {
-    min-width: min(100%, 246px);
-  }
-  .hero-actions .hero-version {
-    display: none;
+    margin-top: var(--sp-6);
   }
   .hero-lead {
-    margin-top: var(--sp-3);
+    margin: var(--sp-4) auto 0;
+    max-width: 33ch;
   }
   .hero-stage {
-    margin-top: var(--sp-6);
+    margin-top: var(--sp-10);
   }
   .handoff-window .shot {
     mask-image: linear-gradient(transparent, black 18%, black 94%, transparent);
@@ -987,8 +923,8 @@
   .hero-perch {
     display: none;
   }
-  .hero-grid .small-sheet {
-    max-width: 420px;
+  .close-line {
+    display: block;
   }
   .roster {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1005,7 +941,7 @@
   }
   .die {
     width: var(--sp-7);
-    scale: 0.76;
+    scale: 0.88;
   }
   .choice .stroke {
     bottom: 0;
@@ -1081,8 +1017,11 @@
   .faq-item > summary {
     padding: var(--sp-5) 0;
   }
-  .close-actions .btn {
-    width: 100%;
+  .close-actions {
+    gap: var(--sp-2) var(--sp-4);
+  }
+  .get-cards {
+    margin-top: var(--sp-12);
   }
   .get-card {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1093,7 +1032,7 @@
     justify-content: start;
   }
   .close-art {
-    width: 170px;
+    width: 132px;
   }
 }
 
@@ -1101,12 +1040,12 @@
   display: grid;
   position: relative;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(100%, 900px);
+  width: min(100%, 640px);
   min-width: 0;
   padding: var(--sp-8) var(--sp-4);
   border: 0;
   margin: 0;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   grid-row: 4;
   align-items: center;
 }
@@ -1253,49 +1192,5 @@
     position: absolute;
     inset: 0 0 auto;
     transform: translateY(-36%);
-  }
-}
-@media (min-width: 1130px) {
-  .get > .wrap {
-    display: grid;
-    grid-template-columns: 2fr 3fr;
-    gap: var(--sp-8) var(--sp-16);
-    align-items: center;
-  }
-  .get .perforation {
-    grid-column: 1 / -1;
-  }
-  .get-cards {
-    margin: 0;
-  }
-  .get-more {
-    grid-column: 2;
-    margin-top: 0;
-  }
-  .close {
-    align-self: start;
-    grid-row: 2 / 4;
-  }
-  .close-art {
-    width: 250px;
-  }
-  .close .close-title {
-    font-size: var(--t-7);
-    line-height: var(--l-7);
-  }
-}
-
-/* The detected installer name must not orphan the release link. */
-@media (min-width: 768px) and (max-width: 871px) {
-  .hero-actions .hero-version {
-    display: none;
-  }
-}
-@media (max-width: 379px) {
-  .hero-actions .btn {
-    width: 100%;
-  }
-  .hero-actions {
-    justify-content: center;
   }
 }

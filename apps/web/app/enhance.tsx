@@ -15,7 +15,7 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
 /**
  * The page-wide motion layer (docs/design/visual-language.md, Motion):
  * - arrivals: a block marked [data-reveal] is marked [data-revealed] once it enters (at once under
- *   reduced motion), and the sheets bring it in then: it sharpens out of a blur as it rises. A
+ *   reduced motion), so the artwork can start drawing. A
  *   block that takes focus arrives then too, wherever it is;
  * - scroll: [data-scroll] parts are told how far through the window they are (--p);
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
@@ -94,8 +94,7 @@ export function Enhancements() {
     // The keyboard reaches a control before the scroll has brought its block in: the browser
     // shows what takes focus only just inside the window, which can be that same strip at the
     // foot, and the reader would be on a control they cannot see. So a block that takes focus
-    // arrives at once, with every block it stands in, and without its turn among its siblings
-    // (--delay): it is wanted now.
+    // arrives at once, with every block it stands in.
     const onFocus = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
       for (
@@ -104,7 +103,6 @@ export function Enhancements() {
         block = block.parentElement?.closest<HTMLElement>("[data-reveal]") ?? null
       ) {
         if (block.hasAttribute("data-revealed")) continue;
-        block.style.setProperty("--delay", "0ms");
         arrive(block);
       }
     };
@@ -114,7 +112,7 @@ export function Enhancements() {
       onScroll();
     }
 
-    // Scroll-linked parts ([data-scroll]: the large drawings, product chapters, the footer's name) get
+    // Scroll-linked parts ([data-scroll]: the large drawings and annotations) get
     // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
     // at its top. Only where motion is welcome; the sheets read it only then too.
     const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));

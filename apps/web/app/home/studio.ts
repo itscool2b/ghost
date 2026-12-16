@@ -22,7 +22,6 @@ export function mountStudio(nodes: HTMLElement[]) {
   // full-window transparent canvas every frame competes with native scrolling.
   const touch = matchMedia("(pointer: coarse)");
   let settled = 0;
-  let flutter = -Infinity;
   let frame = 0,
     last = 0,
     width = 0,
@@ -74,7 +73,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         wake();
         return;
       }
-      const ease = 1 - Math.exp(-Math.min(delta, 50) / 120);
+      const ease = 1 - Math.exp(-Math.min(delta, 50) / 200);
       x += (dx - x) * ease;
       y += (dy - y) * ease;
       let visible = false;
@@ -147,9 +146,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         model.camera.top = half;
         model.camera.bottom = -half;
         model.camera.updateProjectionMatrix();
-        const beat = kind === "opening" ? Math.min(1, Math.max(0, (now - flutter) / 720)) : 1;
-        const lift = Math.sin(beat * 2 * Math.PI) * (1 - beat) * 1.3;
-        model.pose(p, x, y, elapsed, lift);
+        model.pose(p, elapsed, kind === "opening" ? x : 0, kind === "opening" ? y : 0);
         renderer.setViewport(left, height - top - h, w, h);
         renderer.setScissor(left, height - top - h, w, h);
 
@@ -157,10 +154,9 @@ export function mountStudio(nodes: HTMLElement[]) {
         renderer.render(model.scene, model.camera);
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
         if (
-          beat < 1 ||
           (!sample &&
             firstSeen.has(node) &&
-            elapsed < (kind === "devices" ? 2.7 : kind === "game" ? 2.3 : 1.6)) ||
+            elapsed < (kind === "devices" || kind === "game" ? 2.3 : 1.6)) ||
           Math.abs(dx - x) + Math.abs(dy - y) > 0.002
         )
           wake();
@@ -201,12 +197,19 @@ export function mountStudio(nodes: HTMLElement[]) {
   for (const node of nodes) {
     resize.observe(node);
     if (node.dataset.model === "opening") {
-      const greet = () => {
-        flutter = performance.now();
+      // Only the wing under the pointer banks. Reading or selecting text elsewhere
+      // must never wake the renderer or move a product picture.
+      node.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse") return;
+        const rect = node.getBoundingClientRect();
+        dx = (2 * (event.clientX - rect.left)) / rect.width - 1;
+        dy = (2 * (event.clientY - rect.top)) / rect.height - 1;
         wake();
-      };
-      node.addEventListener("pointerenter", greet, options);
-      node.addEventListener("pointerdown", greet, options);
+      }, options);
+      node.addEventListener("pointerleave", () => {
+        dx = dy = 0;
+        wake();
+      }, options);
     }
     if (node.dataset.model === "game") {
       node.closest(".games")?.addEventListener("change", wake, options);
@@ -221,16 +224,6 @@ export function mountStudio(nodes: HTMLElement[]) {
     }
   }
   resize.observe(document.body);
-  window.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType !== "mouse" || canvas.hidden) return;
-      dx = (2 * event.clientX) / innerWidth - 1;
-      dy = (2 * event.clientY) / innerHeight - 1;
-      wake();
-    },
-    options,
-  );
   window.addEventListener("scroll", scrolled, options);
   window.addEventListener("resize", wake, options);
   document.addEventListener("visibilitychange", wake, options);

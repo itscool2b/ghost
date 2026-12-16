@@ -10,13 +10,13 @@
 .admin-root {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-6);
+  gap: var(--sp-8);
   margin-top: var(--sp-8);
 }
 
 .admin-root .admin-card {
   display: grid;
-  gap: var(--sp-4);
+  gap: var(--sp-5);
   max-width: 520px;
   padding: var(--sp-8);
 }
@@ -644,8 +644,12 @@
 .page-column:has(.admin-root > .admin-card) {
   max-width: 520px;
 }
+.page-column:has(.admin-root > .admin-card) .page-head {
+  margin-bottom: var(--sp-10);
+}
 .admin-root > .admin-card {
   background: var(--s-card);
+  box-shadow: none;
   border-radius: var(--r-md);
   border: 1px solid var(--s-line);
   width: 100%;
@@ -665,6 +669,9 @@
   background: var(--s-panel);
 }
 @media (max-width: 639px) {
+  .admin-root > .admin-card {
+    padding: var(--sp-5);
+  }
   .admin-root .chart-readout {
     flex-wrap: wrap;
     gap: var(--sp-2);

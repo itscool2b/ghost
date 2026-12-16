@@ -412,6 +412,7 @@ try {
         0,
         "the bar is still at the top after a scroll",
       );
+      await page.locator(".nav-cta.btn-primary").waitFor();
       await travel(page);
 
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -422,7 +423,10 @@ try {
       await page.getByRole("heading", { level: 1, name: "Many agents. One window." }).waitFor();
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
-      await page.locator(".nav-cta.btn-quiet").waitFor();
+      await page.locator(".site-nav[data-body-action]").waitFor();
+      assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), false);
+      assert.equal(await page.locator(".hero-actions a:visible").count(), 1);
+      assert.equal(await page.locator(".hero-actions .btn-primary").getAttribute("href"), "/download");
       assert.equal(await page.locator(".get .btn-primary").count(), 1);
       await audit(page, "the home page");
       // This Windows WebKit harness does not expose OS full-keyboard-access settings.
@@ -654,7 +658,7 @@ try {
       // The changelog page is built from CHANGELOG.md: by month, newest first, every change with
       // a link to its pull request, and it holds at the narrowest width.
       await page.goto(`${base}/changelog`);
-      await page.getByRole("heading", { name: "Changelog. Every change, as it lands." }).waitFor();
+      await page.getByRole("heading", { name: "Changelog.", level: 1, exact: true }).waitFor();
       const changes = await page.locator(".change").count();
       assert.ok(changes > 100, "the changelog lists its changes");
       assert.equal(await page.locator(".change a.change-pull").count(), changes);

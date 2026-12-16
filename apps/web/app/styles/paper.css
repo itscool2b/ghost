@@ -91,7 +91,13 @@
 }
 .perforation {
   pointer-events: none;
-  margin-bottom: var(--sp-8);
+  max-width: var(--s-narrow);
+  margin: 0 auto var(--sp-16);
+}
+.perforation .sheet,
+.feed,
+.fold {
+  stroke: var(--s-thread);
 }
 .foot-tear {
   opacity: 0.56;
@@ -103,7 +109,10 @@
 }
 .fold {
   position: absolute;
-  inset: auto 0 0;
+  --line: 1.15;
+  inset: 50% 0 auto auto;
+  translate: 0 -50%;
+  width: 50%;
   z-index: -1;
 }
 .fold .dry {
@@ -113,21 +122,23 @@
   grid-column: 3;
   grid-row: 1 / 6;
   align-self: end;
-  width: 95%;
-}
-.press-turn {
-  position: absolute;
-  right: 0;
-  top: 19%;
-  width: 12%;
-  stroke-width: 1.7;
+  width: 75%;
+  justify-self: center;
 }
 .sorter {
   position: relative;
   align-self: center;
+  width: 88%;
+  margin-inline: auto;
+}
+.press, .mobile-press {
+  stroke: var(--s-thread);
+}
+.press .stock, .mobile-press .stock {
+  stroke: var(--s-art-strong);
 }
 .factory-story {
-  margin-top: var(--sp-12);
+  margin-top: var(--sp-16);
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--sp-16);
@@ -135,7 +146,7 @@
 .factory-steps {
   min-width: 0;
   display: grid;
-  gap: var(--sp-16);
+  gap: var(--s-break);
 }
 .factory-steps article {
   display: grid;
@@ -151,19 +162,16 @@
 }
 @media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
   html.js .factory-story {
-    min-height: 180svh;
+    min-height: min(180svh, 1680px);
   }
   html.js .sorter {
     position: sticky;
-    top: max(var(--sp-24), calc(50svh - min(24vw, 34svh)));
+    top: max(var(--sp-24), calc(50svh - min(19vw, 29svh)));
     align-self: start;
-    max-width: 58svh;
-    margin-inline: auto;
-    width: 100%;
+    max-width: 48svh;
   }
   html.js .factory-steps {
-    gap: var(--sp-12);
-    padding-block: var(--sp-16);
+    padding-block: var(--sp-8);
   }
 }
 @media (max-width: 1023px), (max-height: 719px) {
@@ -175,7 +183,7 @@
   }
   .mobile-press {
     display: block;
-    max-width: 350px;
+    max-width: 224px;
     margin-inline: auto;
   }
   .factory-steps {
@@ -197,11 +205,13 @@
     justify-self: center;
   }
   .fold {
-    inset: 0 0 auto auto;
-    width: min(84%, 380px);
+    inset: 0 0 auto;
+    width: 100%;
+    height: min(32vw, 140px);
+    translate: none;
   }
   .perforation {
-    margin-bottom: var(--sp-4);
+    margin-bottom: var(--sp-10);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -213,7 +223,7 @@
     transition: stroke-dashoffset var(--d-draw) var(--s-glide);
     stroke-dashoffset: 0;
   }
-  html.js .sheet[data-revealed] .punches {
+  html.js .fold[data-revealed] .punches {
     animation: feed-paper var(--d-draw) var(--s-out) both;
   }
   /* Advance the sprocket holes along the path and stay there, even when the selection is made by keyboard. */
@@ -221,11 +231,8 @@
     stroke-dashoffset: calc(var(--choice, 0) * -16.3);
     transition: stroke-dashoffset var(--d-swap) var(--s-glide);
   }
-  html.js .paper-tail {
-    transform: translateY(calc(var(--opening, 0) * var(--s-fold)));
-  }
-  html.js .paper-front {
-    transform: translateX(calc(var(--opening, 0) * var(--s-feed)));
+  html.js .fold.large-sheet {
+    transform: translateY(calc(var(--opening, 0) * var(--sp-5)));
   }
   html.js .press {
     --pick: clamp(0, var(--run, 1) * 4, 1);
@@ -235,7 +242,7 @@
   html.js .roller {
     transform-box: fill-box;
     transform-origin: center;
-    transform: rotate(calc(var(--run, 0) * 340deg));
+    transform: rotate(calc(var(--run, 0) * 125deg));
   }
   html.js .press .brief {
     transform: translateY(calc((var(--pick) - 1) * var(--s-fold)));
@@ -253,9 +260,7 @@
   html.js .perforation:not(.foot-tear) [data-revealed] .loose {
     animation: separate var(--d-arrive) var(--s-glide) both;
   }
-  html.js .swatches[data-revealed] .swatch {
-    animation: turn-in var(--d-swap) var(--s-out) calc(var(--i) * var(--s-stagger)) both;
-  }
+
 }
 @keyframes separate {
   from {
@@ -264,19 +269,11 @@
 }
 @keyframes crank {
   from {
-    transform: rotate(-180deg);
+    transform: rotate(-60deg);
   }
 }
 @keyframes feed-paper {
   from {
     stroke-dashoffset: 65.2;
-  }
-}
-
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .faq-sketch {
-    translate: calc(var(--answer, 0) * 3%)
-      clamp(0px, calc(var(--answer, 0) * var(--sp-20) - var(--sp-40)), 38svh);
-    transition: translate var(--d-rail) var(--s-glide);
   }
 }

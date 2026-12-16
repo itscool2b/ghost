@@ -63,41 +63,28 @@ export function Hatch({
   return <path d={lines} className="hatch" />;
 }
 
-/** Back fold and dog-ear. The two ends meet behind the sculpture. */
+/** One length of paper. The narrow return curls under the wing and opens out
+ * into a folded edge. The phone drawing has its own arc above the statement. */
 export function Fold() {
   return (
     <>
-      <Sheet name="fold large-sheet" size="1216 460">
-        <g className="paper-tail">
-          <Trace d="M1256 41C1126 40 1027 113 991 86C949 55 1066 16 1098 51C1139 97 1062 141 978 187L871 239" />
-          <Trace d="M1254 123C1174 108 1074 186 1018 155C929 105 937 60 1002 41C1107 11 1157 86 1119 154C1090 204 1022 222 935 265" />
-          <path className="dry" d="M1001 41q-70 23-28 76M1113 159q31-50 0-90M1173 64q38-16 98-17" />
-          <Punches d="M1262 51C1133 50 1025 125 988 96M1107 152Q1080 196 956 244" />
-          <path className="crease" d="M1168 57l7 76M1023 99l26 60" />
-          <Hatch x={999} y={104} n={14} dx={3} dy={0} length={11} />
-        </g>
-        <g className="paper-front">
-          <path
-            className="stock"
-            d="M926 193C783 240 669 261 651 330C633 399 782 378 862 396L1132 468L1199 418C1018 334 761 331 736 303C711 275 875 252 942 220"
-          />
-          <Trace d="M926 193C783 240 669 261 651 330C633 399 782 378 862 396L1132 468M942 220C875 252 711 275 736 303C761 331 1018 334 1199 418" />
-          <Trace d="M657 355C681 382 753 348 764 318M662 308Q695 282 734 291M708 368L729 345" />
-          <path
-            className="dry"
-            d="M645 325q-9 31 41 44M745 309q26 19 140 29M816 382q98 14 230 55M796 238l32-7"
-          />
-          <Hatch x={678} y={359} n={16} dx={4} dy={-2} length={16} />
-          <Punches d="M894 212C753 254 673 274 660 331C649 380 783 371 863 387L1141 460M770 331Q1024 361 1175 417" />
-          <path className="crease" d="M840 335l-18 52M1025 364l-42 63" />
-          <path d="M946 365l-11 7 7 10m29-12 7 9-11 4m-6-19-13 22M823 349l-30-4m-13-3-4-1M866 358l38 8M863 364l20 5" />
-        </g>
+      <Sheet name="fold large-sheet" size="600 420">
+        <Trace d="M709 4C522 5 484 101 347 144C244 176 63 185 44 269M702 21C577 17 541 150 385 196C237 240 117 224 114 267" />
+        <Punches d="M645 15C517 30 475 105 348 151C224 194 98 184 60 252" />
+        <path className="dry" d="M574 84q-49 63-140 95M69 220q37-28 122-42" />
+        <path className="crease" d="M523 75l27 36M177 188l14 43" />
+        <path className="stock" d="M44 269C38 301 90 333 231 316C366 301 445 313 550 360L489 393C406 362 338 356 231 360C83 366 16 336 44 269Z" />
+        <Trace d="M44 269C38 301 90 333 231 316C366 301 445 313 550 360L489 393C406 362 338 356 231 360C83 366 16 336 44 269M48 289C69 296 106 288 114 267Q118 297 205 305" />
+        <Punches d="M53 322C86 352 162 355 233 352Q399 345 492 385M365 322Q433 323 522 357" />
+        <Trace d="M490 393L501 342L550 360" />
+        <path className="crease" d="M318 312l-10 45M74 308l-8 20" />
+        <path className="dry" d="M39 295q-3 44 82 58M351 310q67-1 110 16M126 325l68-2" />
+        <Hatch x={62} y={296} n={10} dx={4} dy={-1} length={13} />
       </Sheet>
-      <Sheet name="fold small-sheet" size="350 172">
-        <Trace d="M363 9C281 13 236 41 248 53C258 63 305 41 313 50C330 70 207 97 190 124C174 150 230 137 296 174M368 42C295 43 286 79 252 59C226 43 272 23 307 37C387 70 244 99 233 120Q226 130 362 158" />
-        <Punches d="M355 17Q256 27 252 47M305 69C261 93 188 113 197 130Q203 136 251 149" />
-        <Hatch x={202} y={129} n={6} length={9} />
-        <path d="M260 134l-10 22M323 41q27 18-4 40" className="dry" />
+      <Sheet name="fold small-sheet" size="350 128">
+        <Trace d="M-28 112Q1 101 44 102C130 104 238 6 379 16M-30 124C20 102 58 150 217 65Q309 15 383 26" />
+        <Punches d="M3 108Q87 119 144 75M240 48Q301 22 349 23" />
+        <path className="crease" d="M79 98l4 16M304 24l2 10" />
       </Sheet>
     </>
   );

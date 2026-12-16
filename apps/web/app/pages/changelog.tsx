@@ -119,12 +119,11 @@ export default function Changelog() {
         </>
       }
       title="Changelog."
-      tone="Every change, as it lands."
       lead={
         <>
           {release
-            ? `Version ${release.version} is available, with its release notes, requirements and checksums on the download page.`
-            : "No public installer is published yet. Its release notes and checksums will be on the download page."}{" "}
+            ? `Version ${release.version} is available.`
+            : "No public installer is available yet."}{" "}
           <a className="text-link" href="/download">
             Download <Arrow />
           </a>

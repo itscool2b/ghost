@@ -38,7 +38,7 @@ export function SiteHeader() {
 
   // Default to quiet in the printed page. Once the page runs, the bar can take over when
   // neither the opening nor the close (or the way home on an error page) is in view.
-  const [inBody, setInBody] = useState<boolean | null>(null);
+  const [inBody, setInBody] = useState<boolean | null>(path === "/" ? true : null);
   const here = path === "/download";
   const quiet = inBody !== false || here || path === "/admin";
   useEffect(() => {

@@ -100,7 +100,7 @@ export default function Download() {
       {warned ? (
         <p className="note download-status" role="status">
           {updates
-            ? "No publisher has signed these installers yet, so your system warns before one runs. Once installed, Ghost updates itself."
+            ? "These installers are unsigned. Expect a system warning. Once installed, Ghost updates itself."
             : "Preview build. These installers are unsigned and do not update themselves."}
         </p>
       ) : null}
@@ -202,7 +202,7 @@ export default function Download() {
             {!release
               ? "Installers, checksums, and versioned release notes will appear here together. There is no public download to verify yet."
               : updates
-                ? "Compare the downloaded file's SHA-256 checksum with the value under Requirements and SHA-256 before installing. After that, Ghost checks every update itself against a signature before it installs one."
+                ? "Before installing, compare the file’s checksum with the value under Requirements and SHA-256. Ghost verifies the signature of each subsequent update."
                 : "Compare the downloaded file's SHA-256 checksum with the value under Requirements and SHA-256 before installing. It is the only check these builds have."}
           </p>
           {warned && release ? (
@@ -212,7 +212,7 @@ export default function Download() {
                 system warns you before one runs. Each is built from{" "}
                 <a href={REPOSITORY}>the public source</a> by its own workflow.{" "}
                 {updates
-                  ? "You install once: after that Ghost shows Update when a newer version is out."
+                  ? "Ghost shows Update when a new version is ready."
                   : "They do not update themselves: come back here for a newer one."}
               </p>
               <UnsignedSteps downloads={release.downloads} />

@@ -2,20 +2,19 @@ import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
 import { Feed } from "./Paper";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
-import { Words } from "./Words";
 
 /** Illustrative prompts, separate from the photograph and authored in the visitor's voice. */
 const prompts: Record<AgentBrandId, string> = {
-  codex: "Check the pacing change for edge cases before we ship.",
-  "claude-code": "Check what a late frame does.",
-  pi: "Measure it on the slow machine profile.",
-  antigravity: "Show the frame budget in the debug overlay.",
-  cursor: "Tidy the pacing module before review.",
-  grok: "Look for anything else that blocks a frame.",
-  opencode: "Fix those two awaits.",
-  "oh-my-pi": "Write the changelog entry.",
-  hermes: "Open a pull request with all of it.",
-  generic: "Log each frame that runs late.",
+  codex: "Check the layout, then run the tests.",
+  "claude-code": "Keep the active chat in view.",
+  pi: "Try the sidebar on a smaller screen.",
+  antigravity: "Show me where new messages land.",
+  cursor: "Keep the keyboard focus on this chat.",
+  grok: "Check how long project names wrap.",
+  opencode: "Make the headings easier to scan.",
+  "oh-my-pi": "Review the changes to the sidebar.",
+  hermes: "Open a pull request with the fix.",
+  generic: "Test the project list with the keyboard.",
 };
 const ENTRIES = [...AGENTS, "generic" as const].map((id) => ({
   id,
@@ -24,7 +23,7 @@ const ENTRIES = [...AGENTS, "generic" as const].map((id) => ({
 
 /** The agent's mark, or a plus for any agent that speaks ACP. */
 function Mark({ agent }: { agent: AgentBrandId }) {
-  if (agent !== "generic") return <SpriteMark agent={agent} size={36} />;
+  if (agent !== "generic") return <SpriteMark agent={agent} size={28} />;
   return (
     <span aria-hidden="true">
       <svg width="24" height="24" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
@@ -40,18 +39,17 @@ export function Agents() {
     <section className="section agents" id="agents" aria-labelledby="agents-title">
       <div className="wrap">
         <div className="section-head">
-          <h2 id="agents-title" className="title" data-reveal="words">
-            <Words text="Change the agent." />{" "}
+          <h2 id="agents-title" className="title">
+            Change the agent.{" "}
             <span className="title-line">
-              <Words text="Keep the chat." from={3} />
+              Keep the chat.
             </span>
           </h2>
           <p className="lead">
-            Choose who takes the next turn. Each agent uses its own harness and your account. The
-            messages, commands and edits go with you.
+            Choose who takes the next turn. Your messages, commands and edits go with you.
           </p>
         </div>
-        <div className="roster" role="radiogroup" aria-label="Agents Ghost runs" data-scroll="">
+        <div className="roster" role="radiogroup" aria-label="Agents Ghost runs">
           <Feed />
           {ENTRIES.map((entry, i) => (
             <div key={entry.id} className="candidate" data-stage={entry.id}>
@@ -92,18 +90,18 @@ export function Agents() {
           ))}
         </div>
         <div className="transfer" id="handoff">
-          <article data-reveal="soft">
+          <article>
             <PlanSketch />
             <div>
               <h3>Plan with Codex. Build with Claude.</h3>
-              <p>Review the handoff before you send it. It stays attached to your message.</p>
+              <p>Preview the handoff before it goes with your next message.</p>
             </div>
           </article>
-          <article data-reveal="soft">
+          <article>
             <LimitSketch />
             <div>
               <h3>Reached a usage limit?</h3>
-              <p>Switch accounts and let Claude Code pick up where it stopped.</p>
+              <p>Switch accounts and pick up where Claude Code stopped.</p>
             </div>
           </article>
         </div>

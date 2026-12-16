@@ -1,6 +1,4 @@
-import catalog from "#release-catalog";
 import { type Platform, usePlatform } from "../platform";
-import { GitHubMark, REPOSITORY } from "../repo";
 import { BoilWing } from "../ui";
 import { Fold } from "./Paper";
 import { Shot } from "./Shot";
@@ -41,7 +39,6 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
 
 export function Hero() {
   const platform = usePlatform();
-  const release = catalog.release;
   return (
     <section className="hero" data-scroll="opening" id="top" aria-labelledby="hero-title">
       <div className="wrap hero-grid">
@@ -55,20 +52,12 @@ export function Hero() {
               <Words text="One window." from={2} />
             </span>
           </h1>
-          <p className="lead hero-lead">Switch coding agents mid-chat. Keep the whole story.</p>
+          <p className="lead hero-lead">Switch coding agents in the middle of a chat.</p>
           <div className="hero-actions">
             <a className="btn btn-primary btn-lg" href="/download">
               {platform ? <SystemGlyph platform={platform} /> : null}
               {platform ? `Download for ${platform}` : "Download"}
             </a>
-            <a className="text-link repo-link" href={REPOSITORY}>
-              <GitHubMark /> GitHub
-            </a>
-            {release ? (
-              <a className="hero-version text-link" href="/changelog">
-                v{release.version}
-              </a>
-            ) : null}
           </div>
         </div>
         <div className="sculpture" data-model="opening" aria-hidden="true">

@@ -38,7 +38,7 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
 /** The public frame. Legal documents keep their plain foot. */
 export function SiteFooter() {
   const { pathname } = useLocation();
-  const plain = /^\/(terms|privacy|third-party-notices|admin)\/?$/.test(pathname);
+  const plain = pathname === "/" || /^\/(terms|privacy|third-party-notices|admin)\/?$/.test(pathname);
   return (
     <footer className="site-footer">
       <div className="footer-frame">
@@ -74,8 +74,8 @@ export function SiteFooter() {
           Ghost ADE is a product of BASH.AI LLC. Source code is available under the MIT License.
         </p>
       </div>
-      <div className="footer-mark" data-scroll="" aria-hidden="true">
-        <svg viewBox="0 40 1000 250" aria-hidden="true" focusable="false">
+      <div className="footer-mark" aria-hidden="true">
+        <svg viewBox="-12 17 1024 354" aria-hidden="true" focusable="false">
           <defs>
             <pattern
               id="engraving"
@@ -87,7 +87,7 @@ export function SiteFooter() {
               <path d="M0 0V5" stroke="currentColor" strokeWidth="1.4" />
             </pattern>
           </defs>
-          <text x="0" y="330" fontSize="386" textLength="1000" lengthAdjust="spacing">
+          <text x="0" y="330" fontSize="352" textLength="1000" lengthAdjust="spacing">
             Ghost
           </text>
         </svg>
