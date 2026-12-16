@@ -40,15 +40,8 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content={tool ? "dark light" : "dark"} />
-        {/* The browser's own bars take the page's colour. */}
-        {tool ? (
-          <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-        ) : null}
-        <meta
-          name="theme-color"
-          content={tool ? "#0a0a0a" : "#131211"}
-          media={tool ? "(prefers-color-scheme: dark)" : undefined}
-        />
+        {/* Remote starts here too. Its paired computer supplies the bar colour in useLook. */}
+        <meta name="theme-color" content="#131211" />
         {path === "/" && (
           <link
             rel="preload"

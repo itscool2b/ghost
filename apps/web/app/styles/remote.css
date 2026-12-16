@@ -17,6 +17,14 @@
  * phone does not zoom into the field. On a wide screen the column stays at a reading width.
  */
 
+/* Before useLook supplies a theme, including the script-free recovery screen. */
+:root:not([data-theme]):has(.remote) {
+  color-scheme: dark;
+  --g-window: var(--s-bg);
+  --g-fg-1: var(--s-ink);
+  --g-fg-2: var(--s-soft);
+}
+
 .remote {
   --remote-column: 720px;
   --remote-pad: 16px;

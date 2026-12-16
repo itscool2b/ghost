@@ -1093,6 +1093,15 @@ try {
         await staticPage.goto(`${base}/${path}`);
         await staticPage.getByText(/This page needs JavaScript/).waitFor();
         assert.equal(await staticPage.locator(".script-loading").isVisible(), false, path);
+        if (path === "remote") {
+          assert.equal(
+            await staticPage
+              .locator(".remote")
+              .evaluate((el) => getComputedStyle(el).backgroundColor),
+            PAGE,
+            "the unpaired recovery screen stays dark under a light system",
+          );
+        }
       }
       await staticPage.goto(`${base}/download`);
       // Without scripts the page names every system, and every installer once one is published.
