@@ -639,3 +639,38 @@
     transition: none;
   }
 }
+
+/* Keep a single sign-in card aligned with the page title. The signed-in views retain their full column. */
+.page-column:has(.admin-root > .admin-card) {
+  max-width: 520px;
+}
+.admin-root > .admin-card {
+  background: var(--s-card);
+  border-radius: var(--r-md);
+  border: 1px solid var(--s-line);
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-root > .admin-card:focus-within {
+  border-color: var(--s-line-strong);
+}
+.admin-root .numbers-error {
+  overflow-wrap: anywhere;
+}
+.admin-root .chart-table summary {
+  min-height: var(--s-target);
+  align-content: center;
+}
+.admin-root :is(.chart-table, .numbers-table) tbody tr:focus-within {
+  background: var(--s-panel);
+}
+@media (max-width: 639px) {
+  .admin-root .chart-readout {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .admin-root .chart-title,
+  .admin-root .numbers-heading {
+    overflow-wrap: anywhere;
+  }
+}

@@ -20,22 +20,23 @@ export default function PlusDone() {
       }
       title="Thank you."
       tone="Now go back to Ghost."
-      lead="Your payment went through. Ghost notices by itself, usually within a minute, and you can close this tab."
+      lead="You can close this tab. Check Settings under Remote access in Ghost for your current plan."
     >
       <div className="prose-sections">
         <section className="prose prose-section" aria-labelledby="done-next">
           <h2 id="done-next">What happens now</h2>
           <ul>
             <li>
-              <strong>In Ghost.</strong> Settings, then Remote access, shows Ghost Plus and your new
-              limit. Connections that were paused work again.
+              <strong>In Ghost.</strong> Remote access is free for now. If you complete a checkout
+              when plans start, Ghost will pick up the change automatically.
             </li>
             <li>
-              <strong>Your receipt.</strong> It is on its way to the email address you paid with.
+              <strong>Your receipt.</strong> Stripe will send a receipt to the email address you use
+              at checkout.
             </li>
             <li>
               <strong>Changing or cancelling.</strong> Manage subscription, on the same page of
-              Settings, opens your invoices, your card and Cancel.
+              Settings, will open your invoices, your card and Cancel.
             </li>
           </ul>
           <a className="text-link" href="/plus">

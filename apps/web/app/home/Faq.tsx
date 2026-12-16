@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
+import { FREE_FOR_NOW } from "../remote-access";
 import { Arrow } from "../ui";
 import { keepSummary } from "./disclosures";
 import { QuestionSketch } from "./Sketch";
@@ -18,7 +19,8 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
   {
     question: "Is remote access free?",
     answer:
-      "Remote access is free for now. From late January or early February 2027, more than 2 connections at once will need a paid plan. Reaching your computer through Ghost's relay needs a free Ghost account: an email address you confirm with a code, made in the app under Settings, Remote access. Everything else in Ghost stays free.",
+      FREE_FOR_NOW +
+      " Reaching your computer through Ghost's relay needs a free Ghost account: an email address you confirm with a code, made in the app under Settings, Remote access. Everything else in Ghost stays free.",
   },
   {
     question: "Which agents does it run?",
@@ -60,13 +62,6 @@ const QUESTIONS: readonly { question: string; answer: string; agents?: boolean }
 /** How long an answer takes to close; it opens over the same 300ms. */
 const CLOSE = 300;
 
-/**
- * Questions, in one column under the heading, which stands under a small drawing made by hand of a
- * question asked and answered (Venice stands its drawing over a heading): plain rows between
- * hairlines, the first answer open and one open at a time, its plus turning into a minus as the answer slides open. Built on
- * <details>, so every answer opens without JavaScript; the script adds the eased open and close
- * and keeps one row open.
- */
 export function Faq() {
   const list = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -78,6 +73,8 @@ export function Faq() {
     const timers = new Set<number>();
 
     const open = (item: HTMLDetailsElement) => {
+      const index = items.indexOf(item);
+      root.closest("section")?.style.setProperty("--answer", String(index));
       item.dataset.state = "opening";
       item.open = true;
       void item.offsetHeight;

@@ -1,38 +1,10 @@
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { useInView, usePageVisible, useReducedMotion } from "../motion";
-import pictures from "../product-images.json";
+import type { CSSProperties } from "react";
 import { Boil } from "../ui";
 import { boxPath, ringPath } from "./lines";
-import { Icon, Loader, Typed } from "./Mock";
-import type { PictureName } from "./Shot";
-import { SpriteMark } from "./Sprite";
+import { Detail, Sheet } from "./Paper";
+import { type Crop, type PictureName, Shot } from "./Shot";
 import { Words } from "./Words";
 
-/**
- * Where the frame looks into a picture: the picture shown at `zoom` times the frame's width, the
- * frame's corner at (`x`, `y`) of it, each a fraction of the picture. The frame changes shape with
- * the window; where it is taller than the picture would reach, the picture grows to fill it from
- * the same corner (home.css, .feat-shot img).
- */
-interface Crop {
-  readonly zoom: number;
-  readonly x: number;
-  readonly y: number;
-  readonly phone?: { zoom?: number; y?: number };
-}
-
-/**
- * `fade`: the side of the crop that cuts through the app. On the left the crop cuts through the
- * chat beside what it shows, on the right the app runs on past the frame; that edge comes in out of
- * the frame's dark instead of stopping mid-sentence.
- */
 type Art =
   | {
       readonly picture: PictureName;
@@ -45,7 +17,7 @@ type Art =
 const FEATURES: readonly { id: string; title: string; text: string; art: Art }[] = [
   {
     id: "browser",
-    title: "Point to what you want to change.",
+    title: "Point to the change.",
     text: "Select a button in Ghost’s browser and tell your agent how it should behave.",
     art: {
       picture: "browser",
@@ -122,158 +94,6 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   },
 ];
 
-/** A real picture of the app (public/product), seen through the frame. */
-function FramePicture({ name, alt, crop }: { name: PictureName; alt: string; crop: Crop }) {
-  const { width, height } = pictures[name];
-  return (
-    <img
-      src={`/product/${name}.webp`}
-      width={width}
-      height={height}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      style={
-        {
-          "--zoom": crop.zoom,
-          "--sx": crop.x,
-          "--top": crop.y,
-          "--phone-zoom": crop.phone?.zoom,
-          "--phone-top": crop.phone?.y,
-          "--ar": (width / height).toFixed(4),
-        } as CSSProperties
-      }
-    />
-  );
-}
-
-/** How many times a drawing plays through before it rests, whole. */
-const LAPS = 2;
-
-/**
- * Plays a drawing's beats while it is on screen, the tab is visible and motion is welcome: `beat`
- * counts up to `beats`, holds there for `rest` ms, then starts again, twice in all, and then rests
- * on the last beat. The printed page, and a page where motion is not welcome, shows the last beat:
- * the drawing whole.
- */
-function useBeats(
-  target: RefObject<Element | null>,
-  beats: number,
-  hold: (beat: number) => number,
-  rest: number,
-) {
-  const [beat, setBeat] = useState(beats);
-  const [lap, setLap] = useState(0);
-  const reduced = useReducedMotion();
-  const visible = usePageVisible();
-  const inView = useInView(target, { threshold: 0.35 });
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
-  // With motion, the drawing waits empty until it comes into view, then plays from its start.
-  useEffect(() => {
-    if (hydrated && !reduced) setBeat(0);
-    if (reduced) setBeat(beats);
-  }, [hydrated, reduced, beats]);
-  const done = lap >= LAPS - 1 && beat >= beats;
-  const live = hydrated && !reduced && visible && inView && !done;
-  useEffect(() => {
-    if (!live) return;
-    const timer = window.setTimeout(
-      () => {
-        if (beat >= beats) {
-          setLap((value) => value + 1);
-          setBeat(0);
-        } else setBeat((value) => value + 1);
-      },
-      beat >= beats ? rest : hold(beat),
-    );
-    return () => window.clearTimeout(timer);
-  }, [live, beat, beats, hold, rest]);
-  return { beat, lap, still: !hydrated || reduced };
-}
-
-const WORKTREES: readonly {
-  branch: string;
-  chat: string;
-  state: string;
-  working?: boolean;
-}[] = [
-  { branch: "frame-pacing", chat: "Ship the frame pacing fix", state: "Working", working: true },
-  { branch: "hero-spacing", chat: "Tighten the hero spacing", state: "2 files changed" },
-  { branch: "changelog", chat: "Update the changelog", state: "Merged" },
-];
-
-/** Three chats, each in its own worktree, one still at work. */
-function WorktreesArt() {
-  return (
-    <ul className="trees">
-      {WORKTREES.map((tree, index) => (
-        <li key={tree.branch} className="tree" style={{ "--i": index } as CSSProperties}>
-          <span className="tree-branch">
-            <Icon name="fork" size={14} />
-            <span className="tree-name">{tree.branch}</span>
-          </span>
-          <span className="tree-chat">{tree.chat}</span>
-          <span className="tree-state" data-working={tree.working ? "" : undefined}>
-            {tree.working ? <Loader /> : null}
-            {tree.state}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const NOTES = [
-  "Run pnpm test before committing.",
-  "Keep each change small enough to review.",
-  "The slow machine profile is the one that counts.",
-] as const;
-
-const ADDED = "Frames over 16.7 ms turn the overlay red.";
-
-/** The new line types in, then its author and Undo appear under the note. */
-const memoryHold = (beat: number) => (beat === 0 ? 700 : 1500);
-
-/** A project note as agents keep it: three lines, and one just added by an agent, with Undo. */
-function MemoryArt() {
-  const box = useRef<HTMLDivElement>(null);
-  const { beat, lap, still } = useBeats(box, 2, memoryHold, 4200);
-  return (
-    <div className="memo" ref={box}>
-      <p className="memo-head">
-        <Icon name="file" size={14} />
-        <span className="memo-title">How we work</span>
-        <span className="memo-meta">Project memory</span>
-      </p>
-      <ul className="memo-lines">
-        {NOTES.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-        {beat >= 1 ? (
-          <li key={lap} className="memo-new">
-            {still ? ADDED : <Typed text={ADDED} />}
-          </li>
-        ) : null}
-      </ul>
-      <p className="memo-by" data-shown={beat >= 2 ? "" : undefined}>
-        <SpriteMark agent="antigravity" size={14} />
-        Added by Antigravity
-        <span className="memo-undo">Undo</span>
-      </p>
-    </div>
-  );
-}
-
-const DRAWINGS: Record<"worktrees" | "memory", () => ReactNode> = {
-  worktrees: () => <WorktreesArt />,
-  memory: () => <MemoryArt />,
-};
-
-/**
- * The rest of the workspace, each a real part of the app (docs/design/visual-language.md), with
- * its glyph drawn by hand: the lines of a 20-unit glyph, each its own path.
- */
 const MORE: readonly { id: string; glyph: readonly string[]; title: string; text: string }[] = [
   {
     id: "queue",
@@ -330,20 +150,10 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
 ];
 
 function Picture({ art }: { art: Art }) {
-  return (
-    <div
-      className="feat-shot"
-      data-fade={"picture" in art ? art.fade : undefined}
-      data-drawn={"drawing" in art ? "" : undefined}
-    >
-      {"picture" in art ? (
-        <FramePicture name={art.picture} alt={art.alt} crop={art.crop} />
-      ) : (
-        <div className="feat-drawn" aria-hidden="true">
-          {DRAWINGS[art.drawing]()}
-        </div>
-      )}
-    </div>
+  return "picture" in art ? (
+    <Shot {...art} name={art.picture} />
+  ) : (
+    <Detail name={art.drawing === "worktrees" ? "fork" : "ledger"} />
   );
 }
 
@@ -361,7 +171,7 @@ export function Features() {
       <div className="wrap">
         <div className="section-head">
           <h2 className="title" id="features-title" data-reveal="words">
-            <Words text="See what changed." />
+            <Words text="Look closer." />
           </h2>
           <p className="lead" data-reveal="soft">
             Open the page, run the code and review the diff alongside the conversation.
@@ -387,21 +197,89 @@ export function Features() {
             ),
           )}
         </div>
-        <div className="index">
-          <details>
-            <summary>Projects and memory</summary>
-            <div className="project-index">
-              {FEATURES.filter((f) => !Object.hasOwn(ANNOTATIONS, f.id)).map(
-                ({ id, title, text, art }) => (
-                  <article key={id} data-id={id}>
+        <section className="project-spread">
+          <div className="caption">
+            <h2 className="title" data-reveal="words">
+              <Words text="One project. Every chat." />
+            </h2>
+            <p>
+              Add an environment variable once. Every chat in the project gets it immediately.
+              Secrets stay sealed on your computer until a project chat needs them.
+            </p>
+          </div>
+          <article data-id="environment" className="project-photo">
+            <Shot name="environment" alt="Project variables in Ghost, including a masked secret." />
+          </article>
+          <div className="project-drawings">
+            {FEATURES.filter(({ id }) => id === "worktrees" || id === "memory").map(
+              ({ id, art, title, text }) => (
+                <article key={id} data-id={id}>
+                  <Picture art={art} />
+                  <div>
                     <h3>{title}</h3>
                     <p>{text}</p>
+                  </div>
+                </article>
+              ),
+            )}
+          </div>
+        </section>
+        <section className="appearance-story">
+          <Shot
+            name="appearance"
+            alt="Settings shows a live preview of Ghost and its six colorways."
+          />
+          <div className="caption">
+            <h2 className="title">
+              <Words text="Make it yours." />
+            </h2>
+            <p>
+              Ghost comes in six colorways. Try them in light or dark, alongside Gruvbox and the
+              agents’ own themes.
+            </p>
+            <div className="palette">
+              <Sheet name="swatches" size="336 64">
+                <path d="M4 38Q92 33 156 37T332 35" className="trace" pathLength={1} />
+                {["Ghost", "Void", "Bone", "Obsidian", "Moss", "Orchid"].map((name, index) => (
+                  <circle
+                    key={name}
+                    cx={28 + 56 * index}
+                    cy={36}
+                    r={5}
+                    className="swatch"
+                    style={{ "--i": index } as CSSProperties}
+                  />
+                ))}
+              </Sheet>
+              <p>Ghost, Void, Bone, Obsidian, Moss and Orchid.</p>
+            </div>
+          </div>
+        </section>
+        <div className="index">
+          <details>
+            <summary>Project activity and memory</summary>
+            <div className="project-index">
+              {FEATURES.filter(
+                ({ id }) =>
+                  id === "dashboard" ||
+                  id === "environment" ||
+                  id === "memory" ||
+                  id === "worktrees",
+              ).map(({ id, title, text, art }) => (
+                <article key={id} data-id={id==="dashboard"?id:undefined}>
+                  <h3>{title}</h3>
+                  <p>
+                    {id === "environment"
+                      ? "Chats receive the secrets you add. Only share what the project needs."
+                      : text}
+                  </p>
+                  {id === "dashboard" && (
                     <div className="example">
                       <Picture art={art} />
                     </div>
-                  </article>
-                ),
-              )}
+                  )}
+                </article>
+              ))}
             </div>
           </details>
           {["Working with agents", "Voice, drawing and appearance"].map((title, i) => (

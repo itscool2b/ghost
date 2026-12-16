@@ -27,16 +27,27 @@ export function Enhancements() {
   useEffect(() => {
     const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
     if (!nodes.length || reduced || matchMedia(REDUCED).matches) return;
+    const device = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    if (device.connection?.saveData || (device.deviceMemory && device.deviceMemory <= 2)) return;
     let gone = false;
     let dispose: (() => void) | undefined;
-    import("./home/studio")
-      .then(({ mountStudio }) => {
-        if (!gone) dispose = mountStudio(nodes);
-      })
-      .catch(() => {
-        /* Static artwork is already visible. */
-      });
+    const afterPaint = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (gone) return;
+        import("./home/studio")
+          .then(({ mountStudio }) => {
+            if (!gone) dispose = mountStudio(nodes);
+          })
+          .catch(() => {
+            /* Static artwork is already visible. */
+          });
+      }),
+    );
     return () => {
+      cancelAnimationFrame(afterPaint);
       gone = true;
       dispose?.();
     };
@@ -111,17 +122,27 @@ export function Enhancements() {
     const follow = () => {
       tick = 0;
       const height = window.innerHeight;
-      for (const part of linked) {
-        const box = part.getBoundingClientRect();
+      const boxes = linked.map((part) => part.getBoundingClientRect());
+      for (const [index, part] of linked.entries()) {
+        const box = boxes[index];
+        if (!box) continue;
         if (box.bottom < -height || box.top > height * 2) continue;
         const progress = Math.min(1, Math.max(0, (height - box.top) / (height + box.height)));
-        part.style.setProperty("--p", progress.toFixed(4));
+        if (part.dataset.scroll === "factory") {
+          const run = (height * 0.3 - box.top) / Math.max(1, box.height - height * 0.6);
+          part.style.setProperty("--run", Math.min(1, Math.max(0, run)).toFixed(4));
+        } else if (part.dataset.scroll === "opening") {
+          part.style.setProperty(
+            "--opening",
+            Math.min(1, Math.max(0, window.scrollY / (height * 0.52))).toFixed(4),
+          );
+        } else part.style.setProperty("--p", progress.toFixed(4));
       }
     };
     const onFollow = () => {
       if (!tick) tick = requestAnimationFrame(follow);
     };
-    const following = linked.length > 0 && !matchMedia(REDUCED).matches;
+    const following = !reduced && linked.length > 0 && !matchMedia(REDUCED).matches;
     if (following) {
       window.addEventListener("scroll", onFollow, { passive: true });
       window.addEventListener("resize", onFollow, { passive: true });

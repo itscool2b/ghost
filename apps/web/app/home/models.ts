@@ -251,8 +251,7 @@ function ink(parent: T.Group, points: T.Vector3[], opacity = 1) {
   return line;
 }
 
-/** The laptop displays the site's actual window capture. The phone is a small illustration
- * of those same example chats, typeset once at texture resolution. */
+/** Both textures are photographs of the current app and web client. */
 function phoneScene(root: T.Group, wake: () => void): Frame {
   const laptop = new T.Group(),
     phone = new T.Group();
@@ -303,48 +302,17 @@ function phoneScene(root: T.Group, wake: () => void): Frame {
   plate(phone, 0, 0, 0, 144, 288, 22, 13, 0x91979e);
   plate(phone, 0, 0, 2, 140, 284, 20, 4, 0x070707);
   plate(phone, 0, 0, 4, 132, 276, 18, 2, 0x131211);
-  plate(phone, 0, 121, 7, 40, 9, 4, 1, 0x070707);
-  plate(phone, 0, -127, 7, 48, 1, 0.4, 1, 0xdce0e4);
-  const canvas = document.createElement("canvas");
-  canvas.width = 480;
-  canvas.height = 836;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Phone artwork unavailable");
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "500 52px sans-serif";
-  ctx.fillText("Chats", 18, 78);
-  ctx.font = "36px sans-serif";
-  ctx.fillText("+", 424, 72);
-  const rows = [
-    "Ship the frame pacing fix",
-    "Make the sidebar clearer",
-    "Review the latest diff",
-    "Update the changelog",
-    "Review the game page",
-  ];
-  rows.forEach((label, i) => {
-    const top = 118 + 126 * i;
-    ctx.fillStyle = "#333333";
-    ctx.fillRect(18, top, 444, 1);
-    ctx.fillStyle = ["#e9eef4", "#d97757", "#b3a8ff", "#e9eef4", "#ecece8"][i] ?? "#ffffff";
-    ctx.beginPath();
-    ctx.arc(32, top + 45, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "500 27px sans-serif";
-    ctx.fillText(label, 58, top + 54, 395);
-    ctx.fillStyle = "#a7a7a7";
-    ctx.font = "23px sans-serif";
-    ctx.fillText(i === 0 ? "Ghost   ·   Working" : "Ghost", 58, top + 91);
+  const texture = new T.TextureLoader().load("/product/remote.webp", wake, undefined, () => {
+    chats.visible = false;
+    wake();
   });
-  const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   const chats = new T.Mesh(
-    new T.PlaneGeometry(124, 216),
+    new T.PlaneGeometry(124, 268.35),
     new T.MeshBasicMaterial({ map: texture, transparent: true }),
   );
   phone.add(chats);
-  chats.position.set(0, -6, 7);
+  chats.position.set(0, 0, 7);
   const relay = wing(50);
   root.add(relay);
   const path = new T.CatmullRomCurve3([
@@ -465,19 +433,6 @@ function gameScene(root: T.Group): Frame {
     Array.from({ length: 61 }, (_, i) => arc(i / 60)),
     0.6,
   );
-  const frames = Array.from({ length: 4 }, (_, i) => {
-    const frame = new T.Group();
-    root.add(frame);
-    plate(frame, 0, 0, 0, 106, 56, 4, 4, 0x101113);
-    const mark = skyhopPlayer(27);
-    // Sample the same parabola as the full-size player, including its higher landing.
-    const u = i / 3;
-    mark.position.set(-30 + 57 * u, -10 + 14 * u + 87 * u * (1 - u), 5);
-    frame.add(mark);
-    plate(frame, 22, -5, 2, 37, 4, 1, 1, 0x51ceb6);
-    ink(frame, [new T.Vector3(-42, -17, 4), new T.Vector3(42, -17, 4)], 0.5);
-    return frame;
-  });
   return (p, x, y, t) => {
     // Freeze midway as the filmstrip fans out, then complete the jump.
     const u = Math.min(1, t < 0.72 ? t / 1.4 : Math.max(0.72 / 1.4, (t - 0.7) / 1.4));
@@ -498,11 +453,7 @@ function gameScene(root: T.Group): Frame {
     bonus.rotation.z = 0.2;
     track.geometry.setDrawRange(0, Math.floor(60 * u) + 1);
     root.rotation.set(-0.05 + y * 0.13, 0.045 + x * 0.12 - (p - 0.5) * 0.3, 0);
-    frames.forEach((frame, i) => {
-      const k = T.MathUtils.smoothstep(t, 1.1 + i * 0.13, 1.8 + i * 0.13);
-      frame.position.set((i - 1.5) * 123 * k, -80 - k * 69, 24);
-      frame.scale.setScalar(0.001 + 0.999 * k);
-    });
+    root.position.y = -32;
   };
 }
 
@@ -540,7 +491,7 @@ export function createModel(kind: string, wake = () => {}) {
       sculpture.rotation.set(
         (-0.23 + 0.17 * y + 0.46 * intro + 0.18 * lift) * tilt,
         (-0.29 + 0.27 * x + 0.63 * intro + 0.16 * lift) * tilt,
-        (0.11 + 0.08 * x + 0.2 * intro - lift * 0.13) * tilt,
+        (0.11 + 0.105 * x + 0.2 * intro - lift * 0.13) * tilt,
       );
       sculpture.position.y =
         (-6 + Math.sin(t * 5) * intro * 34 + lift * 22) * tilt +

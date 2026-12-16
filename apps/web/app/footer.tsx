@@ -1,4 +1,6 @@
 import { Wordmark } from "@ghost/ui/graphite";
+import { useLocation } from "react-router";
+import { Tear } from "./home/Paper";
 import { REPOSITORY } from "./repo";
 
 const COLUMNS: readonly { heading: string; links: readonly { href: string; text: string }[] }[] = [
@@ -7,6 +9,7 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
     links: [
       { href: "/#features", text: "Features" },
       { href: "/#agents", text: "Agents" },
+      { href: "/#factory", text: "Factory" },
       { href: "/#faq", text: "FAQ" },
       { href: "/changelog", text: "Changelog" },
       { href: REPOSITORY, text: "GitHub" },
@@ -31,17 +34,14 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
   },
 ];
 
-/**
- * The footer on every page (its parts kept: the owner liked it), laid out as Grok closes its pages:
- * the wordmark and its line at left, a hairline standing between them and the columns of small
- * links, and the operator's copyright under them. Under it, as X Money closes its pages on its own
- * name, the name drawn very large in one hairline and cut off by the page's foot, drawing itself
- * as it comes up the screen (enhance.tsx). Decorative: the wordmark above names Ghost.
- */
+/** The public frame. Legal documents keep their plain foot. */
 export function SiteFooter() {
+  const { pathname } = useLocation();
+  const plain = /^\/(terms|privacy|third-party-notices|admin)\/?$/.test(pathname);
   return (
     <footer className="site-footer">
       <div className="footer-frame">
+        {!plain && <Tear footer />}
         <div className="footer-grid">
           <div className="footer-home">
             <a href="/" aria-label="Ghost home">

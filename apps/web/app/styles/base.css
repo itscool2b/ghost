@@ -147,6 +147,11 @@
   --r-pill: 999px;
 
   /* Time and easing. */
+  --s-fold: 32px;
+  --s-feed: 64px;
+  --s-stagger: 60ms;
+  --s-bank: 6deg;
+  --s-boil: 375ms;
   --d-fast: 150ms;
   --d-press: 240ms;
   --d-base: 300ms;
@@ -661,7 +666,7 @@ svg {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.js .boil[data-reveal] .boil-take :is(path, use):not(.dash, .fill, .dot) {
+  html.js .boil[data-reveal] .boil-take :is(path, use)[pathLength]:not(.dash, .fill, .dot) {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
   }
@@ -670,14 +675,14 @@ svg {
     opacity: 0;
   }
 
-  html.js .boil[data-revealed] .boil-take :is(path, use):not(.dash, .fill, .dot) {
+  html.js .boil[data-revealed] .boil-take :is(path, use)[pathLength]:not(.dash, .fill, .dot) {
     stroke-dashoffset: 0;
-    transition: stroke-dashoffset var(--d-draw) var(--s-glide) calc(var(--i, 0) * 110ms);
+    transition: stroke-dashoffset var(--d-arrive) var(--s-out) calc(var(--i, 0) * var(--s-stagger));
   }
 
   html.js .boil[data-revealed] :is(.dash, .fill, .dot, .boil-over) {
     opacity: 1;
-    transition: opacity var(--d-arrive) var(--s-swift) calc(700ms + var(--i, 0) * 110ms);
+    transition: opacity var(--d-arrive) var(--s-swift) calc(var(--d-press) + var(--i, 0) * var(--s-stagger));
   }
 
   html.js .boil[data-revealed] .faded {
@@ -686,20 +691,20 @@ svg {
 
   html.js .boil[data-boil="always"][data-revealed] .boil-take,
   html.js [data-boil-host]:is(:hover, :focus-within) .boil[data-boil="hover"] .boil-take {
-    animation: boil 450ms steps(1) var(--take, 0ms) infinite;
+    animation: boil var(--s-boil) steps(1) var(--take, 0ms) 5;
   }
 
   /* Each take starts a third of the way round from the one before, so one is always showing. */
   .boil-take:nth-of-type(2) {
-    --take: -300ms;
+    --take: -250ms;
   }
 
   .boil-take:nth-of-type(3) {
-    --take: -150ms;
+    --take: -125ms;
   }
 
   html.js .boil-wing[data-revealed] .wing-eye {
-    animation: wing-eye 6s var(--s-swift) calc(var(--d-draw) + 2s) infinite;
+    animation: wing-eye var(--d-draw) var(--s-swift) var(--d-rail) 1;
   }
 }
 
@@ -739,6 +744,10 @@ svg {
   border-radius: var(--r);
 }
 
+.shot picture {
+  display: block;
+  border-radius: inherit;
+}
 .shot img {
   display: block;
   width: 100%;
@@ -784,22 +793,21 @@ svg {
   }
 
   html.js [data-reveal="words"][data-revealed] .word-in {
-    animation: word-in var(--d-word) var(--s-out) calc(var(--delay, 0ms) + var(--w, 0) * 60ms) both;
+    animation: word-in var(--d-word) var(--s-out)
+      calc(var(--delay, 0ms) + var(--w, 0) * var(--s-stagger)) both;
   }
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
-    filter: blur(14px);
-    transform: translateY(24px);
+    transform: translateY(12px);
   }
 }
 
 @keyframes arrive-soft {
   from {
     opacity: 0;
-    filter: blur(6px);
     transform: translateY(8px);
   }
 }
@@ -807,7 +815,6 @@ svg {
 @keyframes word-in {
   from {
     opacity: 0;
-    filter: blur(6px);
     transform: translateY(6px);
   }
 }

@@ -102,7 +102,13 @@ export function mountStudio(nodes: HTMLElement[]) {
         const start = firstSeen.get(node) ?? now;
         if ((kind !== "devices" && kind !== "game") || top < height * 0.74)
           firstSeen.set(node, start);
-        const elapsed = (now - start) / 1000;
+        const sample =
+          kind === "game"
+            ? node.closest(".games")?.querySelector<HTMLInputElement>('input[name="frame"]:checked')
+            : null;
+        const elapsed = sample
+          ? ([0, 0.467, 1.633, 2.3][Number(sample.value)] ?? 0)
+          : (now - start) / 1000;
         const half = (280 * h) / w;
         model.camera.top = half;
         model.camera.bottom = -half;
@@ -118,7 +124,8 @@ export function mountStudio(nodes: HTMLElement[]) {
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
         if (
           beat < 1 ||
-          (firstSeen.has(node) &&
+          (!sample &&
+            firstSeen.has(node) &&
             elapsed < (kind === "devices" ? 2.7 : kind === "game" ? 2.3 : 1.6)) ||
           Math.abs(dx - x) + Math.abs(dy - y) > 0.002
         )
@@ -165,7 +172,8 @@ export function mountStudio(nodes: HTMLElement[]) {
       node.addEventListener("pointerenter", greet, options);
       node.addEventListener("pointerdown", greet, options);
     }
-    if (node.dataset.model === "game")
+    if (node.dataset.model === "game") {
+      node.closest(".games")?.addEventListener("change", wake, options);
       node.addEventListener(
         "replay",
         () => {
@@ -174,6 +182,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         },
         options,
       );
+    }
   }
   resize.observe(document.body);
   window.addEventListener(

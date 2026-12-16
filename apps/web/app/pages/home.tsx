@@ -1,5 +1,6 @@
 import { Agents } from "../home/Agents";
 import { Away } from "../home/Away";
+import { Factory } from "../home/Factory";
 import { Faq } from "../home/Faq";
 import { Features } from "../home/Features";
 import { Games } from "../home/Games";
@@ -24,6 +25,7 @@ export default function Home() {
       <AgentSprite />
       <Hero />
       <Agents />
+      <Factory />
       <Features />
       <Games />
       <Away />

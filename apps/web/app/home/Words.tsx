@@ -1,7 +1,7 @@
 import { type CSSProperties, Fragment } from "react";
 
 /**
- * A line whose words arrive one after another, as Venice opens its pages: each word sharpens out of
+ * A line whose words arrive one after another: each word sharpens out of
  * a 6px blur as it rises 6px into place, 60ms after the one before (base.css, home.css). Every word
  * is in the markup, so the line reads whole without scripts and to everyone else. `from` continues
  * the count of a line that runs on from another.

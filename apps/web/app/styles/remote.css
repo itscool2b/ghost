@@ -1017,3 +1017,41 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* A paired session keeps its host's palette and its own viewport. */
+.remote-centered:has(.remote-art) {
+  row-gap: var(--remote-pad);
+}
+.remote-centered .remote-art {
+  width: min(65%, 240px);
+  justify-self: center;
+}
+.remote-centered .g-statement {
+  text-wrap: balance;
+}
+@media (min-width: 768px) {
+  .remote-centered:has(.remote-art) {
+    width: min(100%, 880px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: calc(var(--remote-pad) * 3);
+  }
+  .remote-centered:has(.remote-art) > :not(.remote-art) {
+    grid-column: 2;
+  }
+  .remote-centered .remote-art {
+    width: 100%;
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.js .remote-art {
+    animation: link-enter var(--d-rail) var(--s-glide) both;
+  }
+}
+@keyframes link-enter {
+  from {
+    transform: translateY(calc(var(--remote-pad) / 2));
+    opacity: 0;
+  }
+}

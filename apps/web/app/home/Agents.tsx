@@ -1,37 +1,26 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
-import { TURNS, type Turn } from "./HeroWindow";
-import { Actions, Composer, Fold, Header, SendDisc, Stat, Tool, TurnAgent } from "./Mock";
+import { Feed } from "./Paper";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 import { Words } from "./Words";
 
-/** What any other agent does in its turn: an agent with no designed brand. */
-const ANY_TURN: Turn = {
-  agent: "generic",
-  prompt: "Log each frame that runs late.",
-  thought: "1.4 s",
-  tool: { icon: "edit", verb: "Edited", object: "src/pacing.ts", add: 9, del: 1 },
-  reply: "Each late frame now logs how late it ran and what held it up.",
-  time: "19 s",
+/** Illustrative prompts, separate from the photograph and authored in the visitor's voice. */
+const prompts: Record<AgentBrandId, string> = {
+  codex: "Check the pacing change for edge cases before we ship.",
+  "claude-code": "Check what a late frame does.",
+  pi: "Measure it on the slow machine profile.",
+  antigravity: "Show the frame budget in the debug overlay.",
+  cursor: "Tidy the pacing module before review.",
+  grok: "Look for anything else that blocks a frame.",
+  opencode: "Fix those two awaits.",
+  "oh-my-pi": "Write the changelog entry.",
+  hermes: "Open a pull request with all of it.",
+  generic: "Log each frame that runs late.",
 };
-
-interface Entry {
-  readonly id: AgentBrandId;
-  /** The agent's name in the selector. */
-  readonly label: string;
-  /** What the chat calls it. */
-  readonly name: string;
-  readonly turn: Turn;
-}
-
-/** The nine agents in brand order, each with its own turn from the opening's session, then any. */
-const ENTRIES: readonly Entry[] = [
-  ...AGENTS.map((id) => {
-    const name = AGENT_BRANDS[id].name;
-    return { id, label: name, name, turn: TURNS.find((each) => each.agent === id) ?? ANY_TURN };
-  }),
-  { id: "generic", label: "Any agent that speaks ACP", name: "Your agent", turn: ANY_TURN },
-];
+const ENTRIES = [...AGENTS, "generic" as const].map((id) => ({
+  id,
+  label: id === "generic" ? "Any agent that speaks ACP" : AGENT_BRANDS[id].name,
+}));
 
 /** The agent's mark, or a plus for any agent that speaks ACP. */
 function Mark({ agent }: { agent: AgentBrandId }) {
@@ -42,43 +31,6 @@ function Mark({ agent }: { agent: AgentBrandId }) {
         <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.4" />
       </svg>
     </span>
-  );
-}
-
-function Pane({ entry }: { entry: Entry }) {
-  const { id, name, turn } = entry;
-  const branded = id !== "generic";
-  return (
-    <div className="hw sw" aria-hidden="true">
-      <div className="hw-main">
-        <Header title="Ship the frame pacing fix" project="Ghost" />
-        <div className="sw-transcript">
-          <span className="from-agent">Handed to {name}</span>
-          <p className="m-user">{turn.prompt}</p>
-          <div className="m-turn">
-            <TurnAgent agent={id} name={branded ? undefined : name} />
-            <Fold>Thought for {turn.thought}</Fold>
-            <Tool icon={turn.tool.icon} verb={turn.tool.verb} object={turn.tool.object}>
-              {turn.tool.result ? (
-                <span className="m-result">{turn.tool.result}</span>
-              ) : (
-                <Stat add={turn.tool.add} del={turn.tool.del} />
-              )}
-            </Tool>
-            <p className="m-prose">{turn.reply}</p>
-            <Actions time={turn.time} />
-          </div>
-        </div>
-        <div className="sw-next">
-          <Composer
-            agent={id}
-            name={branded ? undefined : name}
-            placeholder={`Message ${branded ? name : name.toLowerCase()}`}
-            send={<SendDisc />}
-          />
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -100,6 +52,7 @@ export function Agents() {
           </p>
         </div>
         <div className="roster" role="radiogroup" aria-label="Agents Ghost runs" data-scroll="">
+          <Feed />
           {ENTRIES.map((entry, i) => (
             <div key={entry.id} className="candidate" data-stage={entry.id}>
               <label className="choice">
@@ -118,10 +71,12 @@ export function Agents() {
                 </svg>
               </label>
               <div className="sample">
-                <Pane entry={entry} />
-                <p className="turn-summary">
-                  {entry.name} · {entry.turn.reply}
-                </p>
+                <blockquote>
+                  <p>“{prompts[entry.id]}”</p>
+                  <footer className="turn-summary">
+                    Your next message to {entry.id === "generic" ? "your agent" : entry.label}
+                  </footer>
+                </blockquote>
               </div>
             </div>
           ))}

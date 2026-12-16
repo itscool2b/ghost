@@ -7,21 +7,22 @@ import { GitHubMark, REPOSITORY } from "./repo";
 /** The bar's links: two parts of the home page and the changelog, then the repository. */
 const LINKS: readonly { href: string; text: string; page?: string }[] = [
   { href: "/#agents", text: "Agents" },
+  { href: "/#factory", text: "Factory" },
   { href: "/#features", text: "Features" },
   { href: "/changelog", text: "Changelog", page: "/changelog" },
 ];
 
-/** The phone menu's links: the bar's, the questions and the download page. */
+/** The phone sheet has one Download action at its foot. */
 const MENU: readonly { href: string; text: string; page?: string }[] = [
   { href: "/#agents", text: "Agents" },
+  { href: "/#factory", text: "Factory" },
   { href: "/#features", text: "Features" },
   { href: "/#faq", text: "FAQ" },
   { href: "/changelog", text: "Changelog", page: "/changelog" },
-  { href: "/download", text: "Download", page: "/download" },
 ];
 
 /**
- * The bar across the top of every page (docs/design/visual-language.md, "Website"), as Grok's: the
+ * The bar across the top of every page (docs/design/visual-language.md, "Website"). The
  * wing and "Ghost" at left, grey links in the middle with one pill gliding between them under the
  * pointer, and Download at right, naming the visitor's system once the page knows it. It stays at
  * the top as the page scrolls, in the page's own colour, and a hairline draws in under it once the
@@ -180,6 +181,7 @@ export function SiteHeader() {
               <a
                 className={`btn ${here || inBody === null ? "btn-quiet" : "btn-primary"} btn-lg`}
                 href="/download"
+                aria-current={here ? "page" : undefined}
               >
                 Download Ghost
               </a>
