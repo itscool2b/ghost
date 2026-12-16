@@ -1994,7 +1994,7 @@ ul.chat-user-memory-changed {
 /*
  * A plan (PlanCard.tsx; owner, 22 November 2026: "more sexy, don't make it look like a tool
  * call"). It reads as the document it is: its own title in title type over one quiet line saying
- * whose it is, its sections as chips that jump to them, the plan as prose, and its answers at
+ * whose it is, its outline tracking the active section, the plan as prose, and its answers at
  * the foot. Waiting, it takes the composer's place as the raised sheet and its foot stays in
  * view while the plan scrolls; answered, it rests in the transcript as a flat card.
  */
@@ -2009,6 +2009,8 @@ ul.chat-user-memory-changed {
 
 .chat-permission-dock .chat-plan {
   padding: var(--g-space-20) var(--g-space-20) 0;
+  max-height: min(72vh, 760px);
+  box-sizing: border-box;
   border-radius: 0;
   background-color: transparent;
   animation: chat-plan-in var(--g-dur-row) var(--g-ease-out) both;
@@ -2050,67 +2052,78 @@ ul.chat-user-memory-changed {
 }
 
 .chat-plan-title {
-  margin: 0;
-  color: var(--g-fg-1);
-  font-size: var(--g-text-title);
-  line-height: var(--g-leading-title);
-  font-weight: var(--g-weight-medium);
-  letter-spacing: var(--g-tracking-title);
-  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-
 .chat-plan[data-resolved="true"] .chat-plan-title {
-  font-size: var(--g-text-heading);
-  line-height: var(--g-leading-heading);
+  font-size: var(--g-text-title);
+  line-height: var(--g-leading-title);
 }
-
 .chat-plan-meta {
-  margin: var(--g-space-2) 0 0;
-  color: var(--g-fg-3);
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-6);
+  margin: var(--g-space-6) 0 0;
+  color: var(--g-fg-2);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
 }
-
 .chat-plan-edit {
   flex: none;
   gap: var(--g-space-6);
   color: var(--g-fg-2);
 }
 
-/* The plan's sections, to jump to in a long one. Quiet pills, after the title, never above it. */
+/* The heading, outline and decision stay put while the document scrolls. */
+.chat-plan-document:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .chat-plan-sections {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--g-space-6);
+  gap: var(--g-space-20);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex: none;
+  box-shadow: inset 0 -1px var(--g-line);
 }
-
 .chat-plan-section {
-  height: var(--g-control-sm);
-  padding: 0 var(--g-space-12);
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: var(--g-control-lg);
+  padding: 0 var(--g-space-2);
   border: 0;
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control);
-  color: var(--g-fg-2);
+  background: none;
+  color: var(--g-fg-3);
   font: inherit;
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+  font-weight: var(--g-weight-medium);
+  font-size: var(--g-text-ui);
   cursor: pointer;
-  transition: background-color var(--g-dur-fast) var(--g-ease);
+  transition: color var(--g-dur-fast) var(--g-ease);
 }
-
-@media (hover: hover) {
-  .chat-plan-section:hover {
-    background-color: var(--g-glass-control-hover);
-    color: var(--g-fg-1);
-  }
+.chat-plan-section:focus-visible {
+  outline-offset: calc(-1 * var(--g-space-2));
 }
-
+.chat-plan-section[aria-current],
+.chat-plan-section:hover {
+  color: var(--g-fg-1);
+}
+.chat-plan-section[aria-current] {
+  box-shadow: inset 0 -2px var(--g-volt);
+}
 .chat-plan-body {
-  padding-top: var(--g-space-12);
-  box-shadow: inset 0 1px var(--g-line);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--g-space-16) var(--g-space-8) var(--g-space-12) 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--g-line-strong) transparent;
+  user-select: text;
 }
-
 .chat-plan-body > :first-child {
   margin-top: 0;
 }
@@ -2118,11 +2131,12 @@ ul.chat-user-memory-changed {
 /* The plan starts on the title's edge, and its own headings stay a step under the title. */
 .chat-app .chat-plan-body > .answer {
   padding-left: 0;
+  line-height: var(--g-leading-prose);
 }
 
 .chat-app .chat-plan-body .answer :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: var(--g-space-20);
-  margin-bottom: calc(var(--g-space-4) * -1);
+  margin-top: var(--g-space-24);
+  margin-bottom: 0;
   scroll-margin-top: var(--g-space-12);
   color: var(--g-fg-1);
   font-size: var(--g-text-prose);
@@ -2141,15 +2155,94 @@ ul.chat-user-memory-changed {
 }
 
 .chat-app .chat-plan-body .answer li + li {
-  margin-top: var(--g-space-4);
+  margin-top: var(--g-space-8);
+}
+.chat-app .chat-plan-body .answer li {
+  padding-left: var(--g-space-4);
+}
+.chat-app .chat-plan-body .answer ul {
+  list-style-type: disc;
+}
+.chat-app .chat-plan-body .answer pre {
+  border-radius: var(--g-radius-12);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.chat-plan-loading .chat-resolution {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-8);
+}
+.chat-plan-head [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.plan-reader.g-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100vw - var(--g-space-48)));
+  max-height: 90vh;
+  overflow: auto;
+}
+.plan-reader .g-dialog-title {
+  font:
+    var(--g-weight-statement) var(--g-text-statement) / var(--g-leading-statement) var(--g-display);
+  letter-spacing: var(--g-tracking-statement);
+  overflow-wrap: anywhere;
+}
+.plan-reader > .g-dialog-header {
+  margin: 0;
+}
+.plan-reader > .chat-plan {
+  padding: 0;
+  background: none;
+  min-height: 0;
+}
+.plan-reader .chat-plan-document {
+  height: 58vh;
+  border-top: 1px solid var(--g-line);
+}
+.plan-reader .chat-plan-body {
+  flex: 1;
+  padding: var(--g-space-24);
+}
+.plan-reader .chat-plan-body > .answer {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: var(--g-text-prose);
+}
+@media (min-width: 900px) {
+  .plan-reader .chat-plan-document:not([hidden]) {
+    flex-direction: row;
+  }
+  .plan-reader .chat-plan-sections {
+    flex-direction: column;
+    width: 20%;
+    overflow: auto;
+    padding-top: var(--g-space-20);
+    gap: var(--g-space-4);
+    box-shadow: inset -1px 0 var(--g-line);
+  }
+  .plan-reader .chat-plan-section {
+    padding-inline: var(--g-space-12);
+    text-align: left;
+    height: auto;
+    min-height: var(--g-control);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .plan-reader .chat-plan-section[aria-current] {
+    box-shadow: inset 2px 0 var(--g-volt);
+    background: var(--g-glass-control);
+  }
 }
 
 /* The plan's own text, to edit: the Markdown as the agent wrote it. */
 .chat-plan-editor {
   box-sizing: border-box;
   width: 100%;
-  min-height: 240px;
-  height: min(48vh, 480px);
+  min-height: 12vh;
+  height: min(44vh, 480px);
+  flex: 1 1 auto;
   margin: 0;
   padding: var(--g-space-12);
   border: 0;
@@ -3434,6 +3527,44 @@ ul.chat-user-memory-changed {
   line-height: var(--g-leading-meta);
 }
 
+.chat-plan-progress.g-card {
+  margin: var(--g-space-8) 0 var(--g-space-8) var(--ui-gutter);
+  padding: var(--g-space-12) var(--g-space-16);
+}
+.chat-plan-progress-head {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-12);
+  padding-bottom: var(--g-space-8);
+  color: var(--g-fg-2);
+  font-size: var(--g-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+.chat-plan-progress-head strong {
+  color: var(--g-fg-1);
+  font-size: var(--g-text-chat);
+  font-weight: var(--g-weight-medium);
+}
+.chat-plan-progress-head .g-meter {
+  flex: 1;
+  min-width: 0;
+}
+.chat-plan-progress .chat-checklist {
+  padding: 0;
+}
+.chat-plan-progress li svg {
+  flex: none;
+  color: var(--g-fg-3);
+}
+.chat-plan-progress li[data-status="completed"] svg {
+  color: var(--g-green);
+}
+.chat-plan-progress li[data-status="in_progress"] svg {
+  color: var(--g-volt);
+}
+.chat-plan-progress li span {
+  overflow-wrap: anywhere;
+}
 .chat-checklist {
   display: flex;
   flex-direction: column;

@@ -1975,6 +1975,7 @@ export function ChatView({
                                   onRespond={(optionId) =>
                                     void store.respondPermission(item.request.request_id, optionId)
                                   }
+                                  agentId={state.chat?.agent_id}
                                   agentName={agent?.name ?? state.chat?.agent_name}
                                   onAddToPlan={addToPlan}
                                   onAcceptPlanEdited={planEdits ? acceptPlanEdited : undefined}

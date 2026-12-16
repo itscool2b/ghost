@@ -74,7 +74,7 @@ describe("a plan waiting for review", () => {
     );
     expect(html).toContain('data-kind="plan-approval"');
     // Its own title leads, in the card's heading and not repeated in the prose under it.
-    expect(html).toMatch(/<h3[^>]*class="chat-plan-title"[^>]*>Ship it<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*class="chat-plan-title g-statement"[^>]*>Ship it<\/h3>/);
     expect(html.match(/Ship it/g)).toHaveLength(1);
     expect(html).toContain("Claude Code&#x27;s plan · 1 step");
     expect(html).toContain("Build the picker");
@@ -212,7 +212,7 @@ describe("a plan waiting for review", () => {
       />,
     );
     expect(html).toContain("Plan accepted with your edits.");
-    expect(html).toMatch(/class="chat-plan-title"[^>]*>Ship it today</);
+    expect(html).toMatch(/class="chat-plan-title g-statement"[^>]*>Ship it today</);
     expect(html).toContain("Claude Code&#x27;s plan · 2 steps");
     expect(html).not.toContain("Build the picker");
     // A declined plan is the agent's own, whatever a record holds.
@@ -357,7 +357,7 @@ describe("a plan too long for its event", () => {
   it("is the plan card once the stored request is read", () => {
     const html = card(blob(stored, true));
     expect(html).toContain('data-kind="plan-approval"');
-    expect(html).toMatch(/<h3[^>]*class="chat-plan-title"[^>]*>Long plan<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*class="chat-plan-title g-statement"[^>]*>Long plan<\/h3>/);
     expect(html).toContain("400 steps");
     expect(html).not.toContain("_auracode_truncated");
   });

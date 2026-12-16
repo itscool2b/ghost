@@ -180,6 +180,19 @@ async function inspect(engine, launcher) {
         what("the plan card"),
       );
 
+      await waiting.getByTestId("plan-expand").click();
+      const reader = page.getByRole("dialog", { name: "Keep the active chat visible" });
+      await reader.getByRole("button", { name: "Changes", exact: true }).click();
+      await reader.locator('button[aria-current="location"]', { hasText: "Changes" }).waitFor();
+      assert.equal(
+        await reader.evaluate(
+          (node) => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)",
+        ),
+        false,
+      );
+      await page.keyboard.press("Escape");
+      await reader.waitFor({ state: "detached" });
+
       // Edit: the plan's own text. Nothing can be answered until it differs; Escape puts it back.
       await waiting.getByRole("button", { name: "Edit" }).click();
       const editor = waiting.getByLabel("The plan, as Markdown");
@@ -202,6 +215,8 @@ async function inspect(engine, launcher) {
       assert.equal(await acceptEdited.isEnabled(), true);
       await page.keyboard.press("Control+Enter");
       await answered.getByText("Plan accepted with your edits.").waitFor();
+      assert.equal(await answered.getByTestId("plan-body").isVisible(), false);
+      await answered.getByRole("button", { name: "Show plan" }).click();
       await answered.getByText("Check the collapsed rail too.").waitFor();
       assert.match(await answered.textContent(), /4 steps/, what("the edited plan's steps"));
       assert.equal(
@@ -226,6 +241,7 @@ async function inspect(engine, launcher) {
       );
       assert.equal(await page.getByTestId("plan-note-sent").count(), 0);
       // A declined plan is still the agent's own.
+      await answered.getByRole("button", { name: "Show plan" }).click();
       await answered.getByText("Give each project a clearer heading row.").waitFor();
 
       // Request changes: a note, sent by the keyboard. It goes with the refusal, as written:
@@ -386,6 +402,38 @@ async function inspect(engine, launcher) {
     });
     assert.equal(fits.actions, true, `${engine}: at 960 by 640 the editor's answers are in view`);
     assert.ok(fits.overflow <= 0, `${engine}: at 960 by 640 nothing spills sideways`);
+    await narrow.goto(`${url}/?preview=plan&longPlan`);
+    await plan.getByTestId("plan-expand").click();
+    const expanded = narrow.getByRole("dialog", { name: "Keep the active chat visible" });
+    const outline = expanded.getByRole("navigation");
+    await outline.getByRole("button", { name: "Project 7", exact: true }).click();
+    const article = expanded.getByTestId("plan-body");
+    await article.getByRole("heading", { name: "Project 7", exact: true }).waitFor();
+    assert.ok(await article.evaluate((node) => node.scrollTop > 0));
+    await article.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    const active = outline.locator('button[aria-current="location"]', { hasText: "Verification" });
+    await active.waitFor();
+    assert.ok(
+      await active.evaluate((button) => {
+        const nav = button.parentElement.getBoundingClientRect();
+        const item = button.getBoundingClientRect();
+        return (
+          item.top >= nav.top - 1 &&
+          item.left >= nav.left - 1 &&
+          item.right <= nav.right + 1 &&
+          item.bottom <= nav.bottom + 1
+        );
+      }),
+      "Scrolling the document keeps the active section in view",
+    );
+    assert.ok(await expanded.getByRole("button", { name: "Accept plan" }).isVisible());
+    await expanded.getByRole("button", { name: "Edit", exact: true }).click();
+    await narrow.keyboard.press("Escape");
+    await expanded.getByRole("button", { name: "Edit", exact: true }).waitFor();
+    await narrow.keyboard.press("Escape");
+    await expanded.waitFor({ state: "detached" });
     await small.close();
     console.log(
       `${engine}: the plan reads as a document and is accepted, accepted edited, sent back and declined`,
