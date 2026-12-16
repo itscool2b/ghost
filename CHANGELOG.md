@@ -12,6 +12,7 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-16
 
+- Each browser annotation now has its own card. Add to chat keeps your note, screenshot and HTML together and leaves the message box free. Use the pencil to edit a note. The page stays still as you switch into Annotate. ([#291](https://github.com/itscool2b/ghost/pull/291))
 - Expand a plan to read it or jump between sections. Browser selections now sit beside your message. Open one to see its screenshot and details. New installs start in Gruvbox Dark. ([#290](https://github.com/itscool2b/ghost/pull/290))
 
 ## 2026-12-15
