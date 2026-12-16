@@ -126,17 +126,27 @@ export async function checkBrowser(browser, url, out, engine) {
       assert.match(sent.annotations[0].details, /HTML: <button/);
       assert.ok(sent.annotations[0].image);
       assert.deepEqual(sent.attachments, []);
+      const sentMessage = page.locator(".chat-user-wrap").filter({ hasText: sent.text }).first();
+      await sentMessage.locator(".annotation-chip img").waitFor();
+      assert.equal(await sentMessage.getByTestId("prompt-text").textContent(), sent.text);
+      assert.equal(await sentMessage.locator(".chat-image-gallery").count(), 0);
       await until(() => frameShown(page), `${label}: the page shows after sending`);
 
       // Add to chat puts the note in the message box instead.
       await page.evaluate(() => window.browserFixture.pick(".card h2"));
       await note.waitFor();
+      await page.evaluate(() => window.browserFixture.pick(".hero .cta", true));
+      await note.getByText("2 elements").waitFor();
+      await note.getByRole("button", { name: /Take Start free/ }).click();
+      await note.getByRole("button", { name: "Details" }).click();
+      await note.locator("pre").waitFor();
+      await note.getByRole("button", { name: "Details" }).click();
       await field.fill("Larger headings");
       await note.getByRole("button", { name: "Add to chat" }).click();
       await note.waitFor({ state: "detached" });
       const composer = page.locator(".chat-composer textarea").first();
       assert.equal(await composer.inputValue(), "Larger headings");
-      const chip = page.locator(".annotation-chip");
+      const chip = page.locator(".chat-composer .annotation-chip");
       await chip.getByRole("button", { name: /View selection/ }).click();
       const selectionDialog = page
         .getByRole("dialog")
@@ -252,6 +262,33 @@ export async function checkBrowser(browser, url, out, engine) {
     } finally {
       await context.close();
     }
+  }
+  const plain = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await plain.goto(`${url}/?preview=browser&textOnly`);
+    await plain.getByTestId("browser-annotate").click();
+    await until(() => frameShown(plain), "The page is ready to pick");
+    await plain.evaluate(() => window.browserFixture.pick(".hero .cta"));
+    const note = plain.getByTestId("browser-note");
+    await note.getByText(/cannot see images/).waitFor();
+    await note.getByRole("button", { name: "Add to chat" }).click();
+    const chip = plain.locator(".chat-composer .annotation-chip");
+    await chip.waitFor();
+    assert.equal(await chip.locator("img").count(), 0);
+    const input = plain.getByTestId("composer-input");
+    assert.equal(await input.inputValue(), "");
+    await input.fill("Try a shorter label");
+    await input.press("Enter");
+    await plain.locator(".chat-user-wrap .annotation-chip").waitFor();
+    const sent = await plain.evaluate(() => window.browserFixture.sent.at(-1));
+    assert.equal(sent.text, "Try a shorter label");
+    assert.equal(sent.annotations[0].image, null);
+    assert.doesNotMatch(sent.annotations[0].details, /attached image/);
+  } finally {
+    await plain.close();
   }
   await checkBrowserMedia(browser, url, out, engine);
 }

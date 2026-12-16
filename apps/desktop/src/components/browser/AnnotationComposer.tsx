@@ -28,7 +28,13 @@ export function notePosition(
     Math.max(margin, page.width - note.width - margin),
   );
   const below = target.y + target.height + gap;
+  const right = target.x + target.width + gap;
   const above = target.y - gap - note.height;
+  if (below + note.height > page.height - margin && above < margin) {
+    const top = Math.max(margin, Math.min(page.height - note.height - margin, target.y));
+    if (right + note.width <= page.width - margin) return { left: right, top };
+    if (target.x - gap - note.width >= margin) return { left: target.x - gap - note.width, top };
+  }
   const top =
     below + note.height <= page.height - margin
       ? below
@@ -86,6 +92,7 @@ export function AnnotationComposer({
   /** Takes one element off a note about several. */
   readonly onRemove?: (index: number) => void;
 }) {
+  const [details, setDetails] = useState(false);
   const [note, setNote] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -144,6 +151,16 @@ export function AnnotationComposer({
         <span className="browser-note-subject-text" title={subject}>
           {subject}
         </span>
+        {annotation ? (
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-24"
+            aria-expanded={details}
+            onClick={() => setDetails(!details)}
+          >
+            Details
+          </button>
+        ) : null}
         <button
           type="button"
           className="g-button g-button-ghost g-button-icon g-button-24"
@@ -194,11 +211,10 @@ export function AnnotationComposer({
           }
         }}
       />
-      {annotation ? (
-        <details className="g-fold browser-note-details">
-          <summary>Details</summary>
-          <pre className="g-fold-body">{annotationText("", annotation, false)}</pre>
-        </details>
+      {annotation && details ? (
+        <div className="browser-note-details">
+          <pre>{annotationText("", annotation, false)}</pre>
+        </div>
       ) : null}
       {error ? (
         <p className="ui-error browser-note-error" role="alert">

@@ -1432,7 +1432,7 @@ mod tests {
         assert!(migrated.notice.is_none());
         assert_eq!(
             migrated.preferences.appearance,
-            AppearancePreference::Dark
+            AppearancePreference::System
         );
         assert_eq!(migrated.preferences.revision, 3);
         assert_eq!(migrated.preferences.motion, MotionPreference::Reduced);
@@ -1468,7 +1468,7 @@ mod tests {
                 .unwrap()
                 .preferences()
                 .appearance,
-            AppearancePreference::System
+            AppearancePreference::Dark
         );
     }
 
