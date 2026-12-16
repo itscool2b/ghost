@@ -477,7 +477,7 @@ impl ChatStore {
     ) -> Result<Vec<composer::StoredAttachment>, StoreError> {
         match self.composer_command(command).await? {
             composer::ComposerReply::Attachments(items) => Ok(items),
-            composer::ComposerReply::Draft(_) | composer::ComposerReply::ImageParts(_) => {
+            composer::ComposerReply::Draft(_) | composer::ComposerReply::ImageParts(..) => {
                 Err(StoreError::Other("Unexpected draft response.".into()))
             }
         }
@@ -1681,6 +1681,7 @@ mod tests {
         let input = ghost_protocol::composer::ComposerInput {
             text: "Unsent work".into(),
             attachments: Vec::new(),
+            annotations: Vec::new(),
             mentions: vec!["src/main.rs".into()],
         };
         fixture

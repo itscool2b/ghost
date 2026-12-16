@@ -21,6 +21,45 @@ export function elementLabel(element: PickedElement): string {
   return text ? `${tag} "${text.length > 60 ? `${text.slice(0, 60)}…` : text}"` : tag;
 }
 
+/** Labels stay readable even on pages built with generated class names. */
+export function friendlyElement(element: PickedElement): string {
+  const tag = element.tag.toLowerCase();
+  const kind =
+    (
+      {
+        a: "Link",
+        button: "Button",
+        img: "Image",
+        input: "Field",
+        textarea: "Field",
+        div: "Section",
+        span: "Text",
+        p: "Text",
+        nav: "Navigation",
+      } as Record<string, string>
+    )[tag] ?? (/^h[1-6]$/.test(tag) ? "Heading" : tag.charAt(0).toUpperCase() + tag.slice(1));
+  const attributes = element.attributes;
+  const name = (
+    attributes?.["aria-label"] ||
+    element.text ||
+    attributes?.alt ||
+    attributes?.title ||
+    element.component?.name ||
+    element.id ||
+    ""
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  return name ? `${name.length > 52 ? `${name.slice(0, 51)}…` : name} · ${kind}` : kind;
+}
+
+export function selectionLabel({ pick, elements }: Annotation): string {
+  if (pick.mode === "area")
+    return `Selected area${pick.area ? ` · ${round(pick.area.width)}×${round(pick.area.height)}` : ""}`;
+  if (elements.length > 1) return `${elements.length} elements`;
+  return elements[0] ? friendlyElement(elements[0]) : "Browser selection";
+}
+
 function rectLine(rect: PickRect, pick: BrowserPick): string {
   return `${round(rect.width)}×${round(rect.height)} at (${round(rect.x)}, ${round(rect.y)}) in a ${round(pick.viewport.width)}×${round(pick.viewport.height)} view`;
 }
@@ -112,6 +151,7 @@ export async function annotationImage(
   annotation: Annotation,
   accent: string,
   limit = 2048,
+  ink = "white",
 ): Promise<Uint8Array | null> {
   const source = annotation.pick.screenshot;
   if (!source) return null;
@@ -160,7 +200,7 @@ export async function annotationImage(
       context.arc(x, y, radius, 0, Math.PI * 2);
       context.fill();
       context.save();
-      context.fillStyle = "white";
+      context.fillStyle = ink;
       context.font = `600 ${Math.round(12 * unit)}px system-ui, sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "middle";

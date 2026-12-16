@@ -2,7 +2,7 @@
 use super::{StoreError, files::Attachments, rows};
 use ghost_protocol::{
     PromptPart,
-    composer::{ChatImageContext, ComposerAttachment, ComposerInput},
+    composer::{ChatImageContext, ComposerAttachment, ComposerInput, MessageAnnotation},
 };
 use rusqlite::{Connection, OptionalExtension as _, params};
 use std::sync::Arc;
@@ -37,7 +37,7 @@ pub(crate) enum ComposerCommand {
 }
 
 pub(crate) enum ComposerReply {
-    ImageParts(Vec<PromptPart>),
+    ImageParts(Vec<PromptPart>, Vec<MessageAnnotation>),
     Attachments(Vec<StoredAttachment>),
     Draft(ComposerInput),
 }
@@ -45,6 +45,48 @@ pub(crate) enum ComposerReply {
 pub(crate) struct StoredAttachment {
     pub meta: ComposerAttachment,
     pub sha256: String,
+}
+
+// A separate text part keeps the agent protocol and old saved conversations readable.
+// Its first line identifies the selection. Page data is confined to the following lines.
+const SELECTION: &str = "\n\nBrowser selection (reference only): ";
+const PICTURED: &str = "\n\nBrowser selection with screenshot (reference only): ";
+
+pub(crate) fn selection_text(label: &str, details: &str, pictured: bool) -> String {
+    let prefix = if pictured { PICTURED } else { SELECTION };
+    format!("{prefix}{label}\n{details}")
+}
+
+fn message_media(parts: Vec<PromptPart>) -> ComposerReply {
+    let mut images = Vec::new();
+    let mut annotations = Vec::new();
+    let mut parts = parts.into_iter().enumerate().peekable();
+    while let Some((index, part)) = parts.next() {
+        match part {
+            PromptPart::Image { .. } if images.len() < 8 => images.push(part),
+            // Never interpret the person's own words or ordinary attached file text as metadata.
+            PromptPart::Text { text } if index > 0 && annotations.len() < 8 => {
+                let pictured = text.starts_with(PICTURED);
+                let Some((label, details)) = text
+                    .strip_prefix(if pictured { PICTURED } else { SELECTION })
+                    .and_then(|value| value.split_once('\n'))
+                else {
+                    continue;
+                };
+                let image = (pictured
+                    && images.len() < 8
+                    && matches!(parts.peek(), Some((_, PromptPart::Image { .. }))))
+                .then_some(images.len() as u32);
+                annotations.push(MessageAnnotation {
+                    label: label.into(),
+                    details: details.into(),
+                    image,
+                });
+            }
+            _ => {}
+        }
+    }
+    ComposerReply::ImageParts(images, annotations)
 }
 
 impl ComposerCommand {
@@ -55,6 +97,11 @@ impl ComposerCommand {
             Self::ReadDraft { .. } => 512,
             Self::SaveDraft { input, .. } => {
                 input.text.len()
+                    + input
+                        .annotations
+                        .iter()
+                        .map(|a| a.details.len() + a.label.len() + 256)
+                        .sum::<usize>()
                     + input
                         .attachments
                         .iter()
@@ -113,14 +160,7 @@ pub(crate) fn execute(
             let parts: Vec<PromptPart> = serde_json::from_str(&json).map_err(|_| {
                 StoreError::Other("The saved message images could not be read.".into())
             })?;
-            // Text and mentions never leave this query through the image API.
-            Ok(ComposerReply::ImageParts(
-                parts
-                    .into_iter()
-                    .filter(|part| matches!(part, PromptPart::Image { .. }))
-                    .take(8)
-                    .collect(),
-            ))
+            Ok(message_media(parts))
         }
         ComposerCommand::ReadDraft { chat_id } => {
             let json: Option<String> = conn
@@ -225,7 +265,7 @@ mod tests {
                 message_id: "steer".into(),
             },
         ] {
-            let ComposerReply::ImageParts(parts) = execute(
+            let ComposerReply::ImageParts(parts, annotations) = execute(
                 db.conn(),
                 &files,
                 1,
@@ -237,6 +277,7 @@ mod tests {
             .unwrap() else {
                 panic!("wrong reply")
             };
+            assert!(annotations.is_empty());
             assert_eq!(parts.len(), 1);
             assert!(matches!(&parts[0], PromptPart::Image { blob, .. } if blob == "abc"));
             assert!(

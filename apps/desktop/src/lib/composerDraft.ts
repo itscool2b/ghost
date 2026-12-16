@@ -1,10 +1,11 @@
-import type { ComposerAttachment, ComposerInput } from "../bindings";
+import type { ComposerAnnotation, ComposerAttachment, ComposerInput } from "../bindings";
 import type { ComposerTransport } from "./composer";
 import { errorMessage } from "./errors";
 
 interface DraftState {
   readonly text: string;
   readonly attachments: readonly ComposerAttachment[];
+  readonly annotations: readonly ComposerAnnotation[];
   readonly mentions: readonly string[];
   readonly ready: boolean;
   readonly error: string | null;
@@ -12,7 +13,14 @@ interface DraftState {
 
 /** Keeps an editor alive across view changes; Rust owns its durable copy. Writes are serialized. */
 export class ComposerDraftStore {
-  #state: DraftState = { text: "", attachments: [], mentions: [], ready: false, error: null };
+  #state: DraftState = {
+    text: "",
+    attachments: [],
+    annotations: [],
+    mentions: [],
+    ready: false,
+    error: null,
+  };
   readonly #listeners = new Set<() => void>();
   #dirty = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,6 +61,7 @@ export class ComposerDraftStore {
         text: draft.input.text,
         attachments: draft.files,
         mentions: draft.input.mentions,
+        annotations: draft.input.annotations ?? [],
         ready: true,
         error: null,
       });
@@ -65,7 +74,7 @@ export class ComposerDraftStore {
       this.#loading = false;
     }
   }
-  update(change: Partial<Pick<DraftState, "text" | "attachments" | "mentions">>) {
+  update(change: Partial<Pick<DraftState, "text" | "attachments" | "mentions" | "annotations">>) {
     if (!this.#state.ready) return;
     this.#emit({ ...this.#state, ...change });
     this.#dirty = true;
@@ -74,11 +83,22 @@ export class ComposerDraftStore {
       void this.flush();
     }, 200);
   }
+  addAnnotation(note: ComposerAnnotation, text: string) {
+    const current = this.#state;
+    if (!current.ready) throw new Error("Wait for the saved draft to open.");
+    if (current.attachments.length + current.annotations.length >= 8)
+      throw new Error("Send up to eight attachments and selections at a time.");
+    this.update({
+      annotations: [...current.annotations, { ...note }],
+      text: text.trim() ? current.text + (current.text.trim() ? "\n\n" : "") + text : current.text,
+    });
+  }
   input(): ComposerInput {
     return {
       text: this.#state.text,
       attachments: this.#state.attachments.map((item) => item.id),
       mentions: [...this.#state.mentions],
+      ...(this.#state.annotations.length ? { annotations: [...this.#state.annotations] } : {}),
     };
   }
   /** A send may finish after the user switches chats or continues editing the draft. */
@@ -86,6 +106,7 @@ export class ComposerDraftStore {
     if (onlyMatching && JSON.stringify(this.input()) !== JSON.stringify(sent)) return;
     this.update({
       text: this.#state.text === sent.text ? "" : this.#state.text,
+      annotations: this.#state.annotations.filter((item) => !sent.annotations?.includes(item)),
       attachments: this.#state.attachments.filter((item) => !sent.attachments.includes(item.id)),
       mentions: this.#state.mentions.filter((path) => !sent.mentions.includes(path)),
     });

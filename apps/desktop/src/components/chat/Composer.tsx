@@ -115,7 +115,8 @@ export function Composer({
 ${value}`
             : value;
         }),
-      full: () => contextRef.current.attachments.length >= 8,
+      full: () =>
+        contextRef.current.attachments.length + contextRef.current.annotations.length >= 8,
       holds: (image, value) =>
         (image === null ||
           contextRef.current.attachments.some((attachment) => attachment.id === image)) &&
@@ -203,7 +204,11 @@ ${value}`
   const matches = query === null || menuClosed ? [] : matchingCommands(commands, query);
   const menuOpen = matches.length > 0;
   const mentionOpen = mentionItems.length > 0 && mentionQuery !== undefined;
-  const empty = text.trim() === "" && !context.attachments.length && !context.mentions.length;
+  const empty =
+    text.trim() === "" &&
+    !context.attachments.length &&
+    !context.mentions.length &&
+    !context.annotations.length;
   const working = status === "running" || status === "starting";
   const steerable = onSteer !== undefined && status === "running";
 
@@ -217,10 +222,11 @@ ${value}`
         text,
         attachments: context.attachments.map((item) => item.id),
         mentions: [...context.mentions],
+        ...(context.annotations.length ? { annotations: [...context.annotations] } : {}),
       };
       const submit = redirect && onRedirect ? onRedirect : steer && onSteer ? onSteer : onSend;
       const accepted =
-        context.attachments.length || context.mentions.length
+        context.attachments.length || context.mentions.length || context.annotations.length
           ? await submit(text, sent)
           : await submit(text);
       if (accepted) {

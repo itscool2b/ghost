@@ -477,7 +477,7 @@ export const commands = {
 	continuationPreview: (chatId: string, action: ContinuationAction) => typedError<ContinuationPreview, AppError>(__TAURI_INVOKE("continuation_preview", { chatId, action })),
 	continuationApply: (chatId: string, token: string) => typedError<ContinuationResult, AppError>(__TAURI_INVOKE("continuation_apply", { chatId, token })),
 	composerPick: (chatId: string) => typedError<ComposerAttachment | null, AppError>(__TAURI_INVOKE("composer_pick", { chatId })),
-	chatMessageImages: (chatId: string, context: ChatImageContext) => typedError<ChatImage[], AppError>(__TAURI_INVOKE("chat_message_images", { chatId, context })),
+	chatMessageImages: (chatId: string, context: ChatImageContext) => typedError<MessageMedia, AppError>(__TAURI_INVOKE("chat_message_images", { chatId, context })),
 	chatImagePreview: (chatId: string, source: ChatImageSource, full: boolean) => typedError<ChatImagePreview, AppError>(__TAURI_INVOKE("chat_image_preview", { chatId, source, full })),
 	composerImport: (chatId: string, path: string) => typedError<ComposerAttachment, AppError>(__TAURI_INVOKE("composer_import", { chatId, path })),
 	composerPaste: (chatId: string, bytes: number[], name: string | null) => typedError<ComposerAttachment, AppError>(__TAURI_INVOKE("composer_paste", { chatId, bytes, name })),
@@ -2025,6 +2025,12 @@ export type CommitResult = {
 	warning: string | null,
 };
 
+export type ComposerAnnotation = {
+	label: string,
+	details: string,
+	image: string | null,
+};
+
 export type ComposerAttachment = {
 	id: string,
 	name: string,
@@ -2042,6 +2048,7 @@ export type ComposerInput = {
 	text: string,
 	attachments: string[],
 	mentions: string[],
+	annotations?: ComposerAnnotation[],
 };
 
 /**  What an option controls, which decides where the UI shows it. */
@@ -3719,6 +3726,17 @@ export type MemoryRevision = {
 	description?: string | null,
 	/**  This revision removed the note. */
 	deleted?: boolean,
+};
+
+export type MessageAnnotation = {
+	label: string,
+	details: string,
+	image: number | null,
+};
+
+export type MessageMedia = {
+	images: ChatImage[],
+	annotations: MessageAnnotation[],
 };
 
 /**  Everything the pane shows, as one value. It is small, and sent whole on every change. */

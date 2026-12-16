@@ -1,6 +1,6 @@
 //! Explicit, bounded context imports. File discovery never reads file contents.
 use super::*;
-use crate::chatstore::composer::ComposerCommand;
+use crate::chatstore::composer::{ComposerCommand, selection_text};
 use ghost_protocol::{
     PromptPart,
     composer::{ComposerAttachment, ComposerInput, FileMention},
@@ -22,6 +22,47 @@ const IMAGE_EDGES: [u32; 4] = [2048, 1600, 1280, 1024];
 
 fn invalid(message: impl Into<String>) -> SessionError {
     SessionError::OptionInvalid(message.into())
+}
+
+fn validate_annotations(input: &ComposerInput, limit: usize) -> Result<(), SessionError> {
+    if input.annotations.len() + input.attachments.len() > MAX_ITEMS {
+        return Err(invalid(
+            "Send up to eight attachments and selections at a time.",
+        ));
+    }
+    let mut size = input.text.len();
+    for note in &input.annotations {
+        if note.label.trim().is_empty()
+            || note.label.len() > 512
+            || note.label.contains(['\r', '\n'])
+            || note.details.is_empty()
+            || note
+                .image
+                .as_ref()
+                .is_some_and(|id| id.is_empty() || id.len() > 128)
+        {
+            return Err(invalid("Invalid browser selection."));
+        }
+        size += note.label.len() + note.details.len();
+        if size > limit {
+            return Err(SessionError::PromptTooLarge { bytes: size, limit });
+        }
+    }
+    Ok(())
+}
+
+fn attachment_ids(input: &ComposerInput) -> Vec<String> {
+    input
+        .attachments
+        .iter()
+        .chain(
+            input
+                .annotations
+                .iter()
+                .filter_map(|note| note.image.as_ref()),
+        )
+        .cloned()
+        .collect()
 }
 
 impl SessionManager {
@@ -76,6 +117,7 @@ impl SessionManager {
         input: ComposerInput,
     ) -> Result<(), SessionError> {
         let limit = self.deps().limits.max_prompt_bytes;
+        validate_annotations(&input, limit)?;
         if input.text.len() > limit
             || input.attachments.len() > MAX_ITEMS
             || input.mentions.len() > 32
@@ -85,14 +127,22 @@ impl SessionManager {
             return Err(invalid("The draft exceeds the message context limit."));
         }
         self.composer_folder(chat_id).await?;
-        self.deps()
+        let files = self
+            .deps()
             .store
             .composer(ComposerCommand::Resolve {
                 chat_id: chat_id.into(),
-                ids: input.attachments.clone(),
+                ids: attachment_ids(&input),
             })
             .await
             .map_err(|e| invalid(e.to_string()))?;
+        if files
+            .iter()
+            .skip(input.attachments.len())
+            .any(|file| !file.meta.image)
+        {
+            return Err(invalid("The selection requires an image."));
+        }
         self.deps()
             .store
             .composer_command(ComposerCommand::SaveDraft {
@@ -256,6 +306,7 @@ impl SessionManager {
         if self.shared().is_shutting_down() {
             return Err(SessionError::ShuttingDown);
         }
+        validate_annotations(&input, self.deps().limits.max_prompt_bytes)?;
         if input.attachments.len() > MAX_ITEMS || input.mentions.len() > 32 {
             return Err(invalid(
                 "Send up to eight attachments and 32 file mentions at a time.",
@@ -278,7 +329,7 @@ impl SessionManager {
             .store
             .composer(ComposerCommand::Resolve {
                 chat_id: chat_id.into(),
-                ids: input.attachments,
+                ids: attachment_ids(&input),
             })
             .await
             .map_err(|e| invalid(e.to_string()))?;
@@ -293,7 +344,8 @@ impl SessionManager {
                 let mut payload_bytes = display.len();
                 let mut image_bytes = 0usize;
                 let mut seen = HashSet::new();
-                for attachment in attachments {
+                let mut attachments = attachments.into_iter();
+                for attachment in attachments.by_ref().take(input.attachments.len()) {
                     if !seen.insert(attachment.meta.id) {
                         continue;
                     }
@@ -330,6 +382,36 @@ impl SessionManager {
                         display.push_str(&context);
                         parts.push(PromptPart::Text { text: context });
                     }
+                }
+                for note in input.annotations {
+                    let text = selection_text(&note.label, &note.details, note.image.is_some());
+                    payload_bytes += text.len();
+                    parts.push(PromptPart::Text { text });
+                    if note.image.is_some() {
+                        let file = attachments
+                            .next()
+                            .filter(|file| file.meta.image)
+                            .ok_or_else(|| invalid("The selection requires an image."))?;
+                        let bytes = ghost_drivers::attachments::read(
+                            &dir,
+                            &file.sha256,
+                            ghost_drivers::attachments::MAX_IMAGE_BYTES,
+                        )
+                        .map_err(invalid)?;
+                        image_bytes += bytes.len();
+                        if image_bytes > 8 * 1024 * 1024 {
+                            return Err(invalid(
+                                "The images exceed the 8 MiB message limit. Send fewer images.",
+                            ));
+                        }
+                        parts.push(PromptPart::Image {
+                            blob: file.sha256,
+                            mime: file.meta.mime,
+                        });
+                    }
+                }
+                if display.trim().is_empty() && parts.len() > 1 && input.attachments.is_empty() {
+                    display.push_str("Browser selection");
                 }
                 for mention in input.mentions {
                     let absolute = checked_mention(&folder, &mention)?;

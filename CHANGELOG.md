@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-16
+
+- Expand a plan to read it or jump between sections. Browser selections now sit beside your message. Open one to see its screenshot and details. New installs start in Gruvbox Dark. ([#290](https://github.com/itscool2b/ghost/pull/290))
+
 ## 2026-12-15
 
 - Review, edit or send back a Codex plan before it runs. Ghost remembers Plan when you reopen a chat. If an agent refuses your chosen model, Ghost stops the build and tells you why. ([#288](https://github.com/itscool2b/ghost/pull/288))

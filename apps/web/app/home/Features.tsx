@@ -131,7 +131,7 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
     id: "themes",
     glyph: [ringPath(10, 10, 7), "M10 3v14", "M10 6.5a3.5 3.5 0 0 1 0 7"],
     title: "Ghost's own theme",
-    text: "Choose a Ghost colorway, Gruvbox or an agent theme in light or dark.",
+    text: "Start in Gruvbox Dark. Choose a Ghost colorway or an agent theme in light or dark.",
   },
 ];
 
@@ -213,7 +213,10 @@ export function Features() {
           />
           <div className="caption">
             <h2 className="title">Make it yours.</h2>
-            <p>Six colorways, each in light and dark. Or choose Gruvbox or your agent’s theme.</p>
+            <p>
+              New installs start in Gruvbox Dark. Choose from six Ghost colorways or use your
+              agent’s theme.
+            </p>
             <div className="palette">
               <Sheet name="swatches" size="336 64">
                 <path d="M4 38Q92 33 156 37T332 35" className="trace" pathLength={1} />

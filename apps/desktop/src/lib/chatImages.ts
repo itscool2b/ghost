@@ -1,14 +1,14 @@
 import {
-  type ChatImage,
   type ChatImageContext,
   type ChatImagePreview,
   type ChatImageSource,
   commands,
+  type MessageMedia,
 } from "../bindings";
 import { settle } from "./ipc";
 
 export interface ChatImagesApi {
-  list(chatId: string, context: ChatImageContext): Promise<ChatImage[]>;
+  list(chatId: string, context: ChatImageContext): Promise<MessageMedia>;
   preview(chatId: string, source: ChatImageSource, full: boolean): Promise<ChatImagePreview>;
 }
 

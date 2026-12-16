@@ -1,4 +1,5 @@
-import { Check, CornerUpLeft, Pencil } from "lucide-react";
+import { AgentMark } from "@ghost/ui/graphite";
+import { Check, ChevronDown, CornerUpLeft, Maximize2, Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { PermissionOption, PermissionRequest } from "../../bindings";
 import type { RequestState } from "../../lib/chat/chatStore";
@@ -16,6 +17,7 @@ import type { PermissionItem } from "../../lib/chat/transcript";
 import { errorMessage } from "../../lib/errors";
 import { Answer } from "../Markdown";
 import { commandKey, Keys } from "./Keys";
+import { Modal } from "./Modal";
 
 export { planNote } from "../../lib/chat/plan";
 
@@ -79,6 +81,18 @@ export function planFromStored(text: string): string | null {
   }
 }
 
+/** Reveal just the active outline item, without moving the chat behind it. */
+function revealSection(button: HTMLButtonElement | null) {
+  const nav = button?.parentElement;
+  if (!nav || !button) return;
+  const item = button.getBoundingClientRect();
+  const frame = nav.getBoundingClientRect();
+  nav.scrollLeft +=
+    Math.min(0, item.left - frame.left) + Math.max(0, item.right - frame.left - nav.clientWidth);
+  nav.scrollTop +=
+    Math.min(0, item.top - frame.top) + Math.max(0, item.bottom - frame.top - nav.clientHeight);
+}
+
 /** What the card is doing: showing the plan, taking edits to its text, or taking a note. */
 type Mode = "review" | "editing" | "noting";
 
@@ -86,7 +100,7 @@ type Mode = "review" | "editing" | "noting";
  * A plan, presented as the document it is and not as a tool's request (owner, 22 November 2026:
  * "make this whole UI for presenting the plan more sexy, don't make it look like a tool call.
  * Have options to accept or decline the plan with edits"). Its own title leads in title type, one
- * line says whose it is and how many steps, its sections are a row of chips that jump to them,
+ * line says whose it is and how many steps, its outline follows the section in view,
  * and the plan is set as prose. Four ways on:
  *
  * - **Accept plan** lets the agent implement it (or hands it to the chat's Build with).
@@ -104,6 +118,7 @@ export function PlanCard({
   item,
   approval,
   request,
+  agentId,
   agentName,
   onRespond,
   onAddToPlan,
@@ -114,6 +129,7 @@ export function PlanCard({
   readonly item: PermissionItem;
   readonly approval: PlanApproval;
   readonly request: RequestState | undefined;
+  readonly agentId?: string;
   readonly agentName: string;
   readonly onRespond: (optionId: string | null) => void;
   /** Declines the plan and sends `text` with it; resolves once the text is on its way. */
@@ -139,6 +155,10 @@ export function PlanCard({
   const noteId = useId();
   const body = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const expandButton = useRef<HTMLButtonElement>(null);
   const [mode, setMode] = useState<Mode>("review");
   const [draft, setDraft] = useState(approval.plan);
   const [note, setNote] = useState("");
@@ -146,6 +166,7 @@ export function PlanCard({
   const [failure, setFailure] = useState<string | null>(null);
   const { request: ask, resolution } = item;
   const closed = resolution !== null || request?.gone === true;
+  const folded = closed && !unfolded && !expanded;
   const busy = request?.busy === true || working !== null;
   const accepted =
     resolution?.decision.type === "selected" &&
@@ -190,6 +211,7 @@ export function PlanCard({
       void run("accept", () => onAcceptEdited(approval.accept.option_id, draft.trim()));
   };
   const leave = () => {
+    if (mode === "editing") setCurrent(0);
     setMode("review");
     setFailure(null);
   };
@@ -214,17 +236,42 @@ export function PlanCard({
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
-    const host = card.current?.closest<HTMLElement>(".chat-permission-dock") ?? card.current;
+    const host = expanded
+      ? card.current?.closest("dialog")
+      : (card.current?.closest<HTMLElement>(".chat-permission-dock") ?? card.current);
     if (!host) return;
     const listen = (event: KeyboardEvent) => latest.current(event);
     host.addEventListener("keydown", listen);
     return () => host.removeEventListener("keydown", listen);
-  }, []);
+  }, [expanded]);
+  const headings = () =>
+    Array.from(body.current?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? []);
   const jump = (index: number) => {
-    // The plan's title is the card's own heading, so every heading in the body is a section.
-    body.current
-      ?.querySelectorAll("h1, h2, h3, h4, h5, h6")
-      [index]?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const node = body.current;
+    const heading = headings()[index];
+    if (!node || !heading) return;
+    node.scrollTop += heading.getBoundingClientRect().top - node.getBoundingClientRect().top;
+    setCurrent(index);
+  };
+  const followScroll = () => {
+    const node = body.current;
+    if (!node || node.scrollHeight === node.clientHeight) return;
+    const top = node.getBoundingClientRect().top;
+    const atEnd = node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
+    const index = atEnd
+      ? sections.length - 1
+      : Math.max(
+          0,
+          headings().findLastIndex((heading) => heading.getBoundingClientRect().top <= top + 16),
+        );
+    setCurrent(index);
+  };
+  const resize = (open: boolean) => {
+    setExpanded(open);
+    requestAnimationFrame(() => {
+      if (!open) expandButton.current?.focus({ preventScroll: true });
+      if (current > 0) jump(current);
+    });
   };
   const declined =
     resolution?.decision.type === "selected" &&
@@ -252,11 +299,15 @@ export function PlanCard({
               : `Declined. Tell ${agentName} what you want instead.`
           : permissionResolutionLabel(resolution, ask.options);
   const canChange = onAddToPlan !== undefined || onAcceptEdited !== undefined;
-  return (
+  const title = parts.title ?? "The plan";
+  const panel = (
     <section
       ref={card}
       className="chat-plan"
-      aria-labelledby={titleId}
+      aria-labelledby={expanded ? undefined : titleId}
+      aria-label={expanded ? title : undefined}
+      aria-busy={busy}
+      data-folded={folded}
       data-kind="plan-approval"
       data-mode={closed ? undefined : mode}
       data-resolved={closed}
@@ -275,10 +326,15 @@ export function PlanCard({
     >
       <header className="chat-plan-head">
         <div className="chat-plan-heading">
-          <h3 id={titleId} className="chat-plan-title" data-testid="permission-title">
-            {parts.title ?? "The plan"}
-          </h3>
-          <p className="chat-plan-meta">{planMeta(agentName, shown)}</p>
+          {!expanded && (
+            <h3 id={titleId} className="chat-plan-title g-statement" data-testid="permission-title">
+              {title}
+            </h3>
+          )}
+          <p className="chat-plan-meta">
+            {agentId ? <AgentMark agent={agentId} size={14} /> : null}
+            {planMeta(agentName, shown)}
+          </p>
         </div>
         {!closed && mode === "review" && canChange ? (
           <button
@@ -295,39 +351,71 @@ export function PlanCard({
             Edit
           </button>
         ) : null}
+        {closed && !expanded ? (
+          <button
+            type="button"
+            className="g-button g-button-ghost g-button-28"
+            aria-expanded={!folded}
+            onClick={() => setUnfolded(folded)}
+          >
+            {folded ? "Show plan" : "Hide plan"} <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        ) : null}
+        {!expanded && !folded && mode === "review" ? (
+          <button
+            ref={expandButton}
+            type="button"
+            className="g-button g-button-ghost g-button-icon g-button-28"
+            data-testid="plan-expand"
+            aria-label="Expand plan"
+            title="Expand plan"
+            onClick={() => resize(true)}
+          >
+            <Maximize2 size={16} />
+          </button>
+        ) : null}
       </header>
-      {sections.length > 1 && mode !== "editing" ? (
-        <nav className="chat-plan-sections" aria-label="Sections of the plan">
-          {sections.map((name, index) => (
-            <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: Two sections may share a name; their order is their identity.
-              key={`${index}:${name}`}
-              type="button"
-              className="chat-plan-section"
-              onClick={() => jump(index)}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-      ) : null}
-      {mode === "editing" && !closed ? (
-        <textarea
-          className="chat-plan-editor"
-          aria-label="The plan, as Markdown"
-          data-testid="plan-editor"
-          value={draft}
-          disabled={busy}
-          spellCheck={false}
-          // biome-ignore lint/a11y/noAutofocus: the person just asked to edit this text.
-          autoFocus
-          onChange={(event) => setDraft(event.currentTarget.value)}
-        />
-      ) : (
-        <div ref={body} className="chat-plan-body" data-testid="plan-body">
-          <Answer text={parts.body || shown} />
-        </div>
-      )}
+      <div className="chat-plan-document" hidden={folded}>
+        {sections.length > 1 && mode !== "editing" ? (
+          <nav className="chat-plan-sections" aria-label="Sections of the plan">
+            {sections.map((name, index) => (
+              <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: Two sections may share a name; their order is their identity.
+                key={`${index}:${name}`}
+                type="button"
+                className="chat-plan-section"
+                ref={current === index ? revealSection : undefined}
+                aria-current={current === index ? "location" : undefined}
+                onClick={() => jump(index)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        ) : null}
+        {mode === "editing" && !closed ? (
+          <textarea
+            className="chat-plan-editor"
+            aria-label="The plan, as Markdown"
+            data-testid="plan-editor"
+            value={draft}
+            disabled={busy}
+            spellCheck={false}
+            // biome-ignore lint/a11y/noAutofocus: the person just asked to edit this text.
+            autoFocus
+            onChange={(event) => setDraft(event.currentTarget.value)}
+          />
+        ) : (
+          <div
+            ref={body}
+            className="chat-plan-body"
+            data-testid="plan-body"
+            onScroll={followScroll}
+          >
+            <Answer text={parts.body || shown} />
+          </div>
+        )}
+      </div>
       {outcome !== null ? (
         <p
           className="chat-plan-outcome"
@@ -488,12 +576,15 @@ export function PlanCard({
                   Decline
                 </button>
               </div>
-              <p className="chat-plan-hint">
-                {build
-                  ? `Accept and build hands the plan to ${build.label}, this chat's Build with. Accept plan lets ${agentName} implement it.`
-                  : `Accepting lets ${agentName} start implementing.`}
-                {canChange ? " Edit changes the plan's own words before you answer." : ""}
-              </p>
+              <details className="g-fold chat-plan-hint">
+                <summary>How approval works</summary>
+                <div className="g-fold-body">
+                  {build
+                    ? `Accept and build hands the plan to ${build.label}, this chat's Build with. Accept plan lets ${agentName} implement it.`
+                    : `Accepting lets ${agentName} start implementing.`}
+                  {canChange ? " Edit changes the plan's own words before you answer." : ""}
+                </div>
+              </details>
             </>
           )}
         </footer>
@@ -509,5 +600,19 @@ export function PlanCard({
         </span>
       ) : null}
     </section>
+  );
+  return expanded ? (
+    <Modal
+      title={title}
+      className="plan-reader chat-app"
+      size="lg"
+      scroll="own"
+      onClose={() => resize(false)}
+      closeLabel="Collapse plan"
+    >
+      {panel}
+    </Modal>
+  ) : (
+    panel
   );
 }

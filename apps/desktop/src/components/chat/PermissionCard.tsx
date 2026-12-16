@@ -64,6 +64,7 @@ export function PermissionCard({
   onRespond,
   blobs,
   onLoadBlob,
+  agentId,
   agentName = "The agent",
   onAddToPlan,
   onAcceptPlanEdited,
@@ -75,6 +76,7 @@ export function PermissionCard({
   /** The option chosen; `null` dismisses the card (the agent hears `cancelled`). */
   readonly onRespond: (optionId: string | null) => void;
   /** Names the agent on a plan card. */
+  readonly agentId?: string;
   readonly agentName?: string;
   /** A plan card's ways back: decline it with words the agent keeps planning with. */
   readonly onAddToPlan?: (
@@ -106,7 +108,7 @@ export function PermissionCard({
   if (plan === null && planBlob !== null && !stored?.eof && !stored?.error)
     return (
       <div
-        className="chat-block"
+        className="chat-plan chat-plan-loading"
         data-kind="permission"
         data-testid="item"
         data-test-kind="permission"
@@ -114,7 +116,7 @@ export function PermissionCard({
         aria-busy="true"
       >
         <p className="chat-resolution" data-testid="plan-loading">
-          Loading the plan…
+          <span className="g-progress" aria-hidden="true" /> Loading the plan…
         </p>
       </div>
     );
@@ -124,6 +126,7 @@ export function PermissionCard({
         item={item}
         approval={plan}
         request={request}
+        agentId={agentId}
         agentName={agentName}
         onRespond={onRespond}
         onAddToPlan={

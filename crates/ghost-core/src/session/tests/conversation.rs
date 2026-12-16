@@ -572,6 +572,7 @@ async fn a_photo_from_the_phone_reaches_the_agent_as_a_jpeg() {
             ghost_protocol::composer::ComposerInput {
                 text: String::new(),
                 attachments: vec![attachment.id],
+                annotations: Vec::new(),
                 mentions: vec![],
             },
         )
@@ -630,6 +631,7 @@ async fn fork_copies_only_selected_image_metadata_and_missing_metadata_rolls_bac
             ghost_protocol::composer::ComposerInput {
                 text: "look at this image".into(),
                 attachments: vec![attachment.id],
+                annotations: Vec::new(),
                 mentions: vec![],
             },
         )
@@ -1011,4 +1013,90 @@ async fn a_handoff_carries_the_failing_command_and_its_error_with_secrets_hidden
     assert!(handoff.contains("--token <SECRET>"), "{handoff}");
     assert!(!handoff.contains(&flag_value), "the flag's value is hidden");
     assert!(!handoff.contains(&bearer), "the bearer token is hidden");
+}
+
+#[tokio::test]
+async fn browser_selection_is_separate_from_the_editable_request_and_owns_its_image() {
+    use ghost_protocol::composer::{ChatImageContext, ComposerAnnotation, ComposerInput};
+    let (driver, handle) = turn_driver("selection", "done");
+    let rig = rig(vec![driver], WriterConfig::STANDARD, Knobs::STANDARD);
+    let chat = rig.manager.create_chat("mock", &rig.folder).await.unwrap();
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(1, 1)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let image = rig
+        .manager
+        .composer_paste(&chat.id, png.into_inner(), None)
+        .await
+        .unwrap();
+    let mut input = ComposerInput {
+        text: "Change the label".into(),
+        annotations: vec![ComposerAnnotation {
+            label: "Save · Button".into(),
+            details: "HTML: <button>Save</button>".into(),
+            image: Some("unknown".into()),
+        }],
+        ..Default::default()
+    };
+    assert!(
+        rig.manager
+            .composer_save_draft(&chat.id, input.clone())
+            .await
+            .is_err()
+    );
+    assert!(
+        rig.manager
+            .composer_send(&chat.id, input.clone())
+            .await
+            .is_err()
+    );
+    input.annotations[0].image = Some(image.id.clone());
+    input.attachments.push(image.id);
+    input.annotations.push(ComposerAnnotation {
+        label: "Link".into(),
+        details: "Selector: a".into(),
+        image: None,
+    });
+    rig.manager
+        .composer_save_draft(&chat.id, input.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        rig.manager.composer_draft(&chat.id).await.unwrap().input,
+        input
+    );
+    rig.manager.composer_send(&chat.id, input).await.unwrap();
+    handle.wait_for(CommandMatch::Prompt).await;
+    status(&rig, &chat.id, SessionStatus::Ready).await;
+    let parts = handle
+        .commands()
+        .into_iter()
+        .find_map(|command| match command {
+            LoggedCommand::Prompt { parts, .. } => Some(parts),
+            _ => None,
+        })
+        .unwrap();
+    assert!(matches!(&parts[0],PromptPart::Text{text} if text=="Change the label"));
+    assert!(matches!(&parts[2],PromptPart::Text{text} if text.contains("HTML: <button>")));
+    assert!(matches!(&parts[3], PromptPart::Image { .. }));
+    let turn_id = rig
+        .manager
+        .conversation_turns(&chat.id, None)
+        .await
+        .unwrap()
+        .turns[0]
+        .turn_id
+        .clone();
+    let media = rig
+        .manager
+        .chat_message_images(&chat.id, ChatImageContext::Turn { turn_id })
+        .await
+        .unwrap();
+    assert_eq!(media.images.len(), 2);
+    assert_eq!(media.annotations[0].image, Some(1));
+    assert_eq!(media.annotations[1].image, None);
+    assert_eq!(media.annotations[0].label, "Save · Button");
+    stop(&rig, &chat.id).await;
 }

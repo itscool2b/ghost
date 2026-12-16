@@ -13,7 +13,7 @@
 
 /* ---------- Window and panes (6.1) ---------- */
 
-.chat-app {
+.chat-app:where(:not(dialog)) {
   position: relative;
   display: grid;
   grid-template-columns: var(--ui-sidebar-width) minmax(0, 1fr);

@@ -1,4 +1,4 @@
-import { GitFork, ReceiptText, RotateCcw } from "lucide-react";
+import { Check, Circle, CircleDot, GitFork, ReceiptText, RotateCcw } from "lucide-react";
 import { Fragment, memo, useRef } from "react";
 import type { PlanEntry, UiAnswer } from "../../bindings";
 import type { RequestState } from "../../lib/chat/chatStore";
@@ -195,6 +195,7 @@ export const TurnView = memo(function TurnView({
                   onRespond={(optionId) =>
                     actions.onRespondPermission(item.request.request_id, optionId)
                   }
+                  agentId={agentId}
                   agentName={actions.agentName}
                   onAddToPlan={actions.onAddToPlan}
                   onAcceptPlanEdited={actions.onAcceptPlanEdited}
@@ -277,8 +278,21 @@ export const TurnView = memo(function TurnView({
 });
 
 function Plan({ entries }: { readonly entries: readonly PlanEntry[] }) {
+  const completed = entries.filter((entry) => entry.status === "completed").length;
   return (
-    <section aria-label="Plan" data-testid="plan">
+    <section className="chat-plan-progress g-card" aria-label="Plan" data-testid="plan">
+      <div className="chat-plan-progress-head">
+        <strong>Plan</strong>
+        <progress
+          className="g-meter"
+          aria-label="Steps completed"
+          value={completed}
+          max={entries.length}
+        />
+        <span>
+          {completed} of {entries.length}
+        </span>
+      </div>
       <ul className="chat-checklist">
         {entries.map((entry, index) => (
           <li
@@ -288,13 +302,15 @@ function Plan({ entries }: { readonly entries: readonly PlanEntry[] }) {
             data-testid="plan-entry"
             data-test-status={entry.status}
           >
-            <input
-              type="checkbox"
-              checked={entry.status === "completed"}
-              readOnly
-              aria-label={entry.status.replace("_", " ")}
-            />{" "}
-            {entry.content}
+            <span className="sr-only">{entry.status.replace("_", " ")} </span>
+            {entry.status === "completed" ? (
+              <Check size={16} aria-hidden="true" />
+            ) : entry.status === "in_progress" ? (
+              <CircleDot size={16} aria-hidden="true" />
+            ) : (
+              <Circle size={16} aria-hidden="true" />
+            )}
+            <span>{entry.content}</span>
           </li>
         ))}
       </ul>

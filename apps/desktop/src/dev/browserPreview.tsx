@@ -19,8 +19,10 @@ import type {
   ChatBrowser,
   ComposerAttachment,
   ComposerInput,
+  EventBatch,
   GhostEvent,
   HistoryEntry,
+  MessageMedia,
   PickedElement,
 } from "../bindings";
 import { ChatView } from "../components/chat/ChatView";
@@ -30,6 +32,7 @@ import {
   chatSummary,
   ev,
   FakeTransport,
+  frame,
   historyPage,
   items,
   lists,
@@ -40,7 +43,7 @@ import { withPreviewContext } from "./previewContext";
 
 interface FixtureControls {
   readonly placements: { tab: string | null; rect: BrowserRect | null; visible: boolean }[];
-  readonly sent: { text: string; attachments: string[] }[];
+  readonly sent: ComposerInput[];
   readonly pastes: { name: string | undefined; bytes: number; png: boolean }[];
   readonly outside: string[];
   readonly annotate: { tab: string; on: boolean }[];
@@ -473,19 +476,24 @@ function Preview() {
       agent_name: "Claude Code",
       title: turn.length ? "Check the pricing page" : null,
     });
+    const history = [...turn];
+    let receive: ((batch: EventBatch) => void) | null = null;
+    const media = new Map<string, MessageMedia>();
     const transport = withPreviewContext(
       new FakeTransport({
-        attach: async () =>
-          attachResult(
+        attach: async (_id, onFrame) => {
+          receive = onFrame;
+          return attachResult(
             chat.id,
-            turn.length,
-            historyPage(chat.id, items(numbered(turn.map((event) => [null, event] as const)))),
+            history.length,
+            historyPage(chat.id, items(numbered(history.map((event) => [null, event] as const)))),
             { chat, session: sessionInfo({ status: "ready" }) },
-          ),
+          );
+        },
         lists: async () =>
           lists(1, {
             capabilities: {
-              images: true,
+              images: !new URLSearchParams(location.search).has("textOnly"),
               steer: false,
               interrupt: true,
               resume: true,
@@ -504,7 +512,7 @@ function Preview() {
             },
           }),
         send: async (_chat, text) => {
-          browser.controls.sent.push({ text, attachments: [] });
+          browser.controls.sent.push({ text, attachments: [], mentions: [] });
           return {
             prompt_id: `p${browser.controls.sent.length}`,
             queued: false,
@@ -515,6 +523,16 @@ function Preview() {
     );
     const files: ComposerAttachment[] = [];
     let draft: ComposerInput = { text: "", attachments: [], mentions: [] };
+    const pictures = new Map<string, string>();
+    const images: import("../lib/chatImages").ChatImagesApi = {
+      list: async (_, context) =>
+        (context.type === "turn" && media.get(context.turn_id)) || { images: [], annotations: [] },
+      preview: async (_chat, source) => ({
+        png_base64: source.type === "attachment" ? (pictures.get(source.id) ?? "") : "",
+        width: 560,
+        height: 360,
+      }),
+    };
     transport.composer = {
       ...transport.composer,
       draft: async () => ({
@@ -535,11 +553,29 @@ function Preview() {
           bytes: bytes.length,
           image: true,
         };
+        pictures.set(
+          item.id,
+          btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")),
+        );
         files.push(item);
         return item;
       },
       send: async (_id, input) => {
-        browser.controls.sent.push({ text: input.text, attachments: [...input.attachments] });
+        browser.controls.sent.push(input);
+        const id = `picked-${browser.controls.sent.length}`;
+        const images: MessageMedia["images"] = [];
+        const annotations = (input.annotations ?? []).map(({ label, details, image }) => ({
+          label,
+          details,
+          image: image
+            ? images.push({ name: label, source: { type: "attachment", id: image } }) - 1
+            : null,
+        }));
+        media.set(id, { images, annotations });
+        const update = [ev.turnStarted(id), ev.user(`${id}.u`, input.text), ev.turnEnded(id)];
+        const start = history.length;
+        history.push(...update);
+        receive?.(frame(chat.id, start, update));
         return {
           prompt_id: `p${browser.controls.sent.length}`,
           queued: false,
@@ -558,7 +594,7 @@ function Preview() {
       browser.opened = true;
       void browser.open(CHAT, "localhost:3104/pricing", true);
     }
-    return { chat, transport: Object.assign(transport, { browser: store }) };
+    return { chat, transport: Object.assign(transport, { browser: store, images }) };
   });
   return (
     <main className="chat-app" style={{ display: "flex", flexDirection: "column" }}>

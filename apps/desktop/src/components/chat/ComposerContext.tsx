@@ -6,7 +6,7 @@ import type { ComposerAttachment, FileMention } from "../../bindings";
 import type { ComposerTransport } from "../../lib/composer";
 import { composerDraft } from "../../lib/composerDraft";
 import { errorMessage } from "../../lib/errors";
-import { ChatImageTile } from "./ChatImages";
+import { AnnotationChip, ChatImageTile } from "./ChatImages";
 
 export function useComposerContext(chatId: string | undefined, api: ComposerTransport | undefined) {
   const [draft] = useState(() => composerDraft(chatId, api));
@@ -25,7 +25,7 @@ export function useComposerContext(chatId: string | undefined, api: ComposerTran
 
   const run = async (action: () => Promise<ComposerAttachment | null>): Promise<void> => {
     if (inFlight.current || !api || !chatId || !draft.getSnapshot().ready) return;
-    if (draft.getSnapshot().attachments.length >= 8) {
+    if (draft.getSnapshot().attachments.length + draft.getSnapshot().annotations.length >= 8) {
       setError("Send up to eight attachments at a time.");
       return;
     }
@@ -78,6 +78,11 @@ export function useComposerContext(chatId: string | undefined, api: ComposerTran
 
   return {
     attachments,
+    annotations: saved.annotations,
+    removeAnnotation: (index: number) =>
+      draft.update({
+        annotations: draft.getSnapshot().annotations.filter((_, at) => at !== index),
+      }),
     mentions,
     text: saved.text,
     ready: saved.ready,
@@ -143,9 +148,25 @@ export function ContextChips({
 }: {
   readonly context: ReturnType<typeof useComposerContext>;
 }) {
-  if (!context.attachments.length && !context.mentions.length && !context.busy) return null;
+  if (
+    !context.annotations.length &&
+    !context.attachments.length &&
+    !context.mentions.length &&
+    !context.busy
+  )
+    return null;
   return (
     <section className="composer-context" aria-label="Message context">
+      {context.annotations.map((note, index) => (
+        <AnnotationChip
+          // biome-ignore lint/suspicious/noArrayIndexKey: Multiple picks can describe the same element.
+          key={`${note.label}-${index}`}
+          label={note.label}
+          details={note.details}
+          source={note.image ? { type: "attachment", id: note.image } : undefined}
+          onRemove={() => context.removeAnnotation(index)}
+        />
+      ))}
       {context.attachments.map((item) =>
         item.image ? (
           <ChatImageTile

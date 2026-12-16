@@ -38,7 +38,44 @@ async function until(fn, label, ms = 5000) {
   }
 }
 
+// Exercise the script used by the native picker as well as the simulated panel.
+async function checkPicker(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      '<form style="padding:32px"><input type="hidden" value="hidden-data"><textarea>field-data</textarea><button>Continue</button></form>',
+    );
+    await page.evaluate(() => {
+      window.picks = [];
+      window.ipc = {
+        postMessage: (message) => {
+          const event = JSON.parse(message);
+          if (event.kind === "pick") window.picks.push(event);
+        },
+      };
+    });
+    await page.addScriptTag({
+      path: fileURLToPath(new URL("../src-tauri/src/browser/page.js", import.meta.url)),
+    });
+    await page.evaluate(() => window.__auraBrowser.annotate(true));
+    await page.locator("button").click();
+    await page.locator("textarea").click();
+    await page.locator("form").click({ position: { x: 10, y: 10 } });
+    await page.waitForFunction(() => window.picks.length === 3);
+    const picks = await page.evaluate(() => window.picks.map((pick) => pick.elements[0]));
+    assert.deepEqual(
+      picks.map((element) => element.tag),
+      ["button", "textarea", "form"],
+    );
+    assert.match(picks[0].html, /Continue/);
+    assert.doesNotMatch(JSON.stringify(picks), /hidden-data|field-data/);
+  } finally {
+    await page.close();
+  }
+}
+
 export async function checkBrowser(browser, url, out, engine) {
+  await checkPicker(browser);
   for (const theme of ["light", "dark"]) {
     const label = `${engine} ${theme}`;
     const context = await browser.newContext({
@@ -121,17 +158,43 @@ export async function checkBrowser(browser, url, out, engine) {
       await note.waitFor({ state: "detached" });
       const sent = await page.evaluate(() => window.browserFixture.sent.at(-1));
       assert.match(sent.text, /Make the button match the brand/, `${label}: the note is sent`);
-      assert.match(sent.text, /Start free/, `${label}: it names the element`);
+      assert.equal(sent.text, "Make the button match the brand");
+      assert.match(sent.annotations[0].label, /Start free · Button/);
+      assert.match(sent.annotations[0].details, /HTML: <button/);
+      assert.ok(sent.annotations[0].image);
+      assert.deepEqual(sent.attachments, []);
+      const sentMessage = page.locator(".chat-user-wrap").filter({ hasText: sent.text }).first();
+      await sentMessage.locator(".annotation-chip img").waitFor();
+      assert.equal(await sentMessage.getByTestId("prompt-text").textContent(), sent.text);
+      assert.equal(await sentMessage.locator(".chat-image-gallery").count(), 0);
       await until(() => frameShown(page), `${label}: the page shows after sending`);
 
       // Add to chat puts the note in the message box instead.
       await page.evaluate(() => window.browserFixture.pick(".card h2"));
       await note.waitFor();
+      await page.evaluate(() => window.browserFixture.pick(".hero .cta", true));
+      await note.getByText("2 elements").waitFor();
+      await note.getByRole("button", { name: /Take Start free/ }).click();
+      await note.getByRole("button", { name: "Details" }).click();
+      await note.locator("pre").waitFor();
+      await note.getByRole("button", { name: "Details" }).click();
       await field.fill("Larger headings");
       await note.getByRole("button", { name: "Add to chat" }).click();
       await note.waitFor({ state: "detached" });
       const composer = page.locator(".chat-composer textarea").first();
-      assert.match(await composer.inputValue(), /Larger headings/, `${label}: added to the box`);
+      assert.equal(await composer.inputValue(), "Larger headings");
+      const chip = page.locator(".chat-composer .annotation-chip");
+      await chip.getByRole("button", { name: /View selection/ }).click();
+      const selectionDialog = page
+        .getByRole("dialog")
+        .filter({ has: page.locator(".annotation-description") });
+      await selectionDialog.locator("img").waitFor();
+      await selectionDialog.getByText("Details", { exact: true }).click();
+      assert.match(await selectionDialog.locator("pre").textContent(), /Selector:/);
+      await page.keyboard.press("Escape");
+      await chip.getByRole("button", { name: /Remove selection/ }).click();
+      assert.equal(await chip.count(), 0);
+      assert.equal(await composer.inputValue(), "Larger headings");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor({ state: "detached" });
 
@@ -236,6 +299,33 @@ export async function checkBrowser(browser, url, out, engine) {
     } finally {
       await context.close();
     }
+  }
+  const plain = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await plain.goto(`${url}/?preview=browser&textOnly`);
+    await plain.getByTestId("browser-annotate").click();
+    await until(() => frameShown(plain), "The page is ready to pick");
+    await plain.evaluate(() => window.browserFixture.pick(".hero .cta"));
+    const note = plain.getByTestId("browser-note");
+    await note.getByText(/cannot see images/).waitFor();
+    await note.getByRole("button", { name: "Add to chat" }).click();
+    const chip = plain.locator(".chat-composer .annotation-chip");
+    await chip.waitFor();
+    assert.equal(await chip.locator("img").count(), 0);
+    const input = plain.getByTestId("composer-input");
+    assert.equal(await input.inputValue(), "");
+    await input.fill("Try a shorter label");
+    await input.press("Enter");
+    await plain.locator(".chat-user-wrap .annotation-chip").waitFor();
+    const sent = await plain.evaluate(() => window.browserFixture.sent.at(-1));
+    assert.equal(sent.text, "Try a shorter label");
+    assert.equal(sent.annotations[0].image, null);
+    assert.doesNotMatch(sent.annotations[0].details, /attached image/);
+  } finally {
+    await plain.close();
   }
   await checkBrowserMedia(browser, url, out, engine);
 }

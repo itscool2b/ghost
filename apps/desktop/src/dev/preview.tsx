@@ -1063,6 +1063,22 @@ function synthetic(mode: string): GhostEvent[] {
           "2. Give each project a clearer heading row.",
           "3. Keep keyboard focus on the same chat when new activity arrives.",
           "",
+          ...(new URLSearchParams(location.search).has("longPlan")
+            ? Array.from({ length: 12 }, (_, index) => [
+                "",
+                `## Project ${index + 1}`,
+                "",
+                "Check that opening another chat leaves the active project visible.",
+                "",
+                "1. Open a project with several groups.",
+                "2. Switch chats using the keyboard.",
+                "",
+                "```ts",
+                "const active = projects.find(project => project.id === selected);",
+                "```",
+                "",
+              ]).flat()
+            : []),
           "## Verification",
           "",
           "- `pnpm --filter @ghost/desktop check:chat`",
