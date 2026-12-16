@@ -15,7 +15,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
   {
     id: "browser",
     title: "Point to the change.",
-    text: "Select a button in the browser and describe the interaction.",
+    text: "Click Annotate, pick an element and send your note with a screenshot and HTML.",
     art: {
       picture: "browser",
       alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
@@ -145,7 +145,7 @@ function Picture({ art }: { art: Art }) {
 
 // Notes track the annotated element, running server, reviewer comment and project chart.
 const ANNOTATIONS: Record<string, { box: string; path: string }> = {
-  browser: { box: "0 0 500 320", path: "M211 126 Q202 159 149 159 L162 150 M149 159 L163 167" },
+  browser: { box: "0 0 500 320", path: "M346 8 Q375 15 405 10 L395 5 M405 10 L396 17" },
   terminal: { box: "0 0 674 904", path: "M102 862 Q167 855 267 862 M244 868 Q184 864 137 868" },
   changes: { box: "0 0 428 244", path: "M390 215 Q351 222 313 167 L314 180 M313 167 L326 172" },
   project: { box: "0 0 728 869", path: "M541 376 Q492 390 477 461 L472 444 M477 461 L491 449" },
