@@ -133,3 +133,30 @@ describe("durable composer draft coordination", () => {
     expect(broken.saveDraft).not.toHaveBeenCalled();
   });
 });
+
+it("keeps selections out of text and restores them across a draft reload", async () => {
+  const api = fake();
+  const store = new ComposerDraftStore("chat", api);
+  await Promise.resolve();
+  const first = {
+    label: "Save · Button",
+    details: "HTML: <button>Save</button>",
+    image: "picture",
+  };
+  const second = { label: "Cancel · Button", details: "Selector: .cancel", image: null };
+  store.addAnnotation(first, "Make it bigger");
+  store.addAnnotation(second, "");
+  const sent = store.input();
+  expect(sent.text).toBe("saved\n\nMake it bigger");
+  expect(sent.attachments).toEqual([]);
+  await store.flush();
+  expect(api.saveDraft).toHaveBeenCalledWith("chat", sent);
+  api.draft = async () => ({ input: sent, files: [] });
+  const restored = new ComposerDraftStore("chat", api);
+  await Promise.resolve();
+  expect(restored.input().annotations).toEqual([first, second]);
+  restored.addAnnotation(first, "Also here");
+  restored.consume(sent);
+  expect(restored.input().annotations).toEqual([first]);
+  await restored.flush();
+});

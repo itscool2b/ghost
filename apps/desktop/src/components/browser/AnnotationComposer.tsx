@@ -1,4 +1,4 @@
-import { ArrowUp, MessageSquarePlus, X } from "lucide-react";
+import { ArrowUp, MessageSquarePlus, MousePointer2, Scan, X } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -7,7 +7,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Annotation, elementLabel } from "../../lib/annotation";
+import {
+  type Annotation,
+  annotationText,
+  friendlyElement,
+  selectionLabel,
+} from "../../lib/annotation";
 import { fitTextarea } from "../../lib/fitTextarea";
 
 /** Where the note sits: below what was picked, or above it when there is no room, inside the page. */
@@ -89,27 +94,30 @@ export function AnnotationComposer({
   useEffect(() => {
     field.current?.focus();
   }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the note's text changes its height after React commits it.
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (!node) return;
+    const measure = () =>
+      setSize((previous) =>
+        previous.width === node.offsetWidth && previous.height === node.offsetHeight
+          ? previous
+          : { width: node.offsetWidth, height: node.offsetHeight },
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the note changes the height.
   useLayoutEffect(() => {
     if (field.current) fitTextarea(field.current, 44, 160, () => 0);
-    const node = box.current;
-    if (node && (node.offsetWidth !== size.width || node.offsetHeight !== size.height))
-      setSize({ width: node.offsetWidth, height: node.offsetHeight });
   }, [note]);
 
   const at = notePosition(anchor, page, size);
   const elements = annotation?.elements ?? [];
   const many = elements.length > 1;
   const area = annotation?.pick.mode === "area";
-  const subject =
-    givenSubject ??
-    (area
-      ? `The area marked${elements[0] ? ` around ${elementLabel(elements[0])}` : ""}`
-      : many
-        ? `${elements.length} elements`
-        : elements[0]
-          ? elementLabel(elements[0])
-          : "");
+  const subject = givenSubject ?? (annotation ? selectionLabel(annotation) : "");
   const empty = !noteOptional && !note.trim();
   return (
     <div
@@ -128,6 +136,11 @@ export function AnnotationComposer({
       }}
     >
       <div className="browser-note-subject">
+        {area ? (
+          <Scan size={16} aria-hidden="true" />
+        ) : (
+          <MousePointer2 size={16} aria-hidden="true" />
+        )}
         <span className="browser-note-subject-text" title={subject}>
           {subject}
         </span>
@@ -150,12 +163,12 @@ export function AnnotationComposer({
                 {index + 1}
               </span>
               <span className="browser-note-element" title={element.selector}>
-                {elementLabel(element)}
+                {friendlyElement(element)}
               </span>
               <button
                 type="button"
                 className="g-button g-button-ghost g-button-icon g-button-24"
-                aria-label={`Take ${elementLabel(element)} off the note`}
+                aria-label={`Take ${friendlyElement(element)} off the note`}
                 onClick={() => onRemove?.(index)}
               >
                 <X size={12} />
@@ -181,6 +194,12 @@ export function AnnotationComposer({
           }
         }}
       />
+      {annotation ? (
+        <details className="g-fold browser-note-details">
+          <summary>Details</summary>
+          <pre className="g-fold-body">{annotationText("", annotation, false)}</pre>
+        </details>
+      ) : null}
       {error ? (
         <p className="ui-error browser-note-error" role="alert">
           {error}

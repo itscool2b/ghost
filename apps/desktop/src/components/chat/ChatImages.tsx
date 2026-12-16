@@ -1,4 +1,4 @@
-import { ImageOff, RotateCcw, X } from "lucide-react";
+import { ImageOff, MousePointer2, RotateCcw, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ChatImage, ChatImageContext, ChatImageSource } from "../../bindings";
+import type { ChatImage, ChatImageContext, ChatImageSource, MessageMedia } from "../../bindings";
 import { type ChatImagesApi, ImagePreviews } from "../../lib/chatImages";
 import { errorMessage } from "../../lib/errors";
 import { Modal } from "./Modal";
@@ -173,17 +173,66 @@ export function ChatImageTile({
   );
 }
 
+export function AnnotationChip({
+  label,
+  details,
+  source,
+  onRemove,
+}: {
+  readonly label: string;
+  readonly details: string;
+  readonly source?: ChatImageSource;
+  readonly onRemove?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const context = useContext(Context);
+  return (
+    <span className="composer-context-chip annotation-chip">
+      <button
+        type="button"
+        className="annotation-open"
+        aria-label={`View selection: ${label}`}
+        title={label}
+        onClick={() => setOpen(true)}
+      >
+        {source && context ? (
+          <span className="annotation-thumb">
+            <Preview source={source} name={label} />
+          </span>
+        ) : (
+          <MousePointer2 size={14} aria-hidden="true" />
+        )}
+        <span className="annotation-label">{label}</span>
+      </button>
+      {onRemove ? (
+        <button type="button" aria-label={`Remove selection: ${label}`} onClick={onRemove}>
+          <X size={14} />
+        </button>
+      ) : null}
+      {open ? (
+        <Modal title={label} size="lg" className="chat-image-dialog" onClose={() => setOpen(false)}>
+          {source ? <Preview source={source} name={label} full /> : null}
+          <details className="g-fold" open={!source}>
+            <summary>Details</summary>
+            <pre className="g-fold-body annotation-description">{details}</pre>
+          </details>
+        </Modal>
+      ) : null}
+    </span>
+  );
+}
+
 export function MessageImages({ context: message }: { readonly context: ChatImageContext }) {
   const context = useContext(Context);
-  const [images, setImages] = useState<ChatImage[]>([]);
+  const [media, setMedia] = useState<MessageMedia | null>(null);
   const key = JSON.stringify(message);
   useEffect(() => {
-    setImages([]);
+    setMedia(null);
     if (!context) return;
     let active = true;
     void context.api.list(context.chatId, JSON.parse(key) as ChatImageContext).then(
       (value) => {
-        if (active) setImages(value.slice(0, 8));
+        if (active) setMedia(value);
       },
       () => {},
     );
@@ -191,13 +240,33 @@ export function MessageImages({ context: message }: { readonly context: ChatImag
       active = false;
     };
   }, [context, key]);
-  return images.length ? (
-    <ul className="chat-image-gallery" aria-label="Attached images">
-      {images.map((image) => (
-        <li key={JSON.stringify(image.source)}>
-          <ChatImageTile image={image} />
-        </li>
-      ))}
-    </ul>
-  ) : null;
+  if (!media) return null;
+  const attached = new Set(media.annotations.map((note) => note.image));
+  const images = media.images.filter((_, index) => !attached.has(index));
+  return (
+    <>
+      {media.annotations.length ? (
+        <div className="chat-selections">
+          {media.annotations.map((note, index) => (
+            <AnnotationChip
+              // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list is immutable.
+              key={index}
+              label={note.label}
+              details={note.details}
+              source={note.image === null ? undefined : media.images[note.image]?.source}
+            />
+          ))}
+        </div>
+      ) : null}
+      {images.length ? (
+        <ul className="chat-image-gallery" aria-label="Attached images">
+          {images.map((image) => (
+            <li key={JSON.stringify(image.source)}>
+              <ChatImageTile image={image} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
 }

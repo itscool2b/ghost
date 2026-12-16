@@ -32,7 +32,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { BrowserEvent, BrowserRect, BrowserTab } from "../../bindings";
-import { type Annotation, annotationImage, annotationText, marks } from "../../lib/annotation";
+import {
+  type Annotation,
+  annotationImage,
+  annotationText,
+  marks,
+  selectionLabel,
+} from "../../lib/annotation";
 import {
   type BrowserStore,
   clampShare,
@@ -58,9 +64,17 @@ export interface AnnotationTarget {
   /** Whether the agent sees images (`null` until its session says). */
   readonly images: boolean | null;
   /** Sends the note to the chat now (or queues it): answers why not, or null. */
-  readonly send: (text: string, image: Uint8Array | null) => Promise<string | null>;
+  readonly send: (
+    text: string,
+    image: Uint8Array | null,
+    selection?: { label: string; details: string },
+  ) => Promise<string | null>;
   /** Puts the note in the message box instead: answers why not, or null. */
-  readonly add: (text: string, image: Uint8Array | null) => Promise<string | null>;
+  readonly add: (
+    text: string,
+    image: Uint8Array | null,
+    selection?: { label: string; details: string },
+  ) => Promise<string | null>;
 }
 
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -505,9 +519,17 @@ export function BrowserPanel({
       const image =
         target.images === false
           ? null
-          : await annotationImage(current, themeColor("--g-volt", "rgb(59, 130, 246)"));
-      const message = annotationText(text, current, image !== null);
-      const why = await (how === "send" ? target.send : target.add)(message, image);
+          : await annotationImage(
+              current,
+              themeColor("--g-volt", "rgb(59, 130, 246)"),
+              2048,
+              themeColor("--g-bg", "rgb(255, 255, 255)"),
+            );
+      const selection = {
+        label: selectionLabel(current),
+        details: annotationText("", current, image !== null),
+      };
+      const why = await (how === "send" ? target.send : target.add)(text, image, selection);
       if (why) setNoteError(why);
       else closeNote();
     } catch (error) {

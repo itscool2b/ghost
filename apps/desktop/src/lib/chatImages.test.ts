@@ -45,7 +45,10 @@ describe("image preview lifetime", () => {
     const create = vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:${++sequence}`);
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const preview = vi.fn<ChatImagesApi["preview"]>().mockResolvedValue(result);
-    const cache = new ImagePreviews({ preview, list: async () => [] }, "chat");
+    const cache = new ImagePreviews(
+      { preview, list: async () => ({ images: [], annotations: [] }) },
+      "chat",
+    );
     return { create, revoke, preview, cache };
   }
 

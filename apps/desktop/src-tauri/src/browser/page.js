@@ -816,7 +816,6 @@
     "placeholder",
     "title",
     "for",
-    "value",
     "data-testid",
   ];
   const describeElement = (element) => ({
@@ -824,13 +823,18 @@
     id: element.id || null,
     classes: Array.from(element.classList).slice(0, 12),
     attributes: Object.fromEntries(
-      ATTRIBUTES.filter(
-        (name) => element.hasAttribute(name) && !(name === "value" && element.type === "password"),
-      ).map((name) => [name, clean(element.getAttribute(name), 200)]),
+      ATTRIBUTES.filter((name) => element.hasAttribute(name)).map((name) => [
+        name,
+        clean(element.getAttribute(name), 200),
+      ]),
     ),
     selector: selectorOf(element),
     // biome-ignore lint/performance/useDomNodeTextContent: the text as shown on the page
-    text: clean(element.innerText ?? element.textContent ?? "", 200),
+    text:
+      element.closest("input, textarea, [contenteditable]") ||
+      element.querySelector("textarea, [contenteditable]")
+        ? ""
+        : clean(element.innerText ?? element.textContent ?? "", 200),
     rect: box(element),
     styles: (() => {
       const style = getStyle(element);
@@ -838,6 +842,13 @@
     })(),
     component: componentOf(element),
     html: (() => {
+      // A parent can contain hidden inputs or prefilled fields. Omit its markup
+      // instead of serializing form values, including those outside the visible crop.
+      if (
+        element.closest("input, textarea, select, [contenteditable]") ||
+        element.querySelector("input, textarea, select, [contenteditable]")
+      )
+        return "";
       const html = element.outerHTML.replace(/\s+/g, " ");
       return html.length > 600 ? `${html.slice(0, 600)}…` : html;
     })(),
@@ -847,7 +858,7 @@
   const ANNOTATE_STYLE = `
     :host { all: initial; }
     .box { position: fixed; pointer-events: none; box-sizing: border-box; border: 2px solid var(--accent);
-      background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 3px;
+      background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; outline: 1px solid var(--ink);
       transition: left 60ms ease-out, top 60ms ease-out, width 60ms ease-out, height 60ms ease-out; }
     .area { border-style: dashed; transition: none; }
     .tag { position: fixed; pointer-events: none; max-width: 320px; padding: 2px 8px; border-radius: 999px;
@@ -908,12 +919,19 @@
         width: `${rect.width}px`,
         height: `${rect.height}px`,
       });
-      const classes = Array.from(element.classList).slice(0, 2).join(".");
-      label.textContent = `${element.localName}${classes ? `.${classes}` : ""}  ${Math.round(rect.width)}×${Math.round(rect.height)}`;
+      const name = clean(
+        element.getAttribute("aria-label") || element.getAttribute("alt") || "",
+        40,
+      );
+      const kind =
+        element.localName === "a"
+          ? "Link"
+          : element.localName.charAt(0).toUpperCase() + element.localName.slice(1);
+      label.textContent = `${name ? `${name} · ` : ""}${kind}  ${Math.round(rect.width)}×${Math.round(rect.height)}`;
+      label.style.display = "block";
       Object.assign(label.style, {
-        display: "block",
-        left: `${Math.max(4, rect.x)}px`,
-        top: `${rect.y > 26 ? rect.y - 24 : rect.y + rect.height + 4}px`,
+        left: `${Math.max(4, Math.min(rect.x, innerWidth - label.offsetWidth - 4))}px`,
+        top: `${rect.y > 26 ? rect.y - 24 : Math.min(innerHeight - 26, rect.y + rect.height + 4)}px`,
       });
     };
     // A pick goes once the picker's own marks are off the page, so its screenshot shows the page

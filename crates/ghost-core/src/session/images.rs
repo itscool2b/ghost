@@ -4,7 +4,10 @@ use crate::chatstore::composer::{ComposerCommand, ComposerReply};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ghost_protocol::{
     PromptPart,
-    composer::{ChatImage, ChatImageContext, ChatImagePreview, ChatImageSource},
+    composer::{
+        ChatImage, ChatImageContext, ChatImagePreview, ChatImageSource, MessageAnnotation,
+        MessageMedia,
+    },
 };
 use std::{
     io::{Cursor, Read},
@@ -87,7 +90,7 @@ impl SessionManager {
         &self,
         chat_id: &str,
         context: ChatImageContext,
-    ) -> Result<Vec<PromptPart>, SessionError> {
+    ) -> Result<(Vec<PromptPart>, Vec<MessageAnnotation>), SessionError> {
         check_context(&context)?;
         self.composer_folder(chat_id).await?;
         match self
@@ -100,7 +103,7 @@ impl SessionManager {
             .await
             .map_err(|error| invalid(error.to_string()))?
         {
-            ComposerReply::ImageParts(parts) => Ok(parts),
+            ComposerReply::ImageParts(parts, annotations) => Ok((parts, annotations)),
             _ => Err(invalid("The message image response was invalid.")),
         }
     }
@@ -109,9 +112,9 @@ impl SessionManager {
         &self,
         chat_id: &str,
         context: ChatImageContext,
-    ) -> Result<Vec<ChatImage>, SessionError> {
-        let parts = self.image_parts(chat_id, context.clone()).await?;
-        Ok(parts
+    ) -> Result<MessageMedia, SessionError> {
+        let (parts, annotations) = self.image_parts(chat_id, context.clone()).await?;
+        let images = parts
             .iter()
             .enumerate()
             .map(|(index, _)| ChatImage {
@@ -121,7 +124,11 @@ impl SessionManager {
                 },
                 name: format!("Attached image {}", index + 1),
             })
-            .collect())
+            .collect();
+        Ok(MessageMedia {
+            images,
+            annotations,
+        })
     }
 
     pub async fn chat_image_preview(
@@ -189,7 +196,7 @@ impl SessionManager {
                 if index >= 8 {
                     return Err(invalid("The message image reference is invalid."));
                 }
-                let parts = self.image_parts(chat_id, context).await?;
+                let (parts, _) = self.image_parts(chat_id, context).await?;
                 match parts.get(index as usize) {
                     Some(PromptPart::Image { blob, .. }) => blob.clone(),
                     _ => return Err(invalid("This message image is no longer available.")),

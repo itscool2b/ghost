@@ -37,7 +37,7 @@ pub async fn chat_message_images(
     state: State<'_, AppState>,
     chat_id: String,
     context: ghost_protocol::composer::ChatImageContext,
-) -> Result<Vec<ghost_protocol::composer::ChatImage>, AppError> {
+) -> Result<ghost_protocol::composer::MessageMedia, AppError> {
     Ok(state
         .sessions()?
         .chat_message_images(&chat_id, context)

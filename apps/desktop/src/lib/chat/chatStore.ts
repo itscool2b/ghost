@@ -989,10 +989,18 @@ export class ChatStore {
       return false;
     }
     let ack: PromptAck;
-    if (text.trim() === "" && !context?.attachments.length && !context?.mentions.length)
+    if (
+      text.trim() === "" &&
+      !context?.attachments.length &&
+      !context?.mentions.length &&
+      !context?.annotations?.length
+    )
       return false;
     try {
-      if (context && (context.attachments.length || context.mentions.length)) {
+      if (
+        context &&
+        (context.attachments.length || context.mentions.length || context.annotations?.length)
+      ) {
         if (!this.#transport.composer)
           throw new Error("Attachments are unavailable in this session.");
         ack = await this.#transport.composer.send(this.chatId, { text, ...context });
@@ -1036,13 +1044,20 @@ export class ChatStore {
       this.#set({ ...this.#state, sendError: "This turn is no longer available for steering." });
       return false;
     }
-    if (!text.trim() && !context?.attachments.length && !context?.mentions.length) return false;
+    if (
+      !text.trim() &&
+      !context?.attachments.length &&
+      !context?.mentions.length &&
+      !context?.annotations?.length
+    )
+      return false;
     this.#set({ ...this.#state, steeringPending: true, sendError: null });
     try {
       const answer = await this.#transport.composer.steer(this.chatId, expectedTurnId, {
         text,
         attachments: [...(context?.attachments ?? [])],
         mentions: [...(context?.mentions ?? [])],
+        ...(context?.annotations?.length ? { annotations: context.annotations } : {}),
       });
       const accepted = answer.state === "accepted";
       this.#set({

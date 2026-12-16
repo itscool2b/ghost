@@ -1752,6 +1752,7 @@ impl Backend for AppBackend {
                     ghost_protocol::composer::ComposerInput {
                         text,
                         attachments,
+                        annotations: Vec::new(),
                         mentions: Vec::new(),
                     },
                 )

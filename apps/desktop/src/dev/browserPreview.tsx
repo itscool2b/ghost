@@ -40,7 +40,7 @@ import { withPreviewContext } from "./previewContext";
 
 interface FixtureControls {
   readonly placements: { tab: string | null; rect: BrowserRect | null; visible: boolean }[];
-  readonly sent: { text: string; attachments: string[] }[];
+  readonly sent: ComposerInput[];
   readonly pastes: { name: string | undefined; bytes: number; png: boolean }[];
   readonly outside: string[];
   readonly annotate: { tab: string; on: boolean }[];
@@ -504,7 +504,7 @@ function Preview() {
             },
           }),
         send: async (_chat, text) => {
-          browser.controls.sent.push({ text, attachments: [] });
+          browser.controls.sent.push({ text, attachments: [], mentions: [] });
           return {
             prompt_id: `p${browser.controls.sent.length}`,
             queued: false,
@@ -515,6 +515,15 @@ function Preview() {
     );
     const files: ComposerAttachment[] = [];
     let draft: ComposerInput = { text: "", attachments: [], mentions: [] };
+    const pictures = new Map<string, string>();
+    const images: import("../lib/chatImages").ChatImagesApi = {
+      list: async () => ({ images: [], annotations: [] }),
+      preview: async (_chat, source) => ({
+        png_base64: source.type === "attachment" ? (pictures.get(source.id) ?? "") : "",
+        width: 560,
+        height: 360,
+      }),
+    };
     transport.composer = {
       ...transport.composer,
       draft: async () => ({
@@ -535,11 +544,15 @@ function Preview() {
           bytes: bytes.length,
           image: true,
         };
+        pictures.set(
+          item.id,
+          btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")),
+        );
         files.push(item);
         return item;
       },
       send: async (_id, input) => {
-        browser.controls.sent.push({ text: input.text, attachments: [...input.attachments] });
+        browser.controls.sent.push(input);
         return {
           prompt_id: `p${browser.controls.sent.length}`,
           queued: false,
@@ -558,7 +571,7 @@ function Preview() {
       browser.opened = true;
       void browser.open(CHAT, "localhost:3104/pricing", true);
     }
-    return { chat, transport: Object.assign(transport, { browser: store }) };
+    return { chat, transport: Object.assign(transport, { browser: store, images }) };
   });
   return (
     <main className="chat-app" style={{ display: "flex", flexDirection: "column" }}>

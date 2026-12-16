@@ -425,7 +425,8 @@
   position: absolute;
   box-sizing: border-box;
   border: 2px solid var(--g-volt);
-  border-radius: var(--g-radius-4);
+  border-radius: var(--g-radius-6);
+  outline: 1px solid var(--g-bg);
   background-color: var(--g-volt-tint);
   pointer-events: none;
 }
@@ -803,10 +804,13 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: var(--g-space-6);
+  gap: var(--g-space-8);
   box-sizing: border-box;
-  width: min(380px, calc(100% - 16px));
-  padding: var(--g-space-8) var(--g-space-8) var(--g-space-8) var(--g-space-12);
+  width: min(440px, calc(100% - var(--g-space-16)));
+  max-height: calc(100% - var(--g-space-16));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--g-space-12);
   border-radius: var(--g-radius-18);
   background-color: var(--ui-menu-fill);
   box-shadow:
@@ -823,6 +827,19 @@
   }
 }
 
+.browser-note-subject > svg {
+  color: var(--g-volt);
+  margin-right: var(--g-space-4);
+}
+.browser-note-details pre {
+  max-height: 16vh;
+  overflow: auto;
+}
+.browser-note:focus-within {
+  box-shadow:
+    var(--g-shadow-pop),
+    inset 0 0 0 1px var(--g-glass-rim-strong);
+}
 .browser-note-subject {
   display: flex;
   align-items: center;
@@ -833,10 +850,10 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--g-fg-2);
-  font-family: var(--g-mono);
-  font-size: var(--g-text-meta);
-  line-height: var(--g-leading-meta);
+  color: var(--g-fg-1);
+  font-weight: var(--g-weight-medium);
+  font-size: var(--g-text-chat);
+  line-height: var(--g-leading-chat);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -876,7 +893,6 @@
   min-width: 0;
   overflow: hidden;
   color: var(--g-fg-1);
-  font-family: var(--g-mono);
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   text-overflow: ellipsis;
@@ -916,12 +932,16 @@
 
 .browser-note-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--g-line);
+  padding-top: var(--g-space-8);
   align-items: center;
   gap: var(--g-space-4);
 }
 
 .browser-note-pickers {
-  flex: 1;
+  flex: 1 1 14em;
   min-width: 0;
 }
 

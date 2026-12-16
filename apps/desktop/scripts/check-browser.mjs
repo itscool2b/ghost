@@ -121,7 +121,11 @@ export async function checkBrowser(browser, url, out, engine) {
       await note.waitFor({ state: "detached" });
       const sent = await page.evaluate(() => window.browserFixture.sent.at(-1));
       assert.match(sent.text, /Make the button match the brand/, `${label}: the note is sent`);
-      assert.match(sent.text, /Start free/, `${label}: it names the element`);
+      assert.equal(sent.text, "Make the button match the brand");
+      assert.match(sent.annotations[0].label, /Start free · Button/);
+      assert.match(sent.annotations[0].details, /HTML: <button/);
+      assert.ok(sent.annotations[0].image);
+      assert.deepEqual(sent.attachments, []);
       await until(() => frameShown(page), `${label}: the page shows after sending`);
 
       // Add to chat puts the note in the message box instead.
@@ -131,7 +135,19 @@ export async function checkBrowser(browser, url, out, engine) {
       await note.getByRole("button", { name: "Add to chat" }).click();
       await note.waitFor({ state: "detached" });
       const composer = page.locator(".chat-composer textarea").first();
-      assert.match(await composer.inputValue(), /Larger headings/, `${label}: added to the box`);
+      assert.equal(await composer.inputValue(), "Larger headings");
+      const chip = page.locator(".annotation-chip");
+      await chip.getByRole("button", { name: /View selection/ }).click();
+      const selectionDialog = page
+        .getByRole("dialog")
+        .filter({ has: page.locator(".annotation-description") });
+      await selectionDialog.locator("img").waitFor();
+      await selectionDialog.getByText("Details", { exact: true }).click();
+      assert.match(await selectionDialog.locator("pre").textContent(), /Selector:/);
+      await page.keyboard.press("Escape");
+      await chip.getByRole("button", { name: /Remove selection/ }).click();
+      assert.equal(await chip.count(), 0);
+      assert.equal(await composer.inputValue(), "Larger headings");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor({ state: "detached" });
 

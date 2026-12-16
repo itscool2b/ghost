@@ -75,9 +75,10 @@ function Preview() {
     const calls: { source: ChatImageSource; full: boolean }[] = [];
     const sent: ComposerInput[] = [];
     const images: ChatImagesApi = {
-      list: async (_id, context) => [
-        { source: { type: "message", context, index: 0 }, name: "Attached image 1" },
-      ],
+      list: async (_id, context) => ({
+        annotations: [],
+        images: [{ source: { type: "message", context, index: 0 }, name: "Attached image 1" }],
+      }),
       preview: async (_id, source, full) => {
         calls.push({ source, full });
         await new Promise((resolve) => setTimeout(resolve, 70));

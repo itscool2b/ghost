@@ -36,6 +36,29 @@ pub struct ComposerInput {
     pub text: String,
     pub attachments: Vec<String>,
     pub mentions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub annotations: Vec<ComposerAnnotation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ComposerAnnotation {
+    pub label: String,
+    pub details: String,
+    pub image: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct MessageAnnotation {
+    pub label: String,
+    pub details: String,
+    pub image: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct MessageMedia {
+    pub images: Vec<ChatImage>,
+    pub annotations: Vec<MessageAnnotation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
