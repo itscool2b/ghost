@@ -152,14 +152,15 @@ it("keeps selections out of text and restores them across a draft reload", async
   expect(sent.attachments).toEqual([]);
   await store.flush();
   expect(api.saveDraft).toHaveBeenCalledWith("chat", sent);
-  api.draft = async () => ({ input: sent, files: [] });
+  api.draft = async () => ({ input: structuredClone(sent), files: [] });
   const restored = new ComposerDraftStore("chat", api);
   await Promise.resolve();
   expect(restored.input().annotations).toEqual([first, second]);
-  restored.update({ annotations: [second] });
+  restored.update({ annotations: restored.getSnapshot().annotations.slice(1) });
   expect(restored.input().text).toBe("saved");
+  const submitted = restored.input();
   restored.addAnnotation({ ...first, note: "Also here" });
-  restored.consume(sent);
+  restored.consume(submitted);
   expect(restored.input().annotations).toEqual([{ ...first, note: "Also here" }]);
   expect(restored.input().text).toBe("");
   await restored.flush();
