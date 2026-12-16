@@ -783,9 +783,21 @@
   }
 }
 @media (max-width: 767px) {
+  .page-column:has(.installers) .page-head {
+    grid-template-columns: minmax(0, 1fr) min(29%, 120px);
+    gap: var(--sp-4);
+  }
+  .page-column:has(.installers) .page-head-text {
+    display: contents;
+  }
+  .page-column:has(.installers) .page-lead {
+    grid-column: 1 / -1;
+  }
   .page-column:has(.installers) .page-art {
-    width: 120px;
-    justify-self: end;
+    grid-area: 1 / 2;
+    max-width: none;
+    width: 100%;
+    order: 0;
   }
   .installer-group {
     grid-template-columns: minmax(0, 1fr);

@@ -280,11 +280,15 @@ test("accounts answer nothing until they are turned on, and nowhere but the site
   // With accounts on, the pages Stripe's Checkout comes back to are there.
   for (const [path, words] of [
     ["/plus", /Ghost Plus/],
-    ["/plus/done", /Your payment went through/],
+    ["/plus/done", /Check Settings under Remote access in Ghost for your current plan/],
   ]) {
     const page = await runtime.dispatchFetch(SITE + path);
     assert.equal(page.status, 200, path);
-    assert.match(await page.text(), words, path);
+    const html = await page.text();
+    assert.match(html, words, path);
+    // A return URL alone cannot confirm a charge. Only a signed webhook changes a plan.
+    assert.match(html, /Remote access is free for now/, path);
+    assert.doesNotMatch(html, /Your payment went through/, path);
   }
   const elsewhere = await call("start", {
     body: { email: "a@example.com" },
