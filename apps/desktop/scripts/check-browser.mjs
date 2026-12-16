@@ -74,8 +74,57 @@ async function checkPicker(browser) {
   }
 }
 
+async function checkAnnotateMode(browser, url) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "no-preference",
+  });
+  try {
+    await page.goto(`${url}/?preview=browser`);
+    await until(() => frameShown(page), "The browser is ready for Annotate");
+    const toggle = page.getByTestId("browser-annotate");
+    const help = page.locator(".browser-pick-help");
+    const viewport = page.getByTestId("browser-page");
+    const before = await viewport.boundingBox();
+    // Record actual transitions so a slow machine cannot miss the first frame.
+    await page.evaluate(() => {
+      window.transitions = [];
+      document.addEventListener("transitionrun", (event) => {
+        if (event.propertyName !== "transform") return;
+        if (event.target.matches(".browser-pick-help")) window.transitions.push("hint");
+        if (event.target.matches(".browser-annotate-icon svg")) window.transitions.push("icon");
+      });
+    });
+    for (const active of [true, false]) {
+      await page.evaluate(() => {
+        window.transitions = [];
+      });
+      await toggle.click();
+      await page.waitForFunction(() =>
+        ["icon", "hint"].every((item) => window.transitions.includes(item)),
+      );
+      await help.evaluate((el) =>
+        Promise.all(el.getAnimations().map((animation) => animation.finished)),
+      );
+      assert.equal(await toggle.getAttribute("aria-pressed"), String(active));
+      assert.equal(await help.evaluate((el) => getComputedStyle(el).opacity), active ? "1" : "0");
+      assert.deepEqual(await viewport.boundingBox(), before);
+    }
+    await page.evaluate(() => {
+      document.documentElement.dataset.motion = "off";
+    });
+    await toggle.click();
+    await page.getByTestId("browser-annotate-hint").waitFor();
+    assert.equal(await help.evaluate((el) => el.getAnimations().length), 0);
+    assert.deepEqual(await viewport.boundingBox(), before);
+  } finally {
+    await page.close();
+  }
+}
+
 export async function checkBrowser(browser, url, out, engine) {
   await checkPicker(browser);
+  await checkAnnotateMode(browser, url);
   for (const theme of ["light", "dark"]) {
     const label = `${engine} ${theme}`;
     const context = await browser.newContext({
@@ -123,12 +172,17 @@ export async function checkBrowser(browser, url, out, engine) {
         `${label}: the tab closes`,
       );
 
-      // Annotate: a pick opens the note over the page's picture, with one mark on the element.
-      await page.getByTestId("browser-annotate").click();
-      await page.getByTestId("browser-annotate-hint").waitFor();
+      // Entering Annotate must not move the page under the pointer, even for a frame.
+      const viewport = page.getByTestId("browser-page");
+      const bounds = await viewport.boundingBox();
+      const annotate = page.getByTestId("browser-annotate");
+      await annotate.click();
+      const help = page.getByTestId("browser-annotate-hint");
+      await help.waitFor();
+      assert.equal(await annotate.getAttribute("aria-pressed"), "true");
+      assert.equal(await help.evaluate((el) => el.getAnimations().length), 0, "reduced motion");
+      assert.deepEqual(await viewport.boundingBox(), bounds);
       // Where the element is on screen as the page shows, before the note freezes it.
-      // (The hint moved the page down; the frame follows a frame later.)
-      await page.waitForTimeout(250);
       const element = await page.evaluate(() => {
         const frame = document.querySelector("iframe[data-fixture-page]");
         const box = frame?.contentDocument?.querySelector(".hero .cta")?.getBoundingClientRect();
@@ -145,6 +199,7 @@ export async function checkBrowser(browser, url, out, engine) {
         `${label}: the picture is the page's`,
       );
       assert.ok(await page.getByTestId("browser-note-hint").isVisible(), `${label}: its hint`);
+      assert.deepEqual(await viewport.boundingBox(), bounds);
       const mark = await panel.locator(".browser-mark").boundingBox();
       assert.ok(
         mark && element && Math.abs(mark.x - element.x) < 3 && Math.abs(mark.y - element.y) < 3,
@@ -262,6 +317,7 @@ export async function checkBrowser(browser, url, out, engine) {
       await page.keyboard.press("Escape");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor({ state: "detached" });
+      assert.deepEqual(await viewport.boundingBox(), bounds);
 
       // Notices: a download, another program's link, a blocked pop-up that opens as a tab.
       const emit = (event) => page.evaluate((value) => window.browserFixture.emit(value), event);

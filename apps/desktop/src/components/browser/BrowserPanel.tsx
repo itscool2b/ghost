@@ -1,11 +1,12 @@
 import "./browser.css";
-import { AgentMark } from "@ghost/ui/graphite";
+import { AgentMark, Keycap } from "@ghost/ui/graphite";
 import {
   AppWindow,
   ArrowLeft,
   ArrowRight,
   Code,
   Copy,
+  Crosshair,
   Download,
   Ellipsis,
   ExternalLink,
@@ -172,6 +173,10 @@ export function BrowserPanel({
   const tabId = tab?.id ?? null;
   const live = Boolean(tab?.url) && !tab?.crashed;
   const annotating = tab?.annotating === true;
+  const picking = annotating || note !== null;
+  const instructions = note
+    ? "Shift-click to add an element. Esc closes the note."
+    : "Click an element or drag over an area. Use the up and down arrows to pick the parent or child. Esc stops annotating.";
 
   const fail = useCallback((error: unknown) => setFailure(errorMessage(error)), []);
   useEffect(() => {
@@ -654,6 +659,30 @@ export function BrowserPanel({
         >
           <Plus size={16} />
         </button>
+        {/* The native page must stay under the pointer as the mode changes. */}
+        <span role="status" className="sr-only">
+          {picking ? instructions : ""}
+        </span>
+        <span
+          className="browser-pick-help"
+          data-active={picking}
+          data-testid={picking ? (note ? "browser-note-hint" : "browser-annotate-hint") : undefined}
+          title={instructions}
+          aria-hidden="true"
+        >
+          <span className="browser-pick-keys">
+            <span>{note ? "Shift-click to add" : "Click or drag"}</span>
+            {!note ? (
+              <span className="browser-pick-levels">
+                <Keycap>↑</Keycap> Parent
+                <Keycap>↓</Keycap> Child
+              </span>
+            ) : null}
+            <span className="browser-pick-escape">
+              <Keycap>Esc</Keycap> {note ? "Close" : "Exit"}
+            </span>
+          </span>
+        </span>
         <span className="browser-tabs-end">
           {!narrow ? (
             <button
@@ -748,7 +777,10 @@ export function BrowserPanel({
             disabled={!live}
             onClick={toggleAnnotate}
           >
-            <SquareDashedMousePointer size={15} />
+            <span className="browser-annotate-icon" aria-hidden="true">
+              <SquareDashedMousePointer size={15} />
+              <Crosshair size={15} />
+            </span>
             <span className="browser-annotate-label">Annotate</span>
           </button>
         ) : null}
@@ -874,19 +906,6 @@ export function BrowserPanel({
           >
             <X size={14} />
           </button>
-        </p>
-      ) : null}
-      {/* The hint stays while a note is open, so the page never moves under it. */}
-      {annotating || note ? (
-        <p
-          className="ui-pane-bar ui-pane-bar-wrap"
-          data-testid={note ? "browser-note-hint" : "browser-annotate-hint"}
-        >
-          <span className="ui-pane-bar-text">
-            {note
-              ? "Shift-click the page to add another element. Esc closes the note."
-              : "Click part of the page, or drag over an area. Arrow Up and Down pick the parent or child; Esc stops."}
-          </span>
         </p>
       ) : null}
       {tab?.error && !tab.loading && view === "page" ? (
