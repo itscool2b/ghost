@@ -40,10 +40,7 @@ export function Agents() {
       <div className="wrap">
         <div className="section-head">
           <h2 id="agents-title" className="title">
-            Change the agent.{" "}
-            <span className="title-line">
-              Keep the chat.
-            </span>
+            Change the agent. <span className="title-line">Keep the chat.</span>
           </h2>
           <p className="lead">
             Choose who takes the next turn. Your messages, commands and edits go with you.

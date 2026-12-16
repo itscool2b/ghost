@@ -159,9 +159,7 @@ export function Features() {
           <h2 className="title" id="features-title">
             Look closer.
           </h2>
-          <p className="lead">
-            Test a change and review the diff beside your chat.
-          </p>
+          <p className="lead">Test a change and review the diff beside your chat.</p>
         </div>
         <div className="chapters">
           {FEATURES.filter((f) => Object.hasOwn(ANNOTATIONS, f.id)).map(
@@ -185,9 +183,7 @@ export function Features() {
         </div>
         <section className="project-spread">
           <div className="caption">
-            <h2 className="title">
-              Project settings.
-            </h2>
+            <h2 className="title">Project settings.</h2>
             <p>
               Set a variable once for every chat in the project. Secrets stay sealed on your
               computer until a chat needs them.
@@ -216,23 +212,13 @@ export function Features() {
             alt="Settings shows a live preview of Ghost and its six colorways."
           />
           <div className="caption">
-            <h2 className="title">
-              Make it yours.
-            </h2>
-            <p>
-              Six colorways, each in light and dark. Or choose Gruvbox or your agent’s theme.
-            </p>
+            <h2 className="title">Make it yours.</h2>
+            <p>Six colorways, each in light and dark. Or choose Gruvbox or your agent’s theme.</p>
             <div className="palette">
               <Sheet name="swatches" size="336 64">
                 <path d="M4 38Q92 33 156 37T332 35" className="trace" pathLength={1} />
                 {["Ghost", "Void", "Bone", "Obsidian", "Moss", "Orchid"].map((name, index) => (
-                  <circle
-                    key={name}
-                    cx={28 + 56 * index}
-                    cy={36}
-                    r={5}
-                    className="swatch"
-                  />
+                  <circle key={name} cx={28 + 56 * index} cy={36} r={5} className="swatch" />
                 ))}
               </Sheet>
               <p>Ghost, Void, Bone, Obsidian, Moss and Orchid.</p>

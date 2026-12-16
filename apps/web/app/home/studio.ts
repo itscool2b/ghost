@@ -199,17 +199,25 @@ export function mountStudio(nodes: HTMLElement[]) {
     if (node.dataset.model === "opening") {
       // Only the wing under the pointer banks. Reading or selecting text elsewhere
       // must never wake the renderer or move a product picture.
-      node.addEventListener("pointermove", (event) => {
-        if (event.pointerType !== "mouse") return;
-        const rect = node.getBoundingClientRect();
-        dx = (2 * (event.clientX - rect.left)) / rect.width - 1;
-        dy = (2 * (event.clientY - rect.top)) / rect.height - 1;
-        wake();
-      }, options);
-      node.addEventListener("pointerleave", () => {
-        dx = dy = 0;
-        wake();
-      }, options);
+      node.addEventListener(
+        "pointermove",
+        (event) => {
+          if (event.pointerType !== "mouse") return;
+          const rect = node.getBoundingClientRect();
+          dx = (2 * (event.clientX - rect.left)) / rect.width - 1;
+          dy = (2 * (event.clientY - rect.top)) / rect.height - 1;
+          wake();
+        },
+        options,
+      );
+      node.addEventListener(
+        "pointerleave",
+        () => {
+          dx = dy = 0;
+          wake();
+        },
+        options,
+      );
     }
     if (node.dataset.model === "game") {
       node.closest(".games")?.addEventListener("change", wake, options);

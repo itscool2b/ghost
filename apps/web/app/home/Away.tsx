@@ -51,14 +51,11 @@ export function Away() {
       <div className="wrap scene-grid" data-flip="">
         <div className="scene-text">
           <h2 id="away-title" className="title">
-            Step away.{" "}
-            <span className="title-line">
-              Stay in the chat.
-            </span>
+            Step away. <span className="title-line">Stay in the chat.</span>
           </h2>
           <p className="lead">
-            Use Ghost for iPhone or a browser to start a task or review a request. Work runs on
-            your computer. Remote access needs a free Ghost account, made in the app.
+            Use Ghost for iPhone or a browser to start a task or review a request. Work runs on your
+            computer. Remote access needs a free Ghost account, made in the app.
           </p>
           <div className="phone-request">
             <Shot

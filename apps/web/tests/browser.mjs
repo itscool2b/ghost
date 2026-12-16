@@ -413,6 +413,16 @@ try {
         "the bar is still at the top after a scroll",
       );
       await page.locator(".nav-cta.btn-primary").waitFor();
+      // The longest platform suffix used to overlap GitHub just above 820px.
+      for (const width of [768, 821, 880, 920, 1024]) {
+        await page.setViewportSize({ width, height: 1000 });
+        const room = await page.locator(".nav-cta").evaluate((action) => {
+          const links = document.querySelector(".nav-links").getBoundingClientRect();
+          return action.getBoundingClientRect().left - links.right;
+        });
+        assert.ok(room >= 8, `Download has ${room}px of clearance at ${width}px`);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
       await travel(page);
 
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -426,7 +436,10 @@ try {
       await page.locator(".site-nav[data-body-action]").waitFor();
       assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), false);
       assert.equal(await page.locator(".hero-actions a:visible").count(), 1);
-      assert.equal(await page.locator(".hero-actions .btn-primary").getAttribute("href"), "/download");
+      assert.equal(
+        await page.locator(".hero-actions .btn-primary").getAttribute("href"),
+        "/download",
+      );
       assert.equal(await page.locator(".get .btn-primary").count(), 1);
       await audit(page, "the home page");
       // This Windows WebKit harness does not expose OS full-keyboard-access settings.
@@ -784,7 +797,7 @@ try {
       await motion.route("**/*", (route) =>
         route.request().url().startsWith(base) ? route.continue() : route.abort(),
       );
-      // The opening's words flip in as the page loads and have landed a second later, which a slow
+      // The opening's words rise as the page loads and have landed a second later, which a slow
       // machine can be too late to see. So the page itself notes each one as it starts.
       await motion.addInitScript(() => {
         window.boils = [];

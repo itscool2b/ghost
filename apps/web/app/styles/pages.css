@@ -41,11 +41,6 @@
 .page-art [data-painted] + .sketch .drawn-mark {
   visibility: hidden;
 }
-@media (max-width: 1023px) {
-  .page-art {
-    width: 100%;
-  }
-}
 .page-column {
   max-width: var(--s-text);
 }
@@ -65,10 +60,10 @@
   margin-bottom: var(--sp-20);
 }
 
-/* A head with a picture: the words at left, the picture at right, their feet on one line. */
+/* Keep the drawing beside the title even when the lead continues beneath both. */
 .page-head-art {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: var(--sp-10);
 }
 
@@ -85,9 +80,13 @@
   max-width: 100%;
 }
 .receipt-wing {
+  position: relative;
+  padding-block: var(--sp-4);
   width: 160px;
   max-width: 100%;
-  stroke-width: 8;
+}
+.receipt-wing .boil-wing {
+  width: 100%;
 }
 .page-title,
 .error-page .title,
@@ -95,13 +94,11 @@
   font-family: var(--s-serif);
   font-weight: 400;
   letter-spacing: var(--s-serif-tight);
+  overflow-wrap: anywhere;
 }
 .page-column-wide .page-head-art .page-title {
   font-size: var(--t-8);
   line-height: var(--l-8);
-}
-.page-head-art {
-  align-items: center;
 }
 .page-head-art .page-title > span {
   color: inherit;
@@ -481,13 +478,14 @@
   }
 
   .page-head-art {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) min(29%, 220px);
+    gap: var(--sp-6);
   }
 
   .page-art {
-    order: -1;
-    justify-self: start;
-    max-width: 46%;
+    justify-self: end;
+    width: 100%;
+    min-width: 0;
   }
 
   .release-entry {
@@ -501,8 +499,6 @@
     align-items: baseline;
   }
 }
-
-/* Two 400px panels, one gap and the tablet gutters. Short plan facts can stay paired. */
 
 @media (max-width: 639px) {
   .page {
@@ -619,7 +615,7 @@
 .installer .data-rows {
   margin-block: var(--sp-4);
 }
- .page-column-wide:has(.plans) {
+.page-column-wide:has(.plans) {
   max-width: var(--s-narrow);
 }
 .plans h2,
@@ -742,10 +738,6 @@ html:has(.archive) {
 .error-page .error-actions {
   align-self: start;
 }
-.receipt-wing {
-  position: relative;
-  padding-block: var(--sp-4);
-}
 .receipt-wing:after {
   content: "";
   position: absolute;
@@ -797,6 +789,10 @@ html:has(.archive) {
   }
 }
 @media (max-width: 767px) {
+  .page-head-art .page-title {
+    font-size: var(--t-8);
+    line-height: var(--l-8);
+  }
   .page-head-art {
     grid-template-columns: minmax(0, 1fr) min(29%, 120px);
     gap: var(--sp-4);
@@ -809,9 +805,6 @@ html:has(.archive) {
   }
   .page-head-art .page-art {
     grid-area: 1 / 2;
-    max-width: none;
-    width: 100%;
-    order: 0;
   }
   .installer-group {
     grid-template-columns: minmax(0, 1fr);

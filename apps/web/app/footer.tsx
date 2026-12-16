@@ -38,7 +38,8 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
 /** The public frame. Legal documents keep their plain foot. */
 export function SiteFooter() {
   const { pathname } = useLocation();
-  const plain = pathname === "/" || /^\/(terms|privacy|third-party-notices|admin)\/?$/.test(pathname);
+  const plain =
+    pathname === "/" || /^\/(terms|privacy|third-party-notices|admin)\/?$/.test(pathname);
   return (
     <footer className="site-footer">
       <div className="footer-frame">

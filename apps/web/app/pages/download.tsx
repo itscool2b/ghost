@@ -100,7 +100,7 @@ export default function Download() {
       {warned ? (
         <p className="note download-status" role="status">
           {updates
-            ? "These installers are unsigned. Expect a system warning. Once installed, Ghost updates itself."
+            ? "Your system warns about the missing publisher signature. Once installed, Ghost updates itself."
             : "Preview build. These installers are unsigned and do not update themselves."}
         </p>
       ) : null}

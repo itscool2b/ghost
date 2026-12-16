@@ -492,7 +492,9 @@ export function createModel(kind: string, wake = () => {}) {
         (0.13 + 0.04 * x + 0.07 * intro) * tilt,
       );
       sculpture.position.y = (intro * 13 - 4) * tilt + (kind === "closing" ? travel * 94 : 0);
-      sculpture.scale.setScalar((span + travel * (kind === "opening" ? 68 : 130)) / LOGO_VIEWBOX[0]);
+      sculpture.scale.setScalar(
+        (span + travel * (kind === "opening" ? 68 : 130)) / LOGO_VIEWBOX[0],
+      );
     };
   }
   return { scene, camera, pose };

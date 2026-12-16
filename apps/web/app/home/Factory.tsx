@@ -153,8 +153,8 @@ export function Factory() {
           One brief for the team.
         </h2>
         <p className="lead">
-          Turn on Software Factory in Settings under Experiments. A coordinator plans and
-          assigns the work. You decide what’s ready.
+          Turn on Software Factory in Settings under Experiments. A coordinator plans and assigns
+          the work. You decide what’s ready.
         </p>
       </div>
       <div className="factory-story" data-scroll="factory">

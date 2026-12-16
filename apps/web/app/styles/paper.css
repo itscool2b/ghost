@@ -131,10 +131,12 @@
   width: 88%;
   margin-inline: auto;
 }
-.press, .mobile-press {
+.press,
+.mobile-press {
   stroke: var(--s-thread);
 }
-.press .stock, .mobile-press .stock {
+.press .stock,
+.mobile-press .stock {
   stroke: var(--s-art-strong);
 }
 .factory-story {
@@ -260,7 +262,6 @@
   html.js .perforation:not(.foot-tear) [data-revealed] .loose {
     animation: separate var(--d-arrive) var(--s-glide) both;
   }
-
 }
 @keyframes separate {
   from {

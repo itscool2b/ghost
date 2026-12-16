@@ -155,7 +155,9 @@
 
 /* Leave the right slot in place so the links never move when Download changes hands. */
 .nav-cta {
-  transition: opacity var(--d-press) var(--s-swift), visibility 0s,
+  transition:
+    opacity var(--d-press) var(--s-swift),
+    visibility 0s,
     background-color var(--d-fast) var(--s-swift);
 }
 
@@ -164,10 +166,13 @@
 .nav-end:has(.nav-menu[open]) .nav-cta {
   opacity: 0;
   visibility: hidden;
-  transition: opacity var(--d-press) var(--s-swift), visibility 0s var(--d-press);
+  transition:
+    opacity var(--d-press) var(--s-swift),
+    visibility 0s var(--d-press);
 }
 
-@media (max-width: 820px) {
+/* Keep the platform suffix clear of GitHub between the menu and the wide bar. */
+@media (max-width: 919px) {
   .nav-cta-for {
     display: none;
   }
@@ -512,8 +517,6 @@
   font-weight: 500;
   letter-spacing: -0.03em;
 }
-
-
 
 @media (max-width: 1023px) {
   .footer-grid {

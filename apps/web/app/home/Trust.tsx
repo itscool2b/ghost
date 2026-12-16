@@ -29,17 +29,11 @@ export function Trust() {
           <h2 id="trust-title" className="heading">
             You decide what runs.
           </h2>
-          <p className="lead">
-            Review commands on your computer or a paired phone.
-          </p>
+          <p className="lead">Review commands on your computer or a paired phone.</p>
         </div>
         <div className="trust-cards">
           {CARDS.map((card) => (
-            <article
-              key={card.id}
-              className="trust-card"
-              aria-labelledby={`trust-${card.id}`}
-            >
+            <article key={card.id} className="trust-card" aria-labelledby={`trust-${card.id}`}>
               <h3 id={`trust-${card.id}`}>{card.title}</h3>
               <p>{card.text}</p>
               <div className="trust-art" data-zone="" aria-hidden="true">

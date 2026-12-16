@@ -58,9 +58,7 @@ export function GetIt() {
                 <Words text="with you." from={2} />
               </span>
             </h2>
-            <p className="lead">
-              Free and MIT licensed for Windows, macOS and Linux.
-            </p>
+            <p className="lead">Free and MIT licensed for Windows, macOS and Linux.</p>
             <div className="close-actions" data-reveal="soft">
               <a className="btn btn-primary btn-lg" href="/download">
                 {platform ? <SystemGlyph platform={platform} /> : null}
@@ -82,11 +80,7 @@ export function GetIt() {
               system.kinds.includes(download.kind),
             );
             return (
-              <li
-                key={system.name}
-                className="get-card"
-                data-boil-host=""
-              >
+              <li key={system.name} className="get-card" data-boil-host="">
                 <Boil
                   id={`get-${system.name.toLowerCase()}`}
                   className="get-glyph"

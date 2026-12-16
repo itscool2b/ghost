@@ -10,6 +10,7 @@
 }
 .home .title,
 .trust .heading {
+  overflow-wrap: anywhere;
   font-family: var(--s-serif);
   font-size: var(--t-8);
   line-height: var(--l-8);
@@ -574,8 +575,6 @@
 }
 .trust-cards {
   display: grid;
-  max-width: var(--s-narrow);
-  margin-inline: auto;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: var(--sp-12);
 }
@@ -797,6 +796,7 @@
 .get-more {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: var(--sp-2) var(--sp-6);
   margin-top: var(--sp-8);
@@ -904,7 +904,8 @@
     width: min(54%, 220px);
   }
   .hero-title {
-    --t-9: clamp(38px, 12.6vw, 64px);
+    /* Leave a full word, including its period, room at twice the text size. */
+    --t-9: clamp(38px, (100vw - 2 * var(--s-gutter)) / 7.3, 64px);
     --l-9: calc(var(--t-9) * 1.04);
   }
   .hero-actions {
