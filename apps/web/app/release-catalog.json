@@ -3,64 +3,64 @@
     "channel": "stable",
     "signed": true,
     "publisher_signed": false,
-    "version": "0.27.1",
-    "pub_date": "2026-12-15T10:23:57-05:00",
-    "notes": "Review, edit or send back a Codex plan before it runs.",
-    "checksums_url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/SHA256SUMS",
+    "version": "0.28.0",
+    "pub_date": "2026-12-16T06:00:27-05:00",
+    "notes": "Expand a plan to read it or jump between sections.",
+    "checksums_url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/SHA256SUMS",
     "downloads": [
       {
         "kind": "macos_universal_dmg",
         "label": "macOS · Apple silicon and Intel",
         "requirements": "macOS 13.3 or newer",
-        "file": "Ghost_0.27.1_universal.dmg",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost_0.27.1_universal.dmg",
-        "sha256": "38f2403676cb04f856ff719a79a5b1ae1282f6d2c6ed0db6ed10bbac2d7b21c5",
-        "bytes": 239566508
+        "file": "Ghost_0.28.0_universal.dmg",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost_0.28.0_universal.dmg",
+        "sha256": "13c4ecf4e56e14eda1412ed6b0bb49058f05bf42a955316bff12cf32cdd03525",
+        "bytes": 239859841
       },
       {
         "kind": "windows_x64_nsis",
         "label": "Windows · x64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.27.1_x64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost_0.27.1_x64-setup.exe",
-        "sha256": "46bd92c89d2b7bd03db3727bc7862682c9b47e134276575f660e31b5eaaf96ca",
-        "bytes": 193761768
+        "file": "Ghost_0.28.0_x64-setup.exe",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost_0.28.0_x64-setup.exe",
+        "sha256": "92e262c3e45d4f0cdd9ec314fce84fbedd72682bc493583963ff53be9a62a871",
+        "bytes": 193759916
       },
       {
         "kind": "windows_arm64_nsis",
         "label": "Windows · ARM64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.27.1_arm64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost_0.27.1_arm64-setup.exe",
-        "sha256": "34f97e0c81f4011600834d1dc8d572cb45054569388ebc375c497a1cf26444e8",
-        "bytes": 190914839
+        "file": "Ghost_0.28.0_arm64-setup.exe",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost_0.28.0_arm64-setup.exe",
+        "sha256": "0f2ba937986dc3e1a7331cfea0be9ac6439e51978c83d06e1c02d21714f264ec",
+        "bytes": 190937812
       },
       {
         "kind": "linux_x64_appimage",
         "label": "Linux · AppImage",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.27.1_amd64.AppImage",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost_0.27.1_amd64.AppImage",
-        "sha256": "39ebfb5d2fd78eb0c38e8d45d9ce64d43e05c4b277bb2c0cc370c764ea49e123",
-        "bytes": 290712056
+        "file": "Ghost_0.28.0_amd64.AppImage",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost_0.28.0_amd64.AppImage",
+        "sha256": "ce06921e23fdc7e6b18999a882b8fd2fea225d936e08722793baf5b2e7257df0",
+        "bytes": 290695672
       },
       {
         "kind": "linux_x64_deb",
         "label": "Linux · Debian and Ubuntu",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.27.1_amd64.deb",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost_0.27.1_amd64.deb",
-        "sha256": "6924c21e58b2bc0170b6a93808d7246e07bcade8c29410a25d1adc9be914c191",
-        "bytes": 209401164
+        "file": "Ghost_0.28.0_amd64.deb",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost_0.28.0_amd64.deb",
+        "sha256": "8ddb769335cbae39042ab34e96748d5ccbe80f1379270672df11853f65820f81",
+        "bytes": 209411778
       },
       {
         "kind": "linux_x64_rpm",
         "label": "Linux · Fedora and other RPM systems",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost-0.27.1-1.x86_64.rpm",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.27.1/Ghost-0.27.1-1.x86_64.rpm",
-        "sha256": "b83e37e3475f019ec0dbe0a90a1855d07d947c061d84b84aa164c2d3cc983ce8",
-        "bytes": 209409142
+        "file": "Ghost-0.28.0-1.x86_64.rpm",
+        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.0/Ghost-0.28.0-1.x86_64.rpm",
+        "sha256": "988962fd19fbcf5c719dce92ccb1e08ca55f777c047310e2167ff8e65eeca0ff",
+        "bytes": 209420040
       }
     ]
   }
