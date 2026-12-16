@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------------------ top bar */
 
 /*
- * The bar (header.tsx), as Grok's: 56px at the top of every page as it scrolls, in the page's own
+ * The 56px bar (header.tsx) stays at the top as each page scrolls. It keeps the page’s own
  * warm black, with a hairline that draws in under it over the first 64px of scroll. The wing and
  * "Ghost" at left, grey links in the middle that a pill glides between under the pointer, Download
  * at right. Under 768px the links fold into a menu, a solid sheet over the page. No blur and no
@@ -60,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  height: 40px;
+  height: var(--s-target);
   color: var(--s-ink);
   text-decoration: none;
 }
@@ -81,7 +81,7 @@
 }
 
 /*
- * Venice's rail: one pill behind the links that glides to the one under the pointer and fades when
+ * Navigation rail: one pill behind the links that glides to the one under the pointer and fades when
  * the pointer leaves (header.tsx sets its place). Without scripts each link takes its own fill.
  */
 .nav-glide {
@@ -110,7 +110,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 32px;
+  height: var(--s-target);
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   color: var(--s-soft);
@@ -401,7 +401,7 @@
 
 /*
  * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
- * its parts stay), laid out as Grok's: the wordmark and its line at left, a hairline standing
+ * its parts stay): the wordmark and its line at left, a hairline standing
  * between it and the columns of grey links, and the operator's copyright under them. Under it the
  * name drawn very large in one hairline and cut off by the page's foot, drawing itself as it comes
  * up the screen.

@@ -1,7 +1,7 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * Ghost theme, dark, at 2x, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * Ghost theme, dark, at 2x (3x for the wide annotation), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
@@ -16,10 +16,10 @@
  *
  * Each picture's size goes into app/product-images.json, which the site reads for width and height.
  * Then the link-preview card (public/og.jpg, 1200x630): the home page's opening in miniature, the
- * statement over the window picture, with the sculpted wing next to it.
+ * statement over the handoff, with the sculpted wing next to it.
  *
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
- *   [--png folder]   (--only og makes the card alone, from the window picture already there)
+ *   [--png folder]   (--only og makes the card alone, from the existing handoff picture)
  * Without --server it starts the desktop's Vite on 127.0.0.1:1427 (strictPort) and stops it after.
  * Run the web dev server on localhost:1429 for remote. Use --only to recapture a subset.
  * --png also writes each capture as PNG into a folder of your choice, to look at.
@@ -124,13 +124,17 @@ const teamPictures = ["team", "report"].flatMap((name) =>
 );
 
 const SHOTS = [
-  { name: "handoff", viewport: { width: 1200, height: 750 }, stage: switchAgent, width: 2400 },
+  { name: "handoff", viewport: { width: 1200, height: 570 }, stage: switchAgent, width: 2400 },
   {
     name: "handoff-detail",
     viewport: { width: 796, height: 560 },
-    stage: switchAgent,
+    async stage(page) {
+      await switchAgent(page);
+      // Narrow the real window after choosing, keeping both handoff actions in view.
+      await page.setViewportSize({ width: 668, height: 580 });
+    },
     width: 760,
-    clip: async () => ({ x: 263, y: 176, width: 524, height: 316 }),
+    clip: async () => ({ x: 263, y: 158, width: 390, height: 350 }),
   },
   { name: "factory", viewport: desktopSize, stage: board, width: 2000, target: ".overlay-panel" },
   {
@@ -192,6 +196,7 @@ const SHOTS = [
   },
   {
     name: "browser",
+    scale: 3,
     viewport: { width: 1280, height: 800 },
     async stage(page) {
       await open(page, "preview=browser");
@@ -294,7 +299,7 @@ try {
     if (!wanted(shot.name)) continue;
     const context = await browser.newContext({
       viewport: shot.viewport,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: shot.scale ?? 2,
       reducedMotion: "reduce",
       colorScheme: "dark",
     });
@@ -316,7 +321,7 @@ try {
           Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
         )
       : 12;
-    const width = shot.width ?? Math.round(cssWidth * 2);
+    const width = shot.width ?? Math.round(cssWidth * (shot.scale ?? 2));
     if (values.png) await writeFile(resolve(values.png, `${shot.name}.png`), capture);
     sizes[shot.name] = await encode(
       context,

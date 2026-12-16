@@ -198,6 +198,7 @@
   }
   .fold {
     inset: 0 0 auto auto;
+    width: min(84%, 380px);
   }
   .perforation {
     margin-bottom: var(--sp-4);
@@ -214,6 +215,11 @@
   }
   html.js .sheet[data-revealed] .punches {
     animation: feed-paper var(--d-draw) var(--s-out) both;
+  }
+  /* Advance the sprocket holes along the path and stay there, even when the selection is made by keyboard. */
+  html.js .roster .feed .punches {
+    stroke-dashoffset: calc(var(--choice, 0) * -16.3);
+    transition: stroke-dashoffset var(--d-swap) var(--s-glide);
   }
   html.js .paper-tail {
     transform: translateY(calc(var(--opening, 0) * var(--s-fold)));
@@ -269,11 +275,8 @@
 
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   .faq-sketch {
-    translate: calc(var(--answer, 0) * 3%) calc(var(--answer, 0) * var(--sp-4));
+    translate: calc(var(--answer, 0) * 3%)
+      clamp(0px, calc(var(--answer, 0) * var(--sp-20) - var(--sp-40)), 38svh);
     transition: translate var(--d-rail) var(--s-glide);
   }
 }
-
-
-/* Keep the loose edge clear of the last letter of the phone headline. */
-@media(max-width:767px){.hero-grid .fold {width:min(87%,380px)}}

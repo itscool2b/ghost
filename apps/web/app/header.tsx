@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { usePlatform } from "./platform";
 import { GitHubMark, REPOSITORY } from "./repo";
 
-/** The bar's links: two parts of the home page and the changelog, then the repository. */
+/** The bar's links: three parts of the home page and the changelog, then the repository. */
 const LINKS: readonly { href: string; text: string; page?: string }[] = [
   { href: "/#agents", text: "Agents" },
   { href: "/#factory", text: "Factory" },

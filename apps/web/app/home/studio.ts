@@ -18,6 +18,10 @@ export function mountStudio(nodes: HTMLElement[]) {
   const perch = document.querySelector<HTMLElement>(".hero-perch");
   const models = new Map<HTMLElement, ReturnType<typeof createModel>>();
   const firstSeen = new Map<HTMLElement, number>();
+  // On touch screens scroll the actual painted surface with its section. Moving a
+  // full-window transparent canvas every frame competes with native scrolling.
+  const touch = matchMedia("(pointer: coarse)");
+  let settled = 0;
   let flutter = -Infinity;
   let frame = 0,
     last = 0,
@@ -32,18 +36,35 @@ export function mountStudio(nodes: HTMLElement[]) {
   const events = new AbortController();
   const options = { passive: true, signal: events.signal };
   const resize = new ResizeObserver(wake);
+  function scrolled() {
+    if (!touch.matches || innerWidth >= 768) return wake();
+    clearTimeout(settled);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    settled = window.setTimeout(() => {
+      settled = 0;
+      wake();
+    }, 125);
+  }
   function wake() {
-    if (!frame && !document.hidden && !events.signal.aborted) frame = requestAnimationFrame(paint);
+    if (!settled && !frame && !document.hidden && !events.signal.aborted)
+      frame = requestAnimationFrame(paint);
   }
   function paint(now: number) {
     frame = 0;
     if (document.hidden) return;
     try {
+      const local = touch.matches && innerWidth < 768;
+      if (!local && canvas.parentNode !== document.body) {
+        canvas.parentElement?.removeAttribute("data-painted");
+        document.body.append(canvas);
+        width = 0;
+      }
       if (width !== innerWidth || height !== innerHeight) {
         width = innerWidth;
         height = innerHeight;
         renderer.setPixelRatio(ratio);
-        renderer.setSize(width, height, false);
+        if (!local) renderer.setSize(width, height, false);
       }
       const delta = now - last;
       last = now;
@@ -82,6 +103,19 @@ export function mountStudio(nodes: HTMLElement[]) {
           p = 0.45 + 0.5 * u;
         }
         if (top + h <= 0 || top >= height || !w || !h) continue;
+        if (local) {
+          if (visible) continue;
+          if (node !== canvas.parentNode) {
+            for (const item of nodes) item.removeAttribute("data-painted");
+            node.append(canvas);
+          }
+          const sw = Math.round(w),
+            sh = Math.round(h);
+          if (canvas.width !== Math.floor(sw * ratio) || canvas.height !== Math.floor(sh * ratio))
+            renderer.setSize(sw, sh, false);
+          left = 0;
+          top = height - h;
+        }
         // At the two ends of the page the character dissolves into the original ink.
         if (kind === "closing") {
           if (p >= 0.48) {
@@ -100,7 +134,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         models.set(node, model);
         // Hold a scene's opening frame until the visitor can see the action.
         const start = firstSeen.get(node) ?? now;
-        if ((kind !== "devices" && kind !== "game") || top < height * 0.74)
+        if ((kind !== "devices" && kind !== "game") || rect.top < height * 0.74)
           firstSeen.set(node, start);
         const sample =
           kind === "game"
@@ -131,6 +165,7 @@ export function mountStudio(nodes: HTMLElement[]) {
         )
           wake();
       }
+      if (local && !visible) canvas.parentElement?.removeAttribute("data-painted");
       canvas.hidden = !visible;
       canvas.style.opacity = String(opacity);
     } catch {
@@ -141,6 +176,7 @@ export function mountStudio(nodes: HTMLElement[]) {
     if (events.signal.aborted) return;
     events.abort();
     resize.disconnect();
+    clearTimeout(settled);
     cancelAnimationFrame(frame);
     canvas.remove();
     perch?.style.removeProperty("opacity");
@@ -195,7 +231,7 @@ export function mountStudio(nodes: HTMLElement[]) {
     },
     options,
   );
-  window.addEventListener("scroll", wake, options);
+  window.addEventListener("scroll", scrolled, options);
   window.addEventListener("resize", wake, options);
   document.addEventListener("visibilitychange", wake, options);
   canvas.addEventListener("webglcontextlost", dispose, options);

@@ -13,6 +13,7 @@ import {
 // optical sizes, from @fontsource-variable/source-serif-4).
 import "@ghost/ui/graphite.css";
 import "@fontsource-variable/source-serif-4/opsz.css";
+import displayFace from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url";
 import "./styles/index.css";
 import { BOOT_SCRIPT, Enhancements } from "./enhance";
 import { ErrorPage, FAILED_META, MISSING_META } from "./error-page";
@@ -48,6 +49,15 @@ export function Layout({ children }: { children: ReactNode }) {
           content={tool ? "#0a0a0a" : "#131211"}
           media={tool ? "(prefers-color-scheme: dark)" : undefined}
         />
+        {path === "/" && (
+          <link
+            rel="preload"
+            href={displayFace}
+            as="font"
+            type="font/woff2"
+            crossOrigin="anonymous"
+          />
+        )}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -60,7 +70,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="Every coding agent, one ecosystem: Ghost's window, a coding agent's chat beside the sidebar."
+          content="Many agents. One window. A chat in Ghost is ready to switch to Codex."
         />
         <meta name="twitter:card" content="summary_large_image" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed, hashed boot script. */}

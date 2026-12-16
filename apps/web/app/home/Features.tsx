@@ -266,7 +266,7 @@ export function Features() {
                   id === "memory" ||
                   id === "worktrees",
               ).map(({ id, title, text, art }) => (
-                <article key={id} data-id={id==="dashboard"?id:undefined}>
+                <article key={id} data-id={id === "dashboard" ? id : undefined}>
                   <h3>{title}</h3>
                   <p>
                     {id === "environment"

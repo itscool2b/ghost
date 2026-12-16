@@ -1,24 +1,13 @@
 /*
- * onghost.dev's system (owner, 8 December 2026: "COPY THEM ALL": grok.com/product/bot for the frame,
- * the palette and the cards, wabi.ai for the serif, the tactile pills and the agent rail, venice.inc
- * for the motion; docs/design/visual-language.md, "Website"). Always dark: a warm black page, cards
- * a step off it, headings in one white ink, one grey for what explains, and hairlines. Nothing
- * stands on a field of colour: the app and every card stand on the black, a step lighter, as
- * Grok's do, and the drawings made by hand stand on the page itself in its white line, as Venice's
- * do. Colour is the agents' own and it is small: a mark, a spot, a thread's line. A serif for the
- * opening and the closing statement, Geist for everything else. The app is shown as itself: real
- * pictures of the desktop app (public/product) and the app drawn in HTML in its own Ghost palette.
- *
- * The site's palette, scales and layout are here: --s-* for colour and layout, --sp-* for space,
- * --t-* and --l-* for type, --r* for corners and --d-* for time. The drawn app wears the desktop's
- * Ghost palette (--m-*) and the agents’ individual accents (--st-accent), copied from
- * packages/ui's themes (static.test.mjs holds them equal). check-styles.mjs keeps the site's own
- * sheets on these scales. Nothing glows: depth is tone, a hairline and an inset highlight. Motion
- * may sharpen out of a blur as it arrives (Venice); nothing rests blurred.
+ * onghost.dev. See docs/design/visual-language.md, Website composition.
+ * Real pictures sit directly on warm black with punched paper and the hand-drawn line.
+ * --s-* names colour and layout, --sp-* space, --t-* and --l-* type, --r* corners
+ * and --d-* duration. Keep the product surfaces (--m-*) and small agent accents
+ * (--st-accent) in step with packages/ui. No glow or blur at rest.
  */
 
 :root {
-  /* Grok's warm black: the page, a card a step off it, a panel inside a card, a raised field. */
+  /* Ghost's warm black: the page, a card a step off it, a panel inside a card, a raised field. */
   --s-bg: #131211;
   --s-card: #181716;
   --s-panel: #1f1e1c;
@@ -62,13 +51,13 @@
   --s-green-bg: #1f2a22;
   --s-red-bg: #2a2222;
 
-  /* The display face: Source Serif 4 at its display optical size, for two statements only. */
+  /* The display face: Source Serif 4 at its display optical size, for the statements and examples. */
   --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --s-serif-display: "opsz" 60;
   --s-serif-tight: -0.04em;
 
   /*
-   * The drawn app, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
+   * Product frames and details, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
    * each of these equal to the desktop's token; the paper is the desktop's own mix, a tenth of
    * the ink over the pane.
    */
@@ -162,18 +151,18 @@
   --d-word: 750ms;
   --d-arrive: 900ms;
   --d-draw: 2400ms;
-  /* Venice's arrival: quick to leave, long to land. */
+  /* An arrival: quick to leave, long to land. */
   --s-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Arrive fast, land softly. */
   --s-expo: cubic-bezier(0.16, 1, 0.3, 1);
   /* Travel and settle without a bounce: the rail's glide. */
   --s-glide: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Wabi's press: a pill gives under the finger and springs back. */
+  /* A press: a pill gives under the finger and springs back. */
   --s-press: cubic-bezier(0.25, 1, 0.5, 1);
   /* A colour change under the hand. */
   --s-swift: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Layout: Grok's column of 1216 between 32px gutters, a document column inside it, the bar. */
+  /* Layout: a column of 1216 between 32px gutters, a document column inside it, the bar. */
   --s-max: 1216px;
   --s-text: 680px;
   --s-gutter: var(--sp-8);
@@ -399,8 +388,7 @@ svg {
 /* --------------------------------------------------------------------------- typography */
 
 /*
- * Headings are one ink (owner, 8 December 2026: no heading half in white and half in grey; Grok,
- * Wabi and Venice all set theirs in one). A second sentence takes its own line (.title-line).
+ * Headings are one ink. A second sentence takes its own line (.title-line).
  * Medium, tight, standing on their own; no label above them.
  */
 .title,
@@ -429,7 +417,7 @@ svg {
   text-wrap: balance;
 }
 
-/* The serif's two statements: the opening and the close. */
+/* The opening and the close share one display treatment. */
 .serif {
   font-family: var(--s-serif);
   font-optical-sizing: auto;
@@ -488,7 +476,7 @@ svg {
 /* -------------------------------------------------------------------------- calls to act */
 
 /*
- * Wabi's tactile pills, on the dark page: the one that acts is a sheet of light with a bright top
+ * Tactile pills, on the dark page: the one that acts is a sheet of light with a bright top
  * edge and a shaded foot, the quiet one a dark sheet with the same edge. Both give under the
  * finger and spring back. 36px; 32 small; 44 medium; 52 where a statement ends.
  */
@@ -516,6 +504,12 @@ svg {
     scale var(--d-press) var(--s-press);
 }
 
+@media (pointer: coarse) {
+  .btn,
+  .text-link {
+    min-height: var(--s-target);
+  }
+}
 .btn:active {
   scale: 0.97;
   transition-duration: var(--d-fast), var(--d-fast), var(--d-fast), 120ms;
@@ -603,7 +597,7 @@ svg {
 
 /*
  * A drawing made by hand (ui.tsx, Boil): the same lines three times over, each take pushed about by
- * its own noise and shown in turn, so the line boils (Venice's drawings). As it arrives its lines
+ * its own noise and shown in turn, so the line boils. As it arrives its lines
  * draw themselves, group after group (--i); then it boils while it is on screen, or only under the
  * pointer (data-boil="hover"). What must stay sharp, words and small marks, is set over it and
  * holds still. Without scripts, or where motion is not welcome, it is one still drawing.
@@ -666,7 +660,8 @@ svg {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.js .boil[data-reveal] .boil-take :is(path, use)[pathLength]:not(.dash, .fill, .dot) {
+  /* CSS optimizers lowercase pathLength selectors, which breaks SVG invalidation on arrival. */
+  html.js .boil[data-reveal] .boil-take path:not(.dash, .fill, .dot, .hatch, .punches path) {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
   }
@@ -675,14 +670,15 @@ svg {
     opacity: 0;
   }
 
-  html.js .boil[data-revealed] .boil-take :is(path, use)[pathLength]:not(.dash, .fill, .dot) {
+  html.js .boil[data-revealed] .boil-take path:not(.dash, .fill, .dot, .hatch, .punches path) {
     stroke-dashoffset: 0;
     transition: stroke-dashoffset var(--d-arrive) var(--s-out) calc(var(--i, 0) * var(--s-stagger));
   }
 
   html.js .boil[data-revealed] :is(.dash, .fill, .dot, .boil-over) {
     opacity: 1;
-    transition: opacity var(--d-arrive) var(--s-swift) calc(var(--d-press) + var(--i, 0) * var(--s-stagger));
+    transition: opacity var(--d-arrive) var(--s-swift)
+      calc(var(--d-press) + var(--i, 0) * var(--s-stagger));
   }
 
   html.js .boil[data-revealed] .faded {
@@ -691,16 +687,18 @@ svg {
 
   html.js .boil[data-boil="always"][data-revealed] .boil-take,
   html.js [data-boil-host]:is(:hover, :focus-within) .boil[data-boil="hover"] .boil-take {
-    animation: boil var(--s-boil) steps(1) var(--take, 0ms) 5;
+    animation: boil var(--s-boil) steps(1) 5;
   }
 
-  /* Each take starts a third of the way round from the one before, so one is always showing. */
+  /* One clock for all three drawings. Ending the last two early flashes blank paper. */
+  .boil-take:first-of-type {
+    --first-take: 1;
+  }
   .boil-take:nth-of-type(2) {
-    --take: -250ms;
+    --second-take: 1;
   }
-
   .boil-take:nth-of-type(3) {
-    --take: -125ms;
+    --third-take: 1;
   }
 
   html.js .boil-wing[data-revealed] .wing-eye {
@@ -710,13 +708,14 @@ svg {
 
 @keyframes boil {
   0%,
-  33.32% {
-    opacity: 1;
-  }
-
-  33.33%,
   100% {
-    opacity: 0;
+    opacity: var(--first-take, 0);
+  }
+  33.333% {
+    opacity: var(--second-take, 0);
+  }
+  66.667% {
+    opacity: var(--third-take, 0);
   }
 }
 
@@ -767,7 +766,7 @@ svg {
 /* -------------------------------------------------------------------------------- arrivals */
 
 /*
- * Venice's and Wabi's arrivals. A block marked data-reveal waits, once scripts are in (html.js, set
+ * Arrivals. A block marked data-reveal waits, once scripts are in (html.js, set
  * by the hashed boot script), until enhance.tsx marks it data-revealed; then it sharpens out of a
  * blur into place. "card" rises 24px out of a 14px blur over 900ms, "soft" 8px out of 6px over
  * 500ms, "words" brings each word of a heading in 60ms after the one before, "line" draws a part's
@@ -836,7 +835,7 @@ svg {
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */
 :is([data-off], [data-hidden])
-  :is(.m-loader rect, .m-caret, .m-shimmer, .wing-eye, .boil-take, .packet-run) {
+  :is(.wing-eye, .boil-take, .punches, .swatch, .loose, .roller, .leaf) {
   /* biome-ignore lint/complexity/noImportantStyles: A loop is started by a rule that outweighs this one, and that rule's shorthand sets it running again: the hold must win whatever started the loop. */
   animation-play-state: paused !important;
 }
@@ -848,6 +847,12 @@ svg {
   height: 100%;
   pointer-events: none;
   z-index: 5;
+}
+:where([data-model]:has(> .studio)) {
+  position: relative;
+}
+[data-model] > .studio {
+  position: absolute;
 }
 [data-model][data-painted] > .boil {
   opacity: var(--ink-opacity, 0);

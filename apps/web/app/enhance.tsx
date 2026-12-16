@@ -13,7 +13,7 @@ export const BOOT_SCRIPT =
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * The page-wide motion layer (Venice's arrivals, docs/design/visual-language.md, "Motion"):
+ * The page-wide motion layer (docs/design/visual-language.md, Motion):
  * - arrivals: a block marked [data-reveal] is marked [data-revealed] once it enters (at once under
  *   reduced motion), and the sheets bring it in then: it sharpens out of a blur as it rises. A
  *   block that takes focus arrives then too, wherever it is;
@@ -149,7 +149,7 @@ export function Enhancements() {
       follow();
     }
 
-    // Zones with ambient motion (the hero's live window, the capability views) hold it while
+    // Zones with ambient motion (the drawings and punched paper) hold it while
     // offscreen, and the whole page holds it while its tab is hidden.
     let zones: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {

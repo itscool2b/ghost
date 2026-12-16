@@ -55,9 +55,7 @@ export function Hero() {
               <Words text="One window." from={2} />
             </span>
           </h1>
-          <p className="lead hero-lead">
-            Switch coding agents mid-chat. Keep your messages, commands and edits.
-          </p>
+          <p className="lead hero-lead">Switch coding agents mid-chat. Keep the whole story.</p>
           <div className="hero-actions">
             <a className="btn btn-primary btn-lg" href="/download">
               {platform ? <SystemGlyph platform={platform} /> : null}

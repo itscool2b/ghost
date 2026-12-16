@@ -112,26 +112,30 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     assert.doesNotMatch(downloads, /Ghost updates itself/);
   }
   const home = await readFile(new URL("index.html", root), "utf8");
-  // The app is shown as itself: real pictures (Features.tsx), each with its size and words,
-  // loading as they near the window. The opening's window and every drawing are HTML,
-  // hidden from assistive technology. No canvas, and nothing waits on a script.
-  assert.doesNotMatch(home, /<canvas|<picture/);
+  // Only the handoff loads eagerly. Four narrow variants retain their intrinsic aspect ratios.
+  assert.doesNotMatch(home, /<canvas|class="hw"/);
   const pictures = [...home.matchAll(/<img ([^>]*)>/g)].map((match) => match[1]);
-  assert.equal(pictures.length, 6, "six parts of the app, each a real picture of it");
-  for (const picture of pictures) {
-    assert.match(
-      picture,
-      /^(?:class="[a-z-]+" )?src="\/product\/[a-z]+\.webp" width="\d+" height="\d+" alt="[^"]{40,}"/,
-    );
-    assert.match(picture, /loading="lazy"/);
+  assert.equal(pictures.length, 14);
+  assert.equal((home.match(/<source media="\(max-width: 767px\)"/g) ?? []).length, 4);
+  for (const [i, picture] of pictures.entries()) {
+    assert.match(picture, /src="\/product\/[a-z]+\.webp" width="\d+" height="\d+"/);
+    assert.match(picture, i === 0 ? /loading="eager".*fetchPriority="high"/i : /loading="lazy"/);
+    // The last two textures illustrate devices. The permission and terminal have accessible copies.
+    assert.match(picture, i < 12 ? /alt="[^"]{30,}"/ : /alt=""/);
   }
-  assert.match(home, /<div class="handoff-window" aria-hidden="true">/);
+  assert.match(home, /class="handoff-window".*?handoff-detail.webp/);
+  assert.match(home, /Turn on Software Factory in Settings under Experiments/);
+  assert.match(home, /class="sheet press"/);
+  assert.match(home, /Ghost for iPhone/);
+  assert.match(home, /Ghost, Void, Bone, Obsidian, Moss and Orchid/);
   // The opening is one statement whose words flip in, each in the markup.
-  const statement = home.match(/<h1 id="hero-title" class="hero-title serif">([\s\S]*?)<\/h1>/);
+  const statement = home.match(
+    /<h1 id="hero-title" class="hero-title serif" data-reveal="words">([\s\S]*?)<\/h1>/,
+  );
   assert.ok(statement, "the opening's statement");
   assert.equal(
     (statement[1].match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
-    "Every coding agent, one ecosystem.".split(" ").length,
+    "Many agents. One window.".split(" ").length,
   );
   // Nothing on the page stands on a field of colour (owner, 8 December 2026: "too corny"): no
   // plate, and nothing that floods or blends one.
@@ -139,10 +143,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.doesNotMatch(home, /plate-flood|data-flood|data-blend/);
   // The opening's window stands on the page itself, and the wing drawn by hand rests on its top
   // edge, still until the chat changes hands.
-  assert.match(
-    home,
-    /<div class="hero-tilt"><div class="hero-perch"><span class="boil boil-wing" data-boil="always"/,
-  );
+  assert.match(home, /<div class="hero-perch"><span class="boil boil-wing" data-boil="always"/);
   assert.match(home, /role="radiogroup" aria-label="Agents Ghost runs"/);
   const bands = [...home.matchAll(/<div class="candidate" data-stage="([a-z-]+)"/g)].map(
     (match) => match[1],
@@ -159,8 +160,9 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "hermes",
     "generic",
   ]);
-  assert.equal((home.match(/type="radio"/g) ?? []).length, 10);
+  assert.equal((home.match(/type="radio" name="agent"/g) ?? []).length, 10);
   assert.equal((home.match(/type="radio"[^>]*checked=""/g) ?? []).length, 1);
+  assert.equal((home.match(/name="frame"/g) ?? []).length, 4);
   assert.match(home, /Any agent that speaks ACP/);
   assert.doesNotMatch(home, /spectrum|feat-progress|class="band"/);
   assert.deepEqual(
@@ -175,8 +177,8 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "terminal",
     "changes",
     "project",
-    "worktrees",
     "environment",
+    "worktrees",
     "memory",
     "dashboard",
   ]);
@@ -223,8 +225,8 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);
   assert.equal(
     headings.length,
-    7,
-    "agents and handoff, workspace, games, remote, trust, questions and download",
+    10,
+    "agents, factory, review, projects, appearance, games, remote, trust, FAQ and download",
   );
   for (const at of headings) {
     const start = Math.max(home.lastIndexOf("<section", at), home.lastIndexOf("<article", at));
@@ -365,18 +367,28 @@ test("every picture of the app is in the build at the size the page gives it", a
     await readFile(new URL("../app/product-images.json", import.meta.url), "utf8"),
   );
   assert.deepEqual(Object.keys(sizes).sort(), [
+    "appearance",
     "browser",
     "changes",
     "dashboard",
     "environment",
+    "factory",
+    "factory-detail",
+    "handoff",
+    "handoff-detail",
     "project",
+    "remote",
+    "report",
+    "report-detail",
+    "team",
+    "team-detail",
     "window",
   ]);
   for (const [name, size] of Object.entries(sizes))
     assert.deepEqual(webpSize(await readFile(new URL(`product/${name}.webp`, root))), size, name);
   const home = await readFile(new URL("index.html", root), "utf8");
   for (const [, name, width, height] of home.matchAll(
-    /<img src="\/product\/([a-z]+)\.webp" width="(\d+)" height="(\d+)"/g,
+    /<(?:img src|source media="[^"]+" srcSet)="\/product\/([a-z-]+)\.webp" width="(\d+)" height="(\d+)"/g,
   ))
     assert.deepEqual({ width: Number(width), height: Number(height) }, sizes[name], name);
 });
@@ -468,8 +480,12 @@ test("static CSP authorizes only the emitted inline framework scripts", async ()
 test("the Ghost Plus pages say what the plan is and are linked from no other page", async () => {
   const plus = await readFile(new URL("plus/index.html", root), "utf8");
   // The numbers the site's Worker enforces (apps/web-worker/src/account.rs).
-  assert.match(plus, /2 at once/);
-  assert.match(plus, /25 at once/);
+  assert.match(plus, /Connections at once<\/th><td>2<\/td><td>25<\/td>/);
+  assert.match(
+    plus,
+    /Remote access is free for now\. From late January or early February 2027, more than 2 connections at once will need a paid plan\./,
+  );
+  assert.match(plus, /free Ghost account gives you 25 connections at once/);
   assert.match(plus, /\$5/);
   assert.match(plus, /\$48 a year/);
   // Beside its title, the connections drawn by hand.

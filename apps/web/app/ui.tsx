@@ -73,7 +73,7 @@ export function WingLines() {
  * relay, whoever answers. Skyhop has a separate player symbol in the home page's sprite
  * (home/Sprite.tsx: the home page's, or WingSprite on another page). The wing's own units are many times a
  * small drawing's, so its line is set to keep the drawing's weight (--line, in the drawing's own
- * units: home.css, mock.css).
+ * units: home.css, paper.css).
  */
 export function LineWing({
   href = "#wing-line",

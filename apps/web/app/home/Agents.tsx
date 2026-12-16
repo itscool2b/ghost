@@ -56,7 +56,17 @@ export function Agents() {
           {ENTRIES.map((entry, i) => (
             <div key={entry.id} className="candidate" data-stage={entry.id}>
               <label className="choice">
-                <input type="radio" name="agent" value={entry.id} defaultChecked={i === 0} />
+                <input
+                  type="radio"
+                  name="agent"
+                  value={entry.id}
+                  onChange={(event) =>
+                    event.currentTarget
+                      .closest<HTMLElement>(".roster")
+                      ?.style.setProperty("--choice", String(i))
+                  }
+                  defaultChecked={i === 0}
+                />
                 <span className="die">
                   <Mark agent={entry.id} />
                 </span>
