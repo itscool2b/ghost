@@ -382,6 +382,7 @@ test("every picture of the app is in the build at the size the page gives it", a
     "report-detail",
     "team",
     "team-detail",
+    "terminal",
     "window",
   ]);
   for (const [name, size] of Object.entries(sizes))

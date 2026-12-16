@@ -1,7 +1,7 @@
 {
   "handoff": {
     "width": 2400,
-    "height": 1140
+    "height": 1308
   },
   "handoff-detail": {
     "width": 760,
@@ -43,17 +43,21 @@
     "width": 2400,
     "height": 1500
   },
+  "terminal": {
+    "width": 1348,
+    "height": 1808
+  },
   "changes": {
-    "width": 2560,
-    "height": 1600
+    "width": 1712,
+    "height": 976
   },
   "browser": {
     "width": 1860,
     "height": 1191
   },
   "project": {
-    "width": 1760,
-    "height": 1130
+    "width": 1456,
+    "height": 1738
   },
   "environment": {
     "width": 1760,

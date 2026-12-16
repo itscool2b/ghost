@@ -1,14 +1,14 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * Ghost theme, dark, at 2x (3x for the wide annotation), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * Ghost theme, dark, at 2x (3x for the wide annotation and 4x for the diff), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
  * - appearance: Ghost’s six colorways. remote: the web client’s pending permission.
- * - window: a chat at work, its worked turn open, with the agent's terminal docked under it.
- * - changes: a turn's changes beside the chat, with a comment on one line.
+ * - window and terminal: the whole desktop for the laptop and the chat with its terminal for the gallery.
+ * - changes: the full diff card, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
  * - project: a project's page, its overview.
  * - environment: the same page's variables, a secret among them.
@@ -78,7 +78,9 @@ if (shooting && !values.server) {
 const desktopSize = { width: 1440, height: 1180 };
 
 async function switchAgent(page) {
-  await open(page, "preview=settled&agents=lineup");
+  // Use the stream fixture so the next agent doesn't inherit the previous agent's
+  // simulated model list. The full window includes the picker under the handoff.
+  await open(page, "preview=settled&agents=lineup&connection=claude-stream");
   await page.locator(".chat-composer .chat-agent-pill summary").click();
   await page.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).first().click();
   await page.getByTestId("pending-handoff").waitFor();
@@ -88,6 +90,12 @@ async function switchAgent(page) {
 async function board(page) {
   await open(page, "preview=factory", { composer: false });
   await page.getByTestId("project-board").waitFor();
+}
+
+async function terminal(page) {
+  await open(page, "preview=terminal-panel&agent=1&tabs=0&height=260&agents=lineup&roles=1");
+  await page.locator(".terminal-panel-tab", { hasText: "pnpm dev" }).first().click();
+  await page.waitForTimeout(600);
 }
 
 async function coordinator(page, report) {
@@ -124,7 +132,7 @@ const teamPictures = ["team", "report"].flatMap((name) =>
 );
 
 const SHOTS = [
-  { name: "handoff", viewport: { width: 1200, height: 570 }, stage: switchAgent, width: 2400 },
+  { name: "handoff", viewport: { width: 1200, height: 654 }, stage: switchAgent, width: 2400 },
   {
     name: "handoff-detail",
     viewport: { width: 796, height: 560 },
@@ -173,16 +181,19 @@ const SHOTS = [
     name: "window",
     viewport: { width: 1440, height: 900 },
     width: 2400,
-    async stage(page) {
-      await open(page, "preview=terminal-panel&agent=1&tabs=0&height=260&agents=lineup&roles=1");
-      await page.locator(".terminal-panel-tab", { hasText: "pnpm dev" }).first().click();
-      await page.waitForTimeout(600);
-    },
+    stage: terminal,
+  },
+  {
+    name: "terminal",
+    viewport: { width: 938, height: 920 },
+    target: ".chat-main",
+    stage: terminal,
   },
   {
     name: "changes",
     viewport: { width: 1280, height: 800 },
-    width: 2560,
+    target: ".chat-diff",
+    scale: 4,
     async stage(page) {
       await open(page, "preview=settled");
       await page.getByRole("button", { name: "Changes", exact: true }).click();
@@ -191,7 +202,25 @@ const SHOTS = [
       await page.keyboard.type("Keep the active chat in view when the list scrolls.");
       await page.keyboard.press("Enter");
       await page.getByTestId("diff-comment").first().waitFor();
+      // Widen the actual pane until the changed line fits, then take the card on its own.
+      const grip = await page
+        .getByRole("separator", { name: "Resize Changes panel" })
+        .boundingBox();
+      if (!grip) throw new Error("Changes panel resize handle is missing");
+      const x = grip.x + grip.width / 2;
+      const y = grip.y + grip.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 72, y, { steps: 8 });
+      await page.mouse.up();
       await page.waitForTimeout(400);
+      if (
+        await page
+          .locator(".chat-diff-scroll")
+          .first()
+          .evaluate((el) => el.scrollWidth > el.clientWidth)
+      )
+        throw new Error("The changed line would be clipped in the photograph");
     },
   },
   {
@@ -244,7 +273,7 @@ const SHOTS = [
   },
   {
     name: "project",
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 752, height: 1000 },
     target: ".overlay-panel",
     async stage(page) {
       await open(page, "preview=project", { composer: false });
@@ -465,7 +494,7 @@ async function socialCard() {
     header svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
     h1 { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.02em; }
     figure { position: relative; margin: 42px 0 0; }
-    figure img { display: block; height: 310px; object-fit:cover; object-position:50% 84%; width: 100%; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
+    figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
     canvas { position:absolute; top: 4px; right: 12px; width: 500px; height: 330px; }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>

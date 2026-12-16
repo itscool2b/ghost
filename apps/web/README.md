@@ -50,7 +50,9 @@ Run `pnpm --filter @ghost/web dev` on port 1429 for the remote browser fixture. 
 repository root, run `node apps/web/scripts/product-images.mjs`. It starts the desktop preview
 on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture data only.
 Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
-annotation. The mobile crops of handoff, factory, team and report have a `-detail` suffix.
+annotation and 4× for the diff. Capture the full window for the laptop and the chat with
+its terminal for the gallery. Widen the Changes pane until its code fits before capturing it.
+The mobile crops of handoff, factory, team and report have a `-detail` suffix.
 Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`
 and dimensions to `app/product-images.json` for `home/Shot.tsx`. Its `--only og` option
 renders the link card with the wing and `handoff.webp`. Regenerate whenever the app

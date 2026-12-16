@@ -70,7 +70,7 @@ async function workspace(page) {
   assert.equal(await page.locator(".more-item:visible").count(), 8);
   assert.equal(await page.locator(".more-glyph:visible").count(), 8);
   assert.equal(await page.locator(".project-drawings .detail:visible").count(), 2);
-  const photos = page.locator(".feat-shot img,.project-photo img,.appearance-story img");
+  const photos = page.locator(".features .shot img");
   assert.equal(await photos.count(), 7);
   for (const img of await photos.all()) {
     await img.scrollIntoViewIfNeeded();
@@ -78,7 +78,53 @@ async function workspace(page) {
     assert.ok(
       await img.evaluate((el) => el.alt && el.naturalWidth === Number(el.getAttribute("width"))),
     );
+    assert.ok(
+      await img.evaluate((el) => {
+        const frame = el.closest("figure").getBoundingClientRect();
+        const photo = el.getBoundingClientRect();
+        return ["left", "top", "right", "bottom"].every(
+          (edge) => Math.abs(frame[edge] - photo[edge]) < 1,
+        );
+      }),
+      `the complete pane fits its frame: ${await img.getAttribute("src")}`,
+    );
   }
+}
+
+// A moving picture used to overflow the left gutter, then a clip on its parent hid the
+// bottom border while reserving the space. Check the painted bounds as well as layout.
+async function checkOpening(page) {
+  const metrics = await page.locator(".handoff-window").evaluate(async (frame) => {
+    const image = frame.querySelector("img");
+    await image.decode();
+    const stage = frame.closest(".hero-stage");
+    const box = frame.getBoundingClientRect();
+    const photo = image.getBoundingClientRect();
+    const next = document.querySelector("#agents .section-head").getBoundingClientRect();
+    return {
+      width: innerWidth,
+      gutters: [box.left, innerWidth - box.right],
+      inset: [
+        photo.left - box.left,
+        photo.top - box.top,
+        box.right - photo.right,
+        box.bottom - photo.bottom,
+      ],
+      clip: [stage, frame].map((el) => getComputedStyle(el).clipPath),
+      gap: next.top - box.bottom,
+    };
+  });
+  const label = JSON.stringify(metrics);
+  assert.ok(
+    metrics.gutters.every((gap) => gap >= 32),
+    label,
+  );
+  assert.ok(
+    metrics.inset.every((edge) => Math.abs(edge - 1) < 0.5),
+    label,
+  );
+  assert.deepEqual(metrics.clip, ["none", "none"], label);
+  assert.ok(metrics.gap >= 48 && metrics.gap <= 96, label);
 }
 
 const sideways = (page) =>
@@ -476,6 +522,7 @@ try {
       assert.equal(flock.length, 9, "the nine agents fly after the wing");
       assert.equal(new Set(flock).size, 9, "each in its own colour");
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
+      await checkOpening(page);
       await page
         .locator(".handoff-window")
         .screenshot({ path: join(artifacts, `${name}-handoff.png`) });
@@ -795,15 +842,22 @@ try {
       }
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
-      // The paper unwinds locally. Reversing scroll returns to the first pose.
-      await motion.evaluate(() => window.scrollTo({ top: 260, behavior: "instant" }));
-      await motion.waitForFunction(
-        () => Number(document.querySelector(".hero").style.getPropertyValue("--opening")) > 0.1,
-      );
-      await toTop(motion);
-      await motion.waitForFunction(
-        () => document.querySelector(".hero").style.getPropertyValue("--opening") === "0.0000",
-      );
+      // The paper unwinds locally. Reversing scroll returns to the first pose without
+      // changing the visible portion of the picture.
+      for (const width of [1024, 1132, 1280, 1366, 1440]) {
+        await motion.setViewportSize({ width, height: 900 });
+        await checkOpening(motion);
+        await motion.evaluate(() => window.scrollTo({ top: 260, behavior: "instant" }));
+        await motion.waitForFunction(
+          () => Number(document.querySelector(".hero").style.getPropertyValue("--opening")) > 0.1,
+        );
+        await checkOpening(motion);
+        await toTop(motion);
+        await motion.waitForFunction(
+          () => document.querySelector(".hero").style.getPropertyValue("--opening") === "0.0000",
+        );
+        await checkOpening(motion);
+      }
       await bring(motion, ".factory-steps article:last-child");
       await motion.waitForFunction(
         () =>
@@ -967,6 +1021,7 @@ try {
         await roster(staticPage, "claude-code");
       }
       await staticPage.setViewportSize({ width: 1440, height: 900 });
+      await checkOpening(staticPage);
       await staticPage.locator('.choice input[value="grok"]').click();
       await roster(staticPage, "grok");
       await workspace(staticPage);

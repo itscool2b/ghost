@@ -255,7 +255,7 @@ On 15 December 2026 the owner said “it doesnt need to follow those reference s
 
 Follow the reading order of `pages/home.tsx`.
 
-1. **Many agents. One window.** Start with the wing threaded through the fold, a line explaining the switch and the pending handoff with Preview and Undo. As the reader scrolls, show the workspace and let the wing land.
+1. **Many agents. One window.** Start with the wing threaded through the fold, a line explaining the switch and the pending handoff with Preview and Undo. Keep the whole desktop capture inside its frame at every scroll position. Only the paper and wing move as the wing lands.
 2. **Agents.** Nine names and any ACP agent are native radios. A selection advances the paper and changes an example message. The photograph stays real. Two sketches explain reviewing a handoff and carrying on after a limit.
 3. **Software Factory.** Show the opt-in experiment with the billing queue migration. Intake, split and return correspond to the board, team and a report with unfinished work. The reader can see how routing works and who decides what is ready.
 4. **Review.** Pair the annotated Skyhop button with the terminal, then the project chart with the commented diff. Give each picture a caption and a mark in ink. Stack on phones.

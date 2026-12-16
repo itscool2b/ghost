@@ -32,7 +32,7 @@ Software Factory is an experiment you turn on, and you decide when the job is re
 ## Evidence
 
 The [capture script](../../apps/web/scripts/product-images.mjs) uses the real desktop
-components and remote browser client with public fixture data. It saves sixteen WebPs,
+components and remote browser client with public fixture data. It saves seventeen WebPs,
 including four narrow details, and a 1200 by 630 link preview. The [image register](../../apps/web/app/product-images.json)
 has the measured pixel sizes. Reproduce the captures with the [web instructions](../../apps/web/README.md).
 No private session, native app window or real customer account appears in them.
@@ -42,6 +42,12 @@ Terms, Privacy, third-party notices, the 404 route and an unknown address at 144
 pixels. The key home scenes were also opened at 320, 768, 1024 and 1920. The handoff begins
 434 pixels down at 1440 and 457 pixels down at 390. The previous 390 layout began at 794.
 Remote states used local fixtures. Admin counts and errors used intercepted local test responses.
+
+The second inspection covered all routes at 1132 and 1280. At 1024, 1132, 1280, 1366 and
+1440, check the opening on arrival, partway down and after scrolling back to the top.
+The picture keeps all four edges and the full sidebar. At every whole width from 1024 to
+1440 the frame had at least 32 pixels on either side and 80 pixels before the next heading.
+In the gallery the terminal, project chart, annotated diff and dashboard each fit their frame.
 
 The Chromium and WebKit suites check keyboard use, enlarged text, contrast, still and moving
 scenes, dark appearance under a light system, the script-free paths and the real missing-page
@@ -57,24 +63,24 @@ gzips the HTML and each unique initial stylesheet and script separately.
 
 | Resource | Previous bytes | Branch bytes | Allowed increase |
 | --- | ---: | ---: | ---: |
-| JavaScript | 163,237 | 163,171 | 12 KiB |
-| CSS | 24,732 | 23,822 | 6 KiB |
-| HTML | 41,527 | 42,691 | 12 KiB |
+| JavaScript | 163,237 | 163,058 | 12 KiB |
+| CSS | 24,732 | 23,399 | 6 KiB |
+| HTML | 41,527 | 42,600 | 12 KiB |
 
 The optional 3D bundle is 155,138 bytes gzipped, about 151.5 KiB, loaded after first paint.
-The opening WebP is 86,056 bytes on desktop and 25,530 bytes on a phone, within 120 and 60 KiB.
-All sixteen WebPs together are 839,652 bytes, below 1.2 MiB even counting both crops.
+The opening WebP is 88,560 bytes on desktop and 25,530 bytes on a phone, within 120 and 60 KiB.
+All seventeen WebPs together are 847,966 bytes, below 1.2 MiB even counting both crops.
 
 With Chromium at 390 by 844, touch, 2x pixel ratio, 4x CPU slowdown, 4 Mbps and 110 ms
-latency, the opening image was the largest contentful paint at 1.208 s. Layout shift was
+latency, the opening image was the largest contentful paint at 1.132 s. Layout shift was
 zero. Scrolling each of the opening, Factory, game and device scenes for 2.5 seconds
-averaged 60 frames per second with a 95th percentile interval of 16.7 ms. The targets
-were 2.5 s, at most 0.01 layout shift and 20 ms. The slowest sampled frame took 33.3 ms.
-Setup still produced main-thread tasks up to 382 ms in this emulation. On touch phones
+averaged 60 frames per second with a 95th percentile interval at or below 16.8 ms. The
+targets were 2.5 s, at most 0.01 layout shift and 20 ms. The slowest sampled frame took
+16.8 ms. Setup still produced main-thread tasks up to 387 ms in this emulation. On touch phones
 the renderer waits for scrolling to settle before building the next model. The drawings
 are already in the page. At 1.6 Mbps and an emulated 2 GB of memory the site stayed in ink,
-with a 2.216 s largest paint, 0.00145 layout shift as the type settled and a 95th percentile
-interval at or below 16.8 ms.
+with a 2.212 s largest paint, 0.00145 layout shift as the type settled and a 95th percentile
+interval at or below 16.8 ms. One frame in the opening took 50 ms.
 
 ## Review boundary
 

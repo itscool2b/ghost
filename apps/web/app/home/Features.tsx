@@ -2,15 +2,13 @@ import type { CSSProperties } from "react";
 import { Boil } from "../ui";
 import { boxPath, ringPath } from "./lines";
 import { Detail, Sheet } from "./Paper";
-import { type Crop, type PictureName, Shot } from "./Shot";
+import { type PictureName, Shot } from "./Shot";
 import { Words } from "./Words";
 
 type Art =
   | {
       readonly picture: PictureName;
       readonly alt: string;
-      readonly crop: Crop;
-      readonly fade?: "left" | "right";
     }
   | { readonly drawing: "worktrees" | "memory" };
 
@@ -22,7 +20,6 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "browser",
       alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
-      crop: { zoom: 1, x: 0, y: 0 },
     },
   },
   {
@@ -30,10 +27,8 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     title: "Run the fix.",
     text: "Run tests and dev servers in the terminal under the chat. Take over whenever you need to.",
     art: {
-      picture: "window",
+      picture: "terminal",
       alt: "The agent terminal docked under a chat: a test run and a dev server in two tabs, the server ready at its local address.",
-      crop: { zoom: 2.35, x: 0.17, y: 0.55 },
-      fade: "right",
     },
   },
   {
@@ -42,9 +37,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     text: "See each file a turn changed, comment on any line, and take back what you do not want.",
     art: {
       picture: "changes",
-      alt: "Changes beside a chat: the two files a turn changed, one open at its diff with a comment left on a line.",
-      crop: { zoom: 2.6, x: 0.615, y: 0.2 },
-      fade: "left",
+      alt: "A comment on the changed line of Sidebar.tsx asks to keep the active chat in view when the list scrolls.",
     },
   },
   {
@@ -60,8 +53,6 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "project",
       alt: "A project's page: its chats, turns, time agents worked, lines changed and tokens, the agents used most, and its turns over the last 30 days.",
-      crop: { zoom: 1.76, x: 0.02, y: 0.14 },
-      fade: "right",
     },
   },
   {
@@ -71,8 +62,6 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "environment",
       alt: "A project's page on its Variables tab: three variables, one of them a secret shown as dots.",
-      crop: { zoom: 2.11, x: 0.02, y: 0.03 },
-      fade: "right",
     },
   },
   {
@@ -88,8 +77,6 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     art: {
       picture: "dashboard",
       alt: "The Dashboard: chats that need you, that are working and that have finished, over a year of AI line edits.",
-      crop: { zoom: 1.3, x: 0, y: 0.088, phone: { zoom: 1.8 } },
-      fade: "right",
     },
   },
 ];
@@ -151,18 +138,18 @@ const MORE: readonly { id: string; glyph: readonly string[]; title: string; text
 
 function Picture({ art }: { art: Art }) {
   return "picture" in art ? (
-    <Shot {...art} name={art.picture} />
+    <Shot name={art.picture} alt={art.alt} />
   ) : (
     <Detail name={art.drawing === "worktrees" ? "fork" : "ledger"} />
   );
 }
 
 // Notes track the annotated element, running server, reviewer comment and project chart.
-const ANNOTATIONS: Record<string, string> = {
-  browser: "M211 126 Q202 159 149 159 L162 150 M149 159 L163 167",
-  terminal: "M114 284 Q218 277 317 283 M283 288 Q211 284 154 289",
-  changes: "M35 149 Q39 200 102 206 L83 193 M102 206 L79 213",
-  project: "M275 183 Q242 233 176 256 L189 239 M176 256 L197 257",
+const ANNOTATIONS: Record<string, { box: string; path: string }> = {
+  browser: { box: "0 0 500 320", path: "M211 126 Q202 159 149 159 L162 150 M149 159 L163 167" },
+  terminal: { box: "0 0 674 904", path: "M102 862 Q167 855 267 862 M244 868 Q184 864 137 868" },
+  changes: { box: "0 0 428 244", path: "M390 215 Q351 222 313 167 L314 180 M313 167 L326 172" },
+  project: { box: "0 0 728 869", path: "M541 376 Q492 390 477 461 L472 444 M477 461 L491 449" },
 };
 
 export function Features() {
@@ -188,8 +175,8 @@ export function Features() {
                 <div className="stack">
                   <div className="sheets">
                     <Picture art={art} />
-                    <svg className="notation" viewBox="0 0 500 320" aria-hidden="true">
-                      <path pathLength={1} d={ANNOTATIONS[id]} />
+                    <svg className="notation" viewBox={ANNOTATIONS[id]?.box} aria-hidden="true">
+                      <path pathLength={1} d={ANNOTATIONS[id]?.path} />
                     </svg>
                   </div>
                 </div>

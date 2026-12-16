@@ -123,40 +123,11 @@
 .handoff-window .shot::after {
   display: none;
 }
-/* The first frame holds the waiting handoff. Scroll back along the conversation.
-   The entire window is in the source, including the static fallback. */
+/* The picture defines the frame and its height. The wing and paper move independently,
+   so the desktop window keeps its gutters and all four edges throughout the scroll. */
 @media (min-width: 768px) {
-  .handoff-window {
-    aspect-ratio: 3.75;
-  }
-  .handoff-window .shot {
-    position: absolute;
-    inset: 0 0 auto;
-    transform: translateY(-30%);
-  }
-  .handoff-window .shot::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 61%;
-    background: linear-gradient(var(--m-window), transparent);
-  }
-}
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  html.js .handoff-window {
-    aspect-ratio: 2.43;
-  }
-  html.js .handoff-window .shot {
-    transform-origin: 65% 85%;
-    transform: translateY(calc((var(--opening, 0) - 1) * 30%))
-      scale(calc(1.04 - 0.04 * var(--opening, 0)));
-  }
-  html.js .handoff-window .shot::before {
-    height: 54%;
-    opacity: calc(1 - var(--opening, 0));
-  }
-  html.js .hero-stage {
-    clip-path: inset(-25% 0 calc(35% * (1 - var(--opening, 0))) round var(--r-md));
+  .hero + .agents {
+    margin-top: var(--sp-20);
   }
 }
 .home .section-head {
@@ -344,15 +315,11 @@
 .stack {
   perspective: 1400px;
 }
-.sheets,
-.example {
+.sheets {
   position: relative;
-  aspect-ratio: 1.56;
 }
-@media (min-width: 1024px) {
-  .chapter:is([data-id="terminal"], [data-id="project"]) .sheets {
-    aspect-ratio: 0.88;
-  }
+.sheets .shot {
+  border-radius: var(--r-md);
 }
 .notation {
   position: absolute;
@@ -364,71 +331,6 @@
   stroke-linecap: round;
   fill: none;
   pointer-events: none;
-}
-.feat-shot {
-  margin: 0;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  container-type: size;
-  border-radius: var(--r-md);
-  background-color: var(--m-window);
-  box-shadow: 0 0 0 1px var(--m-frame);
-}
-
-/*
- * No crop stops mid-word at the frame's edge. One the app runs on past, at its right, goes back
- * into the window's dark over the frame's last sixth.
- */
-.feat-shot[data-fade="right"]::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 18%;
-  background-image: linear-gradient(90deg, transparent, var(--m-window));
-  pointer-events: none;
-}
-
-.feat-shot img {
-  --z: var(--zoom);
-  --sy: var(--top);
-
-  display: block;
-  width: calc(var(--z, 1) * 100%);
-  max-width: none;
-  height: auto;
-  transform: translate(calc(var(--sx, 0) * -100%), calc(var(--sy, 0) * -100%));
-}
-
-/*
- * The frame changes shape with the window, and the picture always fills it: never so small that it
- * would end above the frame's foot (`--ar` is the picture's width over its height).
- */
-@supports (width: 1cqh) {
-  .feat-shot img {
-    width: max(calc(var(--z, 1) * 100cqw), calc(102cqh * var(--ar, 1.6) / (1 - var(--sy, 0))));
-  }
-}
-
-/*
- * A crop that cuts through the chat beside its pane comes in out of the window's dark: the picture
- * fades in from --sx of its own width, where the frame's edge falls on it, over a fifth of the
- * frame. It ends at the window's own right edge, and keeps that edge at the frame's when the
- * picture grows to fill a tall frame, giving up some of the chat beside it.
- */
-.feat-shot[data-fade="left"] img {
-  --fade: linear-gradient(
-    90deg,
-    transparent calc(var(--sx, 0) * 100%),
-    rgb(var(--s-dark-k) / 1) calc(var(--sx, 0) * 100% + 20% / var(--z, 1))
-  );
-
-  position: absolute;
-  top: 0;
-  right: 0;
-  transform: translateY(calc(var(--sy, 0) * -100%));
-  -webkit-mask-image: var(--fade);
-  mask-image: var(--fade);
 }
 
 .project-spread {
@@ -557,6 +459,12 @@
 }
 .example {
   margin-top: var(--sp-6);
+}
+@media (min-width: 768px) {
+  .project-index [data-id="dashboard"] {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
 }
 .more-item {
   display: grid;
@@ -1027,6 +935,13 @@
     width: 140px;
   }
 }
+/* On tablets pair the two wide panes, then the two tall ones. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .chapter[data-id="changes"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 @media (max-width: 767px) {
   .hero {
     padding-top: var(--sp-5);
@@ -1130,16 +1045,8 @@
   .chapter {
     gap: var(--sp-4);
   }
-  .sheets {
-    height: auto;
-    aspect-ratio: 1.56;
-  }
   .appearance-story {
     margin-block: var(--sp-12);
-  }
-  .feat-shot img {
-    --z: var(--phone-zoom, var(--zoom));
-    --sy: var(--phone-top, var(--top));
   }
   .trust-cards {
     gap: var(--sp-6);
