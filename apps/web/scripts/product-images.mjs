@@ -1,7 +1,7 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * dark themes at 2x (3x for the wide annotation and 4x for the diff), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * dark themes at 3x or higher for published views, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
@@ -37,7 +37,7 @@ import {
   LOGO_PATH,
   LOGO_VIEWBOX,
 } from "../../../packages/ui/src/graphite/logoPaths.ts";
-import { contours, flight, shading } from "../app/home/flight.ts";
+import { contours, flight, shading, tracks } from "../app/home/flight.ts";
 import { cadence } from "./cadence.mjs";
 
 const { values } = parseArgs({
@@ -82,11 +82,14 @@ if (shooting && !values.server) {
  */
 const desktopSize = { width: 1440, height: 1180 };
 
-async function chooseAgent(page) {
-  // Keep the picker open for the full window. The narrow view shows the next step.
+async function handoff(page) {
   await open(page, "preview=settled&agents=lineup&connection=claude-stream", {
     palette: "gruvbox",
   });
+}
+
+async function chooseAgent(page) {
+  await handoff(page);
   await page.locator(".chat-composer .chat-agent-pill summary").click();
   await page.getByTestId("agent-pill-choice").first().waitFor();
 }
@@ -138,12 +141,19 @@ const teamPictures = ["team", "report"].flatMap((name) =>
       name === "report"
         ? '[data-testid="team-worker"]:has-text("runbook")'
         : '[data-testid="coordinator-team"]',
-    width: compact ? 760 : name === "team" ? 1360 : 1200,
+    scale: compact ? 4 : 3,
   })),
 );
 
 const SHOTS = [
-  { name: "handoff", viewport: { width: 1020, height: 630 }, stage: chooseAgent, width: 2040 },
+  { name: "handoff", viewport: { width: 1020, height: 630 }, stage: handoff },
+  {
+    name: "picker",
+    viewport: { width: 1020, height: 630 },
+    stage: chooseAgent,
+    target: ".chat-popover-panel:has(.chat-agent-menu)",
+    scale: 4,
+  },
   {
     name: "handoff-detail",
     viewport: { width: 796, height: 560 },
@@ -152,7 +162,7 @@ const SHOTS = [
       // Narrow the real window after choosing, keeping both handoff actions in view.
       await page.setViewportSize({ width: 668, height: 580 });
     },
-    width: 760,
+    scale: 4,
     clip: async () => ({ x: 263, y: 158, width: 390, height: 350 }),
   },
   {
@@ -163,13 +173,12 @@ const SHOTS = [
       await page.getByTestId("project-tab-agents").click();
       await page.getByRole("button", { name: "Open Coordinator's chat" }).waitFor();
     },
-    width: 2000,
     target: ".overlay-panel",
   },
   {
     name: "factory-detail",
     viewport: desktopSize,
-    width: 760,
+    scale: 5,
     stage: board,
     async clip(page) {
       const { x, y } = await page.getByTestId("project-board").boundingBox();
@@ -200,6 +209,7 @@ const SHOTS = [
   },
   {
     name: "appearance",
+    scale: 4,
     viewport: { width: 1440, height: 1200 },
     async stage(page) {
       await open(page, "preview=settings&page=appearance", { composer: false });
@@ -214,13 +224,14 @@ const SHOTS = [
     name: "remote",
     viewport: { width: 390, height: 844 },
     async stage(page) {
-      await page.goto("http://127.0.0.1:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
+      await page.goto("http://localhost:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
       await page.getByRole("button", { name: "Allow once", exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
     },
   },
   {
     name: "window",
+    scale: 2,
     viewport: { width: 1440, height: 900 },
     width: 2400,
     stage: terminal,
@@ -235,7 +246,7 @@ const SHOTS = [
     name: "changes",
     viewport: { width: 1280, height: 800 },
     target: ".chat-diff",
-    scale: 4,
+    scale: 6,
     async stage(page) {
       await open(page, "preview=settled");
       await page.getByRole("button", { name: "Changes", exact: true }).click();
@@ -267,7 +278,7 @@ const SHOTS = [
   },
   {
     name: "browser",
-    scale: 3,
+    scale: 4,
     viewport: { width: 1480, height: 900 },
     async stage(page) {
       await open(page, "preview=browser");
@@ -379,9 +390,10 @@ try {
   const sizes = {};
   for (const shot of SHOTS) {
     if (!wanted(shot.name)) continue;
+    const scale = shot.scale ?? 3;
     const context = await browser.newContext({
       viewport: shot.viewport,
-      deviceScaleFactor: shot.scale ?? 2,
+      deviceScaleFactor: scale,
       reducedMotion: "reduce",
       colorScheme: "dark",
     });
@@ -403,7 +415,7 @@ try {
           Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
         )
       : 12;
-    const width = shot.width ?? Math.round(cssWidth * (shot.scale ?? 2));
+    const width = shot.width ?? capture.readUInt32BE(16);
     if (values.png) await writeFile(resolve(values.png, `${shot.name}.png`), capture);
     sizes[shot.name] = await encode(
       context,
@@ -471,7 +483,7 @@ async function encode(context, capture, name, width, radius) {
       context.roundRect(0, 0, canvas.width, canvas.height, radius);
       context.clip();
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/webp", 0.85);
+      return canvas.toDataURL("image/webp", 0.94);
     },
     { source: `data:image/png;base64,${capture.toString("base64")}`, width, radius },
   );
@@ -525,7 +537,7 @@ async function socialCard() {
     h1 { margin: 46px 0 0; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.06em; }
     figure { position: relative; margin: 42px 0 0; }
     figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
-    .flight { position: absolute; top: 26px; right: 50px; width: 455px; transform: rotate(-4deg); }
+    .flight { overflow: visible; position: absolute; top: 26px; right: 50px; width: 455px; transform: rotate(-4deg); }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
     <h1>Many agents.<br>One window.</h1>
@@ -534,6 +546,9 @@ async function socialCard() {
         <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="7" result="noise"/>
         <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
       </filter>
+      <g transform="translate(522 220) scale(1.3)" stroke="white" stroke-width="1.6" opacity=".17">
+        ${tracks.map(({ rx, ry, angle, opacity }) => `<ellipse rx="${rx}" ry="${ry}" transform="rotate(${angle})" opacity="${opacity}"/>`).join("")}
+      </g>
       <path d="${flight.orbit + flight.guide}" stroke="#3c5e95" stroke-width="3"/>
       <g filter="url(#pencil)">
         <path d="${LOGO_OUTLINE_PATH}" stroke-width="7" fill="#000"/>
@@ -557,7 +572,7 @@ async function socialCard() {
       await document.fonts.ready;
       await document.querySelector("img").decode();
     });
-    const bytes = await page.screenshot({ type: "jpeg", quality: 90 });
+    const bytes = await page.screenshot({ type: "jpeg", quality: 95 });
     await writeFile(resolve(web, "public/og.jpg"), bytes);
     if (values.png) await writeFile(resolve(values.png, "og.png"), await page.screenshot());
     console.log(`og.jpg: 1200x630, ${bytes.length} bytes`);

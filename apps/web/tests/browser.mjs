@@ -386,10 +386,10 @@ try {
       });
       await page.addInitScript(() => localStorage.setItem("auracode-appearance", "light"));
       await page.goto(base);
-      const handoff = page.locator(".handoff-window img");
+      const handoff = page.locator(".handoff-window > .shot img");
       assert.ok(await handoff.isVisible());
       assert.match(await handoff.getAttribute("alt"), /Codex.*Preview.*undo/);
-      assert.equal(await page.locator("#factory .shot").count(), 3);
+      assert.equal(await page.locator("#factory .shot").count(), 4);
       // The site is always dark: pinned on the root, with no switch and nothing read from
       // storage (the stored value above asks for light and changes nothing).
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
@@ -499,7 +499,7 @@ try {
       await page.evaluate(() => document.activeElement?.blur());
       // Every section uses real pictures, with a description or a decorative copy.
       await openTour(page);
-      assert.equal(await page.locator("main img").count(), 17);
+      assert.equal(await page.locator("main img").count(), 19);
       const annotation = page.locator('.feature-option img[src="/product/browser.webp"]');
       assert.match(await annotation.getAttribute("alt"), /Annotate.*Cadence.*hover.*Download/);
       assert.match(
@@ -547,6 +547,14 @@ try {
       assert.equal(await page.locator("details.faq-item").nth(1).getAttribute("open"), "");
       await workspace(page);
       await picturesLoaded(page);
+      const layers = page.locator(".shot-detail img");
+      assert.equal(await layers.count(), 2);
+      for (const image of await layers.all()) {
+        assert.ok(
+          await image.evaluate((el) => el.naturalWidth >= el.width * 2),
+          "Full-size product details have at least two source pixels per CSS pixel",
+        );
+      }
       await settled(page);
       await audit(page, "expanded workspace", ".features");
       // Under reduced motion every drawing rests whole.
@@ -570,9 +578,14 @@ try {
       assert.equal(await page.locator(".transfer article:visible").count(), 2);
       // The wing, diagrams and desktop rest on the page.
       assert.equal(await page.locator(".plate, .plate-flood").count(), 0);
-      assert.equal(await page.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
       assert.equal(
-        await page.locator(".hero .sculpture svg:first-of-type .wing-outline").getAttribute("d"),
+        await page.locator(".hero .sculpture .boil-take:first-of-type").isVisible(),
+        true,
+      );
+      assert.equal(
+        await page
+          .locator(".hero .sculpture .boil-take:first-of-type .wing-outline")
+          .getAttribute("d"),
         LOGO_OUTLINE_PATH,
       );
       assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
@@ -600,8 +613,11 @@ try {
       await page.evaluate(() => document.activeElement?.blur());
       await page.setViewportSize({ width: 390, height: 844 });
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
+      assert.equal(await page.locator(".shot-detail:visible").count(), 0);
       await page.waitForFunction(() =>
-        document.querySelector(".handoff-window img").currentSrc.endsWith("handoff-detail.webp"),
+        document
+          .querySelector(".handoff-window > .shot img")
+          .currentSrc.endsWith("handoff-detail.webp"),
       );
       await page
         .locator(".handoff-window")
@@ -891,7 +907,10 @@ try {
         assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
       } else {
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
-        assert.equal(await motion.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
+        assert.equal(
+          await motion.locator(".hero .sculpture .boil-take:first-of-type").isVisible(),
+          true,
+        );
         assert.equal(await motion.locator(".replay").isVisible(), false);
         // WebKit reports the loss at creation as a console error. Allow only that one.
         const loss = motionFailures.indexOf("WebGL: context lost.");
@@ -1013,7 +1032,10 @@ try {
           .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
         assert.equal(await motion.locator(".replay").isVisible(), false);
-        assert.equal(await motion.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
+        assert.equal(
+          await motion.locator(".hero .sculpture .boil-take:first-of-type").isVisible(),
+          true,
+        );
       }
       await motion.locator(".choice").first().hover();
       await motion.emulateMedia({ reducedMotion: "reduce" });
@@ -1073,7 +1095,7 @@ try {
       assert.equal(await staticPage.locator(".transfer .thread-sketch:visible").count(), 2);
       assert.equal(
         await staticPage
-          .locator(".hero .sculpture svg:first-of-type .wing-outline")
+          .locator(".hero .sculpture .boil-take:first-of-type .wing-outline")
           .getAttribute("d"),
         LOGO_OUTLINE_PATH,
       );

@@ -1,5 +1,5 @@
 import { SectionLink } from "../ui";
-import { Shot } from "./Shot";
+import { Shot, ShotDetail } from "./Shot";
 
 const beats = [
   {
@@ -31,6 +31,7 @@ export function Factory() {
       <div className="story-grid">
         <div className="story-media">
           <Shot name="factory" detail="factory-detail" alt={beats[0].alt} />
+          <ShotDetail name="team" />
         </div>
         <div className="story-copy">
           <p>

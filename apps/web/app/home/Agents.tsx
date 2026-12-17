@@ -1,6 +1,6 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
 import { SectionLink } from "../ui";
-import { Shot } from "./Shot";
+import { Shot, ShotDetail } from "./Shot";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 
@@ -50,6 +50,7 @@ export function Agents() {
               alt="Switch a Ghost chat from Claude Code to Codex. Preview the handoff or undo it before sending."
               eager
             />
+            <ShotDetail name="picker" />
           </div>
           <div className="story-copy">
             <p>

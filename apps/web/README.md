@@ -49,8 +49,11 @@ and fails on blur, soft shadows and raw colours outside `base.css`.
 Run `pnpm --filter @ghost/web dev` on port 1429 for the remote browser fixture. From the
 repository root, run `node apps/web/scripts/product-images.mjs`. It starts the desktop preview
 on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture data only.
-Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
-annotation and 4× for the diff. Capture the agent picker in Gruvbox Dark and the Factory Agents tab in Obsidian.
+Keep Ghost dark and the controls at rest. The homepage pictures use at least 3× capture density.
+Small crops use up to 6× to keep type clear when enlarged. Encode at the captured width.
+Capture the Gruvbox chat and picker separately with `--only handoff --only picker`. The picker
+sits above the chat on desktop. Capture the Factory Agents tab and the coordinator’s team
+in Obsidian with `--only factory --only team`.
 The narrow pictures show the pending handoff and the active task. Widen the Changes pane until its code fits before capturing it.
 The plan card comes from `?preview=plan` with the decision pending. The Gruvbox image comes from the dark theme preview in Settings. The mobile crops of handoff, factory, team and report have a `-detail` suffix.
 Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`

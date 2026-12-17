@@ -1,78 +1,82 @@
 {
   "handoff": {
-    "width": 2040,
-    "height": 1260
+    "width": 3060,
+    "height": 1890
+  },
+  "picker": {
+    "width": 1280,
+    "height": 1208
   },
   "handoff-detail": {
-    "width": 760,
-    "height": 682
+    "width": 1560,
+    "height": 1400
   },
   "factory": {
-    "width": 2000,
-    "height": 1231
+    "width": 3216,
+    "height": 1980
   },
   "factory-detail": {
-    "width": 760,
-    "height": 543
-  },
-  "team": {
-    "width": 1360,
-    "height": 325
-  },
-  "team-detail": {
-    "width": 760,
-    "height": 279
-  },
-  "report": {
-    "width": 1200,
-    "height": 287
-  },
-  "report-detail": {
-    "width": 760,
-    "height": 305
-  },
-  "plan": {
-    "width": 1440,
-    "height": 1168
-  },
-  "gruvbox": {
-    "width": 1336,
-    "height": 506
-  },
-  "appearance": {
-    "width": 1440,
+    "width": 1330,
     "height": 950
   },
+  "team": {
+    "width": 2160,
+    "height": 516
+  },
+  "team-detail": {
+    "width": 1876,
+    "height": 688
+  },
+  "report": {
+    "width": 2160,
+    "height": 516
+  },
+  "report-detail": {
+    "width": 1876,
+    "height": 752
+  },
+  "plan": {
+    "width": 2160,
+    "height": 1752
+  },
+  "gruvbox": {
+    "width": 2004,
+    "height": 759
+  },
+  "appearance": {
+    "width": 2880,
+    "height": 1900
+  },
   "remote": {
-    "width": 780,
-    "height": 1688
+    "width": 1170,
+    "height": 2532
   },
   "window": {
     "width": 2400,
     "height": 1500
   },
   "terminal": {
-    "width": 1776,
-    "height": 1136
+    "width": 2664,
+    "height": 1704
   },
   "changes": {
-    "width": 1712,
-    "height": 976
+    "width": 2568,
+    "height": 1464
   },
   "browser": {
-    "width": 2160,
-    "height": 1386
+    "width": 2880,
+    "height": 1848
   },
   "project": {
-    "width": 1760,
-    "height": 1130
+    "width": 2640,
+    "height": 1695
   },
   "environment": {
-    "width": 1760,
-    "height": 1046
+    "width": 2640,
+    "height": 1569
   },
   "dashboard": {
-    "width": 2360,
-    "height": 2070
+    "width": 3540,
+    "height": 3105
   }
 }

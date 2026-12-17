@@ -115,13 +115,13 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   // Only the handoff loads eagerly. Four narrow variants retain their intrinsic aspect ratios.
   assert.doesNotMatch(home, /<canvas|class="hw"/);
   const pictures = [...home.matchAll(/<img ([^>]*)>/g)].map((match) => match[1]);
-  assert.equal(pictures.length, 17);
+  assert.equal(pictures.length, 19);
   assert.equal((home.match(/<source media="\(max-width: 767px\)"/g) ?? []).length, 4);
   for (const [i, picture] of pictures.entries()) {
     assert.match(picture, /src="\/product\/[a-z]+\.webp" width="\d+" height="\d+"/);
     assert.match(picture, i === 0 ? /loading="eager".*fetchPriority="high"/i : /loading="lazy"/);
-    // Only the three release cards repeat the content in the adjacent link text.
-    assert.match(picture, i >= 7 && i < 10 ? /alt=""/ : /alt="[^"]{30,}"/);
+    // Two enlargements and three release previews repeat the adjacent content.
+    assert.match(picture, [1, 3, 9, 10, 11].includes(i) ? /alt=""/ : /alt="[^"]{30,}"/);
   }
   assert.match(home, /class="handoff-window story-media".*?handoff-detail.webp/);
   assert.match(home, /Turn on Software Factory in Settings under Experiments/);
@@ -336,6 +336,7 @@ test("every picture of the app is in the build at the size the page gives it", a
     "gruvbox",
     "handoff",
     "handoff-detail",
+    "picker",
     "plan",
     "project",
     "remote",

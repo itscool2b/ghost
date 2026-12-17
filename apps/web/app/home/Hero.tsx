@@ -2,7 +2,7 @@ import { AGENT_BRANDS } from "@ghost/ui";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
 import { Boil, SectionLink, WingLines } from "../ui";
-import { contours, flight, shading } from "./flight";
+import { contours, flight, shading, tracks } from "./flight";
 import { SpriteMark } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
@@ -82,6 +82,16 @@ export function Hero() {
           </div>
         </div>
         <div className="sculpture" aria-hidden="true">
+          <svg
+            className="flight-tracks"
+            aria-hidden="true"
+            viewBox="-510 -300 1020 600"
+            focusable="false"
+          >
+            {tracks.map(({ rx, ry, angle, opacity }) => (
+              <ellipse key={rx} rx={rx} ry={ry} transform={`rotate(${angle})`} opacity={opacity} />
+            ))}
+          </svg>
           <Boil
             id="flight"
             className="flight"

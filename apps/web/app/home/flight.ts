@@ -44,3 +44,15 @@ export const shading = folds
     }).join("");
   })
   .join("");
+
+// Project a family of fine orbits into the space behind the wing. The tight
+// side recedes and the opposite side opens up as the angle of each ring changes.
+export const tracks = Array.from({ length: 36 }, (_, i) => {
+  const t = i / 35;
+  return {
+    rx: Math.round(268 + 217 * t),
+    ry: Math.round(102 + 114 * t),
+    angle: Math.round(-24 + 39 * t),
+    opacity: Number((0.28 + 0.68 * Math.sin(Math.PI * t)).toFixed(2)),
+  };
+});
