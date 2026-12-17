@@ -2,6 +2,7 @@ import { Agents } from "../home/Agents";
 import { Away } from "../home/Away";
 import { Explore } from "../home/Explore";
 import { Factory } from "../home/Factory";
+import { Faq } from "../home/Faq";
 import { GetIt } from "../home/GetIt";
 import { Hero } from "../home/Hero";
 import { Shipped } from "../home/Shipped";
@@ -27,6 +28,7 @@ export default function Home() {
       <Away />
       <Shipped />
       <Explore />
+      <Faq />
       <GetIt />
     </main>
   );

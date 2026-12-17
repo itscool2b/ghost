@@ -1,4 +1,3 @@
-import { Faq } from "./Faq";
 import { Features } from "./Features";
 import { Games } from "./Games";
 import { Trust } from "./Trust";
@@ -21,12 +20,6 @@ const topics = [
     copy: "See what stays local and what needs your approval.",
     icon: "M10 2l7 3v4q0 5-7 9-7-4-7-9V5zm-3 8 2 2 4-5",
     Content: Trust,
-  },
-  {
-    title: "Frequently asked questions",
-    copy: "Find answers about agents, accounts and pricing.",
-    icon: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM7.5 7.5a2.5 2.5 0 1 1 4 2Q10 10.5 10 11.5m0 2.5h.1",
-    Content: Faq,
   },
 ];
 

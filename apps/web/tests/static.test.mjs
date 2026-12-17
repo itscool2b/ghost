@@ -187,12 +187,10 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.match(home, /Bring your agents together/);
   // Each system's glyph is drawn by hand too.
   assert.equal((home.match(/<span class="boil get-glyph" data-boil="hover"/g) ?? []).length, 3);
-  assert.match(
-    home,
-    /<div class="wrap center-head"><span class="boil sketch faq-sketch" data-boil="always"/,
-  );
+  assert.match(home, /<section class="wrap faq" id="faq"/);
+  assert.equal((home.match(/<div class="faq-group"/g) ?? []).length, 3);
   assert.equal((home.match(/<details class="faq-item"/g) ?? []).length, 9);
-  assert.equal((home.match(/<details class="expand"/g) ?? []).length, 8);
+  assert.equal((home.match(/<details class="expand"/g) ?? []).length, 7);
   // No label stands over a heading (no eyebrows): from the start of each part to its heading there
   // is only markup, the hairline that opens a section included.
   const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);

@@ -137,26 +137,3 @@ export function LimitSketch() {
     </Boil>
   );
 }
-
-/** A question asked, and the wing answering it in three plain lines. */
-export function QuestionSketch() {
-  return (
-    <Boil
-      id="boil-faq"
-      className="sketch faq-sketch"
-      viewBox="0 0 220 96"
-      wobble={2.8}
-      grain={0.08}
-    >
-      <path
-        pathLength={1}
-        d="M5 71C93 83 137 4 80 11C46 17 67 55 117 46S167 5 184 10C213 19 188 38 170 46S152 63 156 67"
-      />
-      <path
-        pathLength={1}
-        d="M7 80Q73 90 103 53M131 40Q168 7 182 4Q203 1 207 24M151 82a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
-      />
-      <LineWing x={97} y={54} width={40} />
-    </Boil>
-  );
-}

@@ -469,7 +469,13 @@ try {
       assert.equal(await page.locator(".agent-strip a").count(), 6);
       assert.equal(await page.locator(".releases a").count(), 3);
       assert.equal(await page.locator(".announcement").getAttribute("href"), "/#shipped");
-      assert.equal(await page.locator(".extras .explore-art").count(), 4);
+      assert.equal(await page.locator(".extras .explore-art").count(), 3);
+      assert.equal(await page.locator("#faq summary:visible").count(), 9);
+      assert.deepEqual(await page.locator("#faq h3").allTextContents(), [
+        "Getting started",
+        "Working with agents",
+        "Privacy and security",
+      ]);
       const prose = await page
         .locator("#factory .story-copy p")
         .evaluate((el) => getComputedStyle(el).fontWeight);
@@ -574,7 +580,7 @@ try {
       assert.equal(await page.locator(".feature-library li").count(), 11);
       assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 1);
       assert.equal(await page.locator(".trust-art:visible").count(), 3);
-      assert.equal(await page.locator(".faq-sketch").isVisible(), true);
+      assert.equal(await page.locator("#faq .text-link").getAttribute("href"), "/privacy");
       for (const selector of ["#wing-line"]) {
         const paths = page.locator(selector).first().locator(".wing-outline, .wing-eye");
         assert.equal(
@@ -1040,6 +1046,7 @@ try {
       const staticPage = await nojs.newPage();
       // Native agent selection and feature groups also work without scripts.
       await staticPage.goto(base);
+      assert.equal(await staticPage.locator("#faq summary:visible").count(), 9);
       await openTour(staticPage);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });

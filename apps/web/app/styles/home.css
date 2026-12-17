@@ -534,7 +534,7 @@
 .extras .wrap {
   width: 100%;
 }
-.extras :is(.games, .faq, .trust) .title,
+.extras :is(.games, .trust) .title,
 .extras .heading {
   font-size: var(--t-6);
   line-height: var(--l-6);
@@ -1009,30 +1009,33 @@
 }
 .faq {
   display: grid;
-  width: min(100% - 2 * var(--s-gutter), var(--s-max));
-  margin-inline: auto;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: var(--sp-12);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--sp-5);
   align-items: start;
+  margin-top: var(--sp-32);
 }
-.faq .wrap {
-  width: 100%;
-  margin: 0;
-}
-.faq .center-head {
+.faq-heading {
+  grid-column: 1 / span 5;
   position: sticky;
   top: calc(var(--s-nav-h) + var(--sp-8));
-  justify-items: start;
-  text-align: left;
 }
-.faq-sketch {
-  --line: 1.25;
-  width: 164px;
-  order: 1;
-  margin-top: var(--sp-8);
+.faq-heading .title {
+  max-width: 16ch;
+  text-wrap: balance;
+  margin-bottom: var(--sp-6);
 }
 .faq-list {
-  border-top: 1px solid var(--s-line);
+  grid-column: 6 / -1;
+  display: grid;
+  gap: var(--sp-12);
+}
+.faq-group h3 {
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  font-weight: var(--s-medium);
+  letter-spacing: -0.04em;
+  padding-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--s-line);
 }
 .faq-item {
   border-bottom: 1px solid var(--s-line);
@@ -1043,11 +1046,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-6) 0;
+  padding: var(--sp-5) 0;
   color: var(--s-ink);
   font-size: var(--t-4);
   line-height: var(--l-4);
-  font-weight: 400;
+  font-weight: var(--s-medium);
+  letter-spacing: var(--s-tracking);
   list-style: none;
   cursor: pointer;
 }
@@ -1224,20 +1228,20 @@
     padding-right: var(--sp-5);
   }
   .faq {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-6);
+    grid-template-columns: 1fr;
+    gap: var(--sp-10);
+    margin-top: var(--sp-20);
   }
-  .faq .center-head {
-    position: relative;
-    top: 0;
-    display: grid;
-    grid-template-columns: 1fr auto;
+  .faq-heading {
+    grid-column: 1;
+    position: static;
   }
-  .faq-sketch {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    margin: 0;
-    width: 140px;
+  .faq-heading .title {
+    margin-bottom: var(--sp-4);
+  }
+  .faq-list {
+    grid-column: 1;
+    gap: var(--sp-10);
   }
 }
 @media (max-width: 767px) {
@@ -1300,14 +1304,11 @@
   .trust-card :is(h3, p) {
     padding: 0;
   }
-  .faq-sketch {
-    width: 90px;
-  }
   .games .spec {
     gap: var(--sp-5);
   }
   .faq-item > summary {
-    padding: var(--sp-5) 0;
+    padding: var(--sp-4) 0;
   }
   .close-actions {
     gap: var(--sp-2) var(--sp-4);
