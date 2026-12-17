@@ -8,8 +8,7 @@
   font-size: var(--t-8);
   line-height: var(--l-8);
   letter-spacing: var(--s-display-tracking);
-  font-weight: 400;
-  font-variation-settings: "wght" 450;
+  font-weight: var(--s-medium);
 }
 .hero {
   min-height: min(calc(100svh - var(--s-nav-h)), 1100px);
@@ -60,12 +59,6 @@
   width: min(100%, 332px);
   justify-self: center;
 }
-.hero .sculpture svg {
-  width: 87.5%;
-}
-.hero .sculpture[data-painted] svg {
-  visibility: hidden;
-}
 .mobile-lead {
   display: none;
 }
@@ -76,15 +69,14 @@
   gap: var(--sp-2);
   font-size: var(--t-0);
   line-height: var(--l-0);
-  letter-spacing: var(--s-tracking);
+  letter-spacing: -0.02em;
 }
 .capabilities a {
   text-decoration: none;
-  font-weight: 500;
+  font-weight: var(--s-medium);
 }
 .capabilities span {
   color: var(--s-soft);
-  font-weight: 400;
 }
 .capabilities:has(a:is(:hover, :focus-visible)) a:not(:hover, :focus-visible) {
   color: var(--s-soft);
@@ -225,12 +217,12 @@
   font-size: var(--t-5);
   line-height: var(--l-5);
   letter-spacing: -0.04em;
-  font-weight: 400;
+  font-weight: var(--s-medium);
   text-wrap: pretty;
 }
 .story-copy strong {
   color: var(--s-ink);
-  font-weight: 500;
+  font-weight: inherit;
 }
 .story-copy a {
   text-decoration: none;
@@ -408,7 +400,7 @@
 .release-copy h3 {
   font-size: var(--t-5);
   line-height: var(--l-5);
-  font-weight: 500;
+  font-weight: var(--s-medium);
   letter-spacing: -0.05em;
 }
 .release-copy p {
@@ -449,7 +441,7 @@
   }
 }
 .extras {
-  margin-top: var(--sp-20);
+  margin-top: var(--story-space);
   border-bottom: 1px solid var(--s-line);
 }
 .expand > summary {
@@ -487,8 +479,115 @@
   border-top: 1px solid var(--s-line);
 }
 .extras > .expand > summary {
-  padding-block: var(--sp-2);
+  display: grid;
+  grid-template-columns: minmax(156px, 25%) minmax(0, 1fr) auto;
+  gap: var(--sp-10);
+  color: var(--s-ink);
+  padding-block: var(--sp-5);
+}
+.extras > .expand > summary::after {
+  content: none;
+}
+.explore-label {
+  font-size: var(--t-6);
+  line-height: var(--l-6);
+  letter-spacing: -0.045em;
+  font-weight: var(--s-medium);
+}
+.explore-label > span {
+  display: block;
+  margin-top: var(--sp-2);
+  color: var(--s-soft);
   font-size: var(--t-0);
+  line-height: var(--l-0);
+  font-weight: 400;
+  letter-spacing: var(--s-tracking);
+}
+.explore-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--sp-36);
+}
+.explore-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(var(--s-line-strong) 1px, transparent 1px) center / var(--sp-3) var(--sp-3);
+  mask-image: radial-gradient(ellipse, var(--s-bg) 16%, transparent 78%);
+}
+.explore-art .sketch {
+  position: relative;
+  width: min(100%, var(--sp-52));
+  color: var(--s-ink);
+  --line: 1.85;
+}
+.explore-toggle {
+  display: grid;
+  place-items: center;
+  width: var(--sp-12);
+  aspect-ratio: 1;
+  border: 1px solid var(--s-line-strong);
+  border-radius: 50%;
+  background: var(--s-card);
+}
+.explore-toggle::before,
+.explore-toggle::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: var(--sp-4);
+  height: 1px;
+  background: currentColor;
+}
+.explore-toggle::after {
+  transform: rotate(90deg);
+}
+.expand[open] > summary .explore-toggle::after {
+  transform: rotate(0deg);
+}
+.extras summary:is(:hover, :focus-visible) .explore-toggle {
+  color: var(--s-bg);
+  background: var(--s-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .explore-toggle,
+  .explore-toggle::after,
+  .explore-art .lift,
+  .explore-art .sketch {
+    transition:
+      color var(--d-press),
+      background-color var(--d-press),
+      transform var(--d-soft) var(--s-out);
+  }
+  .extras summary:is(:hover, :focus-visible) .sketch {
+    transform: rotate(-4deg) scale(1.07);
+  }
+  .extras summary:is(:hover, :focus-visible) .lift {
+    transform: translateY(-6px);
+  }
+  .extras [open] > summary .lift {
+    transform: translateY(-8px);
+  }
+}
+@media (max-width: 767px) {
+  .extras > .expand > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-2) var(--sp-4);
+    padding-block: var(--sp-6) var(--sp-8);
+  }
+  .explore-art {
+    width: var(--sp-40);
+    height: var(--sp-24);
+    margin-left: calc(-1 * var(--sp-5));
+  }
+  .explore-label {
+    grid-column: 1 / -1;
+  }
+  .explore-toggle {
+    grid-area: 1 / 2;
+    width: var(--sp-10);
+  }
 }
 .extras .section {
   padding-block: var(--sp-10) var(--sp-16);

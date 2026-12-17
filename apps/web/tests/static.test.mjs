@@ -128,7 +128,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.match(home, /Ghost for iPhone/);
   assert.match(home, /Ghost, Void, Bone, Obsidian, Moss and Orchid/);
   assert.match(home, /<h1 id="hero-title" class="hero-title">Many agents.<br\/> One window.<\/h1>/);
-  assert.match(home, /id="wing-light"/);
+  assert.match(home, /id="flight-1"/);
   assert.equal((home.match(/class="story-grid"/g) ?? []).length, 3);
   assert.doesNotMatch(home, /hero-perch|plate-flood|data-flood|data-blend/);
   const archive = await readFile(new URL("changelog/index.html", root), "utf8");
@@ -158,7 +158,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.doesNotMatch(home, /spectrum|feat-progress|class="band"/);
   assert.deepEqual(
     [...home.matchAll(/data-model="([a-z]+)"/g)].map((m) => m[1]),
-    ["opening", "game"],
+    ["game"],
   );
   const parts = [...home.matchAll(/<article [^>]*data-id="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(parts, [

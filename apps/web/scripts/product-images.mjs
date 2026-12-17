@@ -31,8 +31,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { build } from "vite";
-import { LOGO_PATH, LOGO_VIEWBOX } from "../../../packages/ui/src/graphite/logoPaths.ts";
+import {
+  LOGO_EYE_PATHS,
+  LOGO_OUTLINE_PATH,
+  LOGO_PATH,
+  LOGO_VIEWBOX,
+} from "../../../packages/ui/src/graphite/logoPaths.ts";
+import { flight, shading } from "../app/home/flight.ts";
 import { skyhop } from "./skyhop.mjs";
 
 const { values } = parseArgs({
@@ -77,18 +82,25 @@ if (shooting && !values.server) {
  */
 const desktopSize = { width: 1440, height: 1180 };
 
-async function switchAgent(page) {
+async function chooseAgent(page) {
   // Use the stream fixture so the next agent doesn't inherit the previous agent's
   // simulated model list. The full window includes the picker under the handoff.
-  await open(page, "preview=settled&agents=lineup&connection=claude-stream");
+  await open(page, "preview=settled&agents=lineup&connection=claude-stream", {
+    palette: "gruvbox",
+  });
   await page.locator(".chat-composer .chat-agent-pill summary").click();
+  await page.getByTestId("agent-pill-choice").first().waitFor();
+}
+
+async function switchAgent(page) {
+  await chooseAgent(page);
   await page.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).first().click();
   await page.getByTestId("pending-handoff").waitFor();
   await page.getByTestId("composer-input").fill("Fix the last layout check, then run it again.");
 }
 
 async function board(page) {
-  await open(page, "preview=factory", { composer: false });
+  await open(page, "preview=factory", { composer: false, palette: "obsidian" });
   await page.getByTestId("project-board").waitFor();
 }
 
@@ -132,7 +144,7 @@ const teamPictures = ["team", "report"].flatMap((name) =>
 );
 
 const SHOTS = [
-  { name: "handoff", viewport: { width: 1200, height: 654 }, stage: switchAgent, width: 2400 },
+  { name: "handoff", viewport: { width: 1020, height: 630 }, stage: chooseAgent, width: 2040 },
   {
     name: "handoff-detail",
     viewport: { width: 796, height: 560 },
@@ -144,7 +156,17 @@ const SHOTS = [
     width: 760,
     clip: async () => ({ x: 263, y: 158, width: 390, height: 350 }),
   },
-  { name: "factory", viewport: desktopSize, stage: board, width: 2000, target: ".overlay-panel" },
+  {
+    name: "factory",
+    viewport: { width: 1120, height: 740 },
+    async stage(page) {
+      await board(page);
+      await page.getByTestId("project-tab-agents").click();
+      await page.getByRole("button", { name: "Open Coordinator's chat" }).waitFor();
+    },
+    width: 2000,
+    target: ".overlay-panel",
+  },
   {
     name: "factory-detail",
     viewport: desktopSize,
@@ -476,7 +498,7 @@ async function record(sizes) {
 
 /**
  * The link-preview card, 1200x630: the home page's opening in miniature. The wordmark, the
- * statement in the serif in one ink, and under them the window picture standing on the site's
+ * headline in Geist, and under them the window picture standing on the site's
  * black inside its hairline, cut off by the card's foot, with the wing beside the headline. The faces come from the fonts packages; nothing is fetched.
  */
 async function socialCard() {
@@ -497,23 +519,6 @@ async function socialCard() {
   // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
   // alone with no height.
   const wing = { width: 46, height: Math.round((46 * vh) / vw) };
-  // Render the same geometry and shader as the site, with a deterministic camera.
-  const bundle = await build({
-    root: web,
-    configFile: false,
-    logLevel: "error",
-    publicDir: false,
-    resolve: {
-      alias: { "@ghost/ui/graphite": resolve(root, "packages/ui/src/graphite/logoPaths.ts") },
-    },
-    build: {
-      write: false,
-      lib: { entry: resolve(web, "scripts/cover.ts"), name: "cover", formats: ["iife"] },
-    },
-  });
-  const script = (Array.isArray(bundle) ? bundle[0] : bundle).output.find(
-    (part) => part.type === "chunk",
-  ).code;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist}) format("woff2"); }
     html, body { margin: 0; }
@@ -523,25 +528,33 @@ async function socialCard() {
     h1 { margin: 46px 0 0; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.06em; }
     figure { position: relative; margin: 42px 0 0; }
     figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
-    canvas { position:absolute; top: 4px; right: 12px; width: 500px; height: 330px; }
+    .flight { position: absolute; top: 26px; right: 50px; width: 455px; transform: rotate(-4deg); }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
     <h1>Many agents.<br>One window.</h1>
-    <canvas></canvas><figure>
+    <svg class="flight" viewBox="${flight.bounds}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <filter id="pencil" x="-15%" y="-15%" height="130%" width="130%">
+        <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <g filter="url(#pencil)">
+        <path d="${LOGO_OUTLINE_PATH}" stroke-width="9"/>
+        <path d="${LOGO_EYE_PATHS.join("")}" fill="currentColor"/>
+        <path d="${flight.crease + shading}" stroke-width="4" opacity=".65"/>
+        <path d="${flight.sparks.join("") + flight.streaks.join("")}" stroke-width="6"/>
+      </g>
+    </svg><figure>
       <img src="data:image/webp;base64,${picture.toString("base64")}" alt="">
     </figure>
   </body></html>`;
-  const studio = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  const context = await browser.newContext({
+    viewport: { width: 1200, height: 630 },
+    deviceScaleFactor: 1,
+    colorScheme: "dark",
+  });
   try {
-    const context = await studio.newContext({
-      viewport: { width: 1200, height: 630 },
-      deviceScaleFactor: 1,
-      colorScheme: "dark",
-    });
     const page = await context.newPage();
     await page.setContent(html);
-    await page.addScriptTag({ content: script });
-    await page.waitForSelector("canvas[data-rendered]");
     await page.evaluate(async () => {
       await document.fonts.ready;
       await document.querySelector("img").decode();
@@ -551,6 +564,6 @@ async function socialCard() {
     if (values.png) await writeFile(resolve(values.png, "og.png"), await page.screenshot());
     console.log(`og.jpg: 1200x630, ${bytes.length} bytes`);
   } finally {
-    await studio.close();
+    await context.close();
   }
 }

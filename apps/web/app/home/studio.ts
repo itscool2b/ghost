@@ -25,11 +25,7 @@ export function mountStudio(nodes: HTMLElement[]) {
     last = 0,
     width = 0,
     height = 0;
-  let dx = 0,
-    dy = 0,
-    x = 0,
-    y = 0,
-    slow = 0;
+  let slow = 0;
   let ratio = Math.min(devicePixelRatio, innerWidth < 768 ? 1.35 : 1.75);
   const events = new AbortController();
   const options = { passive: true, signal: events.signal };
@@ -72,9 +68,6 @@ export function mountStudio(nodes: HTMLElement[]) {
         wake();
         return;
       }
-      const ease = 1 - Math.exp(-Math.min(delta, 50) / 200);
-      x += (dx - x) * ease;
-      y += (dy - y) * ease;
       let visible = false;
       for (const node of nodes) {
         // A closed disclosure can retain a layout box under content-visibility.
@@ -118,18 +111,14 @@ export function mountStudio(nodes: HTMLElement[]) {
         model.camera.top = half;
         model.camera.bottom = -half;
         model.camera.updateProjectionMatrix();
-        model.pose(p, elapsed, kind === "opening" ? x : 0, kind === "opening" ? y : 0);
+        model.pose(p, elapsed);
         renderer.setViewport(left, height - top - h, w, h);
         renderer.setScissor(left, height - top - h, w, h);
 
         visible = true;
         renderer.render(model.scene, model.camera);
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
-        if (
-          (!sample && firstSeen.has(node) && elapsed < (kind === "game" ? 2.3 : 1.6)) ||
-          Math.abs(dx - x) + Math.abs(dy - y) > 0.002
-        )
-          wake();
+        if (!sample && firstSeen.has(node) && elapsed < (kind === "game" ? 2.3 : 1.6)) wake();
       }
       if (local && !visible) canvas.parentElement?.removeAttribute("data-painted");
       canvas.hidden = !visible;
@@ -164,29 +153,6 @@ export function mountStudio(nodes: HTMLElement[]) {
   for (const node of nodes) {
     resize.observe(node);
     node.closest("details")?.addEventListener("toggle", wake, options);
-    if (node.dataset.model === "opening") {
-      // Only the wing under the pointer banks. Reading or selecting text elsewhere
-      // must never wake the renderer or move a product picture.
-      node.addEventListener(
-        "pointermove",
-        (event) => {
-          if (event.pointerType !== "mouse") return;
-          const rect = node.getBoundingClientRect();
-          dx = (2 * (event.clientX - rect.left)) / rect.width - 1;
-          dy = (2 * (event.clientY - rect.top)) / rect.height - 1;
-          wake();
-        },
-        options,
-      );
-      node.addEventListener(
-        "pointerleave",
-        () => {
-          dx = dy = 0;
-          wake();
-        },
-        options,
-      );
-    }
     if (node.dataset.model === "game") {
       node.closest(".games")?.addEventListener("change", wake, options);
       node.addEventListener(

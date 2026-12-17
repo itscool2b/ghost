@@ -4,7 +4,7 @@ import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 
 /** Cast the brand path as one piece. The two eyes are openings through the model.
  * Most of the edge radius sits inside the outline to preserve the original proportions. */
-function wing(width: number, hero = false) {
+function wing(width: number) {
   const svg = new SVGLoader().parse(
     `<svg xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="${LOGO_PATH}"/></svg>`,
   );
@@ -25,7 +25,6 @@ function wing(width: number, hero = false) {
   geometry.rotateX(Math.PI);
   // A broad diffuse key across the face and a soft shadow inside the cutouts.
   const material = new T.ShaderMaterial({
-    uniforms: { hero: { value: hero } },
     vertexShader: `
       varying vec3 n, p;
       void main() {
@@ -34,7 +33,6 @@ function wing(width: number, hero = false) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
-      uniform bool hero;
       varying vec3 n, p;
       void main() {
         vec3 N = normalize(n);
@@ -50,13 +48,6 @@ function wing(width: number, hero = false) {
         vec3 v=fract(p*.173);
         v+=dot(v,v.yzx+31.32);
         float grain=fract((v.x+v.y)*v.z)-.5;
-        if (hero) {
-          // Light only the actual surface. The eye openings and background remain transparent.
-          float slope = p.y / 440. - p.x / 2600. + .42 * N.x;
-          float shade = smoothstep(-.47, .49, slope);
-          float edge = clamp(.35 + .62 * N.y - .18 * N.x, .08, .98);
-          color = vec3(mix(edge, .13 + .85 * shade, face) + .055 * grain);
-        }
         gl_FragColor=vec4(color+.026*grain,1.);
       }`,
   });
@@ -207,7 +198,7 @@ function heart() {
   return mesh;
 }
 
-type Frame = (progress: number, elapsed: number, x: number, y: number) => void;
+type Frame = (progress: number, elapsed: number) => void;
 
 function plate(
   parent: T.Group,
@@ -399,15 +390,11 @@ export function createModel(kind: string) {
       mark.rotation.set(-0.1, 0.05, k * 0.08);
     };
   } else {
-    const mark = wing(490, kind === "opening");
+    const mark = wing(490);
     root.add(mark);
-    pose = (_p, t, x, y) => {
+    pose = (_p, t) => {
       const intro = 1 - T.MathUtils.smoothstep(t, 0, 1.55);
-      mark.rotation.set(
-        -0.15 + 0.15 * y - 0.22 * intro,
-        0.18 * x - 0.3 * intro,
-        0.035 * x + 0.08 * intro,
-      );
+      mark.rotation.set(-0.15 - 0.22 * intro, -0.3 * intro, 0.08 * intro);
       mark.position.y = 10 * intro;
     };
   }

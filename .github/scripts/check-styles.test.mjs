@@ -330,7 +330,9 @@ test("the website's sheets keep to its scales, its palettes and nothing that blu
   assert.match(site(".field-input { border-radius: 10px; }", "admin.css")[0], /var\(--r\)/);
   assert.match(site(".a { font-size: 15px; }")[0], /--t-\* size/);
   assert.match(site(".a { line-height: 1.4; }")[0], /--l-\* height/);
-  assert.match(site(".a { font-weight: 600; }")[0], /400 and 500/);
+  assert.deepEqual(site(".a { font-weight: var(--s-medium); }"), []);
+  assert.equal(site(".a { font-weight: 450; }").length, 1);
+  assert.match(site(".a { font-weight: 600; }")[0], /400, 500 and var/);
   // Raw colours outside base.css, which defines the palettes.
   assert.match(site(".a { color: #fff; }")[0], /raw colour/);
   assert.match(site(".a { --tone: rgb(10 10 10); }", "chrome.css")[0], /raw colour/);

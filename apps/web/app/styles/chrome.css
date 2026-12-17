@@ -113,6 +113,7 @@
   gap: var(--sp-6);
 }
 .nav-panel a {
+  font-weight: var(--s-medium);
   display: block;
   color: var(--s-ink);
   font-size: var(--t-5);

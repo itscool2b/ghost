@@ -20,7 +20,7 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  *   block that takes focus arrives then too, wherever it is;
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
  *   all while its tab is hidden ([data-hidden] on the root).
- * The wing's eyes use motion.ts. The optional 3D models handle pointer input in studio.ts.
+ * The wing is ink on the page. The optional 3D models draw in studio.ts.
  */
 export function Enhancements() {
   const reduced = useReducedMotion();

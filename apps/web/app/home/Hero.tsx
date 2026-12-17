@@ -1,8 +1,8 @@
 import { AGENT_BRANDS } from "@ghost/ui";
-import { LOGO_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
-import { SectionLink } from "../ui";
+import { Boil, SectionLink, WingLines } from "../ui";
+import { flight, shading } from "./flight";
 import { SpriteMark } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
@@ -64,12 +64,12 @@ export function DownloadActions() {
 export function Hero() {
   return (
     <section className="hero wrap" id="top" aria-labelledby="hero-title">
-      <a className="announcement" href="/changelog">
-        <span>Browser annotations are now editable</span>
+      <SectionLink className="announcement" href="#shipped">
+        <span>See what the latest features are!</span>
         <span className="btn btn-quiet btn-sm">
           See what’s new <span aria-hidden="true">›</span>
         </span>
-      </a>
+      </SectionLink>
       <div className="hero-grid">
         <div className="hero-copy">
           <h1 id="hero-title" className="hero-title">
@@ -81,16 +81,20 @@ export function Hero() {
             <DownloadActions />
           </div>
         </div>
-        <div className="sculpture" data-model="opening" aria-hidden="true">
-          <svg aria-hidden="true" viewBox={`0 0 ${LOGO_VIEWBOX.join(" ")}`} focusable="false">
-            <defs>
-              <linearGradient id="wing-light" x1="0%" x2="26%" y1="0%" y2="100%">
-                <stop stopColor="currentColor" />
-                <stop offset="1" stopColor="var(--s-line-strong)" />
-              </linearGradient>
-            </defs>
-            <path fillRule="evenodd" fill="url(#wing-light)" d={LOGO_PATH} />
-          </svg>
+        <div className="sculpture" aria-hidden="true">
+          <Boil id="flight" className="flight" viewBox={flight.bounds} wobble={18} grain={0.014}>
+            <g className="airframe">
+              <WingLines />
+              <path className="crease" d={flight.crease} pathLength={1} />
+              <path className="hatch" d={shading} />
+            </g>
+            {flight.sparks.map((d) => (
+              <path className="spark" key={d} d={d} pathLength={1} />
+            ))}
+            {flight.streaks.map((d) => (
+              <path className="slipstream" key={d} d={d} pathLength={1} />
+            ))}
+          </Boil>
         </div>
         <nav aria-label="What Ghost does" className="capabilities">
           {capabilities.map(([title, copy, url]) => (

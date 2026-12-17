@@ -6,7 +6,7 @@ const beats = [
     name: "factory",
     title: "Start with a goal.",
     copy: "Move billing to a new queue with no downtime. The coordinator breaks the job into tasks.",
-    alt: "The billing project in Software Factory, with contract tests in progress.",
+    alt: "Software Factory shows the billing project with a worker writing contract tests.",
   },
   {
     name: "team",

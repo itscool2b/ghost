@@ -46,6 +46,7 @@
   --s-red-bg: #2a2222;
 
   --s-serif-tight: -0.032em;
+  --s-medium: 450;
   --s-display-tracking: -0.06em;
   --s-tracking: -0.014em;
   --s-thread: rgb(246 245 243 / 0.55);
@@ -149,6 +150,7 @@
   --d-word: 980ms;
   --d-arrive: 1100ms;
   --d-draw: 2000ms;
+  --d-flight: 4800ms;
   /* An arrival: quick to leave, long to land. */
   --s-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Arrive fast, land softly. */
@@ -313,6 +315,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+body.site:not(:has(.admin-root)) {
+  font-feature-settings: "calt" 0, "rlig" 1, "ss11" 1;
 }
 
 :where(h1, h2, h3, p, ul, ol, figure, dl, dd, blockquote) {

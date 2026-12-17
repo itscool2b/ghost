@@ -6,7 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
-import { LOGO_PATH } from "../../../packages/ui/src/graphite/logoPaths.ts";
+import { LOGO_OUTLINE_PATH, LOGO_PATH } from "../../../packages/ui/src/graphite/logoPaths.ts";
 
 /** A download button goes through the site's counter (app/counted.ts). */
 const counted = (url) =>
@@ -519,8 +519,11 @@ try {
       assert.equal(await page.locator(".transfer article:visible").count(), 2);
       // The wing, diagrams and desktop rest on the page.
       assert.equal(await page.locator(".plate, .plate-flood").count(), 0);
-      assert.equal(await page.locator(".hero .sculpture svg").isVisible(), true);
-      assert.equal(await page.locator(".hero .sculpture path").getAttribute("d"), LOGO_PATH);
+      assert.equal(await page.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
+      assert.equal(
+        await page.locator(".hero .sculpture svg:first-of-type .wing-outline").getAttribute("d"),
+        LOGO_OUTLINE_PATH,
+      );
       assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
       assert.equal(await page.locator(".replay").isVisible(), false);
       assert.equal(await page.locator(".chapter .notation path").count(), 4);
@@ -819,14 +822,23 @@ try {
       assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
 
       await motion.waitForFunction(() => window.studioContext);
+      await motion.locator(".flight[data-revealed]").waitFor();
+      assert.ok(
+        await motion
+          .locator(".flight")
+          .evaluate((el) =>
+            el
+              .getAnimations({ subtree: true })
+              .some((a) => a.animationName === "soar" && a.playState === "running"),
+          ),
+      );
       const contextState = await motion.evaluate(() => window.studioContext);
       const webgl = contextState === "ready";
       if (webgl) {
-        await motion.locator('[data-model="opening"][data-painted]').waitFor({ state: "attached" });
         assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
       } else {
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
-        assert.equal(await motion.locator(".hero .sculpture svg").isVisible(), true);
+        assert.equal(await motion.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
         assert.equal(await motion.locator(".replay").isVisible(), false);
         // WebKit reports the loss at creation as a console error. Allow only that one.
         const loss = motionFailures.indexOf("WebGL: context lost.");
@@ -950,7 +962,7 @@ try {
           .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
         assert.equal(await motion.locator(".replay").isVisible(), false);
-        assert.equal(await motion.locator(".hero .sculpture svg").isVisible(), true);
+        assert.equal(await motion.locator(".hero .sculpture svg:first-of-type").isVisible(), true);
       }
       await motion.locator(".choice").first().hover();
       await motion.emulateMedia({ reducedMotion: "reduce" });
@@ -1007,7 +1019,12 @@ try {
         "nothing waits for a script to arrive",
       );
       assert.equal(await staticPage.locator(".transfer .thread-sketch:visible").count(), 2);
-      assert.equal(await staticPage.locator(".hero .sculpture path").getAttribute("d"), LOGO_PATH);
+      assert.equal(
+        await staticPage
+          .locator(".hero .sculpture svg:first-of-type .wing-outline")
+          .getAttribute("d"),
+        LOGO_OUTLINE_PATH,
+      );
       assert.equal(await staticPage.locator("details.faq-item[open]").count(), 1);
       await staticPage.setViewportSize({ width: 390, height: 844 });
       // Check the destination without depending on animation frames in a script-free context.

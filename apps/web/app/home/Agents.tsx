@@ -47,7 +47,7 @@ export function Agents() {
             <Shot
               name="handoff"
               detail="handoff-detail"
-              alt="A Ghost chat handed to Codex. Preview what comes along or undo the switch before sending."
+              alt="Switch a Ghost chat from Claude Code to Codex. Preview the handoff or undo it before sending."
               eager
             />
           </div>
