@@ -60,13 +60,16 @@ changes a pictured state. Keep the desktop, browser client and native iPhone app
 The favicons come from the logo paths in `scripts/site-images.ts`.
 
 To refresh the browser example, run `node scripts/product-images.mjs --only browser` from
-`apps/web`. The script opens Annotate in the desktop preview, loads a local Rooftop page from
-`scripts/rooftop.mjs` and uses the preview’s simulated element picker to select Play now.
-It types the note into Ghost and checks the mark and note fit inside the capture. The title screen in the picture and the playable game in Game development share one
-pixel renderer in `app/home/rooftop-game.ts`. The script sends nothing to an agent.
+`apps/web`. The script opens Annotate in the desktop preview, loads the fictional Cadence audio editor
+from `scripts/cadence.mjs` and uses the preview’s simulated element picker to select Download.
+It writes the note in Ghost and checks that the selection and note fit inside the capture.
+The example is self-contained. The script sends nothing to an agent.
+
+Game development has a separate, optional platformer. The site loads `app/home/rooftop-game.ts`
+when the visitor chooses Play Rooftop. The game pauses when it leaves the viewport.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
-handoff is a real still and both selectors, the index, archive links and FAQ work natively. The notices page is the site's own too,
+handoff is a real still and the agent list, seven workspace views, game frames, archive links and FAQ work natively. The notices page is the site's own too,
 in its frame like Privacy and Terms, the verified text prerendered from
 `virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
 `scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds

@@ -63,16 +63,37 @@ async function roster(page, selected) {
   );
 }
 
+async function checkHeaderActions(page) {
+  const buttons = page.locator(".nav-end > .btn");
+  assert.equal(await buttons.count(), 2);
+  for (const button of await buttons.all()) {
+    for (const hover of [false, true]) {
+      if (hover) await button.hover();
+      else await page.mouse.move(0, 0);
+      await settled(page);
+      const paint = await button.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.color, style.backgroundColor, style.boxShadow].join(" ");
+      });
+      const colors = [...paint.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)];
+      assert.ok(colors.length >= 2);
+      for (const [, r, g, b] of colors) {
+        assert.ok(r === g && g === b, `Header actions stay monochrome (${paint})`);
+      }
+    }
+  }
+  await page.mouse.move(0, 0);
+}
+
 async function workspace(page) {
-  assert.equal(await page.locator(".chapter").count(), 4);
-  assert.equal(await page.locator(".index summary").count(), 3);
-  for (const summary of await page.locator(".index summary").all()) await summary.click();
-  assert.equal(await page.locator(".more-item:visible").count(), 8);
-  assert.equal(await page.locator(".more-glyph:visible").count(), 8);
-  assert.equal(await page.locator(".project-drawings .detail:visible").count(), 2);
-  const photos = page.locator(".features .shot img");
-  assert.equal(await photos.count(), 7);
-  for (const img of await photos.all()) {
+  const views = page.locator(".feature-option");
+  assert.equal(await views.count(), 7);
+  for (const view of await views.all()) {
+    await view.locator("input").check();
+    assert.equal(await page.locator(".feature-screen:visible").count(), 1);
+    assert.ok(await view.locator(".feature-caption").isVisible());
+    const img = view.locator("img");
+    assert.ok(await img.isVisible());
     await img.scrollIntoViewIfNeeded();
     await img.evaluate((el) => el.decode());
     assert.ok(
@@ -89,6 +110,11 @@ async function workspace(page) {
       `the complete pane fits its frame: ${await img.getAttribute("src")}`,
     );
   }
+  await views.first().locator("input").check();
+  await views.first().locator("input").press("ArrowDown");
+  assert.ok(await views.nth(1).locator("img").isVisible());
+  await views.nth(1).locator("input").press("ArrowUp");
+  assert.ok(await views.first().locator("img").isVisible());
 }
 
 async function openTour(page) {
@@ -245,7 +271,7 @@ const arrived = (page) =>
 
 /** Every picture on the page has loaded and has words for those who cannot see it. */
 async function picturesLoaded(page) {
-  const photos = page.locator("main img");
+  const photos = page.locator("main img:not(.feature-screen img)");
   for (const photo of await photos.all()) {
     assert.ok(await photo.isVisible(), await photo.getAttribute("src"));
     await photo.scrollIntoViewIfNeeded();
@@ -408,6 +434,7 @@ try {
         "the bar is still at the top after a scroll",
       );
       await page.locator(".nav-cta.btn-primary").waitFor();
+      await checkHeaderActions(page);
       // The desktop links must clear both actions from the first desktop width.
       for (const width of [881, 920, 1024, 1132, 1280, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
@@ -437,6 +464,7 @@ try {
       await settled(page);
       await page.locator(".site-nav[data-body-action]").waitFor();
       assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), true);
+      await checkHeaderActions(page);
       assert.equal(await page.locator(".hero-actions a:visible").count(), 2);
       assert.equal(await page.locator(".agent-strip a").count(), 6);
       assert.equal(await page.locator(".releases a").count(), 3);
@@ -463,13 +491,13 @@ try {
       await page.keyboard.press("Enter");
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
-      // Every chapter uses real pictures, with a description or a decorative copy.
+      // Every section uses real pictures, with a description or a decorative copy.
       await openTour(page);
       assert.equal(await page.locator("main img").count(), 17);
-      const annotation = page.locator('.chapter img[src="/product/browser.webp"]');
-      assert.match(await annotation.getAttribute("alt"), /Annotate.*Rooftop.*Play now.*hover/);
+      const annotation = page.locator('.feature-option img[src="/product/browser.webp"]');
+      assert.match(await annotation.getAttribute("alt"), /Annotate.*Cadence.*hover.*Download/);
       assert.match(
-        await page.locator('.chapter[data-id="browser"] .caption').textContent(),
+        await page.locator('.feature-option[data-id="browser"] .feature-caption').textContent(),
         /Click Annotate/,
       );
       await annotation.scrollIntoViewIfNeeded();
@@ -515,11 +543,9 @@ try {
       await picturesLoaded(page);
       await settled(page);
       await audit(page, "expanded workspace", ".features");
-      // Under reduced motion both diagrams and every take rest whole.
+      // Under reduced motion every drawing rests whole.
       const still = await page.evaluate(() => ({
-        details: document.querySelectorAll(
-          ".project-drawings :is(.ledger,.fork) .boil-take:first-of-type",
-        ).length,
+        details: document.querySelectorAll(".feature-library :is(#memory,#worktrees)").length,
         hidden: [...document.querySelectorAll("[data-reveal], .word-in, .boil-take, .boil .dot")]
           .filter(
             (element) =>
@@ -545,7 +571,7 @@ try {
       );
       assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
       assert.equal(await page.locator(".replay").isVisible(), false);
-      assert.equal(await page.locator(".chapter .notation path").count(), 4);
+      assert.equal(await page.locator(".feature-library li").count(), 11);
       assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 1);
       assert.equal(await page.locator(".trust-art:visible").count(), 3);
       assert.equal(await page.locator(".faq-sketch").isVisible(), true);
@@ -591,9 +617,11 @@ try {
       await roster(page, "claude-code");
       await agent("cursor").click();
       await roster(page, "cursor");
-      for (const part of await page.locator(".chapter").all()) {
-        const text = await part.locator(".caption").boundingBox();
-        const box = await part.locator(".stack").boundingBox();
+      for (const value of ["terminal", "browser"]) {
+        const part = page.locator(`.feature-option[data-id="${value}"]`);
+        await part.locator("input").check();
+        const text = await part.locator(".feature-caption").boundingBox();
+        const box = await part.locator(".feature-screen").boundingBox();
         assert.ok(text.y >= box.y + box.height - 1 && box.x >= 0 && box.x + box.width <= 390);
       }
       await chooseSecond(page, ".faq-item");
@@ -882,7 +910,7 @@ try {
       await motion.locator('.choice input[value="pi"]').click();
       await roster(motion, "pi");
       assert.ok((await motion.locator("canvas").count()) <= 1);
-      await bring(motion, ".chapter:first-child");
+      await bring(motion, ".feature-grid");
 
       await roster(motion, "pi");
       // A block that takes focus arrives at once, however far from the window it is: the keyboard
@@ -933,11 +961,9 @@ try {
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at its foot");
       await arrived(motion);
       await motion.waitForFunction(() =>
-        [
-          ...document.querySelectorAll(
-            ".trust-art .boil-take path[pathLength],.project-drawings .boil-take path[pathLength]",
-          ),
-        ].every((line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) === 0),
+        [...document.querySelectorAll(".trust-art .boil-take path[pathLength]")].every(
+          (line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) === 0,
+        ),
       );
 
       await motion.evaluate(() => {

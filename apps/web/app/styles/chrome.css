@@ -82,7 +82,7 @@
 .nav-links :is(a:not(.btn), summary):is(:hover, :focus-visible, [aria-current]),
 .nav-group[open] > summary,
 .footer-links a:is(:hover, :focus-visible) {
-  color: var(--s-ink);
+  color: var(--s-link-hover);
 }
 .nav-group summary::after {
   content: "";
@@ -125,9 +125,17 @@
   margin-bottom: var(--sp-2);
 }
 .nav-links .nav-panel a:not(.btn):is(:hover, :focus-visible) {
-  color: var(--s-soft);
+  color: var(--s-link-hover);
 }
 .nav-end {
+  /* Both header actions stay neutral when Download switches emphasis. */
+  --s-quiet: var(--s-card);
+  --s-quiet-hover: var(--s-raised);
+  --s-primary-hover: var(--s-neutral-hover);
+  --s-line-strong: var(--s-neutral-border);
+  --s-selection: var(--s-neutral-selection);
+  --s-accent: var(--s-ink);
+  --s-link-hover: var(--s-ink);
   margin-left: auto;
   gap: var(--sp-3);
 }

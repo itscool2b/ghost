@@ -110,27 +110,36 @@
 
 .flight {
   width: 100%;
-  stroke-width: 9;
+  stroke-width: 7;
   color: var(--s-ink);
+}
+.flight .boil-over {
+  order: -1;
+  color: var(--s-accent-line);
+  stroke-width: 3;
+}
+.flight .satellite {
+  stroke: var(--s-accent);
+  stroke-dasharray: 2.5 47.5;
+  stroke-width: 6;
+}
+.flight .guide {
+  stroke-width: 4;
+}
+.flight .wing-outline {
+  fill: var(--s-bg);
 }
 .flight .wing-eye {
   fill: currentColor;
-  stroke-width: 3;
+  stroke-width: 2;
 }
 .flight .crease,
 .flight .hatch {
-  opacity: 0.65;
   stroke-width: 4;
 }
-.flight .spark,
-.flight .slipstream {
-  stroke-width: 6;
-  --i: 6;
-  transform-origin: center;
-  transform-box: fill-box;
-}
-.flight .slipstream {
-  --i: 10;
+.flight .contours {
+  opacity: 0.65;
+  stroke-width: 3;
 }
 .flight .airframe {
   transform-origin: center;
@@ -143,56 +152,27 @@
   html.js .flight[data-revealed] .wing-eye {
     animation: wing-eye var(--d-flight) ease-in-out infinite;
   }
-  html.js .flight[data-revealed] .spark {
-    animation: twinkle var(--d-draw) ease-in-out infinite alternate;
-  }
-  html.js .flight[data-revealed] .spark:nth-child(3) {
-    animation-delay: calc(-1 * var(--d-arrive));
-  }
-  html.js .flight[data-revealed] .slipstream {
-    animation: rush var(--d-flight) ease-in-out infinite;
+  html.js .flight[data-revealed] .satellite {
+    animation: orbit var(--d-flight) linear infinite;
   }
   html.js .flight[data-boil][data-revealed] .boil-take {
     animation-iteration-count: infinite;
   }
-  html.js
-    :is(.flight[data-off], [data-hidden] .flight)[data-revealed]
-    :is(.airframe, .spark, .slipstream) {
+  html.js :is(.flight[data-off], [data-hidden] .flight)[data-revealed] :is(.airframe, .satellite) {
     animation-play-state: paused;
   }
 }
 @keyframes soar {
   0%,
   100% {
-    transform: translateY(2%) rotate(-3deg);
+    transform: translateY(2%) rotate(-2deg);
   }
-  38% {
-    transform: translateY(-8%) rotate(3deg);
-  }
-  67% {
-    transform: translateY(-3%) rotate(1deg);
+  45% {
+    transform: translateY(-6%) rotate(2deg);
   }
 }
-@keyframes twinkle {
-  from {
-    transform: scale(0.56) rotate(-8deg);
-  }
+@keyframes orbit {
   to {
-    transform: scale(1.04) rotate(7deg);
-  }
-}
-@keyframes rush {
-  0%,
-  100% {
-    opacity: 0.2;
-    transform: scale(0.56);
-  }
-  35% {
-    opacity: 0.95;
-    transform: scale(1.08);
-  }
-  70% {
-    opacity: 0.52;
-    transform: scale(0.8);
+    stroke-dashoffset: -50;
   }
 }

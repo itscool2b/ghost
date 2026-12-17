@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Boil } from "../ui";
-import { ringPath } from "./lines";
 
 /** The feeder's holes are two strokes on one path. Keeping the holes in a single stroke
  * lets the rollers move the whole run of paper by one pitch without redrawing its shape. */
@@ -64,16 +63,6 @@ export function Hatch({
 }
 
 const details = {
-  fork: [
-    "M20 100C102 98 109 103 142 100S199 24 237 32H325M143 101L320 99M137 102C182 102 190 166 236 168H325",
-    "M23 110q126 14 165-3M145 109q33 62 95 65M145 91q27-75 88-65",
-    "M248 18h49m-49 5h20m-38 61h47m-47 6h63m-37 60h32m-32 6h49",
-  ],
-  ledger: [
-    "M53 39L285 9L306 160L75 183ZM66 53L298 25L313 174L81 189Z",
-    "M87 67l118-14m-115 34 166-19m-162 39 87-10m-83 30 145-17m-140 33 46-6",
-    "M227 31l4 26 13-13 13 10-4-27M251 179l19-45 38-8M270 134l38 18",
-  ],
   keys: [
     "M-8 73L79 74C102 69 93 34 135 34C181 34 188 86 150 101Q122 109 107 92L2 93M24 96v15h13V95m14-2v11h13V91",
     "M126 64c-2 17 18 18 23 8s-4-22-15-19q-9 3-8 11M184 70h138M185 89h134",
@@ -92,32 +81,26 @@ const details = {
 } as const;
 
 export function Detail({ name }: { name: keyof typeof details }) {
-  const project = name === "fork" || name === "ledger";
   return (
     <Boil
       id={`detail-${name}`}
       className={`detail ${name}`}
-      viewBox={project ? "0 0 360 196" : "0 0 320 156"}
+      viewBox="0 0 320 156"
       wobble={2.5}
       grain={0.11}
     >
       {details[name].map((d) => (
         <path key={d} d={d} pathLength={1} />
       ))}
-      {name === "fork" &&
-        [32, 99, 168].map((y) => <path key={y} d={ringPath(326, y, 6)} pathLength={1} />)}
-      {name === "ledger" && <Hatch x={257} y={167} n={6} dx={5} dy={-3} length={12} />}
-      {!project && (
-        <Punches
-          d={
-            name === "sealed"
-              ? "M7 79H90M226 78H314"
-              : name === "gate"
-                ? "M3 79H79M239 79H314"
-                : "M4 84H89M188 80H310"
-          }
-        />
-      )}
+      <Punches
+        d={
+          name === "sealed"
+            ? "M7 79H90M226 78H314"
+            : name === "gate"
+              ? "M3 79H79M239 79H314"
+              : "M4 84H89M188 80H310"
+        }
+      />
     </Boil>
   );
 }

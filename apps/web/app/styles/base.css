@@ -15,24 +15,30 @@
   --s-ink: #ededed;
   --s-soft: #a1a1a1;
   --s-faint: #919191;
-  --s-line: #262626;
-  --s-line-strong: #383838;
+  --s-line: #1b2639;
+  --s-line-strong: #2b3e5a;
+  --s-neutral-border: #383838;
+  --s-neutral-hover: #cccccc;
+  --s-neutral-selection: rgb(255 255 255 / 0.22);
+  --s-accent-line: #3c5e95;
+  --s-accent: #749bdd;
+  --s-link-hover: #abc9f9;
   --s-art: rgb(255 255 255 / 0.2);
   --s-art-strong: rgb(255 255 255 / 0.78);
   --s-primary: #ededed;
-  --s-primary-hover: #cccccc;
+  --s-primary-hover: #d4e3ff;
   --s-on-primary: #0a0a0a;
-  --s-quiet: #0a0a0a;
-  --s-quiet-hover: #1f1f1f;
+  --s-quiet: #090f19;
+  --s-quiet-hover: #12213a;
   /* Ink and page as channels, for rings, fills and shades at an alpha. */
   --s-k: 255 255 255;
   --s-dark-k: 0 0 0;
-  --s-selection: rgb(255 255 255 / 0.22);
+  --s-selection: #183765;
   --s-green: #5fd598;
   --s-red: #fd7772;
   /*
    * The agents' own colours, where used ([data-stage] below, --st-accent;
-   * static.test.mjs holds the two equal): the page's only colour, and never a field of it. It is a
+   * static.test.mjs holds the two equal): use each colour sparingly. It is a
    * spot beside an agent's name, the line of its turn in a chat, or a small shape in a drawing.
    */
   --c-clay: #d97757;
@@ -251,6 +257,11 @@
   --s-line: #2b2927;
   --s-line-strong: #3d3a37;
   --s-dark-k: 19 18 17;
+  --s-quiet: #0a0a0a;
+  --s-quiet-hover: #1f1f1f;
+  --s-primary-hover: var(--s-neutral-hover);
+  --s-accent: var(--s-ink);
+  --s-selection: var(--s-neutral-selection);
 }
 
 /* Cross-document view transitions: pages cross-fade and the bar stays put. */
@@ -388,7 +399,7 @@ svg {
 }
 
 :where(.g-root) :focus-visible {
-  outline: 2px solid var(--s-ink);
+  outline: 2px solid var(--s-accent);
   outline-offset: 3px;
 }
 
@@ -461,7 +472,7 @@ svg {
   line-height: var(--l-2);
   font-weight: 500;
   text-decoration: none;
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  background: linear-gradient(var(--s-accent), var(--s-accent)) 0 100% / 0 1px no-repeat;
   transition: background-size var(--d-slow) var(--s-expo);
 }
 
@@ -805,8 +816,7 @@ svg {
 }
 
 /* Offscreen zones, and the whole page in a hidden tab, hold their ambient loops (enhance.tsx). */
-:is([data-off], [data-hidden])
-  :is(.wing-eye, .boil-take, .punches, .swatch, .loose, .roller, .leaf) {
+:is([data-off], [data-hidden]) :is(.wing-eye, .boil-take, .punches, .leaf) {
   /* biome-ignore lint/complexity/noImportantStyles: A loop is started by a rule that outweighs this one, and that rule's shorthand sets it running again: the hold must win whatever started the loop. */
   animation-play-state: paused !important;
 }

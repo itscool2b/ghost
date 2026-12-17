@@ -5,6 +5,7 @@ const labels = {
   ready: "Start run",
   running: "Jump",
   paused: "Resume",
+  hit: "Try again",
   missed: "Try again",
   finished: "Play again",
 };
@@ -47,7 +48,7 @@ export function RooftopDemo() {
     requestAnimationFrame(() => trigger.current?.focus());
   };
   return (
-    <div className="rooftop">
+    <div className="rooftop" id="rooftop">
       {!show ? (
         <button type="button" ref={trigger} className="btn btn-quiet" onClick={() => setShow(true)}>
           Play Rooftop
@@ -58,7 +59,7 @@ export function RooftopDemo() {
           <p className="note" id="rooftop-help">
             {load === "failed"
               ? "The game couldn’t load. Close it and try again."
-              : "Reach the flag. Tap the game or press Space to jump."}
+              : "Tap or press Space to jump. Stomp the demons and reach the flag."}
           </p>
           <button
             className="rooftop-screen"
@@ -72,13 +73,15 @@ export function RooftopDemo() {
             <span>{load === "loading" ? "Loading…" : labels[status]}</span>
           </button>
           <p role="status">
-            {status === "missed"
-              ? "Missed the roof. "
-              : status === "finished"
-                ? "You reached the flag! "
-                : status === "paused"
-                  ? "Paused. "
-                  : ""}
+            {status === "hit"
+              ? "A demon caught you. "
+              : status === "missed"
+                ? "Missed the roof. "
+                : status === "finished"
+                  ? "You reached the flag! "
+                  : status === "paused"
+                    ? "Paused. "
+                    : ""}
             {score} / 6 coins
           </p>
           <div className="rooftop-actions">

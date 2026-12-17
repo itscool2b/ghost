@@ -37,8 +37,8 @@ import {
   LOGO_PATH,
   LOGO_VIEWBOX,
 } from "../../../packages/ui/src/graphite/logoPaths.ts";
-import { flight, shading } from "../app/home/flight.ts";
-import { rooftop } from "./rooftop.mjs";
+import { contours, flight, shading } from "../app/home/flight.ts";
+import { cadence } from "./cadence.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -227,7 +227,7 @@ const SHOTS = [
   },
   {
     name: "terminal",
-    viewport: { width: 938, height: 920 },
+    viewport: { width: 1152, height: 584 },
     target: ".chat-main",
     stage: terminal,
   },
@@ -273,30 +273,28 @@ const SHOTS = [
       await open(page, "preview=browser");
       const address = page.getByRole("combobox", { name: "Address and search" });
       await address.click();
-      await address.fill("localhost:3104/rooftop");
+      await address.fill("localhost:3104/cadence");
       await address.press("Enter");
       await page.getByRole("button", { name: "Reload", exact: true }).waitFor();
-      if ((await address.inputValue()) !== "localhost:3104/rooftop")
-        throw new Error("The browser did not open the Rooftop example.");
+      if ((await address.inputValue()) !== "localhost:3104/cadence")
+        throw new Error("The browser did not open the Cadence example.");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor();
       const frame = page.locator("iframe[data-fixture-page]");
       await frame.waitFor();
       await page.waitForTimeout(250);
-      const box = await frame.boundingBox();
       // Load the example inside the preview's page, before Ghost freezes the selection.
-      await frame.evaluate(
-        (el, html) => {
-          el.srcdoc = html;
-        },
-        rooftop(box.width, box.height),
+      await frame.evaluate((el, html) => {
+        el.srcdoc = html;
+      }, cadence);
+      await page.waitForFunction(() =>
+        window.browserFixture?.page()?.querySelector("button.download"),
       );
-      await page.waitForFunction(() => window.browserFixture?.page()?.querySelector("button.play"));
-      await page.evaluate(() => window.browserFixture.pick("button.play"));
+      await page.evaluate(() => window.browserFixture.pick("button.download"));
       await page
         .getByTestId("browser-note")
         .getByRole("textbox")
-        .fill("Make Play bounce when I hover over it.");
+        .fill("Show the file size on hover.");
       await page.waitForTimeout(800);
     },
     async clip(page) {
@@ -328,7 +326,7 @@ const SHOTS = [
   },
   {
     name: "project",
-    viewport: { width: 752, height: 1000 },
+    viewport: { width: 1152, height: 652 },
     target: ".overlay-panel",
     async stage(page) {
       await open(page, "preview=project", { composer: false });
@@ -533,14 +531,15 @@ async function socialCard() {
     <h1>Many agents.<br>One window.</h1>
     <svg class="flight" viewBox="${flight.bounds}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <filter id="pencil" x="-15%" y="-15%" height="130%" width="130%">
-        <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="7" result="noise"/>
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
       </filter>
+      <path d="${flight.orbit + flight.guide}" stroke="#3c5e95" stroke-width="3"/>
       <g filter="url(#pencil)">
-        <path d="${LOGO_OUTLINE_PATH}" stroke-width="9"/>
+        <path d="${LOGO_OUTLINE_PATH}" stroke-width="7" fill="#000"/>
         <path d="${LOGO_EYE_PATHS.join("")}" fill="currentColor"/>
-        <path d="${flight.crease + shading}" stroke-width="4" opacity=".65"/>
-        <path d="${flight.sparks.join("") + flight.streaks.join("")}" stroke-width="6"/>
+        <path d="${flight.crease + shading}" stroke-width="4"/>
+        <path d="${contours}" stroke-width="3" opacity=".65"/>
       </g>
     </svg><figure>
       <img src="data:image/webp;base64,${picture.toString("base64")}" alt="">

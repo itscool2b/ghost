@@ -12,7 +12,9 @@ The [reference audit](reference-audit.md) records the dark Vercel landing page. 
 
 ## Local review
 
-The public site was inspected in Ghost's browser at 1132 CSS pixels and in desktop and mobile browser previews. In the second review the opening changed to a floating ink drawing and the four longer sections each gained a hand-drawn illustration. The agent picker uses Gruvbox Dark and Software Factory shows its Agents tab in Obsidian. The paired browser example remains a pending permission.
+The public site was inspected in Ghost's browser at 1132 CSS pixels and in desktop and mobile browser previews. The opening uses a floating ink drawing. The four longer sections use small line icons. In All features, switch among the seven views with the keyboard and with touch. Check that the screenshot and caption change together and the controls stay in place. The agent picker uses Gruvbox Dark and Software Factory shows its Agents tab in Obsidian. The paired browser example remains a pending permission.
+
+On 17 December the public site gained dark blue accents. The wing has finer linework and an orbit behind it. Check the Cadence image in remote review, Recently shipped and All features. The Download button and the note about file size must stay legible in the full view.
 
 The announcement leads to Recently shipped. All three release links went to their changelog entries. The extended sections opened at the destination with and without scripts. Rooftop was played to the flag with all six coins using keyboard input. The narrow layout was checked for pausing, resuming and missing a jump.
 

@@ -2,7 +2,7 @@ import { AGENT_BRANDS } from "@ghost/ui";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
 import { Boil, SectionLink, WingLines } from "../ui";
-import { flight, shading } from "./flight";
+import { contours, flight, shading } from "./flight";
 import { SpriteMark } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
@@ -82,18 +82,26 @@ export function Hero() {
           </div>
         </div>
         <div className="sculpture" aria-hidden="true">
-          <Boil id="flight" className="flight" viewBox={flight.bounds} wobble={18} grain={0.014}>
+          <Boil
+            id="flight"
+            className="flight"
+            viewBox={flight.bounds}
+            wobble={7}
+            grain={0.012}
+            over={
+              <>
+                <path className="orbit" d={flight.orbit} />
+                <path className="satellite" d={flight.orbit} pathLength={100} />
+                <path className="guide" d={flight.guide} />
+              </>
+            }
+          >
             <g className="airframe">
               <WingLines />
               <path className="crease" d={flight.crease} pathLength={1} />
+              <path className="hatch contours" d={contours} />
               <path className="hatch" d={shading} />
             </g>
-            {flight.sparks.map((d) => (
-              <path className="spark" key={d} d={d} pathLength={1} />
-            ))}
-            {flight.streaks.map((d) => (
-              <path className="slipstream" key={d} d={d} pathLength={1} />
-            ))}
           </Boil>
         </div>
         <nav aria-label="What Ghost does" className="capabilities">

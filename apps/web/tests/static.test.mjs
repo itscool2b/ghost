@@ -152,7 +152,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     "generic",
   ]);
   assert.equal((home.match(/type="radio" name="agent"/g) ?? []).length, 10);
-  assert.equal((home.match(/type="radio"[^>]*checked=""/g) ?? []).length, 1);
+  assert.equal((home.match(/type="radio"[^>]*checked=""/g) ?? []).length, 2);
   assert.equal((home.match(/name="frame"/g) ?? []).length, 4);
   assert.match(home, /Any agent that speaks ACP/);
   assert.doesNotMatch(home, /spectrum|feat-progress|class="band"/);
@@ -160,19 +160,20 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     [...home.matchAll(/data-model="([a-z]+)"/g)].map((m) => m[1]),
     ["game"],
   );
-  const parts = [...home.matchAll(/<article [^>]*data-id="([a-z]+)"/g)].map((m) => m[1]);
+  const parts = [...home.matchAll(/<div class="feature-option" data-id="([a-z]+)"/g)].map(
+    (m) => m[1],
+  );
   assert.deepEqual(parts, [
     "browser",
     "terminal",
     "changes",
     "project",
     "environment",
-    "worktrees",
-    "memory",
     "dashboard",
+    "appearance",
   ]);
-  assert.equal((home.match(/<li class="more-item"/g) ?? []).length, 8);
-  assert.equal((home.match(/<span class="boil more-glyph" data-boil="hover"/g) ?? []).length, 8);
+  assert.equal((home.match(/name="workspace"/g) ?? []).length, 7);
+  assert.doesNotMatch(home, /class="notation"|explore-controller/);
   assert.equal(
     (home.match(/<span class="boil sketch thread-sketch" data-boil="always"/g) ?? []).length,
     2,
@@ -197,8 +198,8 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);
   assert.equal(
     headings.length,
-    11,
-    "three product stories, shipped, six detailed sections and download",
+    9,
+    "three product stories, shipped, four detailed sections and download",
   );
   for (const at of headings) {
     const start = Math.max(home.lastIndexOf("<section", at), home.lastIndexOf("<article", at));

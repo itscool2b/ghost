@@ -1,5 +1,3 @@
-// Rooftop's pixel art is shared by the playable example and the browser capture.
-// The former paints into a canvas, the latter into the desktop fixture's frozen DOM.
 export type Paint = (x: number, y: number, w: number, h: number, color: string) => void;
 const ink = "#101115";
 const stone = "#393a40";
@@ -121,17 +119,51 @@ const sprite = [
   "      #sssss#    ",
   "      #######    ",
 ];
-const colors: Record<string, string> = { "#": ink, w: paper, s: "#a4a199", a: gold };
+const horns = [
+  "#           #",
+  "#w#       #w#",
+  "#sa#######as#",
+  " #drrrrrrrd# ",
+  " #rrddrddrr# ",
+  " #d#######d# ",
+  " #d#wa#aw#d# ",
+  "#rd#######dr#",
+  "#dd#w###w#dd#",
+  " ##ddddddd## ",
+  "   #######   ",
+];
+const colors: Record<string, string> = {
+  "#": ink,
+  w: paper,
+  s: "#a4a199",
+  a: gold,
+  d: "#853e36",
+  r: "#bf604a",
+};
+function drawSprite(
+  paint: Paint,
+  rows: string[],
+  x: number,
+  y: number,
+  scale: number,
+  origin: number,
+) {
+  rows.forEach((line, row) => {
+    for (const [col, pixel] of [...line].entries()) {
+      const color = colors[pixel];
+      if (color)
+        paint(x + (col - origin) * scale, y + (row - rows.length) * scale, scale, scale, color);
+    }
+  });
+}
+export function demon(paint: Paint, x: number, y: number, scale: number, stride: boolean) {
+  drawSprite(paint, [...horns, stride ? "  ###   ###  " : "   ### ###   "], x, y, scale, 6);
+}
 export function courier(paint: Paint, x: number, y: number, scale: number, stride: boolean) {
   const feet = stride
     ? ["     ###   ###   ", "    ###     ###  "]
     : ["      ### ###    ", "      ### ####   "];
-  [...sprite, ...feet].forEach((line, row) => {
-    for (const [col, pixel] of [...line].entries()) {
-      const color = colors[pixel];
-      if (color) paint(x + (col - 10) * scale, y + (row - 15) * scale, scale, scale, color);
-    }
-  });
+  drawSprite(paint, [...sprite, ...feet], x, y, scale, 10);
 }
 
 // Horizontal position, height of the landing and roof width, in game pixels.
@@ -147,8 +179,9 @@ const course = [
 const pickups = course
   .slice(0, -1)
   .map(([start, top, width]) => ({ x: start + width + 10, y: top - 30 }));
+const demons = [course[1], course[3], course[5]].map(([start, top]) => ({ x: start + 7, y: top }));
 const finish = 614;
-export type RunState = "ready" | "running" | "paused" | "missed" | "finished";
+export type RunState = "ready" | "running" | "paused" | "hit" | "missed" | "finished";
 
 export function runRooftop(
   canvas: HTMLCanvasElement,
@@ -175,6 +208,7 @@ export function runRooftop(
     grounded = true;
   let last = 0,
     frame = 0;
+  const defeated = new Set<number>();
   const collected = new Set<number>();
   function set(next: RunState) {
     status = next;
@@ -192,6 +226,21 @@ export function runRooftop(
         y = top;
         vy = 0;
         break;
+      }
+    }
+    for (const enemy of demons) {
+      if (defeated.has(enemy.x) || Math.abs(x - enemy.x) >= 8) continue;
+      // The tips of the horns and the trailing scarf are outside the hit boxes.
+      const crown = enemy.y - 10;
+      if (y < crown || y - 13 >= enemy.y) continue;
+      if (vy > 0 && before <= crown + 1) {
+        defeated.add(enemy.x);
+        grounded = false;
+        y = crown;
+        vy = -48;
+      } else {
+        set("hit");
+        return;
       }
     }
     for (const item of pickups) {
@@ -212,6 +261,12 @@ export function runRooftop(
         roof(paint, start - scroll, top, width);
     }
     for (const item of pickups) if (!collected.has(item.x)) coin(paint, item.x - scroll, item.y);
+    for (const enemy of demons) {
+      const at = enemy.x - scroll;
+      if (!defeated.has(enemy.x) && at > -7 && at < canvas.width + 7) {
+        demon(paint, at, enemy.y, 1, Math.floor(x / 12) % 2 === 0);
+      }
+    }
     flag(paint, finish - scroll, 87);
     courier(
       paint,
@@ -265,6 +320,7 @@ export function runRooftop(
         vy = 0;
         grounded = true;
         collected.clear();
+        defeated.clear();
       }
       set("running");
       last = performance.now();

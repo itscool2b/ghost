@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import pictures from "../product-images.json";
 
 export type PictureName = keyof typeof pictures;
@@ -19,7 +20,10 @@ export function Shot({
 }) {
   const { width, height } = pictures[name];
   return (
-    <figure className={`shot ${className}`.trim()}>
+    <figure
+      className={`shot ${className}`.trim()}
+      style={{ "--shot-ratio": width / height } as CSSProperties}
+    >
       <picture>
         {detail && (
           <source
