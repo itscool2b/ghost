@@ -14,6 +14,6 @@ const { scene, camera, pose } = createModel("opening");
 camera.top = 184.8;
 camera.bottom = -184.8;
 camera.updateProjectionMatrix();
-pose(0.45, 0, 0, 2);
+pose(0.45, 2, 0, 0);
 renderer.render(scene, camera);
 canvas.dataset.rendered = "";

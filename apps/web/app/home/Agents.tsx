@@ -1,5 +1,6 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
-import { Feed } from "./Paper";
+import { SectionLink } from "../ui";
+import { Shot } from "./Shot";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
 
@@ -36,72 +37,89 @@ function Mark({ agent }: { agent: AgentBrandId }) {
 /** Radios work before hydration and keep the selection stable while the visitor reads. */
 export function Agents() {
   return (
-    <section className="section agents" id="agents" aria-labelledby="agents-title">
+    <section className="story agents" id="agents" aria-labelledby="agents-title">
       <div className="wrap">
-        <div className="section-head">
-          <h2 id="agents-title" className="title">
-            Change the agent. <span className="title-line">Keep the chat.</span>
-          </h2>
-          <p className="lead">
-            Choose who takes the next turn. Your messages, commands and edits go with you.
-          </p>
+        <h2 id="agents-title" className="title">
+          Switch agents without starting over.
+        </h2>
+        <div className="story-grid">
+          <div className="handoff-window story-media" id="handoff">
+            <Shot
+              name="handoff"
+              detail="handoff-detail"
+              alt="A Ghost chat handed to Codex. Preview what comes along or undo the switch before sending."
+              eager
+            />
+          </div>
+          <div className="story-copy">
+            <p>
+              <strong>Choose who takes the next turn.</strong> Your messages, commands and edits go
+              with you.
+            </p>
+            <ul>
+              <li>
+                <SectionLink href="#switching">Chat handoff</SectionLink>
+              </li>
+              <li>
+                <SectionLink href="#memory">Shared project memory</SectionLink>
+              </li>
+              <li>
+                <SectionLink href="#switching">Account switching</SectionLink>
+              </li>
+              <li>
+                <SectionLink href="#all-agents">Agent Client Protocol</SectionLink>
+              </li>
+            </ul>
+          </div>
         </div>
-        <div className="roster" role="radiogroup" aria-label="Agents Ghost runs">
-          <Feed />
-          {ENTRIES.map((entry, i) => (
-            <div key={entry.id} className="candidate" data-stage={entry.id}>
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="agent"
-                  value={entry.id}
-                  onChange={(event) =>
-                    event.currentTarget
-                      .closest<HTMLElement>(".roster")
-                      ?.style.setProperty("--choice", String(i))
-                  }
-                  defaultChecked={i === 0}
-                />
-                <span className="die">
-                  <Mark agent={entry.id} />
-                </span>
-                <span>{entry.label}</span>
-                <svg
-                  className="stroke"
-                  viewBox="0 0 180 11"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M3 8Q74 0 177 5 M152 7Q82 5 48 9" pathLength={1} />
-                </svg>
-              </label>
-              <div className="sample">
-                <blockquote>
-                  <p>“{prompts[entry.id]}”</p>
-                  <footer className="turn-summary">
-                    Your next message to {entry.id === "generic" ? "your agent" : entry.label}
-                  </footer>
-                </blockquote>
+        <details className="expand">
+          <summary>Explore all agents</summary>
+          <div id="all-agents" className="roster" role="radiogroup" aria-label="Agents Ghost runs">
+            {ENTRIES.map((entry, i) => (
+              <div key={entry.id} className="candidate" data-stage={entry.id}>
+                <label className="choice">
+                  <input type="radio" name="agent" value={entry.id} defaultChecked={i === 0} />
+                  <span className="die">
+                    <Mark agent={entry.id} />
+                  </span>
+                  <span>{entry.label}</span>
+                  <svg
+                    className="stroke"
+                    viewBox="0 0 180 11"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 8Q74 0 177 5 M152 7Q82 5 48 9" pathLength={1} />
+                  </svg>
+                </label>
+                <div className="sample">
+                  <blockquote>
+                    <p>“{prompts[entry.id]}”</p>
+                    <footer className="turn-summary">
+                      Your next message to {entry.id === "generic" ? "your agent" : entry.label}
+                    </footer>
+                  </blockquote>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-        <div className="transfer" id="handoff">
-          <article>
-            <PlanSketch />
-            <div>
-              <h3>Plan with Codex. Build with Claude.</h3>
-              <p>Preview the handoff before it goes with your next message.</p>
-            </div>
-          </article>
-          <article>
-            <LimitSketch />
-            <div>
-              <h3>Reached a usage limit?</h3>
-              <p>Switch accounts and pick up where Claude Code stopped.</p>
-            </div>
-          </article>
-        </div>
+            ))}
+          </div>
+          <div className="transfer" id="switching">
+            <article>
+              <PlanSketch />
+              <div>
+                <h3>Plan with Codex. Build with Claude.</h3>
+                <p>Preview the handoff before it goes with your next message.</p>
+              </div>
+            </article>
+            <article>
+              <LimitSketch />
+              <div>
+                <h3>Reached a usage limit?</h3>
+                <p>Switch accounts and pick up where Claude Code stopped.</p>
+              </div>
+            </article>
+          </div>
+        </details>
       </div>
     </section>
   );

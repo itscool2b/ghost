@@ -63,7 +63,7 @@ function Navigation({ mobile = false, path }: { mobile?: boolean; path: string }
             if (
               !mobile &&
               e.pointerType === "mouse" &&
-              !e.currentTarget.closest("nav")?.querySelector("details:focus-within")
+              !e.currentTarget.closest("nav")?.querySelector("details[open]:focus-within")
             ) {
               hovering.current = e.currentTarget;
               e.currentTarget.open = true;
@@ -74,6 +74,7 @@ function Navigation({ mobile = false, path }: { mobile?: boolean; path: string }
               e.currentTarget.open = false;
           }}
         >
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: The native summary handles keyboard activation. A pointer click keeps a hover-open menu visible. */}
           <summary
             onClick={(e) => {
               if (
@@ -163,9 +164,9 @@ export function SiteHeader() {
         event.type === "click" && event.target instanceof Element && event.target.closest("a");
       for (const details of header.querySelectorAll("details[open]")) {
         if (esc || link || !(event.target instanceof Node && details.contains(event.target))) {
+          const restore = esc && details.contains(document.activeElement);
           details.removeAttribute("open");
-          if (esc && details.contains(document.activeElement))
-            details.querySelector("summary")?.focus();
+          if (restore) details.querySelector("summary")?.focus();
         }
       }
     };

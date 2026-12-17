@@ -6,7 +6,7 @@
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
- * - appearance: Ghost’s six colorways. remote: the web client’s pending permission.
+ * - appearance: Ghost’s six colorways. gruvbox: its own theme preview. remote: the web client’s pending permission.
  * - window and terminal: the whole desktop for the laptop and the chat with its terminal for the gallery.
  * - changes: the full diff card, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
@@ -49,7 +49,7 @@ const out = resolve(web, "public/product");
 const sizesFile = resolve(web, "app/product-images.json");
 const url = values.server ?? "http://127.0.0.1:1427";
 /** The Ghost theme (saved as "aura", its palette's first name) in dark. */
-const LOOK = "theme=dark&palette=aura";
+const DEFAULT_PALETTE = "aura";
 
 const wanted = (name) => !values.only || values.only.includes(name);
 /** Whether any picture of the app is wanted, rather than only the card made from one. */
@@ -156,6 +156,27 @@ const SHOTS = [
     },
   },
   ...teamPictures,
+  {
+    name: "plan",
+    viewport: desktopSize,
+    async stage(page) {
+      await open(page, "preview=plan", { composer: false });
+      await page.getByRole("button", { name: "Accept plan" }).waitFor();
+    },
+    target: '[data-kind="plan-approval"][data-resolved="false"]',
+  },
+  {
+    name: "gruvbox",
+    viewport: { width: 1440, height: 1200 },
+    async stage(page) {
+      await open(page, "preview=settings&page=appearance", { composer: false, palette: "gruvbox" });
+      await page
+        .locator(".theme-stage-name")
+        .filter({ hasText: "Gruvbox" })
+        .waitFor({ timeout: 5000 });
+    },
+    target: ".theme-stage",
+  },
   {
     name: "appearance",
     viewport: { width: 1440, height: 1200 },
@@ -381,9 +402,9 @@ try {
   server?.kill();
 }
 
-/** Opens a preview in the Ghost theme, dark, and waits until it has joined and its fonts are in. */
-async function open(page, query, { composer = true } = {}) {
-  await page.goto(`${url}/?${query}&${LOOK}`);
+/** Opens a preview in dark mode and waits until it has joined and its fonts are in. */
+async function open(page, query, { composer = true, palette = DEFAULT_PALETTE } = {}) {
+  await page.goto(`${url}/?${query}&theme=dark&palette=${palette}`);
   if (composer) await page.getByTestId("composer-input").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(2, 2);
@@ -471,11 +492,6 @@ async function socialCard() {
     "@fontsource-variable/geist",
     "geist-latin-wght-normal.woff2",
   );
-  const serif = await face(
-    web,
-    "@fontsource-variable/source-serif-4",
-    "source-serif-4-latin-opsz-normal.woff2",
-  );
   const picture = await readFile(resolve(out, "handoff.webp"));
   const [vw, vh] = LOGO_VIEWBOX;
   // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
@@ -500,12 +516,11 @@ async function socialCard() {
   ).code;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist}) format("woff2"); }
-    @font-face { font-family: "Source Serif 4"; font-weight: 200 900; src: url(data:font/woff2;base64,${serif}) format("woff2"); }
     html, body { margin: 0; }
-    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #131211; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #000; color: #ededed; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
     header { display: flex; align-items: center; gap: 12px; font-size: 26px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
     header svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
-    h1 { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.02em; }
+    h1 { margin: 46px 0 0; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.06em; }
     figure { position: relative; margin: 42px 0 0; }
     figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
     canvas { position:absolute; top: 4px; right: 12px; width: 500px; height: 330px; }

@@ -31,6 +31,14 @@
     "width": 760,
     "height": 305
   },
+  "plan": {
+    "width": 1440,
+    "height": 1168
+  },
+  "gruvbox": {
+    "width": 1336,
+    "height": 506
+  },
   "appearance": {
     "width": 1440,
     "height": 950

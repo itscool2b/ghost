@@ -164,7 +164,7 @@ export function Features() {
         <div className="chapters">
           {FEATURES.filter((f) => Object.hasOwn(ANNOTATIONS, f.id)).map(
             ({ id, title, text, art }) => (
-              <article className="chapter" data-id={id} data-scroll="" key={id}>
+              <article className="chapter" data-id={id} key={id}>
                 <div className="caption">
                   <h3>{title}</h3>
                   <p className="lead">{text}</p>
@@ -181,7 +181,7 @@ export function Features() {
             ),
           )}
         </div>
-        <section className="project-spread">
+        <section className="project-spread" id="project-tools">
           <div className="caption">
             <h2 className="title">Project settings.</h2>
             <p>
@@ -195,7 +195,7 @@ export function Features() {
           <div className="project-drawings">
             {FEATURES.filter(({ id }) => id === "worktrees" || id === "memory").map(
               ({ id, art, title, text }) => (
-                <article key={id} data-id={id}>
+                <article key={id} id={id} data-id={id}>
                   <Picture art={art} />
                   <div>
                     <h3>{title}</h3>

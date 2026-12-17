@@ -63,47 +63,6 @@ export function Hatch({
   return <path d={lines} className="hatch" />;
 }
 
-/** One length of paper. The narrow return curls under the wing and opens out
- * into a folded edge. The phone drawing has its own arc above the statement. */
-export function Fold() {
-  return (
-    <>
-      <Sheet name="fold large-sheet" size="600 420">
-        <Trace d="M589 21C496 51 448 112 347 144C244 176 63 185 44 269M581 68C529 109 479 168 385 196C237 240 117 224 114 267M589 21L586 35L580 39L585 42L581 68" />
-        <Punches d="M580 29C498 57 451 114 348 151C224 194 98 184 60 252" />
-        <path className="dry" d="M574 84q-49 63-140 95M69 220q37-28 122-42" />
-        <path className="crease" d="M523 75l27 36M177 188l14 43" />
-        <path
-          className="stock"
-          d="M44 269C38 301 90 333 231 316C366 301 445 313 550 360L489 393C406 362 338 356 231 360C83 366 16 336 44 269Z"
-        />
-        <Trace d="M44 269C38 301 90 333 231 316C366 301 445 313 550 360L489 393C406 362 338 356 231 360C83 366 16 336 44 269M48 289C69 296 106 288 114 267Q118 297 205 305" />
-        <Punches d="M53 322C86 352 162 355 233 352Q399 345 492 385M365 322Q433 323 522 357" />
-        <Trace d="M490 393L501 342L550 360" />
-        <path className="crease" d="M318 312l-10 45M74 308l-8 20" />
-        <path className="dry" d="M39 295q-3 44 82 58M351 310q67-1 110 16M126 325l68-2" />
-        <Hatch x={62} y={296} n={10} dx={4} dy={-1} length={13} />
-      </Sheet>
-      <Sheet name="fold small-sheet" size="350 128">
-        <Trace d="M-28 112Q1 101 44 102C130 104 238 6 379 16M-30 124C20 102 58 150 217 65Q309 15 383 26" />
-        <Punches d="M3 108Q87 119 144 75M240 48Q301 22 349 23" />
-        <path className="crease" d="M79 98l4 16M304 24l2 10" />
-      </Sheet>
-    </>
-  );
-}
-
-export function Feed() {
-  return (
-    <Sheet name="feed" size="560 184">
-      <Trace d="M4 88Q102 98 165 61T282 48C324 81 229 100 219 61Q209 10 338 60L493 121Q542 136 551 163M4 98Q113 117 171 96T280 62C301 43 246 37 235 55C212 98 421 127 461 181" />
-      <Punches d="M13 94Q116 105 179 77M283 80Q423 141 464 172M329 64L488 126" />
-      <path className="crease" d="M129 77l11 25M396 82l-34 34" />
-      <Hatch x={242} y={74} n={6} dx={4} dy={1} length={11} />
-    </Sheet>
-  );
-}
-
 const details = {
   fork: [
     "M20 100C102 98 109 103 142 100S199 24 237 32H325M143 101L320 99M137 102C182 102 190 166 236 168H325",
@@ -160,26 +119,6 @@ export function Detail({ name }: { name: keyof typeof details }) {
         />
       )}
     </Boil>
-  );
-}
-
-export function Tear({ footer = false }: { footer?: boolean }) {
-  return (
-    <div className={footer ? "perforation foot-tear" : "perforation"} aria-hidden="true">
-      <Sheet name="large-sheet" size="1216 144">
-        <Trace d="M1 72Q461 69 535 72L568 69L575 73L591 69L597 71L605 66L626 64L674 58L703 62L750 51Q957 44 1215 6" />
-        <g className="loose">
-          <Trace d="M3 82L560 83L569 78L577 82L588 76L605 80L645 77Q780 82 881 123Q793 79 874 72L1216 57M883 124Q955 134 1216 88" />
-          <Punches d="M5 96H518M901 115L1210 77" />
-          <Hatch x={832} y={91} n={7} dx={6} dy={4} length={14} />
-        </g>
-        <Punches d="M12 55L516 54M775 38L1178 2" />
-      </Sheet>
-      <Sheet name="small-sheet" size="350 72">
-        <Trace d="M0 22L138 21l12-4 7 4 23-6L344 4M0 32H158Q250 40 299 68Q241 25 347 27" />
-        <Punches d="M8 43h130M175 5H310" />
-      </Sheet>
-    </div>
   );
 }
 

@@ -24,11 +24,13 @@ export function SectionLink({
       discover="none"
       {...props}
       onClick={(event) => {
-        if (event.detail || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
-        // A keyboard jump moves the tab stop, just like a browser's own fragment link.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const target = document.getElementById(event.currentTarget.hash.slice(1));
         if (!target) return;
+        // A second visit to the same hash must reopen a previously collapsed section too.
+        const panel = target.closest<HTMLDetailsElement>("details.expand");
+        if (panel) panel.open = true;
+        if (event.detail) return;
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }}

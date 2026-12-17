@@ -15,7 +15,6 @@ export function mountStudio(nodes: HTMLElement[]) {
   renderer.autoClear = false;
   renderer.setClearColor(0, 0);
   document.body.append(canvas);
-  const perch = document.querySelector<HTMLElement>(".hero-perch");
   const models = new Map<HTMLElement, ReturnType<typeof createModel>>();
   const firstSeen = new Map<HTMLElement, number>();
   // On touch screens scroll the actual painted surface with its section. Moving a
@@ -77,30 +76,13 @@ export function mountStudio(nodes: HTMLElement[]) {
       x += (dx - x) * ease;
       y += (dy - y) * ease;
       let visible = false;
-      let opacity = 1;
       for (const node of nodes) {
+        // A closed disclosure can retain a layout box under content-visibility.
+        if (node.closest("details:not([open])")) continue;
         const kind = node.dataset.model ?? "";
         const rect = node.getBoundingClientRect();
         let { left, top, width: w, height: h } = rect;
-        if (kind === "opening" && width < 768) perch?.style.removeProperty("opacity");
-        let p = kind === "opening" ? 0.45 : (height - top) / (height + h);
-        if (kind === "opening" && perch && width >= 768) {
-          // The silhouette lands exactly on the DOM perch, even after resizing or reversing.
-          const target = perch.getBoundingClientRect();
-          const t = Math.min(1, Math.max(0, window.scrollY / Math.max(1, rect.height * 0.96)));
-          const u = t * t * (3 - 2 * t);
-          const landed = Math.max(0, (u - 0.84) / 0.16);
-          perch.style.opacity = String(landed);
-          if (t >= 1) continue;
-          opacity = 1 - landed;
-          const endWidth = target.width * 1.14;
-          const endHeight = endWidth * 0.62;
-          left += (target.left + (target.width - endWidth) / 2 - left) * u;
-          top += (target.top + (target.height - endHeight) / 2 - top) * u;
-          w += (endWidth - w) * u;
-          h += (endHeight - h) * u;
-          p = 0.45 + 0.5 * u;
-        }
+        const p = (height - top) / (height + h);
         if (top + h <= 0 || top >= height || !w || !h) continue;
         if (local) {
           if (visible) continue;
@@ -115,26 +97,16 @@ export function mountStudio(nodes: HTMLElement[]) {
           left = 0;
           top = height - h;
         }
-        // At the two ends of the page the character dissolves into the original ink.
-        if (kind === "closing") {
-          if (p >= 0.48) {
-            node.removeAttribute("data-painted");
-            continue;
-          }
-          opacity = Math.min(1, (0.48 - p) / 0.07);
-          node.style.setProperty("--ink-opacity", String(1 - opacity));
-        }
         if (!visible) {
           renderer.setScissorTest(false);
           renderer.clear();
           renderer.setScissorTest(true);
         }
-        const model = models.get(node) ?? createModel(kind, wake);
+        const model = models.get(node) ?? createModel(kind);
         models.set(node, model);
         // Hold a scene's opening frame until the visitor can see the action.
         const start = firstSeen.get(node) ?? now;
-        if ((kind !== "devices" && kind !== "game") || rect.top < height * 0.74)
-          firstSeen.set(node, start);
+        if (kind !== "game" || rect.top < height * 0.74) firstSeen.set(node, start);
         const sample =
           kind === "game"
             ? node.closest(".games")?.querySelector<HTMLInputElement>('input[name="frame"]:checked')
@@ -154,16 +126,13 @@ export function mountStudio(nodes: HTMLElement[]) {
         renderer.render(model.scene, model.camera);
         if (!renderer.getContext().isContextLost()) node.setAttribute("data-painted", "");
         if (
-          (!sample &&
-            firstSeen.has(node) &&
-            elapsed < (kind === "devices" || kind === "game" ? 2.3 : 1.6)) ||
+          (!sample && firstSeen.has(node) && elapsed < (kind === "game" ? 2.3 : 1.6)) ||
           Math.abs(dx - x) + Math.abs(dy - y) > 0.002
         )
           wake();
       }
       if (local && !visible) canvas.parentElement?.removeAttribute("data-painted");
       canvas.hidden = !visible;
-      canvas.style.opacity = String(opacity);
     } catch {
       dispose();
     }
@@ -175,10 +144,8 @@ export function mountStudio(nodes: HTMLElement[]) {
     clearTimeout(settled);
     cancelAnimationFrame(frame);
     canvas.remove();
-    perch?.style.removeProperty("opacity");
     for (const node of nodes) {
       node.removeAttribute("data-painted");
-      node.style.removeProperty("--ink-opacity");
     }
     for (const { scene } of models.values())
       scene.traverse((part) => {
@@ -196,6 +163,7 @@ export function mountStudio(nodes: HTMLElement[]) {
   }
   for (const node of nodes) {
     resize.observe(node);
+    node.closest("details")?.addEventListener("toggle", wake, options);
     if (node.dataset.model === "opening") {
       // Only the wing under the pointer banks. Reading or selecting text elsewhere
       // must never wake the renderer or move a product picture.

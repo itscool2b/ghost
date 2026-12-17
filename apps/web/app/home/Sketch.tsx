@@ -1,9 +1,7 @@
 import type { AgentBrandId } from "@ghost/ui";
-import { LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import type { CSSProperties } from "react";
-import { Boil, LineWing, WingLines } from "../ui";
+import { Boil, LineWing } from "../ui";
 import { boxPath, ringPath } from "./lines";
-import { AGENTS } from "./Sprite";
 
 /*
  * The page's smaller drawings made by hand (ui.tsx, Boil), each standing on the page in its white
@@ -159,39 +157,6 @@ export function QuestionSketch() {
         d="M7 80Q73 90 103 53M131 40Q168 7 182 4Q203 1 207 24M151 82a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
       />
       <LineWing x={97} y={54} width={40} />
-    </Boil>
-  );
-}
-
-/** Where each agent flies behind the wing: a V, its point under the wing's middle. */
-const FLOCK: readonly (readonly [number, number])[] = [
-  [550, 524],
-  [450, 594],
-  [650, 594],
-  [350, 664],
-  [750, 664],
-  [250, 734],
-  [850, 734],
-  [150, 804],
-  [950, 804],
-];
-
-/**
- * The closing picture: the wing drawn large in one boiling line, and the nine agents flying after
- * it in a V, each a spot of its own colour. It draws itself as it arrives, the wing first and then
- * the agents one after another; once drawn the wing blinks now and then (base.css, .boil-wing).
- */
-export function Flight() {
-  const [width] = LOGO_VIEWBOX;
-  return (
-    <Boil id="boil" className="boil-wing" viewBox="0 0 1100 840" wobble={18} grain={0.012}>
-      <g transform={`translate(${(1100 - width) / 2} 16)`}>
-        <WingLines />
-      </g>
-      {AGENTS.map((agent, index) => {
-        const [cx, cy] = FLOCK[index % FLOCK.length] ?? [550, 524];
-        return <Spot key={agent} agent={agent} cx={cx} cy={cy} r={17} index={6 + index} />;
-      })}
     </Boil>
   );
 }

@@ -1,8 +1,9 @@
+import { AGENT_BRANDS } from "@ghost/ui";
+import { LOGO_PATH, LOGO_VIEWBOX } from "@ghost/ui/graphite";
 import { type Platform, usePlatform } from "../platform";
-import { BoilWing } from "../ui";
-import { Fold } from "./Paper";
-import { Shot } from "./Shot";
-import { Words } from "./Words";
+import { GitHubMark, REPOSITORY } from "../repo";
+import { SectionLink } from "../ui";
+import { SpriteMark } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
 export function SystemGlyph({ platform }: { platform: Platform }) {
@@ -37,46 +38,69 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
   );
 }
 
+const capabilities = [
+  ["Switch agents mid-chat", " and take your messages, commands and edits with you.", "#agents"],
+  ["Run agents in parallel", " with a separate Git worktree for each chat.", "#factory"],
+  ["Review every change", " from the desktop or a paired phone.", "#remote"],
+] as const;
+const featured = ["claude-code", "codex", "cursor", "grok", "opencode", "hermes"] as const;
+
 export function Hero() {
   const platform = usePlatform();
   return (
-    <section className="hero" data-scroll="opening" id="top" aria-labelledby="hero-title">
-      <div className="wrap hero-grid">
-        <Fold />
+    <section className="hero wrap" id="top" aria-labelledby="hero-title">
+      <a className="announcement" href="/changelog">
+        <span>Browser annotations are now editable</span>
+        <span className="btn btn-quiet btn-sm">
+          See what’s new <span aria-hidden="true">›</span>
+        </span>
+      </a>
+      <div className="hero-grid">
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-title serif" data-reveal="words">
-            <span className="hero-line">
-              <Words text="Many agents." />
-            </span>{" "}
-            <span className="hero-line">
-              <Words text="One window." from={2} />
-            </span>
+          <h1 id="hero-title" className="hero-title">
+            Many agents.
+            <br /> One window.
           </h1>
-          <p className="lead hero-lead">Switch coding agents mid-chat.</p>
+          <p className="mobile-lead mono">Switch coding agents mid-chat.</p>
           <div className="hero-actions">
             <a className="btn btn-primary btn-lg" href="/download">
-              {platform ? <SystemGlyph platform={platform} /> : null}
-              {platform ? `Download for ${platform}` : "Download"}
+              {platform && <SystemGlyph platform={platform} />}
+              {platform ? `Download for ${platform}` : "Download Ghost"}
+            </a>
+            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+              <GitHubMark />
+              GitHub
             </a>
           </div>
         </div>
         <div className="sculpture" data-model="opening" aria-hidden="true">
-          <BoilWing id="boil-hero" />
+          <svg aria-hidden="true" viewBox={`0 0 ${LOGO_VIEWBOX.join(" ")}`} focusable="false">
+            <defs>
+              <linearGradient id="wing-light" x1="0%" x2="26%" y1="0%" y2="100%">
+                <stop stopColor="currentColor" />
+                <stop offset="1" stopColor="var(--s-line-strong)" />
+              </linearGradient>
+            </defs>
+            <path fillRule="evenodd" fill="url(#wing-light)" d={LOGO_PATH} />
+          </svg>
         </div>
+        <nav aria-label="What Ghost does" className="capabilities">
+          {capabilities.map(([title, copy, url]) => (
+            <SectionLink href={url} key={url}>
+              {title}
+              <span>{copy}</span>
+            </SectionLink>
+          ))}
+        </nav>
       </div>
-      <div className="wrap hero-stage" data-zone="">
-        <div className="hero-perch">
-          <BoilWing id="boil-perch" />
-        </div>
-        <div className="handoff-window">
-          <Shot
-            name="handoff"
-            detail="handoff-detail"
-            alt="A Ghost chat handed to Codex. Preview what comes along or undo the switch before sending."
-            eager
-          />
-        </div>
-      </div>
+      <nav className="agent-strip" aria-label="Supported coding agents">
+        {featured.map((agent) => (
+          <SectionLink href="#all-agents" key={agent}>
+            <SpriteMark agent={agent} size={32} />
+            {AGENT_BRANDS[agent].name}
+          </SectionLink>
+        ))}
+      </nav>
     </section>
   );
 }
