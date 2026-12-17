@@ -82,116 +82,12 @@
   stroke: var(--s-bg);
   stroke-width: 2.6;
 }
-.small-sheet,
-.mobile-press {
+
+.small-sheet {
   display: none;
 }
 .detail {
-  stroke-width: 1.45;
-}
-.perforation {
-  pointer-events: none;
-  max-width: var(--s-narrow);
-  margin: 0 auto var(--sp-16);
-}
-.perforation .sheet,
-.feed,
-.fold {
-  stroke: var(--s-thread);
-}
-.foot-tear {
-  opacity: 0.56;
-  margin: 0 auto var(--sp-6);
-  max-width: var(--s-max);
-}
-.foot-tear .sheet {
-  height: var(--sp-16);
-}
-.fold {
-  position: absolute;
-  --line: 1.15;
-  inset: 50% 0 auto auto;
-  translate: 0 -50%;
-  width: 50%;
-  z-index: -1;
-}
-.fold .dry {
-  opacity: 0.48;
-}
-.feed {
-  grid-column: 3;
-  grid-row: 1 / 6;
-  align-self: end;
-  width: 75%;
-  justify-self: center;
-}
-.sorter {
-  position: relative;
-  align-self: center;
-  width: 88%;
-  margin-inline: auto;
-}
-.press,
-.mobile-press {
-  stroke: var(--s-thread);
-}
-.press .stock,
-.mobile-press .stock {
-  stroke: var(--s-art-strong);
-}
-.factory-story {
-  margin-top: var(--sp-16);
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--sp-16);
-}
-.factory-steps {
-  min-width: 0;
-  display: grid;
-  gap: var(--s-break);
-}
-.factory-steps article {
-  display: grid;
-  align-content: center;
-  gap: var(--sp-6);
-}
-.factory-steps .shot {
-  overflow: hidden;
-  background: var(--s-bg);
-}
-.factory-steps .caption {
-  max-width: 520px;
-}
-@media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
-  html.js .factory-story {
-    min-height: min(180svh, 1680px);
-  }
-  html.js .sorter {
-    position: sticky;
-    top: max(var(--sp-24), calc(50svh - min(19vw, 29svh)));
-    align-self: start;
-    max-width: 48svh;
-  }
-  html.js .factory-steps {
-    padding-block: var(--sp-8);
-  }
-}
-@media (max-width: 1023px), (max-height: 719px) {
-  .factory-story {
-    display: block;
-  }
-  .sorter {
-    display: none;
-  }
-  .mobile-press {
-    display: block;
-    max-width: 224px;
-    margin-inline: auto;
-  }
-  .factory-steps {
-    max-width: 680px;
-    margin: auto;
-  }
+  --line: 1.4;
 }
 @media (max-width: 767px) {
   .large-sheet {
@@ -199,21 +95,6 @@
   }
   .small-sheet {
     display: block;
-  }
-  .feed {
-    grid-column: 1 / -1;
-    grid-row: 6;
-    max-width: 380px;
-    justify-self: center;
-  }
-  .fold {
-    inset: 0 0 auto;
-    width: 100%;
-    height: min(32vw, 140px);
-    translate: none;
-  }
-  .perforation {
-    margin-bottom: var(--sp-10);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -225,56 +106,73 @@
     transition: stroke-dashoffset var(--d-draw) var(--s-glide);
     stroke-dashoffset: 0;
   }
-  html.js .fold[data-revealed] .punches {
-    animation: feed-paper var(--d-draw) var(--s-out) both;
+}
+
+.flight {
+  width: 100%;
+  stroke-width: 7;
+  color: var(--s-ink);
+}
+.flight .boil-over {
+  order: -1;
+  color: var(--s-accent-line);
+  stroke-width: 3;
+}
+.flight .satellite {
+  stroke: var(--s-accent);
+  stroke-dasharray: 2.5 47.5;
+  stroke-width: 6;
+}
+.flight .guide {
+  stroke-width: 4;
+}
+.flight .wing-outline {
+  fill: var(--s-bg);
+}
+.flight .wing-eye {
+  fill: currentColor;
+  stroke-width: 2;
+}
+.flight .crease,
+.flight .hatch {
+  stroke-width: 4;
+}
+.flight .contours {
+  opacity: 0.65;
+  stroke-width: 3;
+}
+.flight .airframe {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.js .flight[data-revealed] .airframe {
+    animation: soar var(--d-flight) ease-in-out infinite;
   }
-  /* Advance the sprocket holes along the path and stay there, even when the selection is made by keyboard. */
-  html.js .roster .feed .punches {
-    stroke-dashoffset: calc(var(--choice, 0) * -16.3);
-    transition: stroke-dashoffset var(--d-swap) var(--s-glide);
+  html.js .flight[data-revealed] .wing-eye {
+    animation: wing-eye var(--d-flight) ease-in-out infinite;
   }
-  html.js .fold.large-sheet {
-    transform: translateY(calc(var(--opening, 0) * var(--sp-5)));
+  html.js .flight[data-revealed] .satellite {
+    animation: orbit var(--d-flight) linear infinite;
   }
-  html.js .press {
-    --pick: clamp(0, var(--run, 1) * 4, 1);
-    --sort: clamp(0, (var(--run, 1) - 0.25) * 2.5, 1);
-    --fold: clamp(0, (var(--run, 1) - 0.65) * 3, 1);
+  html.js .flight[data-boil][data-revealed] .boil-take {
+    animation-iteration-count: infinite;
   }
-  html.js .roller {
-    transform-box: fill-box;
-    transform-origin: center;
-    transform: rotate(calc(var(--run, 0) * 125deg));
-  }
-  html.js .press .brief {
-    transform: translateY(calc((var(--pick) - 1) * var(--s-fold)));
-  }
-  html.js .press .carriage {
-    transform: translateX(calc((var(--sort) - 0.5) * var(--s-feed)));
-  }
-  html.js .press .report-page {
-    transform-origin: 160px 82px;
-    transform: scaleY(calc(0.12 + 0.88 * var(--fold)));
-  }
-  html.js .mobile-press[data-revealed] .roller {
-    animation: crank var(--d-draw) var(--s-expo);
-  }
-  html.js .perforation:not(.foot-tear) [data-revealed] .loose {
-    animation: separate var(--d-arrive) var(--s-glide) both;
+  html.js :is(.flight[data-off], [data-hidden] .flight)[data-revealed] :is(.airframe, .satellite) {
+    animation-play-state: paused;
   }
 }
-@keyframes separate {
-  from {
-    transform: translateY(calc(-1 * var(--sp-3)));
+@keyframes soar {
+  0%,
+  100% {
+    transform: translateY(2%) rotate(-2deg);
+  }
+  45% {
+    transform: translateY(-6%) rotate(2deg);
   }
 }
-@keyframes crank {
-  from {
-    transform: rotate(-60deg);
-  }
-}
-@keyframes feed-paper {
-  from {
-    stroke-dashoffset: 65.2;
+@keyframes orbit {
+  to {
+    stroke-dashoffset: -50;
   }
 }

@@ -8,7 +8,7 @@ import type { ChangelogDay } from "../changelog-types";
 import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
-import { Arrow, Page, SectionLink } from "../ui";
+import { Arrow, DisclosureSummary, Page, SectionLink } from "../ui";
 import { ChangelogSketch } from "./sketches";
 
 export const meta = () =>
@@ -67,7 +67,7 @@ export default function Changelog() {
   useEffect(() => {
     // A late font swap can change thousands of line breaks above an early jump. Use the
     // native anchor again once the text settles, unless the reader has moved on.
-    if (!hash.startsWith("#month-") || document.fonts.status !== "loading") return;
+    if (!/^#(?:month|change)-/.test(hash) || document.fonts.status !== "loading") return;
     let moved = false;
     const cancel = () => {
       moved = true;
@@ -138,7 +138,7 @@ export default function Changelog() {
           <MonthLinks />
         </div>
         <details className="month-menu">
-          <summary>Jump to a month</summary>
+          <DisclosureSummary>Jump to a month</DisclosureSummary>
           <MonthLinks />
         </details>
         <div className="changes">
@@ -161,7 +161,7 @@ export default function Changelog() {
                   </div>
                   <ul className="change-list">
                     {day.entries.map((entry) => (
-                      <li key={entry.pull} className="change">
+                      <li key={entry.pull} className="change" id={`change-${entry.pull}`}>
                         <p>
                           <strong>
                             <Inline text={entry.head} />

@@ -1,12 +1,3 @@
-/* ------------------------------------------------------------------------------ top bar */
-
-/*
- * The 56px bar (header.tsx) stays at the top as each page scrolls. It keeps the page’s own
- * warm black, with a hairline that draws in under it over the first 64px of scroll. The wing and
- * "Ghost" at left, grey links in the middle that a pill glides between under the pointer, Download
- * at right. Under 768px the links fold into a menu, a solid sheet over the page. No blur and no
- * glow: the bar is opaque.
- */
 .site-nav {
   position: sticky;
   top: 0;
@@ -45,512 +36,247 @@
   }
 }
 
+.nav-bar,
+.nav-home,
+.nav-links,
+.nav-end,
+.nav-group summary,
+.nav-menu-button {
+  display: flex;
+  align-items: center;
+}
 .nav-bar {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sp-4);
-  width: min(100% - 2 * var(--s-gutter), var(--s-max));
-  height: 100%;
-  margin: 0 auto;
-}
-
-.nav-home {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  height: var(--s-target);
-  color: var(--s-ink);
-  text-decoration: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .nav-home .g-logo {
-    transition: transform var(--d-swap) var(--s-glide);
-  }
-  .nav-home:is(:hover, :focus-visible) .g-logo {
-    transform: translateY(-1px);
-  }
-}
-.nav-links {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
-
-/*
- * Navigation rail: one pill behind the links that glides to the one under the pointer and fades when
- * the pointer leaves (header.tsx sets its place). Without scripts each link takes its own fill.
- */
-.nav-glide {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  left: 0;
-  width: var(--glide-w, 0);
-  height: 32px;
-  border-radius: var(--r-pill);
-  background-color: var(--s-quiet);
-  opacity: 0;
-  transform: translateX(var(--glide-x, 0));
-  transition:
-    transform var(--d-base) var(--s-glide),
-    width var(--d-base) var(--s-glide),
-    opacity var(--d-fast) var(--s-swift);
-  pointer-events: none;
-}
-
-.nav-links[data-glide] .nav-glide {
-  opacity: 1;
-}
-
-.nav-links a {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: var(--s-target);
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-pill);
-  color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
-  font-weight: 400;
-  text-decoration: none;
-  transition:
-    color var(--d-fast) var(--s-swift),
-    background-color var(--d-fast) var(--s-swift);
-}
-
-.nav-links a:hover {
-  color: var(--s-ink);
-}
-
-.nav-links a[aria-current] {
-  color: var(--s-ink);
-  background-color: var(--s-quiet);
-}
-
-/* Without scripts there is no glide, so the link under the pointer takes the quiet fill itself. */
-:where(html:not(.js)) .nav-links a:hover {
-  background-color: var(--s-quiet-hover);
-}
-
-.nav-links .github-mark {
-  flex: none;
-}
-
-.nav-end {
-  display: flex;
-  align-items: center;
-  justify-self: end;
-  gap: var(--sp-2);
-}
-
-.nav-menu {
-  display: none;
-}
-
-/* Leave the right slot in place so the links never move when Download changes hands. */
-.nav-cta {
-  transition:
-    opacity var(--d-press) var(--s-swift),
-    visibility 0s,
-    background-color var(--d-fast) var(--s-swift);
-}
-
-:where(html:not(.js) body:has(.hero)) .nav-cta,
-.site-nav[data-body-action] .nav-cta:not(:focus),
-.nav-end:has(.nav-menu[open]) .nav-cta {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--d-press) var(--s-swift),
-    visibility 0s var(--d-press);
-}
-
-/* Keep the platform suffix clear of GitHub between the menu and the wide bar. */
-@media (max-width: 919px) {
-  .nav-cta-for {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .nav-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .nav-links {
-    display: none;
-  }
-
-  .nav-menu {
-    display: block;
-  }
-
-  /* The menu's button: a quiet disc, its two bars turning into a cross. */
-  .nav-menu-button {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: calc(var(--s-target) - 2 * var(--sp-1));
-    height: calc(var(--s-target) - 2 * var(--sp-1));
-    border-radius: var(--r-pill);
-    box-shadow:
-      inset 0 0 0 1px rgb(var(--s-k) / 0.12),
-      inset 0 1px 0 rgb(var(--s-k) / 0.1);
-    color: var(--s-ink);
-    list-style: none;
-    cursor: pointer;
-    transition: background-color var(--d-fast) var(--s-swift);
-  }
-
-  .nav-menu-button::before {
-    content: "";
-    position: absolute;
-    inset: calc(-1 * var(--sp-1));
-  }
-
-  .nav-menu-button:hover {
-    background-color: var(--s-quiet-hover);
-  }
-
-  .nav-menu-button::-webkit-details-marker {
-    display: none;
-  }
-
-  .nav-menu-bar {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    transform-origin: 8px 8px;
-    transition: transform var(--d-base) var(--s-glide);
-  }
-
-  .nav-menu[open] .nav-menu-bar:first-child {
-    transform: translateY(2.5px) rotate(45deg);
-  }
-
-  .nav-menu[open] .nav-menu-bar:last-child {
-    transform: translateY(-2.5px) rotate(-45deg);
-  }
-
-  /*
-   * The menu: a solid sheet in the page's colour from under the bar to the screen's foot, its links
-   * as large rows between hairlines, and Download at the foot.
-   */
-  .nav-sheet {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    padding: var(--sp-2) var(--s-gutter) max(var(--sp-6), env(safe-area-inset-bottom));
-    background-color: var(--s-bg);
-  }
-
-  html.js .nav-sheet {
-    position: fixed;
-    inset: var(--s-nav-h) 0 0;
-    overflow-y: auto;
-    animation: sheet-in var(--d-base) var(--s-swift) both;
-  }
-
-  .nav-sheet nav {
-    display: grid;
-  }
-
-  .nav-sheet nav a {
-    display: flex;
-    align-items: center;
-    min-height: var(--sp-16);
-    border-bottom: 1px solid var(--s-line);
-    color: var(--s-soft);
-    font-size: var(--t-5);
-    line-height: var(--l-5);
-    font-weight: 500;
-    text-decoration: none;
-  }
-
-  .nav-sheet nav a:hover,
-  .nav-sheet nav a[aria-current] {
-    color: var(--s-ink);
-  }
-
-  .nav-sheet nav a:last-child {
-    border-bottom: 0;
-  }
-
-  .nav-sheet > .btn {
-    width: 100%;
-    margin-top: auto;
-  }
-
-  html.js:has(.nav-menu[open]) {
-    overflow: hidden;
-  }
-
-  /* Native disclosure: let the links take space and scroll away with the header. A fragment
-     link can then land on its section even though the disclosure itself stays open. */
-  html:not(.js) .site-nav {
-    position: static;
-    height: auto;
-    min-height: var(--s-nav-h);
-  }
-
-  html:not(.js) .nav-bar {
-    min-height: var(--s-nav-h);
-  }
-
-  html:not(.js) .site-nav::after {
-    display: none;
-  }
-
-  html:not(.js) .nav-bar:has(.nav-menu[open]) {
-    position: relative;
-    display: block;
-  }
-
-  html:not(.js) .nav-bar:has(.nav-menu[open]) .nav-home {
-    position: absolute;
-    top: var(--sp-2);
-  }
-
-  html:not(.js) .nav-end:has(.nav-menu[open]) {
-    display: block;
-    width: 100%;
-    padding-top: calc((var(--s-nav-h) - var(--s-target)) / 2 + var(--sp-1));
-  }
-
-  html:not(.js) .nav-end:has(.nav-menu[open]) .nav-cta {
-    display: none;
-  }
-
-  html:not(.js) .nav-menu-button {
-    margin-left: auto;
-  }
-
-  html:not(.js) .nav-sheet {
-    padding-inline: 0;
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nav-links a,
-  .nav-glide,
-  .nav-menu-button,
-  .nav-menu-bar,
-  .nav-cta,
-  .site-nav[data-body-action] .nav-cta,
-  .nav-end:has(.nav-menu[open]) .nav-cta {
-    transition: none;
-  }
-
-  html.js .nav-sheet,
-  html.js .nav-sheet nav a {
-    animation: none;
-  }
-}
-
-/* The narrowest phones: the wing draws a little smaller so the bar's things still fit. */
-@media (max-width: 359px) {
-  .nav-bar {
-    gap: var(--sp-2);
-  }
-
-  .nav-home .g-logo {
-    width: 22px;
-    height: auto;
-  }
-}
-
-/* ------------------------------------------------------------------------------- footer */
-
-/*
- * The foot of every page (the one part of the earlier site the owner liked, 26 November 2026, so
- * its parts stay): the wordmark and its line at left, a hairline standing
- * between it and the columns of grey links, and the operator's copyright under them. Under it the
- * name drawn very large in one hairline and cut off by the page's foot, drawing itself as it comes
- * up the screen.
- */
-.site-footer {
-  margin-top: var(--s-section);
-  overflow: hidden;
-}
-
-.footer-frame {
-  box-sizing: border-box;
-  width: min(100% - 2 * var(--s-gutter), var(--s-max));
-  margin: 0 auto;
-  padding-bottom: var(--sp-12);
-}
-
-.footer-grid {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) 1px minmax(0, 2fr);
-  gap: var(--sp-12);
-  align-items: stretch;
-}
-
-.footer-rule {
-  background-color: var(--s-line);
-}
-
-.footer-home a {
-  display: inline-flex;
-  color: var(--s-ink);
-  text-decoration: none;
-}
-
-.footer-statement {
-  font-family: var(--s-serif);
-  margin-top: var(--sp-6);
-  font-size: var(--t-6);
-  line-height: var(--l-6);
-  letter-spacing: var(--s-serif-tight);
-  text-wrap: balance;
-}
-
-.footer-cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-8);
 }
-
-.footer-heading {
-  margin-bottom: var(--sp-4);
-  color: var(--s-ink);
+.nav-home,
+.footer-base a {
+  text-decoration: none;
+}
+.nav-links {
+  gap: var(--sp-6);
   font-size: var(--t-2);
   line-height: var(--l-2);
-  font-weight: 500;
-}
-
-.footer-col ul {
-  display: grid;
-  gap: var(--sp-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.footer-col a {
   color: var(--s-soft);
-  font-size: var(--t-2);
-  line-height: var(--l-2);
+}
+.nav-bar,
+.nav-bar > .nav-links,
+.nav-group,
+.nav-group summary {
+  height: 100%;
+}
+.nav-links a:where(:not(.btn)),
+.nav-group summary,
+.footer-links a {
   text-decoration: none;
   transition: color var(--d-fast) var(--s-swift);
 }
-
-.footer-col a:hover {
+.site-nav summary {
+  cursor: pointer;
+  list-style: none;
+}
+.site-nav summary::-webkit-details-marker {
+  display: none;
+}
+.nav-group summary {
+  gap: var(--sp-2);
+}
+.nav-links :is(a:not(.btn), summary):is(:hover, :focus-visible, [aria-current]),
+.nav-group[open] > summary,
+.footer-links a:is(:hover, :focus-visible) {
   color: var(--s-ink);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .footer-col a {
-    transition: none;
+.nav-group summary::after {
+  content: "";
+  width: var(--sp-1);
+  height: var(--sp-1);
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform var(--d-press) var(--s-press);
+}
+.nav-group[open] summary::after {
+  transform: rotate(225deg);
+}
+.nav-panel,
+.nav-sheet {
+  position: absolute;
+  inset: 100% 0 auto;
+  padding: var(--sp-3) 0 var(--sp-8);
+  background: var(--s-bg);
+  border-bottom: 1px solid var(--s-line);
+  max-height: calc(100dvh - var(--s-nav-h));
+  overflow: auto;
+  box-sizing: border-box;
+}
+.nav-panel .wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 256px));
+  gap: var(--sp-6);
+}
+.nav-panel a {
+  font-weight: var(--s-medium);
+  display: block;
+  color: var(--s-ink);
+  font-size: var(--t-5);
+  line-height: var(--l-5);
+  letter-spacing: -0.04em;
+  padding-block: var(--sp-1);
+}
+.nav-panel p {
+  margin-bottom: var(--sp-2);
+}
+.nav-links .nav-panel a:not(.btn):is(:hover, :focus-visible) {
+  color: var(--s-soft);
+}
+.nav-end {
+  margin-left: auto;
+  gap: var(--sp-3);
+}
+.nav-end .btn {
+  border-radius: var(--r-xs);
+  padding-inline: var(--sp-3);
+}
+.nav-menu {
+  display: none;
+}
+.nav-menu-button {
+  justify-content: center;
+  width: var(--s-target);
+  height: var(--s-target);
+}
+.nav-menu-bar {
+  stroke: currentColor;
+  stroke-width: 1.3;
+  transform-origin: center;
+  transition: transform var(--d-press) var(--s-press);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-menu-button svg {
+    transition: scale var(--d-press) var(--s-press);
+  }
+  .nav-menu-button:active svg {
+    scale: 0.85;
+    transition-duration: var(--d-down);
   }
 }
-
-@media (max-width: 767px), (pointer: coarse) {
-  .footer-col ul {
-    gap: 0;
-  }
-
-  .footer-col a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--s-target);
-  }
+.nav-menu[open] .nav-menu-bar:first-child {
+  transform: rotate(45deg) translateY(2.5px);
 }
-
-/* The operator's copyright, quieter than the line above it. */
+.nav-menu[open] .nav-menu-bar:last-child {
+  transform: rotate(-45deg) translateY(-2.5px);
+}
+.site-footer {
+  padding-block: var(--s-section) var(--sp-10);
+  font-size: var(--t-2);
+  line-height: var(--l-2);
+}
+.footer-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-10) var(--sp-6);
+}
+.footer-heading {
+  font-weight: 500;
+}
+.footer-cols ul {
+  list-style: none;
+  margin-top: var(--sp-4);
+  padding: 0;
+  color: var(--s-soft);
+}
+.footer-cols a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sp-7);
+}
+.footer-base {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  align-items: center;
+  margin-top: var(--sp-16);
+}
 .footer-legal {
-  border-top: 1px solid var(--s-line);
-  padding-top: var(--sp-6);
-  margin-top: var(--sp-12);
-  color: var(--s-faint);
+  text-align: right;
   font-size: var(--t-1);
   line-height: var(--l-1);
+  color: var(--s-faint);
 }
-
-/*
- * The name, drawn very large in one hairline across the column, its foot cut off by the page's.
- * Once scripts are in, it draws itself as it comes up the screen (enhance.tsx sets --p, from 0 as
- * it enters to 1 once it stands whole); without them, or where motion is not welcome, it is simply
- * there.
- *
- * The letters are filled with the page's own colour over a line twice as wide, so each shows only
- * the line around its outside: the face builds a letter from parts that overlap (the bar of the t
- * over its stem), and a bare line would draw every one of those parts.
- */
-.footer-mark {
-  box-sizing: border-box;
-  width: min(100% - 2 * var(--s-gutter), var(--s-max));
-  margin: var(--sp-8) auto 0;
-  overflow: hidden;
-}
-
-.footer-mark svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.footer-mark svg {
-  color: var(--s-engraving);
-}
-.footer-mark text {
-  fill: url("#engraving");
-  stroke: currentColor;
-  stroke-width: 1px;
-  paint-order: stroke;
-  vector-effect: non-scaling-stroke;
-  font-family: var(--g-sans);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-
-@media (max-width: 1023px) {
-  .footer-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-10);
-  }
-
-  .footer-rule {
+@media (max-width: 880px) {
+  .nav-bar > .nav-links,
+  .nav-end > .btn {
     display: none;
   }
+  .nav-menu {
+    display: block;
+  }
+  .nav-sheet {
+    height: calc(100dvh - var(--s-nav-h));
+    background: var(--s-card);
+    padding: var(--sp-6);
+  }
+  .nav-sheet .nav-links {
+    display: grid;
+    gap: var(--sp-1);
+    font-size: var(--t-5);
+    line-height: var(--l-5);
+  }
+  .nav-sheet :is(summary, .nav-links > a) {
+    min-height: var(--s-target);
+  }
+  .nav-sheet summary {
+    justify-content: space-between;
+    height: auto;
+  }
+  .nav-panel {
+    position: static;
+    background: none;
+    border: none;
+    padding-block: var(--sp-3);
+    max-height: none;
+  }
+  .nav-panel .wrap {
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .nav-panel p {
+    display: none;
+  }
+  .nav-panel a {
+    font-size: var(--t-0);
+    padding-left: var(--sp-3);
+    line-height: var(--l-5);
+  }
+  .nav-sheet .btn {
+    width: 100%;
+    margin-top: var(--sp-3);
+    min-height: var(--s-target);
+  }
+  .nav-sheet .nav-links .btn {
+    margin-top: var(--sp-6);
+  }
 }
-
 @media (max-width: 639px) {
-  .footer-cols {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-3);
-    overflow-wrap: anywhere;
-  }
-
-  .footer-legal {
-    margin-top: var(--sp-12);
-  }
-}
-
-@media (max-width: 370px) {
   .footer-cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .footer-col:first-child {
-    grid-row: span 2;
+  .footer-base {
+    align-items: start;
+    flex-direction: column;
   }
-  .footer-col a {
-    display: inline-flex;
+  .footer-legal {
+    text-align: left;
+  }
+}
+@media (pointer: coarse) {
+  .footer-cols a,
+  .nav-panel a {
     min-height: var(--s-target);
-    align-items: center;
   }
+}
+
+/* An unhydrated menu scrolls away with its fragment link. */
+html:not(.js) .site-nav:has(details[open]) {
+  position: relative;
 }

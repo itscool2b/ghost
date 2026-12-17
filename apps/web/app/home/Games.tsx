@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Boil, LineWing } from "../ui";
 import { boxPath, ringPath } from "./lines";
 import { Punches, Sheet, Trace } from "./Paper";
+import { RooftopDemo } from "./RooftopDemo";
 import { Words } from "./Words";
 
 const WAYS: readonly { title: string; text: string }[] = [
@@ -222,6 +223,7 @@ export function Games() {
           </svg>
           Replay jump
         </button>
+        <RooftopDemo />
       </div>
     </section>
   );

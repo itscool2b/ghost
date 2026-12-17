@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useLocation } from "react-router";
 
 import { useReducedMotion } from "./motion";
 
@@ -17,13 +18,22 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  * - arrivals: a block marked [data-reveal] is marked [data-revealed] once it enters (at once under
  *   reduced motion), so the artwork can start drawing. A
  *   block that takes focus arrives then too, wherever it is;
- * - scroll: [data-scroll] parts are told how far through the window they are (--p);
  * - zones: [data-zone] sections hold their ambient loops while offscreen, and the page holds them
  *   all while its tab is hidden ([data-hidden] on the root).
- * The wing's eyes use motion.ts. The optional 3D models handle pointer input in studio.ts.
+ * The wing is ink on the page. The optional 3D models draw in studio.ts.
  */
 export function Enhancements() {
   const reduced = useReducedMotion();
+  const { hash } = useLocation();
+  useEffect(() => {
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    const panel = target.closest<HTMLDetailsElement>("details.expand");
+    if (panel && !panel.open) {
+      panel.open = true;
+      target.scrollIntoView();
+    }
+  }, [hash]);
   useEffect(() => {
     const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-model]"));
     if (!nodes.length || reduced || matchMedia(REDUCED).matches) return;
@@ -112,41 +122,6 @@ export function Enhancements() {
       onScroll();
     }
 
-    // Scroll-linked parts ([data-scroll]: the large drawings and annotations) get
-    // --p, how far they have come through the window: 0 as they enter at its foot, 1 as they leave
-    // at its top. Only where motion is welcome; the sheets read it only then too.
-    const linked = Array.from(document.querySelectorAll<HTMLElement>("[data-scroll]"));
-    let tick = 0;
-    const follow = () => {
-      tick = 0;
-      const height = window.innerHeight;
-      const boxes = linked.map((part) => part.getBoundingClientRect());
-      for (const [index, part] of linked.entries()) {
-        const box = boxes[index];
-        if (!box) continue;
-        if (box.bottom < -height || box.top > height * 2) continue;
-        const progress = Math.min(1, Math.max(0, (height - box.top) / (height + box.height)));
-        if (part.dataset.scroll === "factory") {
-          const run = (height * 0.3 - box.top) / Math.max(1, box.height - height * 0.6);
-          part.style.setProperty("--run", Math.min(1, Math.max(0, run)).toFixed(4));
-        } else if (part.dataset.scroll === "opening") {
-          part.style.setProperty(
-            "--opening",
-            Math.min(1, Math.max(0, window.scrollY / (height * 0.52))).toFixed(4),
-          );
-        } else part.style.setProperty("--p", progress.toFixed(4));
-      }
-    };
-    const onFollow = () => {
-      if (!tick) tick = requestAnimationFrame(follow);
-    };
-    const following = !reduced && linked.length > 0 && !matchMedia(REDUCED).matches;
-    if (following) {
-      window.addEventListener("scroll", onFollow, { passive: true });
-      window.addEventListener("resize", onFollow, { passive: true });
-      follow();
-    }
-
     // Zones with ambient motion (the drawings and punched paper) hold it while
     // offscreen, and the whole page holds it while its tab is hidden.
     let zones: IntersectionObserver | null = null;
@@ -165,9 +140,6 @@ export function Enhancements() {
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("focusin", onFocus);
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onFollow);
-      window.removeEventListener("resize", onFollow);
-      cancelAnimationFrame(tick);
       observer?.disconnect();
       zones?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);

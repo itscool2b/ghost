@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import pictures from "../product-images.json";
 
 export type PictureName = keyof typeof pictures;
@@ -19,7 +20,10 @@ export function Shot({
 }) {
   const { width, height } = pictures[name];
   return (
-    <figure className={`shot ${className}`.trim()}>
+    <figure
+      className={`shot ${className}`.trim()}
+      style={{ "--shot-ratio": width / height } as CSSProperties}
+    >
       <picture>
         {detail && (
           <source
@@ -40,5 +44,15 @@ export function Shot({
         />
       </picture>
     </figure>
+  );
+}
+
+/** A second capture enlarges the active control in the desktop view. The main
+ * description covers both layers. Small screens already have a dedicated crop. */
+export function ShotDetail({ name }: { name: PictureName }) {
+  return (
+    <div className="shot-detail" aria-hidden="true">
+      <Shot name={name} alt="" />
+    </div>
   );
 }

@@ -45,7 +45,7 @@
  * - a radius that is not var(--r), var(--r-pill) or var(--r-xs) (0 and 50% pass);
  * - a type size or line height that is not a --t-* size or its --l-* height (a size in em, for
  *   code set in a line, passes);
- * - a weight other than the site's two, 400 and 500.
+ * - a weight outside the site's text scale, 400, 500 and its Geist medium token.
  *
  * Those and mock.css (the app drawn in miniature, at the desktop's own measures)
  * fail, outside base.css's palettes, on a raw colour (rgb() of a palette's
@@ -407,8 +407,8 @@ export function siteScaleProblems(property, value) {
     problems.push(`font-size ${plain}; use a --t-* size`);
   if (property === "line-height" && !/^(?:inherit|normal|var\(--l-\d\))$/.test(plain))
     problems.push(`line-height ${plain}; use the --l-* height of its size`);
-  if (property === "font-weight" && !/^(?:inherit|400|500)$/.test(plain))
-    problems.push(`font-weight ${plain}; the site has two weights, 400 and 500`);
+  if (property === "font-weight" && !/^(?:inherit|400|500|var\(--s-medium\))$/.test(plain))
+    problems.push(`font-weight ${plain}; the site uses 400, 500 and var(--s-medium)`);
   return problems;
 }
 

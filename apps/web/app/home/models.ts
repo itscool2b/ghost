@@ -198,7 +198,7 @@ function heart() {
   return mesh;
 }
 
-type Frame = (progress: number, elapsed: number, x: number, y: number) => void;
+type Frame = (progress: number, elapsed: number) => void;
 
 function plate(
   parent: T.Group,
@@ -249,89 +249,6 @@ function ink(parent: T.Group, points: T.Vector3[], opacity = 1) {
   );
   parent.add(line);
   return line;
-}
-
-/** Both textures are photographs of the current app and web client. */
-function phoneScene(root: T.Group, wake: () => void): Frame {
-  const laptop = new T.Group(),
-    phone = new T.Group();
-  root.add(laptop, phone);
-  laptop.position.set(-64, 14, 0);
-  phone.position.set(151, -20, 248);
-  plate(laptop, 0, 0, 0, 350, 232, 12, 8, 0x848a91);
-  plate(laptop, 0, 0, 2, 347, 229, 10, 3, 0x090909);
-  const screen = new T.Mesh(
-    new T.PlaneGeometry(334, 209),
-    new T.MeshBasicMaterial({ color: 0xffffff }),
-  );
-  screen.position.z = 4;
-  screen.visible = false;
-  laptop.add(screen);
-  const capture = new T.TextureLoader().load(
-    "/product/window.webp",
-    () => {
-      screen.visible = true;
-      wake();
-    },
-    undefined,
-    () => {
-      const fallback = wing(120);
-      fallback.position.z = 12;
-      laptop.add(fallback);
-      wake();
-    },
-  );
-  capture.colorSpace = T.SRGBColorSpace;
-  screen.material.map = capture;
-  const base = plate(laptop, 0, -133, 70, 368, 140, 10, 6, 0x7c8188);
-  base.rotation.x = -1.32;
-  const keys = new T.InstancedMesh(
-    new T.BoxGeometry(19, 11, 1),
-    new T.MeshStandardMaterial({ color: 0x1a1b1e }),
-    75,
-  );
-  for (let i = 0; i < 75; i++)
-    keys.setMatrixAt(
-      i,
-      new T.Matrix4().makeTranslation(((i % 15) - 7) * 22, Math.floor(i / 15) * 14, 8),
-    );
-  base.add(keys);
-  const pad = plate(laptop, 0, 0, 0, 102, 49, 4, 2, 0x81878c);
-  base.add(pad);
-  pad.position.set(0, -35, 7);
-  plate(phone, 0, 0, 0, 144, 288, 22, 13, 0x91979e);
-  plate(phone, 0, 0, 2, 140, 284, 20, 4, 0x070707);
-  plate(phone, 0, 0, 4, 132, 276, 18, 2, 0x131211);
-  const texture = new T.TextureLoader().load("/product/remote.webp", wake, undefined, () => {
-    chats.visible = false;
-    wake();
-  });
-  texture.colorSpace = T.SRGBColorSpace;
-  const chats = new T.Mesh(
-    new T.PlaneGeometry(124, 268.35),
-    new T.MeshBasicMaterial({ map: texture, transparent: true }),
-  );
-  phone.add(chats);
-  chats.position.set(0, 0, 7);
-  const relay = wing(50);
-  root.add(relay);
-  const path = new T.CatmullRomCurve3([
-    new T.Vector3(-110, 110, -8),
-    new T.Vector3(-24, 169, -6),
-    new T.Vector3(96, 170, 40),
-    new T.Vector3(154, 126, 246),
-  ]);
-  const route = ink(root, path.getPoints(90), 0.7);
-  return (_p, t) => {
-    // The link travels once. Hold both screens still so the request stays readable.
-    const travel = T.MathUtils.smoothstep(t, 0, 2.3);
-    laptop.rotation.set(-0.015, 0.12, 0);
-    phone.rotation.set(0.04, -0.14, -0.04);
-    phone.position.y = -20;
-    route.geometry.setDrawRange(0, 1 + Math.floor(90 * travel));
-    relay.position.copy(path.getPoint(travel * 0.58));
-    relay.rotation.set(-0.38, 0.4, 0.25);
-  };
 }
 
 function gameScene(root: T.Group): Frame {
@@ -454,7 +371,7 @@ function gameScene(root: T.Group): Frame {
   };
 }
 
-export function createModel(kind: string, wake = () => {}) {
+export function createModel(kind: string) {
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-280, 280, 200, -200, 1, 2000);
   camera.position.z = 900;
@@ -464,7 +381,6 @@ export function createModel(kind: string, wake = () => {}) {
   scene.add(root, key, new T.HemisphereLight(0xffffff, 0x8a909a, 1.35));
   let pose: Frame;
   if (kind === "game") pose = gameScene(root);
-  else if (kind === "devices") pose = phoneScene(root, wake);
   else if (kind === "download" || kind === "relay") {
     const mark = wing(414);
     root.add(mark);
@@ -474,27 +390,12 @@ export function createModel(kind: string, wake = () => {}) {
       mark.rotation.set(-0.1, 0.05, k * 0.08);
     };
   } else {
-    const span = kind === "opening" ? 420 : 400;
-    const sculpture = wing(span);
-    root.add(sculpture);
-    pose = (p, t, x, y) => {
+    const mark = wing(490);
+    root.add(mark);
+    pose = (_p, t) => {
       const intro = 1 - T.MathUtils.smoothstep(t, 0, 1.55);
-      const travel =
-        kind === "opening"
-          ? T.MathUtils.smoothstep(p, 0.45, 0.95)
-          : kind === "closing"
-            ? T.MathUtils.smoothstep(p, 0.08, 0.48)
-            : 0;
-      const tilt = 1 - travel;
-      sculpture.rotation.set(
-        (-0.25 + 0.065 * y + 0.15 * intro) * tilt,
-        (-0.25 + 0.12 * x + 0.22 * intro) * tilt,
-        (0.13 + 0.04 * x + 0.07 * intro) * tilt,
-      );
-      sculpture.position.y = (intro * 13 - 4) * tilt + (kind === "closing" ? travel * 94 : 0);
-      sculpture.scale.setScalar(
-        (span + travel * (kind === "opening" ? 68 : 130)) / LOGO_VIEWBOX[0],
-      );
+      mark.rotation.set(-0.15 - 0.22 * intro, -0.3 * intro, 0.08 * intro);
+      mark.position.y = 10 * intro;
     };
   }
   return { scene, camera, pose };

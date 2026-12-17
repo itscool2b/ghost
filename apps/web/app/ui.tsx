@@ -3,6 +3,19 @@ import { LOGO_EYE_PATHS, LOGO_OUTLINE_PATH, LOGO_VIEWBOX } from "@ghost/ui/graph
 import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
+/** The native disclosure works before hydration and in the static site. */
+export function DisclosureSummary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="disclosure">
+      {children}
+      <span className="disclosure-icon" aria-hidden="true">
+        <span />
+        <span />
+      </span>
+    </summary>
+  );
+}
+
 /**
  * Same-document jumps get their own router history entries. Otherwise every native fragment
  * shares the "default" scroll position, even with a fragment visited on a different page.
@@ -24,11 +37,13 @@ export function SectionLink({
       discover="none"
       {...props}
       onClick={(event) => {
-        if (event.detail || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
-        // A keyboard jump moves the tab stop, just like a browser's own fragment link.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const target = document.getElementById(event.currentTarget.hash.slice(1));
         if (!target) return;
+        // A second visit to the same hash must reopen a previously collapsed section too.
+        const panel = target.closest<HTMLDetailsElement>("details.expand");
+        if (panel) panel.open = true;
+        if (event.detail) return;
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }}

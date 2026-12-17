@@ -1,13 +1,13 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * Ghost theme, dark, at 2x (3x for the wide annotation and 4x for the diff), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * dark themes at 3x or higher for published views, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
- * - appearance: Ghost’s six colorways. remote: the web client’s pending permission.
- * - window and terminal: the whole desktop for the laptop and the chat with its terminal for the gallery.
+ * - appearance: Ghost’s six colorways. gruvbox: its own theme preview. remote: the web client’s pending permission.
+ * - window and terminal: a full desktop reference and the chat with its terminal for the gallery.
  * - changes: the full diff card, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
  * - project: a project's page, its overview.
@@ -16,7 +16,7 @@
  *
  * Each picture's size goes into app/product-images.json, which the site reads for width and height.
  * Then the link-preview card (public/og.jpg, 1200x630): the home page's opening in miniature, the
- * statement over the handoff, with the sculpted wing next to it.
+ * statement over the handoff, with the hand-drawn wing beside it.
  *
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
  *   [--png folder]   (--only og makes the card alone, from the existing handoff picture)
@@ -31,9 +31,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { build } from "vite";
-import { LOGO_PATH, LOGO_VIEWBOX } from "../../../packages/ui/src/graphite/logoPaths.ts";
-import { skyhop } from "./skyhop.mjs";
+import {
+  LOGO_EYE_PATHS,
+  LOGO_OUTLINE_PATH,
+  LOGO_PATH,
+  LOGO_VIEWBOX,
+} from "../../../packages/ui/src/graphite/logoPaths.ts";
+import { contours, flight, shading, tracks } from "../app/home/flight.ts";
+import { cadence } from "./cadence.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -49,7 +54,7 @@ const out = resolve(web, "public/product");
 const sizesFile = resolve(web, "app/product-images.json");
 const url = values.server ?? "http://127.0.0.1:1427";
 /** The Ghost theme (saved as "aura", its palette's first name) in dark. */
-const LOOK = "theme=dark&palette=aura";
+const DEFAULT_PALETTE = "aura";
 
 const wanted = (name) => !values.only || values.only.includes(name);
 /** Whether any picture of the app is wanted, rather than only the card made from one. */
@@ -77,18 +82,27 @@ if (shooting && !values.server) {
  */
 const desktopSize = { width: 1440, height: 1180 };
 
-async function switchAgent(page) {
-  // Use the stream fixture so the next agent doesn't inherit the previous agent's
-  // simulated model list. The full window includes the picker under the handoff.
-  await open(page, "preview=settled&agents=lineup&connection=claude-stream");
+async function handoff(page) {
+  await open(page, "preview=settled&agents=lineup&connection=claude-stream", {
+    palette: "gruvbox",
+  });
+}
+
+async function chooseAgent(page) {
+  await handoff(page);
   await page.locator(".chat-composer .chat-agent-pill summary").click();
+  await page.getByTestId("agent-pill-choice").first().waitFor();
+}
+
+async function switchAgent(page) {
+  await chooseAgent(page);
   await page.getByTestId("agent-pill-choice").filter({ hasText: "Codex" }).first().click();
   await page.getByTestId("pending-handoff").waitFor();
   await page.getByTestId("composer-input").fill("Fix the last layout check, then run it again.");
 }
 
 async function board(page) {
-  await open(page, "preview=factory", { composer: false });
+  await open(page, "preview=factory", { composer: false, palette: "obsidian" });
   await page.getByTestId("project-board").waitFor();
 }
 
@@ -127,12 +141,19 @@ const teamPictures = ["team", "report"].flatMap((name) =>
       name === "report"
         ? '[data-testid="team-worker"]:has-text("runbook")'
         : '[data-testid="coordinator-team"]',
-    width: compact ? 760 : name === "team" ? 1360 : 1200,
+    scale: compact ? 4 : 3,
   })),
 );
 
 const SHOTS = [
-  { name: "handoff", viewport: { width: 1200, height: 654 }, stage: switchAgent, width: 2400 },
+  { name: "handoff", viewport: { width: 1020, height: 630 }, stage: handoff },
+  {
+    name: "picker",
+    viewport: { width: 1020, height: 630 },
+    stage: chooseAgent,
+    target: ".chat-popover-panel:has(.chat-agent-menu)",
+    scale: 4,
+  },
   {
     name: "handoff-detail",
     viewport: { width: 796, height: 560 },
@@ -141,14 +162,23 @@ const SHOTS = [
       // Narrow the real window after choosing, keeping both handoff actions in view.
       await page.setViewportSize({ width: 668, height: 580 });
     },
-    width: 760,
+    scale: 4,
     clip: async () => ({ x: 263, y: 158, width: 390, height: 350 }),
   },
-  { name: "factory", viewport: desktopSize, stage: board, width: 2000, target: ".overlay-panel" },
+  {
+    name: "factory",
+    viewport: { width: 1120, height: 740 },
+    async stage(page) {
+      await board(page);
+      await page.getByTestId("project-tab-agents").click();
+      await page.getByRole("button", { name: "Open Coordinator's chat" }).waitFor();
+    },
+    target: ".overlay-panel",
+  },
   {
     name: "factory-detail",
     viewport: desktopSize,
-    width: 760,
+    scale: 5,
     stage: board,
     async clip(page) {
       const { x, y } = await page.getByTestId("project-board").boundingBox();
@@ -157,7 +187,29 @@ const SHOTS = [
   },
   ...teamPictures,
   {
+    name: "plan",
+    viewport: desktopSize,
+    async stage(page) {
+      await open(page, "preview=plan", { composer: false });
+      await page.getByRole("button", { name: "Accept plan" }).waitFor();
+    },
+    target: '[data-kind="plan-approval"][data-resolved="false"]',
+  },
+  {
+    name: "gruvbox",
+    viewport: { width: 1440, height: 1200 },
+    async stage(page) {
+      await open(page, "preview=settings&page=appearance", { composer: false, palette: "gruvbox" });
+      await page
+        .locator(".theme-stage-name")
+        .filter({ hasText: "Gruvbox" })
+        .waitFor({ timeout: 5000 });
+    },
+    target: ".theme-stage",
+  },
+  {
     name: "appearance",
+    scale: 4,
     viewport: { width: 1440, height: 1200 },
     async stage(page) {
       await open(page, "preview=settings&page=appearance", { composer: false });
@@ -172,20 +224,21 @@ const SHOTS = [
     name: "remote",
     viewport: { width: 390, height: 844 },
     async stage(page) {
-      await page.goto("http://127.0.0.1:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
+      await page.goto("http://localhost:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
       await page.getByRole("button", { name: "Allow once", exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
     },
   },
   {
     name: "window",
+    scale: 2,
     viewport: { width: 1440, height: 900 },
     width: 2400,
     stage: terminal,
   },
   {
     name: "terminal",
-    viewport: { width: 938, height: 920 },
+    viewport: { width: 1152, height: 584 },
     target: ".chat-main",
     stage: terminal,
   },
@@ -193,7 +246,7 @@ const SHOTS = [
     name: "changes",
     viewport: { width: 1280, height: 800 },
     target: ".chat-diff",
-    scale: 4,
+    scale: 6,
     async stage(page) {
       await open(page, "preview=settled");
       await page.getByRole("button", { name: "Changes", exact: true }).click();
@@ -225,36 +278,34 @@ const SHOTS = [
   },
   {
     name: "browser",
-    scale: 3,
+    scale: 4,
     viewport: { width: 1480, height: 900 },
     async stage(page) {
       await open(page, "preview=browser");
       const address = page.getByRole("combobox", { name: "Address and search" });
       await address.click();
-      await address.fill("localhost:3104/skyhop");
+      await address.fill("localhost:3104/cadence");
       await address.press("Enter");
       await page.getByRole("button", { name: "Reload", exact: true }).waitFor();
-      if ((await address.inputValue()) !== "localhost:3104/skyhop")
-        throw new Error("The browser did not open the Skyhop example.");
+      if ((await address.inputValue()) !== "localhost:3104/cadence")
+        throw new Error("The browser did not open the Cadence example.");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor();
       const frame = page.locator("iframe[data-fixture-page]");
       await frame.waitFor();
       await page.waitForTimeout(250);
-      const box = await frame.boundingBox();
       // Load the example inside the preview's page, before Ghost freezes the selection.
-      await frame.evaluate(
-        (el, html) => {
-          el.srcdoc = html;
-        },
-        skyhop(box.width, box.height),
+      await frame.evaluate((el, html) => {
+        el.srcdoc = html;
+      }, cadence);
+      await page.waitForFunction(() =>
+        window.browserFixture?.page()?.querySelector("button.download"),
       );
-      await page.waitForFunction(() => window.browserFixture?.page()?.querySelector("button.play"));
-      await page.evaluate(() => window.browserFixture.pick("button.play"));
+      await page.evaluate(() => window.browserFixture.pick("button.download"));
       await page
         .getByTestId("browser-note")
         .getByRole("textbox")
-        .fill("Make Play bounce when I hover over it.");
+        .fill("Show the file size on hover.");
       await page.waitForTimeout(800);
     },
     async clip(page) {
@@ -286,7 +337,7 @@ const SHOTS = [
   },
   {
     name: "project",
-    viewport: { width: 752, height: 1000 },
+    viewport: { width: 1152, height: 652 },
     target: ".overlay-panel",
     async stage(page) {
       await open(page, "preview=project", { composer: false });
@@ -339,9 +390,10 @@ try {
   const sizes = {};
   for (const shot of SHOTS) {
     if (!wanted(shot.name)) continue;
+    const scale = shot.scale ?? 3;
     const context = await browser.newContext({
       viewport: shot.viewport,
-      deviceScaleFactor: shot.scale ?? 2,
+      deviceScaleFactor: scale,
       reducedMotion: "reduce",
       colorScheme: "dark",
     });
@@ -363,7 +415,7 @@ try {
           Number.parseFloat(getComputedStyle(node).borderTopLeftRadius),
         )
       : 12;
-    const width = shot.width ?? Math.round(cssWidth * (shot.scale ?? 2));
+    const width = shot.width ?? capture.readUInt32BE(16);
     if (values.png) await writeFile(resolve(values.png, `${shot.name}.png`), capture);
     sizes[shot.name] = await encode(
       context,
@@ -381,9 +433,9 @@ try {
   server?.kill();
 }
 
-/** Opens a preview in the Ghost theme, dark, and waits until it has joined and its fonts are in. */
-async function open(page, query, { composer = true } = {}) {
-  await page.goto(`${url}/?${query}&${LOOK}`);
+/** Opens a preview in dark mode and waits until it has joined and its fonts are in. */
+async function open(page, query, { composer = true, palette = DEFAULT_PALETTE } = {}) {
+  await page.goto(`${url}/?${query}&theme=dark&palette=${palette}`);
   if (composer) await page.getByTestId("composer-input").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(2, 2);
@@ -431,7 +483,7 @@ async function encode(context, capture, name, width, radius) {
       context.roundRect(0, 0, canvas.width, canvas.height, radius);
       context.clip();
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/webp", 0.85);
+      return canvas.toDataURL("image/webp", 0.94);
     },
     { source: `data:image/png;base64,${capture.toString("base64")}`, width, radius },
   );
@@ -455,7 +507,7 @@ async function record(sizes) {
 
 /**
  * The link-preview card, 1200x630: the home page's opening in miniature. The wordmark, the
- * statement in the serif in one ink, and under them the window picture standing on the site's
+ * headline in Geist, and under them the window picture standing on the site's
  * black inside its hairline, cut off by the card's foot, with the wing beside the headline. The faces come from the fonts packages; nothing is fetched.
  */
 async function socialCard() {
@@ -471,71 +523,60 @@ async function socialCard() {
     "@fontsource-variable/geist",
     "geist-latin-wght-normal.woff2",
   );
-  const serif = await face(
-    web,
-    "@fontsource-variable/source-serif-4",
-    "source-serif-4-latin-opsz-normal.woff2",
-  );
   const picture = await readFile(resolve(out, "handoff.webp"));
   const [vw, vh] = LOGO_VIEWBOX;
   // The wing's height from its width, set outright: a flex row leaves an SVG sized by its viewBox
   // alone with no height.
   const wing = { width: 46, height: Math.round((46 * vh) / vw) };
-  // Render the same geometry and shader as the site, with a deterministic camera.
-  const bundle = await build({
-    root: web,
-    configFile: false,
-    logLevel: "error",
-    publicDir: false,
-    resolve: {
-      alias: { "@ghost/ui/graphite": resolve(root, "packages/ui/src/graphite/logoPaths.ts") },
-    },
-    build: {
-      write: false,
-      lib: { entry: resolve(web, "scripts/cover.ts"), name: "cover", formats: ["iife"] },
-    },
-  });
-  const script = (Array.isArray(bundle) ? bundle[0] : bundle).output.find(
-    (part) => part.type === "chunk",
-  ).code;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     @font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${geist}) format("woff2"); }
-    @font-face { font-family: "Source Serif 4"; font-weight: 200 900; src: url(data:font/woff2;base64,${serif}) format("woff2"); }
     html, body { margin: 0; }
-    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #131211; color: #fff; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+    body { box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; padding: 48px 72px 0; background: #000; color: #ededed; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
     header { display: flex; align-items: center; gap: 12px; font-size: 26px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
     header svg { flex: none; width: ${wing.width}px; height: ${wing.height}px; }
-    h1 { margin: 46px 0 0; font-family: "Source Serif 4", serif; font-optical-sizing: auto; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.02em; }
+    h1 { margin: 46px 0 0; font-size: 88px; line-height: 87px; font-weight: 400; letter-spacing: -0.06em; }
     figure { position: relative; margin: 42px 0 0; }
     figure img { display: block; width: 100%; height: auto; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09); }
-    canvas { position:absolute; top: 4px; right: 12px; width: 500px; height: 330px; }
+    .flight { overflow: visible; position: absolute; top: 26px; right: 50px; width: 455px; transform: rotate(-4deg); }
   </style></head><body>
     <header><svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>Ghost</header>
     <h1>Many agents.<br>One window.</h1>
-    <canvas></canvas><figure>
+    <svg class="flight" viewBox="${flight.bounds}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <filter id="pencil" x="-15%" y="-15%" height="130%" width="130%">
+        <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <g transform="translate(522 220) scale(1.3)" stroke="white" stroke-width="1.6" opacity=".17">
+        ${tracks.map(({ rx, ry, angle, opacity }) => `<ellipse rx="${rx}" ry="${ry}" transform="rotate(${angle})" opacity="${opacity}"/>`).join("")}
+      </g>
+      <path d="${flight.orbit + flight.guide}" stroke="#3c5e95" stroke-width="3"/>
+      <g filter="url(#pencil)">
+        <path d="${LOGO_OUTLINE_PATH}" stroke-width="7" fill="#000"/>
+        <path d="${LOGO_EYE_PATHS.join("")}" fill="currentColor"/>
+        <path d="${flight.crease + shading}" stroke-width="4"/>
+        <path d="${contours}" stroke-width="3" opacity=".65"/>
+      </g>
+    </svg><figure>
       <img src="data:image/webp;base64,${picture.toString("base64")}" alt="">
     </figure>
   </body></html>`;
-  const studio = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  const context = await browser.newContext({
+    viewport: { width: 1200, height: 630 },
+    deviceScaleFactor: 1,
+    colorScheme: "dark",
+  });
   try {
-    const context = await studio.newContext({
-      viewport: { width: 1200, height: 630 },
-      deviceScaleFactor: 1,
-      colorScheme: "dark",
-    });
     const page = await context.newPage();
     await page.setContent(html);
-    await page.addScriptTag({ content: script });
-    await page.waitForSelector("canvas[data-rendered]");
     await page.evaluate(async () => {
       await document.fonts.ready;
       await document.querySelector("img").decode();
     });
-    const bytes = await page.screenshot({ type: "jpeg", quality: 90 });
+    const bytes = await page.screenshot({ type: "jpeg", quality: 95 });
     await writeFile(resolve(web, "public/og.jpg"), bytes);
     if (values.png) await writeFile(resolve(values.png, "og.png"), await page.screenshot());
     console.log(`og.jpg: 1200x630, ${bytes.length} bytes`);
   } finally {
-    await studio.close();
+    await context.close();
   }
 }

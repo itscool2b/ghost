@@ -1,13 +1,12 @@
 import { Agents } from "../home/Agents";
 import { Away } from "../home/Away";
+import { Explore } from "../home/Explore";
 import { Factory } from "../home/Factory";
 import { Faq } from "../home/Faq";
-import { Features } from "../home/Features";
-import { Games } from "../home/Games";
 import { GetIt } from "../home/GetIt";
 import { Hero } from "../home/Hero";
+import { Shipped } from "../home/Shipped";
 import { AgentSprite } from "../home/Sprite";
-import { Trust } from "../home/Trust";
 import { pageMeta } from "../meta";
 
 export const meta = () =>
@@ -26,10 +25,9 @@ export default function Home() {
       <Hero />
       <Agents />
       <Factory />
-      <Features />
-      <Games />
       <Away />
-      <Trust />
+      <Shipped />
+      <Explore />
       <Faq />
       <GetIt />
     </main>

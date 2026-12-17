@@ -5,34 +5,122 @@ import { usePlatform } from "./platform";
 import { GitHubMark, REPOSITORY } from "./repo";
 import { SectionLink } from "./ui";
 
-/** The bar's links: three parts of the home page and the changelog, then the repository. */
-const LINKS: readonly { href: string; text: string; page?: string }[] = [
-  { href: "/#agents", text: "Agents" },
-  { href: "/#factory", text: "Factory" },
-  { href: "/#features", text: "Features" },
-  { href: "/changelog", text: "Changelog", page: "/changelog" },
-];
+const groups = [
+  {
+    title: "Product",
+    columns: [
+      {
+        title: "Work with agents",
+        links: [
+          ["Agents", "/#agents"],
+          ["Handoff", "/#handoff"],
+          ["Software Factory", "/#factory"],
+        ],
+      },
+      {
+        title: "Tools",
+        links: [
+          ["Features", "/#features"],
+          ["Games", "/#games"],
+          ["Remote access", "/#remote"],
+        ],
+      },
+    ],
+  },
+  {
+    title: "Resources",
+    columns: [
+      {
+        title: "Learn",
+        links: [
+          ["Recently shipped", "/#shipped"],
+          ["Security", "/#trust"],
+          ["Changelog", "/changelog"],
+        ],
+      },
+      {
+        title: "Support",
+        links: [
+          ["Download", "/download"],
+          ["Contact", "mailto:ghostade.support@gmail.com"],
+          ["GitHub", REPOSITORY],
+        ],
+      },
+    ],
+  },
+] as const;
 
-/** The phone sheet has one Download action at its foot. */
-const MENU: readonly { href: string; text: string; page?: string }[] = [
-  { href: "/#agents", text: "Agents" },
-  { href: "/#factory", text: "Factory" },
-  { href: "/#features", text: "Features" },
-  { href: "/#faq", text: "FAQ" },
-  { href: "/changelog", text: "Changelog", page: "/changelog" },
-];
+function Navigation({ mobile = false, path }: { mobile?: boolean; path: string }) {
+  const hovering = useRef<HTMLDetailsElement | null>(null);
+  return (
+    <nav className="nav-links" aria-label={mobile ? "Menu" : "Main"}>
+      {groups.map((group) => (
+        <details
+          name={mobile ? "mobile-groups" : "desktop-groups"}
+          key={group.title}
+          className="nav-group"
+          onPointerEnter={(e) => {
+            if (
+              !mobile &&
+              e.pointerType === "mouse" &&
+              !e.currentTarget.closest("nav")?.querySelector("details[open]:focus-within")
+            ) {
+              hovering.current = e.currentTarget;
+              e.currentTarget.open = true;
+            }
+          }}
+          onPointerLeave={(e) => {
+            if (!mobile && e.pointerType === "mouse" && !e.currentTarget.matches(":focus-within"))
+              e.currentTarget.open = false;
+          }}
+        >
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: The native summary handles keyboard activation. A pointer click keeps a hover-open menu visible. */}
+          <summary
+            onClick={(e) => {
+              if (
+                e.detail &&
+                hovering.current === e.currentTarget.parentElement &&
+                hovering.current?.open
+              )
+                e.preventDefault();
+              hovering.current = null;
+            }}
+          >
+            {group.title}
+          </summary>
+          <div className="nav-panel">
+            <div className="wrap">
+              {group.columns.map((column) => (
+                <div key={column.title}>
+                  <p>{column.title}</p>
+                  {column.links.map(([label, url]) => (
+                    <SectionLink key={url} href={url}>
+                      {label}
+                    </SectionLink>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </details>
+      ))}
+      <SectionLink href="/changelog" aria-current={path === "/changelog" ? "page" : undefined}>
+        Changelog
+      </SectionLink>
+      <SectionLink href="/#faq">FAQ</SectionLink>
+      {mobile && (
+        <a className="btn btn-quiet" href={REPOSITORY}>
+          <GitHubMark />
+          GitHub
+        </a>
+      )}
+    </nav>
+  );
+}
 
-/**
- * The bar across the top of every page (docs/design/visual-language.md, "Website"). The
- * wing and "Ghost" at left, grey links in the middle with one pill gliding between them under the
- * pointer, and Download at right, naming the visitor's system once the page knows it. It stays at
- * the top as the page scrolls, in the page's own colour, and a hairline draws in under it once the
- * page has moved. Under 768px the links fold into a menu built on <details>, so it opens without
- * JavaScript too: a sheet that covers the page, with Download at its foot.
- */
 export function SiteHeader() {
   const menu = useRef<HTMLDetailsElement>(null);
-  const links = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
   const path = useLocation().pathname.replace(/\/+$/, "") || "/";
   const platform = usePlatform();
 
@@ -66,91 +154,39 @@ export function SiteHeader() {
     return () => observer.disconnect();
   }, [path, platform]);
 
-  // The gliding pill: it takes the place and width of the link under the pointer (or in focus),
-  // and fades when neither is on a link.
   useEffect(() => {
-    const nav = links.current;
-    if (!nav) return;
-    const place = (link: HTMLElement) => {
-      nav.style.setProperty("--glide-x", `${link.offsetLeft}px`);
-      nav.style.setProperty("--glide-w", `${link.offsetWidth}px`);
-      nav.setAttribute("data-glide", "");
+    const header = bar.current;
+    if (!header) return;
+    const close = (event: Event) => {
+      const esc = event instanceof KeyboardEvent && event.key === "Escape";
+      if (event instanceof KeyboardEvent && !esc) return;
+      const link =
+        event.type === "click" && event.target instanceof Element && event.target.closest("a");
+      for (const details of header.querySelectorAll("details[open]")) {
+        if (esc || link || !(event.target instanceof Node && details.contains(event.target))) {
+          const restore = esc && details.contains(document.activeElement);
+          details.removeAttribute("open");
+          if (restore) details.querySelector("summary")?.focus();
+        }
+      }
     };
-    const onOver = (event: Event) => {
-      const link = event.target instanceof Element ? event.target.closest("a") : null;
-      if (link instanceof HTMLElement && nav.contains(link)) place(link);
-    };
-    const onLeave = () => {
-      if (!nav.contains(document.activeElement)) nav.removeAttribute("data-glide");
-    };
-    const onFocusOut = (event: FocusEvent) => {
-      if (!(event.relatedTarget instanceof Node && nav.contains(event.relatedTarget)))
-        nav.removeAttribute("data-glide");
-    };
-    nav.addEventListener("pointerover", onOver);
-    nav.addEventListener("focusin", onOver);
-    nav.addEventListener("pointerleave", onLeave);
-    nav.addEventListener("focusout", onFocusOut);
-    return () => {
-      nav.removeEventListener("pointerover", onOver);
-      nav.removeEventListener("focusin", onOver);
-      nav.removeEventListener("pointerleave", onLeave);
-      nav.removeEventListener("focusout", onFocusOut);
-    };
+    const controller = new AbortController();
+    for (const type of ["keydown", "pointerdown", "focusin", "click"])
+      document.addEventListener(type, close, { signal: controller.signal });
+    return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    const details = menu.current;
-    if (!details) return;
-    const close = (restoreFocus: boolean) => {
-      if (!details.open) return;
-      details.open = false;
-      if (restoreFocus) details.querySelector("summary")?.focus();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close(true);
-    };
-    const onOutside = (event: Event) => {
-      if (event.target instanceof Node && !details.contains(event.target)) close(false);
-    };
-    // A link to a part of this page leaves the menu open otherwise.
-    const onClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("a")) close(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("focusin", onOutside);
-    details.addEventListener("click", onClick);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onOutside);
-      document.removeEventListener("focusin", onOutside);
-      details.removeEventListener("click", onClick);
-    };
-  }, []);
-
-  const current = (link: { page?: string }) =>
-    link.page !== undefined && path === link.page ? ("page" as const) : undefined;
-
   return (
-    <header className="site-nav" data-body-action={inBody ? "" : undefined}>
-      <div className="nav-bar">
+    <header ref={bar} className="site-nav" data-body-action={inBody ? "" : undefined}>
+      <div className="wrap nav-bar">
         <a className="nav-home" href="/" aria-label="Ghost home">
-          <Wordmark size={17} />
+          <Wordmark size={18} />
         </a>
-        <nav className="nav-links" aria-label="Main" ref={links}>
-          <span className="nav-glide" aria-hidden="true" />
-          {LINKS.map((link) => (
-            <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
-              {link.text}
-            </SectionLink>
-          ))}
-          <a className="nav-github" href={REPOSITORY}>
+        <Navigation path={path} />
+        <div className="nav-end">
+          <a className="btn btn-quiet nav-github" href={REPOSITORY}>
             <GitHubMark />
             GitHub
           </a>
-        </nav>
-        <div className="nav-end">
           <a
             className={`btn ${quiet ? "btn-quiet" : "btn-primary"} nav-cta`}
             href="/download"
@@ -171,14 +207,7 @@ export function SiteHeader() {
               </svg>
             </summary>
             <div className="nav-sheet">
-              <nav aria-label="Menu">
-                {MENU.map((link) => (
-                  <SectionLink key={link.href} href={link.href} aria-current={current(link)}>
-                    {link.text}
-                  </SectionLink>
-                ))}
-                <a href={REPOSITORY}>GitHub</a>
-              </nav>
+              <Navigation mobile path={path} />
               <a
                 className={`btn ${here || inBody === null ? "btn-quiet" : "btn-primary"} btn-lg`}
                 href="/download"

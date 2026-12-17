@@ -22,10 +22,10 @@ Browser checks use owned headless Chromium and WebKit and block external request
 (`pnpm --filter @ghost/web test:browser chromium` runs one engine; Playwright's WebKit does not
 start on Arch Linux, which lacks the Ubuntu libraries it is built against). Their server answers
 as the Worker does, the styled page with status 404 for a missing page. They cover the page
-staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
+staying dark under a light system, the bar (sticky, opaque, 64px, its links), desktop and phone
 overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
-alt text, the agent selector, four chapters and twelve index entries, the FAQ (one
-answer open at a time), the header’s Download waiting for the hero’s at every width, the phone menu
+alt text, the navigation groups, the agent selector, four chapters and twelve index entries, the FAQ (one
+answer open at a time), the single primary action, the phone menu
 (links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
 settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
 every page. Chromium verifies native Tab order; Windows WebKit lacks the OS full-keyboard-access
@@ -39,9 +39,9 @@ shared Geist font package and semantic tokens from `@ghost/ui`.
 ## Design and pictures
 
 See [Website composition](../../docs/design/visual-language.md#website-composition) and the
-[review record](../../docs/design/checkpoint-2026-12-15-site.md). The wing, game and devices in
-`app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The hand-drawn
-alternatives remain available without scripts, WebGL or motion. Keep text, controls and product
+[review record](../../docs/design/checkpoint-2026-12-16-site.md). The opening uses the shared hand-drawn wing and the strokes in `app/home/flight.ts`.
+The jump replay and interior models share a lazy WebGL renderer in `app/home/studio.ts`.
+The SVG drawings remain available without scripts, WebGL or motion. Keep text, controls and product
 pictures in the document. The site takes its colour, type, layout and corner scales from
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
 and fails on blur, soft shadows and raw colours outside `base.css`.
@@ -49,10 +49,13 @@ and fails on blur, soft shadows and raw colours outside `base.css`.
 Run `pnpm --filter @ghost/web dev` on port 1429 for the remote browser fixture. From the
 repository root, run `node apps/web/scripts/product-images.mjs`. It starts the desktop preview
 on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture data only.
-Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
-annotation and 4× for the diff. Capture the full window for the laptop and the chat with
-its terminal for the gallery. Widen the Changes pane until its code fits before capturing it.
-The mobile crops of handoff, factory, team and report have a `-detail` suffix.
+Keep Ghost dark and the controls at rest. The homepage pictures use at least 3× capture density.
+Small crops use up to 6× to keep type clear when enlarged. Encode at the captured width.
+Capture the Gruvbox chat and picker separately with `--only handoff --only picker`. The picker
+sits above the chat on desktop. Capture the Factory Agents tab and the coordinator’s team
+in Obsidian with `--only factory --only team`.
+The narrow pictures show the pending handoff and the active task. Widen the Changes pane until its code fits before capturing it.
+The plan card comes from `?preview=plan` with the decision pending. The Gruvbox image comes from the dark theme preview in Settings. The mobile crops of handoff, factory, team and report have a `-detail` suffix.
 Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`
 and dimensions to `app/product-images.json` for `home/Shot.tsx`. Its `--only og` option
 renders the link card with the wing and `handoff.webp`. Regenerate whenever the app
@@ -60,13 +63,16 @@ changes a pictured state. Keep the desktop, browser client and native iPhone app
 The favicons come from the logo paths in `scripts/site-images.ts`.
 
 To refresh the browser example, run `node scripts/product-images.mjs --only browser` from
-`apps/web`. The script opens Annotate in the desktop preview, loads a local Skyhop page from
-`scripts/skyhop.mjs` and uses the preview’s simulated element picker to select Play now.
-It types the note into Ghost and checks the mark and note fit inside the capture. The page
-exists only for this picture. The script sends nothing to an agent.
+`apps/web`. The script opens Annotate in the desktop preview, loads the fictional Cadence audio editor
+from `scripts/cadence.mjs` and uses the preview’s simulated element picker to select Download.
+It writes the note in Ghost and checks that the selection and note fit inside the capture.
+The example is self-contained. The script sends nothing to an agent.
+
+Game development has a separate, optional platformer. The site loads `app/home/rooftop-game.ts`
+when the visitor chooses Play Rooftop. The game pauses when it leaves the viewport.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
-handoff is a real still and both selectors, the index, archive links and FAQ work natively. The notices page is the site's own too,
+handoff is a real still and the agent list, seven workspace views, game frames, archive links and FAQ work natively. The notices page is the site's own too,
 in its frame like Privacy and Terms, the verified text prerendered from
 `virtual:third-party-notices`. The changelog page is built from the repository's `CHANGELOG.md` by
 `scripts/changelog.ts`, by month, each change linked to its pull request. Reduced motion holds

@@ -1,8 +1,9 @@
+import { AGENT_BRANDS } from "@ghost/ui";
 import { type Platform, usePlatform } from "../platform";
-import { BoilWing } from "../ui";
-import { Fold } from "./Paper";
-import { Shot } from "./Shot";
-import { Words } from "./Words";
+import { GitHubMark, REPOSITORY } from "../repo";
+import { Boil, SectionLink, WingLines } from "../ui";
+import { contours, flight, shading, tracks } from "./flight";
+import { SpriteMark } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
 export function SystemGlyph({ platform }: { platform: Platform }) {
@@ -37,46 +38,99 @@ export function SystemGlyph({ platform }: { platform: Platform }) {
   );
 }
 
-export function Hero() {
+const capabilities = [
+  ["Switch agents mid-chat", " and take your messages, commands and edits with you.", "#agents"],
+  ["Run agents in parallel", " with a separate Git worktree for each chat.", "#factory"],
+  ["Review every change", " from the desktop or a paired phone.", "#remote"],
+] as const;
+const featured = ["claude-code", "codex", "cursor", "grok", "opencode", "hermes"] as const;
+
+export function DownloadActions() {
   const platform = usePlatform();
   return (
-    <section className="hero" data-scroll="opening" id="top" aria-labelledby="hero-title">
-      <div className="wrap hero-grid">
-        <Fold />
+    <>
+      <a className="btn btn-primary btn-lg" href="/download">
+        {platform && <SystemGlyph platform={platform} />}
+        {platform ? `Download for ${platform}` : "Download Ghost"}
+      </a>
+      <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+        <GitHubMark />
+        GitHub
+      </a>
+    </>
+  );
+}
+
+export function Hero() {
+  return (
+    <section className="hero wrap" id="top" aria-labelledby="hero-title">
+      <SectionLink className="announcement" href="#shipped">
+        <span>See what the latest features are!</span>
+        <span className="btn btn-quiet btn-sm">
+          See what’s new <span aria-hidden="true">›</span>
+        </span>
+      </SectionLink>
+      <div className="hero-grid">
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-title serif" data-reveal="words">
-            <span className="hero-line">
-              <Words text="Many agents." />
-            </span>{" "}
-            <span className="hero-line">
-              <Words text="One window." from={2} />
-            </span>
+          <h1 id="hero-title" className="hero-title">
+            Many agents.
+            <br /> One window.
           </h1>
-          <p className="lead hero-lead">Switch coding agents mid-chat.</p>
+          <p className="mobile-lead mono">Switch coding agents mid-chat.</p>
           <div className="hero-actions">
-            <a className="btn btn-primary btn-lg" href="/download">
-              {platform ? <SystemGlyph platform={platform} /> : null}
-              {platform ? `Download for ${platform}` : "Download"}
-            </a>
+            <DownloadActions />
           </div>
         </div>
-        <div className="sculpture" data-model="opening" aria-hidden="true">
-          <BoilWing id="boil-hero" />
+        <div className="sculpture" aria-hidden="true">
+          <svg
+            className="flight-tracks"
+            aria-hidden="true"
+            viewBox="-510 -300 1020 600"
+            focusable="false"
+          >
+            {tracks.map(({ rx, ry, angle, opacity }) => (
+              <ellipse key={rx} rx={rx} ry={ry} transform={`rotate(${angle})`} opacity={opacity} />
+            ))}
+          </svg>
+          <Boil
+            id="flight"
+            className="flight"
+            viewBox={flight.bounds}
+            wobble={7}
+            grain={0.012}
+            over={
+              <>
+                <path className="orbit" d={flight.orbit} />
+                <path className="satellite" d={flight.orbit} pathLength={100} />
+                <path className="guide" d={flight.guide} />
+              </>
+            }
+          >
+            <g className="airframe">
+              <WingLines />
+              <path className="crease" d={flight.crease} pathLength={1} />
+              <path className="hatch contours" d={contours} />
+              <path className="hatch" d={shading} />
+            </g>
+          </Boil>
         </div>
+        <nav aria-label="What Ghost does" className="capabilities">
+          {capabilities.map(([title, copy, url]) => (
+            <SectionLink href={url} key={url}>
+              {title}
+              <span>{copy}</span>
+            </SectionLink>
+          ))}
+        </nav>
       </div>
-      <div className="wrap hero-stage" data-zone="">
-        <div className="hero-perch">
-          <BoilWing id="boil-perch" />
-        </div>
-        <div className="handoff-window">
-          <Shot
-            name="handoff"
-            detail="handoff-detail"
-            alt="A Ghost chat handed to Codex. Preview what comes along or undo the switch before sending."
-            eager
-          />
-        </div>
-      </div>
+      <nav className="agent-strip" aria-label="Supported coding agents">
+        {featured.map((agent) => (
+          <SectionLink href="#all-agents" key={agent}>
+            <SpriteMark agent={agent} size={32} />
+            {AGENT_BRANDS[agent].name}
+          </SectionLink>
+        ))}
+      </nav>
     </section>
   );
 }
