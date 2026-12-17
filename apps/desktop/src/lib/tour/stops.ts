@@ -38,7 +38,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Projects and chats",
-    body: "A project is a folder on this computer; its chats sit under it. The square folds it, the plus starts a chat in it. Folded to a rail, the sidebar keeps the chats that need you or are working.",
+    body: "Use the folder with a plus to add a project at the top. Click a folder to fold its chats, or the plus beside its name to start a chat there.",
   },
   {
     id: "project-page",
@@ -52,7 +52,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "Find anything",
-    body: "Search every chat, or run a command by name. The shortcut on the button opens it from anywhere.",
+    body: "Search every chat or run a command by name. Open search from beside New chat, or press Ctrl+K (Command+K on Mac).",
   },
   {
     id: "customize",
@@ -224,7 +224,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
  * why. Keyed by the control's `data-testid`, else its accessible name.
  */
 export const NOT_TOURED: Readonly<Record<string, string>> = {
-  "project-fold": "The Projects stop names the square that folds a project.",
+  "project-fold": "The Projects stop names the folder that folds a project.",
   "project-new-chat": "The Projects stop names the plus that starts a chat in a project.",
   "project-menu": "The project's page stop names the dots beside a project's name.",
   "Collapse sidebar": "Its name and shortcut say all there is to it.",

@@ -83,14 +83,14 @@ export function busySidebar(open: ChatSummary): {
       updated_at: minutes(60 * 24 * 3),
     }),
   ];
-  const project = (id: string, name: string, path: string): ProjectSummary => ({
+  const project = (id: string, name: string, path: string, created: number): ProjectSummary => ({
     id,
     name,
     color: null,
     default_agent: "claude",
     default_model: null,
-    created_at: 1,
-    updated_at: 1,
+    created_at: created,
+    updated_at: created,
     folders: [
       {
         id: `${id}-folder`,
@@ -106,9 +106,9 @@ export function busySidebar(open: ChatSummary): {
     ],
   });
   const projects = [
-    project("project-auracode", "auracode", "/workspace/auracode"),
-    project("project-site", "site", "/workspace/site"),
-    project("project-relay", "relay", "/workspace/relay"),
+    project("project-auracode", "auracode", "/workspace/auracode", 3),
+    project("project-site", "site", "/workspace/site", 2),
+    project("project-relay", "relay", "/workspace/relay", 1),
   ];
   const projectOf = (item: ChatSummary) =>
     item.folder === "/workspace/site"

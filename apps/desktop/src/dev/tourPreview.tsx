@@ -6,6 +6,7 @@
  * `&seen=a,b` starts from a profile that has seen those stops; `&nochats` is a profile without a
  * chat; `&arrive` flies the wing in as setup's end does. `window.tourFixture` reports what the
  * profile has seen and which controls the tour names, for `scripts/check-tour.mjs`.
+ * `&sidebar` lets you create projects in memory. Choose folder supplies a sample folder.
  */
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,6 +57,7 @@ declare global {
 }
 
 const params = new URLSearchParams(location.search);
+const sidebar = params.has("sidebar");
 const folder = (id: string, project: string, name: string): ProjectFolder => ({
   id,
   project_id: project,
@@ -78,11 +80,15 @@ const project = (id: string, name: string): ProjectSummary => ({
   updated_at: 1,
 });
 const projects = [project("shop", "storefront"), project("docs", "handbook")];
+if (sidebar && params.has("long")) {
+  for (let i = 0; i < 12; i++) projects.push(project(`demo-${i}`, `Example ${i + 1}`));
+}
 const chats = params.has("nochats")
   ? []
   : [
       chatSummary("tour-checkout", {
         title: "Fix the checkout total",
+        updated_at: Date.now() - 4 * 60_000,
         folder: "C:/Projects/storefront",
         status: "ready",
         agent_id: "claude",
@@ -90,6 +96,7 @@ const chats = params.has("nochats")
       }),
       chatSummary("tour-search", {
         title: "Add search to the catalogue",
+        updated_at: Date.now() - 2 * 3_600_000,
         folder: "C:/Projects/storefront",
         status: "stopped",
         agent_id: "codex",
@@ -97,6 +104,7 @@ const chats = params.has("nochats")
       }),
       chatSummary("tour-guide", {
         title: "Rewrite the onboarding guide",
+        updated_at: Date.now() - 86_400_000,
         folder: "C:/Projects/handbook",
         status: "stopped",
         agent_id: "claude",
@@ -190,6 +198,7 @@ function Preview() {
     game ??= Object.assign(new FakeGame(), { everyChat: true });
     const transport = withPreviewContext(
       new FakeTransport({
+        pickFolder: async () => (sidebar ? `C:/Projects/sample-${projects.length + 1}` : null),
         chatsList: async () => structuredClone(chats),
         attach: async (id) => {
           const chat = chats.find((entry) => entry.id === id);
@@ -211,7 +220,20 @@ function Preview() {
     );
     const api: WorkspaceApi = {
       snapshot: async () => structuredClone(snapshot),
-      createProject: unavailable,
+      createProject: async ({ project: input, folder: path }) => {
+        if (!sidebar) return unavailable();
+        const now = Date.now();
+        const entry = project(`sample-${projects.length + 1}`, input.name);
+        const added = {
+          ...entry,
+          ...input,
+          folders: entry.folders.map((item) => ({ ...item, path })),
+          created_at: now,
+          updated_at: now,
+        };
+        projects.push(added);
+        return added;
+      },
       updateProject: unavailable,
       addFolder: unavailable,
       rename: unavailable,
@@ -255,9 +277,15 @@ function Preview() {
       onDiagnostics={() => {}}
       onRecoveryDismissed={() => {}}
       onSettings={() => setRequest({ id: String(Date.now()) })}
-      onCustomize={() => {}}
-      onDashboard={() => {}}
-      onAutomations={() => {}}
+      onCustomize={() => {
+        if (sidebar) location.href = "/?preview=customize";
+      }}
+      onDashboard={() => {
+        if (sidebar) location.href = "/?preview=dashboard";
+      }}
+      onAutomations={() => {
+        if (sidebar) location.href = "/?preview=settings&page=remote&setting=New+automation";
+      }}
     />
   );
 }

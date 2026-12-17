@@ -1,16 +1,21 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
+  Archive,
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   Ellipsis,
   Factory,
+  Folder,
+  FolderOpen,
+  FolderPlus,
   LayoutDashboard,
   Pin,
   Plus,
   Search,
   SlidersHorizontal,
   SquarePen,
-  Webhook,
+  Workflow,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
@@ -211,8 +216,8 @@ function useMinute(): number {
 }
 
 /**
- * The sidebar's navigation (Grok's order): Search and New chat, the chats waiting on you, then the
- * projects with their chats, and a quiet "Archived chats" row at the end, like Grok's "See all".
+ * New chat and Search share the first row. The workspace tools stay above the scrolling list
+ * of chats waiting on you, projects with their chats, and the way to the archive.
  */
 export function ChatList({
   active = true,
@@ -468,22 +473,7 @@ export function ChatList({
       <div className="chat-nav-actions">
         <button
           type="button"
-          className="chat-nav-action"
-          data-field=""
-          data-tour="search"
-          aria-label="Search"
-          aria-keyshortcuts="Control+K Meta+K"
-          data-tip={`Search (${commandKey()} K)`}
-          onClick={() => (onSearch ? onSearch() : setSearching((value) => !value))}
-          aria-expanded={onSearch ? undefined : searching}
-        >
-          <Search size={16} />
-          <span>Search</span>
-          <Keys keys={[commandKey(), "K"]} />
-        </button>
-        <button
-          type="button"
-          className="chat-nav-action"
+          className="g-button chat-nav-shortcut chat-nav-create"
           data-testid="new-chat-button"
           data-tour="new-chat"
           aria-label="New chat"
@@ -495,20 +485,18 @@ export function ChatList({
           <span>New chat</span>
           <Keys keys={[commandKey(), "N"]} />
         </button>
-        {onCustomize ? (
-          <button
-            type="button"
-            className="chat-nav-action"
-            onClick={onCustomize}
-            data-testid="customize-button"
-            data-tour="customize"
-            aria-label="Customize"
-            data-tip="Customize"
-          >
-            <SlidersHorizontal size={16} />
-            <span>Customize</span>
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-icon chat-nav-shortcut chat-nav-search"
+          data-tour="search"
+          aria-label="Search"
+          aria-keyshortcuts="Control+K Meta+K"
+          data-tip={`Search (${commandKey()} K)`}
+          onClick={() => (onSearch ? onSearch() : setSearching((value) => !value))}
+          aria-expanded={onSearch ? undefined : searching}
+        >
+          <Search size={16} />
+        </button>
         {onDashboard ? (
           <button
             ref={dashboardButton}
@@ -567,8 +555,22 @@ export function ChatList({
             aria-label="Automations"
             data-tip="Automations"
           >
-            <Webhook size={16} />
+            <Workflow size={16} />
             <span>Automations</span>
+          </button>
+        ) : null}
+        {onCustomize ? (
+          <button
+            type="button"
+            className="chat-nav-action"
+            onClick={onCustomize}
+            data-testid="customize-button"
+            data-tour="customize"
+            aria-label="Customize"
+            data-tip="Customize"
+          >
+            <SlidersHorizontal size={16} />
+            <span>Customize</span>
           </button>
         ) : null}
         {searching ? (
@@ -667,7 +669,7 @@ export function ChatList({
                 aria-label="New project"
                 onClick={onNewProject}
               >
-                <Plus size={14} />
+                <FolderPlus size={16} aria-hidden="true" />
               </button>
             ) : null}
           </h2>
@@ -774,6 +776,7 @@ export function ChatList({
           )}
           {onShowArchived ? (
             <button type="button" className="chat-see-all" onClick={onShowArchived}>
+              {archived ? <ArrowLeft size={16} /> : <Archive size={16} />}
               {archived ? "Back to projects" : "Archived chats"}
             </button>
           ) : null}
@@ -882,7 +885,7 @@ function ProjectHeading({
           : undefined
       }
     >
-      {/* The fold square first, where it is seen: a neutral dot that turns into the chevron. */}
+      {/* The folder doubles as the fold control. Its name opens the project. */}
       <button
         type="button"
         className="chat-project-fold"
@@ -892,9 +895,8 @@ function ProjectHeading({
         data-testid="project-fold"
         onClick={() => onFold(open)}
       >
-        <span className="chat-project-swatch" aria-hidden="true">
-          <ChevronRight size={12} />
-        </span>
+        {open ? <FolderOpen size={16} /> : <Folder size={16} />}
+        <ChevronRight className="chat-project-chevron" size={14} aria-hidden="true" />
       </button>
       <button
         type="button"

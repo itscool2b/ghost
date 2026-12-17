@@ -157,6 +157,38 @@ try {
         const shot = (name) =>
           page.screenshot({ path: resolve(out, `${engine}-${scheme}-${name}.png`) });
 
+        // Create from a folded section and from Search at the bottom of a long list.
+        await page.goto(`${origin}/?preview=tour&sidebar&long&theme=${scheme}`);
+        const sidebar = page.getByTestId("chat-list");
+        const heading = sidebar.getByTestId("project-open").first();
+        await heading.waitFor();
+        const createProject = async (title) => {
+          const dialog = page.getByRole("dialog", { name: "New project" });
+          await dialog.getByLabel("Project name").fill(title);
+          await dialog.getByRole("button", { name: "Choose folder" }).click();
+          await dialog.getByRole("button", { name: "Create project" }).click();
+          await dialog.waitFor({ state: "hidden" });
+          await heading.waitFor();
+          assert.equal(await words(heading), title);
+          assert.equal(
+            await sidebar.locator(".chat-project-scroll").evaluate((el) => el.scrollTop),
+            0,
+          );
+        };
+        await sidebar.getByRole("button", { name: "Projects", exact: true }).click();
+        await sidebar.getByRole("button", { name: "New project", exact: true }).click();
+        await createProject("Zebra");
+        const offset = await sidebar.locator(".chat-project-scroll").evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+          return el.scrollTop;
+        });
+        assert.ok(offset > 0);
+        await sidebar.getByRole("button", { name: "Search", exact: true }).click();
+        await page.getByRole("combobox", { name: "Search and commands" }).fill("New project");
+        await page.getByRole("option", { name: /^New project/ }).click();
+        await createProject("Zinnia");
+        await shot("projects");
+
         // ---- The sidebar heading ----
         await page.goto(`${origin}/?preview=factory&closed&theme=${scheme}`);
         await page.getByTestId("chat-list").waitFor();
@@ -174,7 +206,7 @@ try {
           "",
           "worker activity reaches its coordinator",
         );
-        // The square folds; a folded project says a chat of it is working.
+        // The folder folds. A folded project says a chat of it is working.
         await fold.click();
         assert.equal(await fold.getAttribute("aria-expanded"), "false");
         await counts(rows, 0, "folded");
