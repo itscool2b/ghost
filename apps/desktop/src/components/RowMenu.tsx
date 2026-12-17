@@ -70,6 +70,7 @@ export function RowMenu({
   };
   useLayoutEffect(() => {
     if (!open) return;
+    let anchor: DOMRect | undefined;
     // The browser's controls can change the viewport height on click. Keep the
     // menu anchored to its button, without moving focus back to the first item.
     const position = () => {
@@ -82,6 +83,7 @@ export function RowMenu({
         setOpen(false);
         return;
       }
+      anchor = box;
       const below = box.bottom + 4 + height <= window.innerHeight - 8;
       // Align right unless that would leave the dialog the trigger is in.
       const edge = trigger.current?.closest("dialog")?.getBoundingClientRect().left ?? 0;
@@ -97,10 +99,22 @@ export function RowMenu({
         transformOrigin: `${below ? "top" : "bottom"} ${fromLeft ? "left" : "right"}`,
       });
     };
+    // A scroll that brought the button into view can arrive after the click.
+    // Dismiss only when scrolling actually moved the button since we placed the menu.
+    const dismiss = (event: Event) => {
+      const button = trigger.current;
+      if (!button || !(event.target instanceof Node) || !event.target.contains(button)) return;
+      const box = button.getBoundingClientRect();
+      if (anchor && (box.top !== anchor.top || box.left !== anchor.left)) setOpen(false);
+    };
     position();
     menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
     window.addEventListener("resize", position);
-    return () => window.removeEventListener("resize", position);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", dismiss, true);
+    };
   }, [open, variant]);
   useEffect(() => {
     if (!open) return;
@@ -108,17 +122,8 @@ export function RowMenu({
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !trigger.current?.contains(target)) close(false);
     };
-    // Only scrolling the row's container moves its anchor. A streaming chat
-    // can scroll the transcript independently while someone uses the sidebar.
-    const dismiss = (event: Event) => {
-      if (event.target instanceof Node && event.target.contains(trigger.current)) close(false);
-    };
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("scroll", dismiss, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("scroll", dismiss, true);
-    };
+    return () => document.removeEventListener("pointerdown", outside);
   });
   useEffect(() => {
     if (disabled) setOpen(false);

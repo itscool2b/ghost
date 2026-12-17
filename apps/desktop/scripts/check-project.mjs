@@ -469,10 +469,25 @@ try {
         await page.setViewportSize({ width: 960, height: 640 });
         await page.goto(`${origin}/?preview=project&tab=settings&theme=${scheme}`);
         const folders = page.getByTestId("project-settings-folders");
-        await folders.getByRole("button", { name: "ghost-docs: more" }).click();
+        const missing = folders.getByRole("button", { name: "ghost-docs: more" });
+        await missing.waitFor();
+        await settled(page);
+        // A scroll event delivered after the click must not close a newly opened menu.
+        await missing.evaluate((button) => {
+          button.scrollIntoView({ block: "center", behavior: "instant" });
+          button.click();
+        });
         await page.getByRole("menu").waitFor();
+        await settled(page);
+        assert.equal(await focused(page), "project-folder-remove");
         await counts(page.getByTestId("project-folder-instructions"), 0, "missing folder");
         await page.keyboard.press("Escape");
+        assert.ok(await missing.evaluate((button) => document.activeElement === button));
+        // Moving the button after opening still dismisses the menu.
+        await missing.click();
+        await page.getByRole("menu").waitFor();
+        await page.getByTestId("project-settings-name").scrollIntoViewIfNeeded();
+        await counts(page.getByRole("menu"), 0, "scrolling the folder out of view");
         await folders.getByRole("button", { name: "ghost: more" }).click();
         await page.getByTestId("project-folder-instructions").click();
         await page.waitForFunction(() => document.body.dataset.instructionsFor !== undefined);
