@@ -6,7 +6,7 @@
  * `&seen=a,b` starts from a profile that has seen those stops; `&nochats` is a profile without a
  * chat; `&arrive` flies the wing in as setup's end does. `window.tourFixture` reports what the
  * profile has seen and which controls the tour names, for `scripts/check-tour.mjs`.
- * `&sidebar` lets you create projects in memory. Choose folder supplies a sample folder.
+ * `&sidebar` lets you create and manage projects in memory. Choose folder supplies a sample folder.
  */
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -31,6 +31,8 @@ import {
 } from "../lib/chat/testing";
 import { GameStore } from "../lib/game";
 import { MobileStore } from "../lib/mobile";
+import { type ProjectEnvApi, projectEnvApi } from "../lib/projectEnv";
+import { projectOverviewApi } from "../lib/projectOverview";
 import { DEFAULT_GENERAL, type SetupApi } from "../lib/setup";
 import { speechPlayer } from "../lib/speech";
 import { NOT_TOURED, TOUR_STOPS } from "../lib/tour/stops";
@@ -42,6 +44,7 @@ import { fixtureFolderMatches } from "./folderMatches";
 import { FakeGame } from "./gameFixture";
 import { FakeMobile } from "./mobileFixture";
 import { withPreviewContext } from "./previewContext";
+import { envOf } from "./projectPreview";
 import { speechFixture } from "./speechFixture";
 import { terminalPanelFixture } from "./terminalPanelFixture";
 
@@ -234,7 +237,14 @@ function Preview() {
         projects.push(added);
         return added;
       },
-      updateProject: unavailable,
+      updateProject: async (id, input) => {
+        const at = projects.findIndex((entry) => entry.id === id);
+        const current = projects[at];
+        if (!sidebar || !current) return unavailable();
+        const updated = { ...current, ...input, updated_at: Date.now() };
+        projects[at] = updated;
+        return updated;
+      },
       addFolder: unavailable,
       rename: unavailable,
       pin: unavailable,
@@ -294,6 +304,40 @@ function Preview() {
 }
 
 export function mountTourPreview(container: HTMLElement): void {
+  if (sidebar) {
+    // Each example chat has one finished turn. New projects start empty.
+    projectOverviewApi.read = async (projectId) => {
+      const own = snapshot.chats.filter((row) => row.project_id === projectId);
+      return {
+        project_id: projectId,
+        chats: own.length,
+        active_this_week: own.length,
+        turns: own.length,
+        worked_ms: 0,
+        lines: 0,
+        lines_complete: true,
+        tokens: 0,
+        agents: own.map(({ chat }) => ({ agent: chat.agent_id, chats: 1, turns: 1 })),
+        chat_turns: own.map(({ chat }) => ({
+          chat_id: chat.id,
+          turns: 1,
+          last_turn_at: chat.updated_at,
+        })),
+        activity: own.map(({ chat }) => ({ at: chat.updated_at, turns: 1 })),
+      };
+    };
+    const environments = new Map<string, ProjectEnvApi>();
+    const environment = (id: string) => {
+      const stored = environments.get(id);
+      if (stored) return stored;
+      const api = envOf(id === "shop" ? null : "empty", id);
+      environments.set(id, api);
+      return api;
+    };
+    projectEnvApi.read = (id) => environment(id).read(id);
+    projectEnvApi.set = (id, entries) => environment(id).set(id, entries);
+    projectEnvApi.remove = (id, name) => environment(id).remove(id, name);
+  }
   window.speechFixture = speechFixture();
   speechPlayer.use(window.speechFixture.api);
   window.tourFixture = {
