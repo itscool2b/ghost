@@ -148,7 +148,7 @@ export function RowMenu({
       <button
         ref={trigger}
         type="button"
-        className={`g-button ${triggerText ? "g-button-outline" : "g-button-ghost g-button-icon"} g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
+        className={`g-button g-button-ghost${triggerText ? "" : " g-button-icon"} g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
         aria-label={label}
         data-testid={testId}
         aria-haspopup="menu"

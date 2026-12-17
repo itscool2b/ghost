@@ -978,9 +978,8 @@ function FoldedState({ chats }: { readonly chats: readonly ChatSummary[] }) {
 }
 
 /**
- * One chat: its agent's mark in the gutter, its title, and at the end either what it asks of you
- * (a volt dot, a red dot, the loader while it works) or, when it asks nothing, how long ago it
- * last moved. A pinned chat shows its pin before that.
+ * One chat under its folder. The agent appears over the branch on hover or keyboard focus.
+ * A pin, status or age stays at the end of the title.
  */
 function ChatRow({
   chat,
@@ -1013,12 +1012,14 @@ function ChatRow({
   const activity = workerCount
     ? `${workerCount} ${workerCount === 1 ? "worker" : "workers"} active`
     : null;
+  const details = `${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`;
   return (
     <button
       type="button"
       className="chat-row"
       aria-current={selected}
-      title={`${chat.title ?? "New chat"}\n${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`}
+      title={`${chat.title ?? "New chat"}\n${details}`}
+      aria-description={details}
       data-test-role={member?.role}
       data-testid="chat-row"
       data-test-chat-id={chat.id}
@@ -1031,7 +1032,7 @@ function ChatRow({
       }
       onClick={() => onSelect(chat.id)}
     >
-      {/* The tooltip and the title name the agent; the mark is for the eye. */}
+      {/* The agent is named even when the branch is showing. */}
       <span className="chat-row-mark" aria-hidden="true">
         <AgentMark agent={chat.agent_id} size={16} />
       </span>

@@ -1100,6 +1100,26 @@ async function sidebarRail(page, engine, theme) {
     );
   assert.equal(await page.locator(".chat-rail").count(), 0, "a rail while the sidebar is open");
 
+  // Only the chat being inspected reveals its agent. Its title stays on the same line.
+  await page.mouse.move(650, 300);
+  const agents = page.locator(".chat-row-mark:visible");
+  const busy = row("Upgrade the build to Vite 7");
+  assert.match(await busy.getAttribute("aria-description"), /Claude Code/);
+  assert.equal(await agents.count(), 0);
+  const titleLeft = () =>
+    busy.getByTestId("chat-row-title").evaluate((node) => node.getBoundingClientRect().left);
+  const left = await titleLeft();
+  await busy.hover();
+  await busy.locator(".chat-row-mark").waitFor();
+  assert.equal(await agents.count(), 1);
+  assert.equal(await titleLeft(), left);
+  await page.mouse.move(650, 300);
+  await busy.locator(".chat-row-mark").waitFor({ state: "hidden" });
+  await page.keyboard.press("Tab");
+  await busy.focus();
+  assert.ok(await busy.locator(".chat-row-mark").isVisible());
+  assert.equal(await titleLeft(), left);
+
   await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const rail = page.getByRole("list", { name: "Chats at work" });
   await rail.waitFor();
