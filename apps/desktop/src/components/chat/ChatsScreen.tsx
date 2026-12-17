@@ -416,6 +416,12 @@ export function ChatsScreen({
     workspace?.getSnapshot ?? emptyWorkspace,
   );
   const [archived, setArchived] = useState(false);
+  useLayoutEffect(() => {
+    if (organization.createdProjectId) {
+      setArchived(false);
+      setCollapsed(false);
+    }
+  }, [organization.createdProjectId]);
   // A project's page over the window: its overview, its chats and its variables.
   const [projectPanel, setProjectPanel] = useState<{
     readonly project: ProjectSummary;
@@ -656,6 +662,7 @@ export function ChatsScreen({
             void workspace?.refresh();
           }}
           organization={organization.data}
+          createdProjectId={organization.createdProjectId}
           archived={archived}
           onShowArchived={workspace ? () => setArchived((value) => !value) : undefined}
           onNewProject={workspace ? () => setNewProject(true) : undefined}

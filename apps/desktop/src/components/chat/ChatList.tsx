@@ -222,6 +222,7 @@ export function ChatList({
   onSelect,
   onNewChat,
   organization,
+  createdProjectId,
   onNewProject,
   onProjectNewChat,
   onProjectOpen,
@@ -260,6 +261,7 @@ export function ChatList({
   readonly onSelect: (chatId: string) => void;
   readonly onNewChat: () => void;
   readonly organization?: WorkspaceSnapshot | null;
+  readonly createdProjectId?: string | null;
   readonly onNewProject?: () => void;
   readonly onProjectNewChat?: (project: ProjectSummary) => void;
   /**
@@ -297,6 +299,18 @@ export function ChatList({
   const [searching, setSearching] = useState(false);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [sectionFolded, setSectionFolded] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const revealed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!createdProjectId || createdProjectId === revealed.current || archived || rail) return;
+    if (sectionFolded || query) {
+      setSectionFolded(false);
+      setQuery("");
+      return;
+    }
+    revealed.current = createdProjectId;
+    sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [createdProjectId, archived, rail, sectionFolded, query]);
   const fold = (folder: string, folded: boolean) =>
     setFolded((current) => {
       if (current.has(folder) === folded) return current;
@@ -354,7 +368,9 @@ export function ChatList({
   );
   const membership = new Map(organization?.chats.map((entry) => [entry.chat.id, entry]));
   const projects = organization
-    ? organization.projects
+    ? [...organization.projects]
+        // Leave other pickers alone. UUIDv7 breaks ties within a millisecond.
+        .sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
         .map((project) => ({
           folder: project.id,
           name: project.name,
@@ -628,6 +644,7 @@ export function ChatList({
           </section>
         ) : null}
         <section
+          ref={sectionRef}
           className="chat-project-section"
           aria-label={section}
           aria-busy={unanswered && chats === null ? true : undefined}

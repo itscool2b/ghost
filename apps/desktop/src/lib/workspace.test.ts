@@ -16,6 +16,27 @@ const snapshotOf = (name: string) =>
   ({ projects: [{ id: name }], chats: [] }) as unknown as WorkspaceSnapshot;
 
 describe("workspace operations", () => {
+  it("reveals a local creation only after it appears in a snapshot", async () => {
+    const request = {
+      project: { name: "Zulu", color: null, default_agent: null, default_model: null },
+      folder: "/work/zulu",
+    };
+    const snapshot = vi.fn(async () => snapshotOf("new"));
+    const createProject = vi.fn(async () => ({ id: "new" }));
+    const store = new WorkspaceStore({ snapshot, createProject } as unknown as WorkspaceApi);
+    await store.refresh();
+    expect(store.getSnapshot().createdProjectId).toBeNull();
+    createProject.mockRejectedValueOnce(new Error("Folder unavailable"));
+    const failed = await store.perform(() => store.createProject(request));
+    expect(failed.ok).toBe(false);
+    expect(store.getSnapshot().createdProjectId).toBeNull();
+    snapshot.mockResolvedValueOnce(snapshotOf("older"));
+    await store.perform(() => store.createProject(request));
+    expect(store.getSnapshot().createdProjectId).toBeNull();
+    await store.refresh();
+    expect(store.getSnapshot().createdProjectId).toBe("new");
+  });
+
   it("shows the workspace kept from the last launch until the first read answers", async () => {
     const read = deferred<WorkspaceSnapshot>();
     const store = new WorkspaceStore({ snapshot: () => read.promise } as unknown as WorkspaceApi);
