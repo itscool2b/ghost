@@ -19,7 +19,7 @@ import { applyEntries, emptyTranscript, renderTranscript } from "../../lib/chat/
 import { Answer } from "../Markdown";
 import { AuthCard } from "./AuthCard";
 import { ChatList } from "./ChatList";
-import { ChatView, StillWorking } from "./ChatView";
+import { ChatView } from "./ChatView";
 import { Composer, StopButton } from "./Composer";
 import { ErrorCard } from "./ErrorCard";
 import { Header } from "./Header";
@@ -143,7 +143,7 @@ describe("the automation attributes of the chat screens", () => {
     expect(marked(html, "chat-row-title")).toHaveLength(2);
   });
 
-  it("mark the chat view with its chat and phase, and the still-working hint", () => {
+  it("mark the chat view with its chat and phase", () => {
     const view = renderToStaticMarkup(
       <ChatView
         chatId="c1"
@@ -156,9 +156,6 @@ describe("the automation attributes of the chat screens", () => {
     expect(marked(view, "chat-view")).toEqual([
       { tag: "div", "chat-id": "c1", phase: "attaching" },
     ]);
-    expect(
-      marked(renderToStaticMarkup(<StillWorking minutes={2} onStop={noop} />), "still-working"),
-    ).toHaveLength(1);
   });
 
   it("mark the header: the status, the session controls and the usage", async () => {

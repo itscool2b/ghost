@@ -225,7 +225,6 @@ export const MODES = [
   // a missing worktree folder, each with its one action.
   "queue-starting",
   "queue-working",
-  "queue-stalled",
   "queue-finishing",
   "queue-answer",
   "queue-held",

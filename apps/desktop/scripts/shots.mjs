@@ -155,7 +155,6 @@ const CHAT_MODES = [
   "new-plain",
   "queue-starting",
   "queue-working",
-  "queue-stalled",
   "queue-finishing",
   "queue-answer",
   "queue-held",

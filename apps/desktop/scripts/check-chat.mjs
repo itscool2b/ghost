@@ -48,13 +48,6 @@ const QUEUE_CASES = [
     action: "Send now",
   },
   {
-    // The quiet turn's own line offers Send now, so the head does not repeat it.
-    mode: "queue-stalled",
-    reason: "working",
-    text: "Claude Code is still working",
-    action: null,
-  },
-  {
     mode: "queue-finishing",
     reason: "finishing_turn",
     text: "Waiting for Claude Code to finish its turn",
@@ -1664,15 +1657,6 @@ async function inspect(engine, launcher) {
     assert.deepEqual(await calls(), ["sendNow:queued-1"]);
     assert.equal(await page.getByTestId("queued-prompt").count(), 1);
     assert.match((await page.getByTestId("queue-reason").textContent()) ?? "", /1 queued/);
-    // A turn quiet for a minute: the calm line offers Send now beside Stop.
-    await page.goto(`${url}/?preview=queue-stalled`);
-    await page.getByTestId("still-working").waitFor();
-    assert.deepEqual(await page.getByTestId("still-working").locator("button").allTextContents(), [
-      "Send now",
-      "Stop",
-    ]);
-    await page.getByTestId("still-working-send-now").click();
-    await page.waitForFunction(() => window.queuePreview.calls().includes("sendNow:queued-1"));
     // Held after a restart: a later held message goes on its own with its row's Send; the head's
     // Send it now sends the first; Discard drops it instead; Send all releases every held one.
     await page.goto(`${url}/?preview=queue-held`);

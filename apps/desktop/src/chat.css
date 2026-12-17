@@ -3270,23 +3270,6 @@ ul.chat-user-memory-changed {
   font-weight: var(--g-weight-medium);
 }
 
-/* 36px tall, so its 28px buttons sit 4px in on every side, on the grid. */
-.chat-still {
-  display: flex;
-  align-items: center;
-  gap: var(--g-space-8);
-  padding: 0 var(--g-space-4) 0 var(--g-space-16);
-  min-height: calc(var(--g-control) + var(--g-space-8));
-  border-radius: var(--g-radius-pill);
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-2);
-}
-
-.chat-still > span {
-  flex: 1;
-}
-
 /* ---------- Receipt (6.4) and plan ---------- */
 
 /*

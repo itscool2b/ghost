@@ -17,7 +17,6 @@ import {
   LISTS_DEBOUNCE_MS,
   OPTION_HOLD_MS,
   type PageVisibility,
-  STILL_WORKING_MS,
 } from "./chatStore";
 import {
   attachResult,
@@ -1938,7 +1937,7 @@ describe("full outputs", () => {
   });
 });
 
-describe("still working", () => {
+describe("quiet turns", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -1946,9 +1945,9 @@ describe("still working", () => {
     vi.useRealTimers();
   });
 
-  it("still_working_indicator: shows after a minute without frames during a turn, counting up", async () => {
+  it("keeps a turn running without publishing idle notices while it waits for output", async () => {
     const fake = new FakeTransport();
-    const store = new ChatStore(CHAT, fake, { now: () => Date.now() });
+    const store = new ChatStore(CHAT, fake);
     const opening = store.open();
     fake.lastAttach().resolve(
       attachResult(CHAT, 0, historyPage(CHAT, []), {
@@ -1956,24 +1955,16 @@ describe("still working", () => {
       }),
     );
     await opening;
-    await vi.advanceTimersByTimeAsync(STILL_WORKING_MS - 1);
-    expect(store.getSnapshot().stillWorkingMinutes).toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(store.getSnapshot().stillWorkingMinutes).toBe(1);
-    await vi.advanceTimersByTimeAsync(STILL_WORKING_MS);
-    expect(store.getSnapshot().stillWorkingMinutes).toBe(2);
-    // A frame resets it; nothing was ever stopped.
-    fake.lastAttach().onFrame(frame(CHAT, 0, [ev.message("m", "still here")]));
-    expect(store.getSnapshot().stillWorkingMinutes).toBeNull();
-    await vi.advanceTimersByTimeAsync(STILL_WORKING_MS);
-    expect(store.getSnapshot().stillWorkingMinutes).toBe(1);
+    const running = store.getSnapshot();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(store.getSnapshot()).toBe(running);
+    expect(store.getSnapshot().session?.status).toBe("running");
     expect(fake.methods()).not.toContain("interrupt");
     expect(fake.methods()).not.toContain("forceStop");
-    // Not while no turn runs.
+    fake.lastAttach().onFrame(frame(CHAT, 0, [ev.message("m", "still here")]));
+    expect(store.getSnapshot().transcript).not.toBe(running.transcript);
     fake.lastAttach().onFrame(frame(CHAT, 1, [ev.session({ status: "ready" })]));
-    expect(store.getSnapshot().stillWorkingMinutes).toBeNull();
-    await vi.advanceTimersByTimeAsync(5 * STILL_WORKING_MS);
-    expect(store.getSnapshot().stillWorkingMinutes).toBeNull();
+    expect(store.getSnapshot().session?.status).toBe("ready");
     store.close();
   });
 });

@@ -47,7 +47,7 @@ import type { Transport } from "./transport";
  * disable their buttons while an answer is on its way, and a `request_not_pending` answer closes
  * them; the lists (options, slash commands, autonomy) are fetched on attach and again, debounced,
  * whenever the session's `revision` changes; Esc interrupts, then force-stops; "Load full output"
- * pages through a blob; "Still working" shows after a minute without frames during a turn.
+ * pages through a blob.
  *
  * **Held prompts.** "Send queued" follows `SessionInfo.queue_held`. The snapshot and each queued
  * lifecycle event identify each row's hold; a later hold catches every prompt queued until then.
@@ -131,8 +131,6 @@ export interface ChatState {
   readonly sendError: string | null;
   /** The last failed header, queue or picker action. */
   readonly actionError: string | null;
-  /** Minutes without a frame while a turn runs, once there is at least one. */
-  readonly stillWorkingMinutes: number | null;
 }
 
 /** How much `chat_blob` returns per call at most. */
@@ -156,11 +154,8 @@ export const LISTS_DEBOUNCE_MS = 200;
 /** A change answered with lists that do not show it yet stays shown at most this long. */
 export const OPTION_HOLD_MS = 1500;
 
-/** "Still working" shows after this long without a frame during a turn. */
-export const STILL_WORKING_MS = 60_000;
-
 export interface ChatStoreOptions {
-  /** Wall clock, for queued prompts' times and the still-working hint. */
+  /** Wall clock for queued prompts' times. */
   readonly now?: () => number;
   /** Whether the page is hidden (minimized, or behind the tray), and when that changes. */
   readonly visibility?: PageVisibility;
@@ -218,7 +213,6 @@ function initialState(chatId: string): ChatState {
     blobs: new Map(),
     sendError: null,
     actionError: null,
-    stillWorkingMinutes: null,
   };
 }
 
@@ -326,9 +320,6 @@ export class ChatStore {
   #heldOptions = new Map<string, ReturnType<typeof setTimeout>>();
   #autonomyRequest = 0;
   #controlRequest = 0;
-  #stillTimer: ReturnType<typeof setTimeout> | null = null;
-  /** When the last frame arrived or the running turn started. */
-  #lastActivity = 0;
   /** An interrupt was asked for and the turn has not ended: the next Esc force-stops. */
   #interruptAsked = false;
   /** A snapshot taken in `auth_required` is fresh: no need to join again for its commands. */
@@ -512,7 +503,6 @@ export class ChatStore {
     this.#interruptAsked = false;
     this.#authRefreshed = snapshot.session.status === "auth_required";
     this.#queuedSinceUpdate = new Set();
-    this.#lastActivity = this.#now();
     this.#set({
       ...this.#state,
       phase: "live",
@@ -540,9 +530,7 @@ export class ChatStore {
       skipped: history.skipped,
       unsavedFrom: history.unsaved_from,
       requests: new Map(),
-      stillWorkingMinutes: null,
     });
-    this.#armStillWorking();
   }
 
   #onFrame(generation: number, frame: EventBatch): void {
@@ -576,7 +564,6 @@ export class ChatStore {
     const skip = Math.min(-ahead, frame.events.length);
     const events = frame.events.slice(skip);
     this.#expectedSeq = Math.max(this.#expectedSeq, frame.seq_start + frame.events.length);
-    this.#lastActivity = this.#now();
     if (events.length === 0) return true;
     const entries: Entry[] = events.map((event, index) => ({
       seq: frame.seq_start + skip + index,
@@ -587,11 +574,9 @@ export class ChatStore {
     let state: ChatState = {
       ...this.#state,
       transcript: applyEntries(this.#state.transcript, entries),
-      stillWorkingMinutes: null,
     };
     for (const event of events) state = this.#applyLive(state, event);
     this.#set(state);
-    this.#armStillWorking();
     return true;
   }
 
@@ -700,9 +685,6 @@ export class ChatStore {
     }
     if (session.status !== "running" && session.status !== "cancelling") {
       this.#interruptAsked = false;
-    }
-    if (previous?.status !== "running" && session.status === "running") {
-      this.#lastActivity = this.#now();
     }
     if (previous !== null && previous.revision !== session.revision) this.#scheduleLists();
     if (session.status === "auth_required" && state.auth === null && !this.#authRefreshed) {
@@ -1356,40 +1338,12 @@ export class ChatStore {
     this.#set({ ...this.#state, blobs });
   }
 
-  // ---------- still working ----------
-
-  /** Re-arms the hint: it shows a minute after the last frame of a running turn, then counts up. */
-  #armStillWorking(): void {
-    if (this.#stillTimer !== null) {
-      clearTimeout(this.#stillTimer);
-      this.#stillTimer = null;
-    }
-    if (this.#closed || this.#state.session?.status !== "running") {
-      if (this.#state.stillWorkingMinutes !== null) {
-        this.#set({ ...this.#state, stillWorkingMinutes: null });
-      }
-      return;
-    }
-    const quiet = this.#now() - this.#lastActivity;
-    const minutes = Math.floor(quiet / STILL_WORKING_MS);
-    if (minutes >= 1 && this.#state.stillWorkingMinutes !== minutes) {
-      this.#set({ ...this.#state, stillWorkingMinutes: minutes });
-    }
-    const nextAt = (minutes + 1) * STILL_WORKING_MS - quiet;
-    this.#stillTimer = setTimeout(() => {
-      this.#stillTimer = null;
-      this.#armStillWorking();
-    }, nextAt);
-  }
-
   #clearTimers(): void {
     for (const timer of this.#heldOptions.values()) clearTimeout(timer);
     this.#heldOptions.clear();
     if (this.#listsTimer !== null) clearTimeout(this.#listsTimer);
-    if (this.#stillTimer !== null) clearTimeout(this.#stillTimer);
     if (this.#rejoinTimer !== null) clearTimeout(this.#rejoinTimer);
     this.#listsTimer = null;
-    this.#stillTimer = null;
     this.#rejoinTimer = null;
   }
 

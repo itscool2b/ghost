@@ -25,7 +25,7 @@ import { browserPanels } from "../../lib/browser";
 import { ChatStore } from "../../lib/chat/chatStore";
 import { FileLinkContext, type FileLinks, FileResolver } from "../../lib/chat/fileLinks";
 import { takeFirstMessage } from "../../lib/chat/firstMessage";
-import { errorActions, minutesLabel } from "../../lib/chat/present";
+import { errorActions } from "../../lib/chat/present";
 import { queueWaitView } from "../../lib/chat/queueWait";
 import { useReviewComments } from "../../lib/chat/review";
 import { stepText, switchAgent, switchLaterGoes, switchWhen } from "../../lib/chat/switchAgent";
@@ -118,7 +118,6 @@ export function ChatView({
   active = true,
   onCommands,
   terminals = null,
-  now,
   onManageAccounts,
   roles = null,
   onSetRole,
@@ -149,8 +148,6 @@ export function ChatView({
   readonly onCommands?: (commands: readonly PaletteCommand[]) => void;
   /** The chat screen's docked terminals; they outlive this view, so shells survive a chat switch. */
   readonly terminals?: TerminalPanels | null;
-  /** The store's clock (the still-working hint's); the development previews move it. */
-  readonly now?: () => number;
   /** Opens the Agents page, where accounts are added, chosen for new chats and removed. */
   readonly onManageAccounts?: () => void;
   /** This chat's Plan with and Build with (lib/roles.ts), as the workspace has them. */
@@ -166,7 +163,7 @@ export function ChatView({
   /** Detects the agents again, after the agent pill installed one. */
   readonly onRefreshAgents?: () => unknown;
 }) {
-  const [store] = useState(() => new ChatStore(chatId, transport, now ? { now } : {}));
+  const [store] = useState(() => new ChatStore(chatId, transport));
   // Reading aloud belongs to the chat it was started in: closing the chat, or opening another,
   // ends it, so no voice is left talking with its stop button out of reach.
   useEffect(() => () => speechPlayer.stop(), []);
@@ -1468,14 +1465,10 @@ export function ChatView({
   const agentName = agent?.name ?? state.chat.agent_name;
   // Every real agent can interrupt a turn; until its lists arrive, assume it can.
   const canInterrupt = state.lists?.capabilities?.interrupt !== false;
-  const wait = queueWaitView(state.session?.queue_wait, agentName, {
+  const queueWait = queueWaitView(state.session?.queue_wait, agentName, {
     canInterrupt,
     canRecreate: missingTree !== null,
   });
-  const nextQueued = state.queue.find((row) => !row.held)?.prompt_id ?? null;
-  // A quiet turn's line offers Send now itself; the queue's head then just says why it waits.
-  const stallSendsNow = state.stillWorkingMinutes !== null && nextQueued !== null && canInterrupt;
-  const queueWait = stallSendsNow && wait?.action === "send_now" ? { ...wait, action: null } : wait;
   const annotationTarget: AnnotationTarget | undefined = transport.composer
     ? {
         controls: compactControls,
@@ -1900,17 +1893,6 @@ export function ChatView({
                         startError={status === "failed" ? (state.lastError?.message ?? null) : null}
                       />
                     ) : null}
-                    {state.stillWorkingMinutes !== null ? (
-                      <StillWorking
-                        minutes={state.stillWorkingMinutes}
-                        onStop={() => void store.interrupt()}
-                        onSendNow={
-                          stallSendsNow && nextQueued !== null
-                            ? () => void store.sendNow(nextQueued)
-                            : undefined
-                        }
-                      />
-                    ) : null}
                     <BackgroundTasks
                       tasks={tasks}
                       turnKey={newestTurnKey(state.transcript.segments)}
@@ -2286,40 +2268,5 @@ export function ChatView({
         </div>
       </FileLinkContext.Provider>
     </ChatImagesProvider>
-  );
-}
-
-/**
- * A turn quiet for a minute or more: says so and offers Stop, and Send now when a message waits
- * behind it. Nothing is ever stopped by itself.
- */
-export function StillWorking({
-  minutes,
-  onStop,
-  onSendNow,
-}: {
-  readonly minutes: number;
-  readonly onStop: () => void;
-  /** Stops the turn and sends the next queued message. */
-  readonly onSendNow?: () => void;
-}) {
-  return (
-    <div className="chat-still" role="status" data-testid="still-working">
-      <span>Still working (no output for {minutesLabel(minutes)})</span>
-      {onSendNow ? (
-        <button
-          type="button"
-          className="g-button g-button-28"
-          data-testid="still-working-send-now"
-          title="Stop this turn and send the next message"
-          onClick={onSendNow}
-        >
-          Send now
-        </button>
-      ) : null}
-      <button type="button" className="g-button g-button-28" onClick={onStop}>
-        Stop
-      </button>
-    </div>
   );
 }
