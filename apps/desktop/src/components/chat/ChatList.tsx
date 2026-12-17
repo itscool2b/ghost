@@ -483,8 +483,9 @@ export function ChatList({
         >
           <SquarePen size={16} />
           <span>New chat</span>
-          <Keys keys={[commandKey(), "N"]} />
         </button>
+        {/* This hint is separate from the button's spoken and voice-control name. */}
+        <Keys keys={[commandKey(), "N"]} />
         <button
           type="button"
           className="g-button g-button-outline g-button-icon chat-nav-shortcut chat-nav-search"
@@ -1017,7 +1018,7 @@ function ChatRow({
       type="button"
       className="chat-row"
       aria-current={selected}
-      title={`${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`}
+      title={`${chat.title ?? "New chat"}\n${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`}
       data-test-role={member?.role}
       data-testid="chat-row"
       data-test-chat-id={chat.id}

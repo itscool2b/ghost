@@ -260,7 +260,7 @@ function Preview() {
       coordinator: fakeCoordinator("empty"),
     };
   });
-  // Settings is not part of this fixture: its button only says it was pressed.
+  // In the tour check, Settings replays the tour. In sidebar previews it opens Settings.
   const [request, setRequest] = useState(params.has("go") ? { id: "go" } : undefined);
   return (
     <ChatsScreen
@@ -276,7 +276,10 @@ function Preview() {
       openChatRequest={params.has("open") ? { id: "tour-checkout" } : undefined}
       onDiagnostics={() => {}}
       onRecoveryDismissed={() => {}}
-      onSettings={() => setRequest({ id: String(Date.now()) })}
+      onSettings={() => {
+        if (sidebar) location.href = "/?preview=settings";
+        else setRequest({ id: String(Date.now()) });
+      }}
       onCustomize={() => {
         if (sidebar) location.href = "/?preview=customize";
       }}
