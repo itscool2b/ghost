@@ -143,6 +143,9 @@
   --s-stagger: 42ms;
   --s-bank: 6deg;
   --s-boil: 540ms;
+  --s-button-lift: 2px;
+  --s-button-press: 0.97;
+  --d-down: 100ms;
   --d-fast: 150ms;
   --d-press: 240ms;
   --d-base: 300ms;
@@ -482,7 +485,7 @@ svg {
     transform: translateX(3px);
   }
 
-  .btn:hover .arrow {
+  .btn:not(:disabled, [aria-disabled="true"]):hover .arrow {
     transform: translateX(2px);
   }
 }
@@ -491,6 +494,7 @@ svg {
 
 /* Shared compact actions and larger landing page pills. */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -507,11 +511,98 @@ svg {
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+}
+
+/* A quick downstroke and a longer return. Only the status pill moves over the game. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .reel label,
+  .rooftop-screen > span {
+    transition:
+      color var(--d-fast) var(--s-swift),
+      background-color var(--d-fast) var(--s-swift),
+      border-color var(--d-fast) var(--s-swift),
+      box-shadow var(--d-fast) var(--s-swift),
+      translate var(--d-press) var(--s-press),
+      scale var(--d-press) var(--s-press);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:not(:disabled, [aria-disabled="true"]):hover,
+    .announcement:hover .btn,
+    .reel label:hover,
+    .rooftop-screen:enabled:hover > span {
+      translate: 0 calc(-1 * var(--s-button-lift));
+    }
+
+    /* Keep the original hit area while the face lifts and compresses. */
+    .btn:not(:disabled, [aria-disabled="true"]):is(:hover, :active)::before,
+    .reel label:is(:hover, :active)::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: calc(-1 * var(--sp-1)) -2%;
+      border-radius: inherit;
+    }
+  }
+
+  .btn:not(:disabled, [aria-disabled="true"]):active,
+  .announcement:active .btn,
+  .reel label:active,
+  .rooftop-screen:enabled:active > span {
+    translate: none;
+    scale: var(--s-button-press);
+    transition-duration: var(--d-down);
+  }
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  list-style: none;
+  cursor: pointer;
+  transition: color var(--d-fast) var(--s-swift);
+}
+.disclosure::-webkit-details-marker {
+  display: none;
+}
+.disclosure-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--sp-5);
+  height: var(--sp-5);
+  color: var(--s-soft);
   transition:
     color var(--d-fast) var(--s-swift),
-    background-color var(--d-fast) var(--s-swift),
-    box-shadow var(--d-fast) var(--s-swift),
     scale var(--d-press) var(--s-press);
+}
+.disclosure-icon > span {
+  grid-area: 1 / 1;
+  width: var(--sp-4);
+  height: 1px;
+  background: currentColor;
+  transition: transform var(--d-base) var(--s-expo);
+}
+.disclosure-icon > span:last-child {
+  transform: rotate(90deg);
+}
+details:is([data-state="open"], [open]:not([data-state]))
+  > .disclosure
+  .disclosure-icon
+  > span:last-child {
+  transform: rotate(0);
+}
+.disclosure:is(:hover, :focus-visible) .disclosure-icon {
+  color: var(--s-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure:active .disclosure-icon {
+    scale: 0.85;
+    transition-duration: var(--d-down);
+  }
 }
 
 @media (pointer: coarse) {
@@ -520,18 +611,9 @@ svg {
     min-height: var(--s-target);
   }
 }
-.btn:active {
-  scale: 0.985;
-  transition-duration: var(--d-fast), var(--d-fast), var(--d-fast), 120ms;
-}
-
 .btn:disabled {
   cursor: default;
   opacity: 0.5;
-}
-
-.btn:disabled:active {
-  scale: none;
 }
 
 .btn-lg {
@@ -551,7 +633,7 @@ svg {
   color: var(--s-on-primary);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
   background-color: var(--s-primary-hover);
   background-image: none;
 }
@@ -562,7 +644,7 @@ svg {
   color: var(--s-ink);
 }
 
-.btn-quiet:hover:not(:disabled) {
+.btn-quiet:hover:not(:disabled, [aria-disabled="true"]) {
   background-color: var(--s-quiet-hover);
 }
 
@@ -576,10 +658,6 @@ svg {
   .arrow,
   .btn {
     transition: none;
-  }
-
-  .btn:active {
-    scale: none;
   }
 }
 

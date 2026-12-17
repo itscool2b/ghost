@@ -85,6 +85,37 @@ async function checkHeaderActions(page) {
   await page.mouse.move(0, 0);
 }
 
+async function checkButtonMotion(page, reduced) {
+  const button = page.locator(".hero-actions .btn-primary");
+  await settled(page);
+  const rest = await button.boundingBox();
+  // Press near the old edge. A shrinking link must still receive the pointer release.
+  const x = rest.x + rest.width - 1;
+  const y = rest.y + rest.height / 2;
+  await page.mouse.move(x, y);
+  await settled(page);
+  const hover = await button.boundingBox();
+  await page.mouse.down();
+  await settled(page);
+  const pressed = await button.boundingBox();
+  assert.ok(
+    await button.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y]),
+  );
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await settled(page);
+  assert.deepEqual(await button.boundingBox(), rest);
+  if (reduced) {
+    assert.deepEqual(hover, rest);
+    assert.deepEqual(pressed, rest);
+  } else {
+    assert.ok(hover.y < rest.y && pressed.width < rest.width);
+    const transitions = await button.evaluate((el) => getComputedStyle(el).transitionProperty);
+    assert.match(transitions, /translate/);
+    assert.match(transitions, /scale/);
+  }
+}
+
 async function workspace(page) {
   const views = page.locator(".feature-option");
   assert.equal(await views.count(), 7);
@@ -457,6 +488,7 @@ try {
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
       await page.screenshot({ path: join(artifacts, `${name}-home-dark.png`), fullPage: true });
+      await checkButtonMotion(page, true);
       await page.reload();
       // One statement opens the page, its words in the markup.
       await page.getByRole("heading", { level: 1, name: "Many agents. One window." }).waitFor();
@@ -919,6 +951,7 @@ try {
       }
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
+      await checkButtonMotion(motion, false);
       // No element collides with the central mark after a scroll or resize.
       for (const width of [1024, 1132, 1280, 1366, 1440]) {
         await motion.setViewportSize({ width, height: 900 });

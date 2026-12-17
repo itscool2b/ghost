@@ -543,7 +543,7 @@
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--s-line-strong);
 }
-.installer .btn-quiet:hover {
+.installer .btn-quiet:where(:not(:disabled)):hover {
   background: var(--s-quiet);
 }
 .installer-group .download-name {
@@ -582,11 +582,6 @@
 .archive nav a,
 .month-return {
   min-height: var(--s-target);
-}
-.installer summary,
-.month-menu summary {
-  cursor: pointer;
-  align-content: center;
 }
 .installer-heading span,
 .installer details,

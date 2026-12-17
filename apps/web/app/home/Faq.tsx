@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
 import { useReducedMotion } from "../motion";
 import { FREE_FOR_NOW } from "../remote-access";
-import { Arrow } from "../ui";
+import { Arrow, DisclosureSummary } from "../ui";
 import { keepSummary } from "./disclosures";
 import { AGENTS, SpriteMark } from "./Sprite";
 
@@ -160,13 +160,9 @@ export function Faq() {
                 key={item.question}
                 open={groupIndex === 0 && index === 0}
               >
-                <summary>
+                <DisclosureSummary>
                   <span className="faq-question">{item.question}</span>
-                  <span className="faq-icon" aria-hidden="true">
-                    <span />
-                    <span />
-                  </span>
-                </summary>
+                </DisclosureSummary>
                 <div className="faq-body">
                   <div className="faq-answer">
                     <p>{item.answer}</p>

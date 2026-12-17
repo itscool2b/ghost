@@ -1,4 +1,4 @@
-import { SectionLink } from "../ui";
+import { DisclosureSummary, SectionLink } from "../ui";
 import { Shot } from "./Shot";
 
 const WAYS: readonly { title: string; text: string }[] = [
@@ -59,7 +59,7 @@ export function Away() {
         </div>
       </div>
       <details className="expand">
-        <summary>How remote access works</summary>
+        <DisclosureSummary>How remote access works</DisclosureSummary>
         <p>
           Remote access needs a free Ghost account, made in the app. Use Ghost for iPhone or a
           browser to start a task or review a request.

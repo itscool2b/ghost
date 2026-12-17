@@ -1,4 +1,4 @@
-import { SectionLink } from "../ui";
+import { DisclosureSummary, SectionLink } from "../ui";
 import { Shot, ShotDetail } from "./Shot";
 
 const beats = [
@@ -55,7 +55,7 @@ export function Factory() {
         </div>
       </div>
       <details className="expand">
-        <summary>Explore the Software Factory experiment</summary>
+        <DisclosureSummary>Explore the Software Factory experiment</DisclosureSummary>
         <p>Turn on Software Factory in Settings under Experiments. {beats[0].copy}</p>
         <div className="worker-examples">
           {beats.slice(1).map(({ name, title, copy, alt }) => (

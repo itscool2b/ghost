@@ -1,5 +1,5 @@
 import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
-import { SectionLink } from "../ui";
+import { DisclosureSummary, SectionLink } from "../ui";
 import { Shot, ShotDetail } from "./Shot";
 import { LimitSketch, PlanSketch } from "./Sketch";
 import { AGENTS, SpriteMark } from "./Sprite";
@@ -74,7 +74,7 @@ export function Agents() {
           </div>
         </div>
         <details className="expand">
-          <summary>Explore all agents</summary>
+          <DisclosureSummary>Explore all agents</DisclosureSummary>
           <div id="all-agents" className="roster" role="radiogroup" aria-label="Agents Ghost runs">
             {ENTRIES.map((entry, i) => (
               <div key={entry.id} className="candidate" data-stage={entry.id}>
