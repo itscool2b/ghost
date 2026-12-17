@@ -919,7 +919,7 @@ async function customizeScopes(chatId: string): Promise<string> {
     // The project heading's menu opens the project page on Settings, where each folder's own menu
     // holds its Instructions.
     click(
-      namedButton(`${project.name}: more`, one("chat-list") ?? document),
+      namedButton(`Manage ${project.name}`, one("chat-list") ?? document),
       `the ${project.name} heading's menu`,
     );
     await clickWhenEnabled("the heading menu's Project settings", () =>

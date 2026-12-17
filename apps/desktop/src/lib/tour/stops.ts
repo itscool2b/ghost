@@ -45,7 +45,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     place: "window",
     side: "right",
     title: "A project's page",
-    body: "Press a project's name for its page: its chats, the agents it uses, its settings, and the variables and secrets its agents get in their shells. The dots beside the name reach each directly.",
+    body: "Click a project’s name to see its chats and activity. Use Manage beside the name to go straight to its variables, secrets or settings.",
   },
   {
     id: "search",
@@ -226,7 +226,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
 export const NOT_TOURED: Readonly<Record<string, string>> = {
   "project-fold": "The Projects stop names the folder that folds a project.",
   "project-new-chat": "The Projects stop names the plus that starts a chat in a project.",
-  "project-menu": "The project's page stop names the dots beside a project's name.",
+  "project-menu": "The project page stop names Manage beside the project name.",
   "Collapse sidebar": "Its name and shortcut say all there is to it.",
   "Expand sidebar": "Its name and shortcut say all there is to it.",
   "app-update-start": "Shown only while a newer Ghost is on offer, and it says what it does.",

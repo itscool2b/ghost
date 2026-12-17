@@ -2,8 +2,8 @@
  * A project in the sidebar, on its page, in a chat's header and in its message box, on synthetic
  * fixtures (nothing is stored and no agent runs):
  *
- * - The sidebar heading (`?preview=factory`): the square folds and unfolds, the name opens the
- *   project's page and folds with Left and Right, "+" starts a chat in it, and its menu (also on a
+ * - The sidebar heading (`?preview=factory`): the folder folds and unfolds, the name opens the
+ *   project's page and folds with Left and Right, "+" starts a chat in it, and Manage (also on a
  *   right-click) opens each part of the page, Software Factory while the experiment is on, and
  *   removal; the archived view offers only the page and its settings.
  * - The page (`?preview=project`): its colour, its tabs, a variable added, its value replaced and
@@ -162,6 +162,28 @@ try {
         const sidebar = page.getByTestId("chat-list");
         const heading = sidebar.getByTestId("project-open").first();
         await heading.waitFor();
+        const manage = sidebar.getByRole("button", { name: "Manage storefront" });
+        assert.equal(await words(manage), "Manage");
+        assert.equal(await manage.evaluate((node) => getComputedStyle(node).opacity), "1");
+        await manage.focus();
+        await page.keyboard.press("ArrowDown");
+        await page.getByTestId("project-menu-open").waitFor();
+        assert.equal(await focused(page), "project-menu-open");
+        // Ghost's browser can resize as its controls appear. Keep the selection in place.
+        await page.keyboard.press("ArrowDown");
+        await page.setViewportSize({ width: 1132, height: 1 });
+        await page.setViewportSize({ width: 1132, height: 762 });
+        await settled(page);
+        await page.locator("main").dispatchEvent("scroll");
+        assert.equal(await focused(page), "project-menu-variables");
+        const menuBox = await page.getByRole("menu", { name: "Manage storefront" }).boundingBox();
+        const button = await manage.boundingBox();
+        assert.ok(
+          menuBox && button && Math.abs(menuBox.x + menuBox.width - button.x - button.width) < 1,
+        );
+        await page.keyboard.press("Escape");
+        assert.equal(await focused(page), "project-menu");
+        await page.setViewportSize({ width: 1280, height: 800 });
         const createProject = async (title) => {
           const dialog = page.getByRole("dialog", { name: "New project" });
           await dialog.getByLabel("Project name").fill(title);
@@ -228,7 +250,7 @@ try {
         assert.equal(await dataset(page, "projectNewChat"), "project-1");
         // The menu names each part of the page.
         const menu = page.getByTestId("project-menu");
-        assert.equal(await menu.getAttribute("aria-label"), "billing: more");
+        assert.equal(await menu.getAttribute("aria-label"), "Manage billing");
         await menu.click();
         assert.deepEqual(await menuItems(page), [
           "Open project",

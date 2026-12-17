@@ -84,7 +84,7 @@ function measure() {
     },
     logoHidden:
       getComputedStyle(document.querySelector(".chat-sidebar-footer-logo")).visibility === "hidden",
-    // What a card names that otherwise shows only under the hand: a project's plus and dots.
+    // The project's actions named by the tour.
     shown: Object.fromEntries(
       [
         ["plus", ".chat-project-heading > .chat-project-new"],
@@ -182,7 +182,7 @@ async function inspect(engine, launcher) {
           assert.equal(state.shown.plus, "1", what("projects: the plus its card names shows"));
         if (state.stop === "project-page") {
           assert.equal(state.shown.plus, "1", what("project-page: the plus shows"));
-          assert.equal(state.shown.menu, "1", what("project-page: the dots its card names show"));
+          assert.equal(state.shown.menu, "1", what("project-page: Manage is visible"));
         }
         // The ring is on the stop's own control, a few pixels out all round.
         for (const [edge, sign] of [

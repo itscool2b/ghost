@@ -1,4 +1,4 @@
-import { ArrowUpRight, Ellipsis } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Ellipsis, type LucideIcon } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -15,6 +15,7 @@ import "./row-menu.css";
 /** One entry of a row's menu: an action, a page that opens outside, or the one divider. */
 export interface RowMenuItem {
   readonly label: string;
+  readonly icon?: LucideIcon;
   readonly href?: string;
   readonly onSelect?: () => void;
   readonly separator?: boolean;
@@ -32,27 +33,33 @@ export interface RowMenuHandle {
 }
 
 /**
- * A row's kebab (Vercel's project menu): one action stays on the row, the rest are here, plain
+ * A row's menu: one action stays on the row, the rest are here, plain
  * rows and at most one divider. It owns the keyboard while open: arrows move, Home and End jump,
  * Escape and Tab close and return focus. It opens in the page's landmark, or inside the dialog
  * the row is in, so it stands over the dialog's own layer.
  */
 export function RowMenu({
   label,
+  triggerText,
   items,
   disabled = false,
   size = 28,
   className,
+  menuClassName,
   testId,
   handle,
 }: {
   readonly label: string;
+  /** A visible name and down arrow for actions that should be discoverable at rest. */
+  readonly triggerText?: string;
   readonly items: readonly RowMenuItem[];
   readonly disabled?: boolean;
-  /** The kebab's height: 28px in a dialog's or a pane's row, 24px in a sidebar heading. */
+  /** The trigger's height: 28px in a dialog's or a pane's row, 24px in a sidebar heading. */
   readonly size?: 24 | 28;
-  /** Places the kebab where it stands (shown under the hand, say). */
+  /** Positions the trigger in the row. */
   readonly className?: string;
+  /** Sizes the menu, which is rendered outside the row. */
+  readonly menuClassName?: string;
   readonly testId?: string;
   readonly handle?: Ref<RowMenuHandle>;
 }) {
@@ -66,23 +73,34 @@ export function RowMenu({
   };
   useLayoutEffect(() => {
     if (!open) return;
-    const box = trigger.current?.getBoundingClientRect();
-    if (!box) return;
-    const height = menu.current?.offsetHeight ?? 0;
-    const width = menu.current?.offsetWidth ?? 0;
-    const below = box.bottom + 4 + height <= window.innerHeight - 8;
-    // It hangs from the kebab's right edge (a row's end), or from its left where that would leave
-    // the dialog it is in (a kebab after a row's first action).
-    const edge = trigger.current?.closest("dialog")?.getBoundingClientRect().left ?? 0;
-    const fromLeft = box.right - width < edge + 8;
-    setPlace({
-      top: below ? box.bottom + 4 : Math.max(8, box.top - 4 - height),
-      ...(fromLeft
-        ? { left: Math.max(8, box.left) }
-        : { right: Math.max(8, window.innerWidth - box.right) }),
-      transformOrigin: `${below ? "top" : "bottom"} ${fromLeft ? "left" : "right"}`,
-    });
-    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    // The browser's controls can change the viewport height on click. Keep the
+    // menu anchored to its button, without moving focus back to the first item.
+    const position = () => {
+      const height = menu.current?.offsetHeight ?? 0;
+      const width = menu.current?.offsetWidth ?? 0;
+      // A minimized webview can briefly have no room for the menu at all.
+      if (window.innerHeight < height || window.innerWidth < width) return;
+      const box = trigger.current?.getBoundingClientRect();
+      if (!box?.width || box.bottom <= 0 || box.top >= window.innerHeight) {
+        setOpen(false);
+        return;
+      }
+      const below = box.bottom + 4 + height <= window.innerHeight - 8;
+      // Align right unless that would leave the dialog the trigger is in.
+      const edge = trigger.current?.closest("dialog")?.getBoundingClientRect().left ?? 0;
+      const fromLeft = box.right - width < edge + 8;
+      setPlace({
+        top: below ? box.bottom + 4 : Math.max(8, box.top - 4 - height),
+        ...(fromLeft
+          ? { left: Math.max(8, box.left) }
+          : { right: Math.max(8, window.innerWidth - box.right) }),
+        transformOrigin: `${below ? "top" : "bottom"} ${fromLeft ? "left" : "right"}`,
+      });
+    };
+    position();
+    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -90,13 +108,15 @@ export function RowMenu({
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !trigger.current?.contains(target)) close(false);
     };
-    const dismiss = () => close(false);
+    // Only scrolling the row's container moves its anchor. A streaming chat
+    // can scroll the transcript independently while someone uses the sidebar.
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(trigger.current)) close(false);
+    };
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", dismiss);
     window.addEventListener("scroll", dismiss, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", dismiss);
       window.removeEventListener("scroll", dismiss, true);
     };
   });
@@ -128,7 +148,7 @@ export function RowMenu({
       <button
         ref={trigger}
         type="button"
-        className={`g-button g-button-ghost g-button-icon g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
+        className={`g-button ${triggerText ? "g-button-outline" : "g-button-ghost g-button-icon"} g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
         aria-label={label}
         data-testid={testId}
         aria-haspopup="menu"
@@ -142,7 +162,14 @@ export function RowMenu({
           }
         }}
       >
-        <Ellipsis size={size === 24 ? 14 : 16} aria-hidden="true" />
+        {triggerText ? (
+          <>
+            {triggerText}
+            <ChevronDown size={12} aria-hidden="true" />
+          </>
+        ) : (
+          <Ellipsis size={size === 24 ? 14 : 16} aria-hidden="true" />
+        )}
       </button>
       {open
         ? createPortal(
@@ -150,7 +177,7 @@ export function RowMenu({
               ref={menu}
               role="menu"
               aria-label={label}
-              className="g-root g-menu row-menu"
+              className={`g-root g-menu row-menu${menuClassName ? ` ${menuClassName}` : ""}`}
               style={place}
               onKeyDown={move}
             >
@@ -169,6 +196,7 @@ export function RowMenu({
                     rel="noreferrer"
                     onClick={() => close()}
                   >
+                    {item.icon ? <item.icon size={16} aria-hidden="true" /> : null}
                     {item.label}
                     <ArrowUpRight className="row-menu-out" size={14} aria-hidden="true" />
                   </a>
@@ -187,6 +215,7 @@ export function RowMenu({
                       item.onSelect?.();
                     }}
                   >
+                    {item.icon ? <item.icon size={16} aria-hidden="true" /> : null}
                     {item.label}
                   </button>
                 ),

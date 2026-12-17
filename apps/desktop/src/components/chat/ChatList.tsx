@@ -832,10 +832,8 @@ function RailChat({
 }
 
 /**
- * A project's heading in the sidebar: the chevron folds its chats, its name opens its page, and on
- * the hand or focus New chat and its menu (Open project, Variables and secrets, Software Factory,
- * Project settings, Remove project) show at its end. Left and Right on the name fold and unfold;
- * a right-click opens the menu.
+ * The folder folds the chats, the name opens the project and Manage stays visible.
+ * Left and Right on the name fold and unfold. A right-click opens the same menu as Manage.
  */
 function ProjectHeading({
   name,
@@ -939,10 +937,12 @@ function ProjectHeading({
       ) : null}
       {items.length > 0 ? (
         <RowMenu
-          label={`${name}: more`}
+          label={`Manage ${name}`}
+          triggerText="Manage"
           items={items}
           size={24}
           className="chat-project-menu"
+          menuClassName="chat-project-actions"
           testId="project-menu"
           handle={menu}
         />

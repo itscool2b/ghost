@@ -1356,26 +1356,18 @@ details.setup-install-review[open] > summary::before {
   position: relative;
 }
 
-/*
- * The folder folds the chats. The name opens the project's page. New chat and the menu
- * appear at the end of the row on hover and focus.
- */
+/* Manage stays in view. Only the name shrinks when the row needs more room. */
+.chat-project-heading {
+  display: flex;
+  align-items: center;
+}
+
 .chat-project-name {
+  flex: 1;
+  min-width: 0;
   padding-left: calc(var(--g-space-24) + var(--g-space-12));
   color: var(--g-fg-1);
   font-weight: var(--g-weight-medium);
-}
-
-/* While New chat and the menu show, the name ends before them instead of running under them. */
-.chat-project-heading:is(:hover, :focus-within):has(> .chat-project-menu) > .chat-project-name {
-  padding-right: var(--g-space-32);
-}
-
-.chat-project-heading:is(:hover, :focus-within, :has(> [data-tour-on])):has(> .chat-project-new)
-  > .chat-project-name,
-.chat-project-section:has(> [data-tour-on]) .chat-project-heading > .chat-project-name,
-.chat-project-heading:has(+ .chat-chats:empty):has(> .chat-project-new) > .chat-project-name {
-  padding-right: calc(var(--g-space-40) + var(--g-space-24));
 }
 
 .chat-project-label {
@@ -1411,12 +1403,40 @@ details.setup-install-review[open] > summary::before {
   outline-offset: -2px;
 }
 
-/* New chat and the menu, right to left, quiet until the heading is under the hand or focused. */
-.chat-project-new,
 .chat-project-menu {
-  position: absolute;
-  top: calc((var(--g-row) - var(--g-control-sm)) / 2);
   color: var(--g-fg-3);
+  font-weight: var(--g-weight-regular);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+}
+
+.chat-project-menu:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--g-fg-1);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
+}
+
+.chat-project-menu > svg {
+  transition: transform var(--g-dur-base) var(--g-ease);
+}
+
+.chat-project-menu:where([aria-expanded="true"]) > svg {
+  transform: rotate(180deg);
+}
+
+/* Match the sidebar inset, with icons and labels in the same columns as navigation. */
+.chat-project-actions {
+  width: calc(var(--ui-sidebar-width) - 2 * var(--g-space-12));
+}
+
+.chat-project-actions > .g-menu-item {
+  gap: var(--g-space-12);
+  padding-inline: var(--g-space-4);
+}
+
+/* Leave the width of the plus to the name until the action is visible. */
+.chat-project-new {
+  color: var(--g-fg-3);
+  margin-left: calc(-1 * var(--g-control-sm));
+  pointer-events: none;
   opacity: 0;
   transition:
     opacity var(--g-dur-micro) var(--g-ease),
@@ -1424,33 +1444,24 @@ details.setup-install-review[open] > summary::before {
     color var(--g-dur-micro) var(--g-ease);
 }
 
-.chat-project-menu {
-  right: var(--g-space-4);
-}
-
-.chat-project-new {
-  right: calc(var(--g-space-4) + var(--g-control-sm) + var(--g-space-4));
-}
-
-/* An archived project's heading has no New chat; with no menu either, New chat takes its place. */
-.chat-project-heading:not(:has(> .chat-project-menu)) > .chat-project-new {
-  right: var(--g-space-4);
-}
-
-.chat-project-heading:is(:hover, :focus-within) > :is(.chat-project-new, .chat-project-menu),
-.chat-project-menu[aria-expanded="true"] {
-  opacity: 1;
-}
-
-/* A new project always shows the way to start its first chat. The tour shows what it names. */
-.chat-project-heading:has(> [data-tour-on]) > :is(.chat-project-new, .chat-project-menu),
-.chat-project-heading:has(+ .chat-chats:empty) > :is(.chat-project-new, .chat-project-menu),
+.chat-project-heading:is(:hover, :focus-within, :has(> [data-tour-on]), :has(+ .chat-chats:empty))
+  > .chat-project-new,
 .chat-project-section:has(> [data-tour-on]) .chat-project-heading > .chat-project-new {
+  margin-left: 0;
+  pointer-events: auto;
   opacity: 1;
+}
+
+@media (hover: none) {
+  .chat-project-new {
+    margin-left: 0;
+    pointer-events: auto;
+    opacity: 1;
+  }
 }
 
 @media (hover: hover) {
-  :is(.chat-project-fold, .chat-project-new, .chat-project-menu):hover:not(:disabled) {
+  :is(.chat-project-fold, .chat-project-new):hover:not(:disabled) {
     background-color: var(--g-glass-control-active);
     color: var(--g-fg-1);
   }
