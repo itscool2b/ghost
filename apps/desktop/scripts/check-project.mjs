@@ -465,6 +465,20 @@ try {
         await page.keyboard.press("Escape");
         await counts(panel, 0, "the page closes");
 
+        // On a short screen the folder actions start below the fold.
+        await page.setViewportSize({ width: 960, height: 640 });
+        await page.goto(`${origin}/?preview=project&tab=settings&theme=${scheme}`);
+        const folders = page.getByTestId("project-settings-folders");
+        await folders.getByRole("button", { name: "ghost-docs: more" }).click();
+        await page.getByRole("menu").waitFor();
+        await counts(page.getByTestId("project-folder-instructions"), 0, "missing folder");
+        await page.keyboard.press("Escape");
+        await folders.getByRole("button", { name: "ghost: more" }).click();
+        await page.getByTestId("project-folder-instructions").click();
+        await page.waitForFunction(() => document.body.dataset.instructionsFor !== undefined);
+        assert.equal(await dataset(page, "instructionsFor"), "folder-ghost");
+        await page.setViewportSize({ width: 1280, height: 800 });
+
         // Software Factory on the Overview, while the experiment is on.
         await page.goto(`${origin}/?preview=project&factory&theme=${scheme}`);
         await page.getByTestId("project-factory").waitFor();

@@ -284,10 +284,21 @@ export function readTranscript(within: ParentNode = document): SegmentView[] {
   });
 }
 
-async function paintTranscript(): Promise<void> {
+async function waitForPaint(): Promise<void> {
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   );
+}
+
+/** A DOM click skips scrolling. Let the scroll finish before opening a menu anchored to the row. */
+export async function clickInView(element: HTMLElement | null, what: string): Promise<void> {
+  if (!element) throw new StepError(`${what} is not on the page`);
+  element.scrollIntoView({ block: "nearest", behavior: "instant" });
+  await waitForPaint();
+  const box = element.getBoundingClientRect();
+  if (!box.width || box.bottom <= 0 || box.top >= window.innerHeight)
+    throw new StepError(`${what} is outside the window`);
+  click(element, what);
 }
 
 /** Finds an actionable item by walking the loaded history, including offscreen virtual rows. */
@@ -301,16 +312,16 @@ export async function revealTranscriptItem(prompt: string, kind: string): Promis
   transcript.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
   transcript.scrollTop = 0;
   for (let page = 0; page < 1000; page++) {
-    await paintTranscript();
+    await waitForPaint();
     const closed = all("tool-group", transcript).filter(
       (node) => node.getAttribute("aria-expanded") === "false",
     );
     for (const group of closed) group.click();
-    if (closed.length) await paintTranscript();
+    if (closed.length) await waitForPaint();
     const item = find();
     if (item) {
       item.scrollIntoView({ block: "center" });
-      await paintTranscript();
+      await waitForPaint();
       const shown = find();
       if (shown) return shown;
     }
@@ -329,12 +340,12 @@ export async function readFullTranscript(): Promise<SegmentView[]> {
   transcript.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
   transcript.scrollTop = 0;
   for (let page = 0; page < 1000; page++) {
-    await paintTranscript();
+    await waitForPaint();
     const closed = all("tool-group", transcript).filter(
       (node) => node.getAttribute("aria-expanded") === "false",
     );
     for (const group of closed) group.click();
-    if (closed.length) await paintTranscript();
+    if (closed.length) await waitForPaint();
     for (const row of transcript.querySelectorAll<HTMLElement>("[data-row-key]")) {
       const key = row.dataset.rowKey;
       if (key)
@@ -355,7 +366,7 @@ export async function readFullTranscript(): Promise<SegmentView[]> {
     content.append(piece.element);
   snapshot.append(content);
   one("jump-latest")?.click();
-  await paintTranscript();
+  await waitForPaint();
   return readTranscript(snapshot);
 }
 /** A segment in one line, to compare with what a script expects and to show when they differ. */
