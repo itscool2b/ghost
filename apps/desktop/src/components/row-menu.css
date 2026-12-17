@@ -17,6 +17,12 @@
   transition: background-color var(--g-dur-micro) var(--g-ease);
 }
 
+/* An inline dropdown spans the row. Its icons and labels align with the row below. */
+.row-menu-dropdown > .g-menu-item {
+  gap: var(--g-space-12);
+  padding-inline: var(--g-space-4);
+}
+
 .row-menu
   .g-menu-item:where(:not(.g-menu-item-danger, :focus-visible, :hover, [aria-disabled="true"]))
   > svg {

@@ -832,8 +832,8 @@ function RailChat({
 }
 
 /**
- * The folder folds the chats, the name opens the project and Manage stays visible.
- * Left and Right on the name fold and unfold. A right-click opens the same menu as Manage.
+ * The folder folds the chats. The name opens the project and the arrow beside it opens its menu.
+ * Left and Right on the name fold and unfold. A right-click opens the same menu as the arrow.
  */
 function ProjectHeading({
   name,
@@ -875,6 +875,7 @@ function ProjectHeading({
     <div
       className="chat-project-heading"
       data-open={open ? "" : undefined}
+      data-tour={archived ? undefined : "project-page"}
       onContextMenu={
         items.length > 0
           ? (event) => {
@@ -901,9 +902,9 @@ function ProjectHeading({
         type="button"
         className="chat-project-name"
         title={page ? `Open ${name}` : folder}
+        aria-keyshortcuts={items.length > 0 ? "Alt+ArrowDown" : undefined}
         aria-expanded={page ? undefined : open}
         data-testid="project-open"
-        data-tour={archived ? undefined : "project-page"}
         onClick={(event) => {
           // WebKit does not focus a clicked button; the page hands focus back to it on close.
           event.currentTarget.focus();
@@ -917,12 +918,26 @@ function ProjectHeading({
           } else if (event.key === "ArrowRight" && !open) {
             event.preventDefault();
             onFold(false);
+          } else if (event.altKey && event.key === "ArrowDown" && menu.current) {
+            event.preventDefault();
+            menu.current.open();
           }
         }}
       >
         <span className="chat-project-label">{name}</span>
         {open ? null : <FoldedState chats={chats} />}
       </button>
+      {items.length > 0 ? (
+        <RowMenu
+          label={`Manage ${name}`}
+          variant="dropdown"
+          items={items}
+          size={24}
+          className="chat-project-menu"
+          testId="project-menu"
+          handle={menu}
+        />
+      ) : null}
       {onNewChat && project && !archived ? (
         <button
           type="button"
@@ -934,18 +949,6 @@ function ProjectHeading({
         >
           <Plus size={14} />
         </button>
-      ) : null}
-      {items.length > 0 ? (
-        <RowMenu
-          label={`Manage ${name}`}
-          triggerText="Manage"
-          items={items}
-          size={24}
-          className="chat-project-menu"
-          menuClassName="chat-project-actions"
-          testId="project-menu"
-          handle={menu}
-        />
       ) : null}
     </div>
   );

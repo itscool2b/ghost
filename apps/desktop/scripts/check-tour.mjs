@@ -182,7 +182,11 @@ async function inspect(engine, launcher) {
           assert.equal(state.shown.plus, "1", what("projects: the plus its card names shows"));
         if (state.stop === "project-page") {
           assert.equal(state.shown.plus, "1", what("project-page: the plus shows"));
-          assert.equal(state.shown.menu, "1", what("project-page: Manage is visible"));
+          assert.equal(state.shown.menu, "1", what("project-page: the menu arrow is visible"));
+          assert.ok(
+            await page.locator("[data-tour-on] > .chat-project-menu").isVisible(),
+            what("project-page: the ring includes the menu arrow"),
+          );
         }
         // The ring is on the stop's own control, a few pixels out all round.
         for (const [edge, sign] of [

@@ -3,7 +3,7 @@
  * fixtures (nothing is stored and no agent runs):
  *
  * - The sidebar heading (`?preview=factory`): the folder folds and unfolds, the name opens the
- *   project's page and folds with Left and Right, "+" starts a chat in it, and Manage (also on a
+ *   project's page and folds with Left and Right, "+" starts a chat in it, and the arrow (also on a
  *   right-click) opens each part of the page, Software Factory while the experiment is on, and
  *   removal; the archived view offers only the page and its settings.
  * - The page (`?preview=project`): its colour, its tabs, a variable added, its value replaced and
@@ -163,7 +163,12 @@ try {
         const heading = sidebar.getByTestId("project-open").first();
         await heading.waitFor();
         const manage = sidebar.getByRole("button", { name: "Manage storefront" });
-        assert.equal(await words(manage), "Manage");
+        assert.equal(await words(manage), "");
+        assert.equal(await manage.getAttribute("title"), "Manage storefront");
+        assert.ok(await manage.locator("svg").isVisible());
+        const titleBox = await heading.boundingBox();
+        const arrowBox = await manage.boundingBox();
+        assert.ok(titleBox && arrowBox && Math.abs(titleBox.x + titleBox.width - arrowBox.x) < 1);
         assert.equal(await manage.evaluate((node) => getComputedStyle(node).opacity), "1");
         await manage.focus();
         await page.keyboard.press("ArrowDown");
@@ -177,13 +182,19 @@ try {
         await page.locator("main").dispatchEvent("scroll");
         assert.equal(await focused(page), "project-menu-variables");
         const menuBox = await page.getByRole("menu", { name: "Manage storefront" }).boundingBox();
-        const button = await manage.boundingBox();
+        const group = await sidebar.locator(".chat-project-heading").first().boundingBox();
         assert.ok(
-          menuBox && button && Math.abs(menuBox.x + menuBox.width - button.x - button.width) < 1,
+          menuBox &&
+            group &&
+            Math.abs(menuBox.x - group.x) < 1 &&
+            Math.abs(menuBox.width - group.width) < 1,
         );
         await page.keyboard.press("Escape");
         assert.equal(await focused(page), "project-menu");
         await page.setViewportSize({ width: 1280, height: 800 });
+        await heading.press("Alt+ArrowDown");
+        await page.getByTestId("project-menu-open").waitFor();
+        await page.keyboard.press("Escape");
         const createProject = async (title) => {
           const dialog = page.getByRole("dialog", { name: "New project" });
           await dialog.getByLabel("Project name").fill(title);
@@ -208,7 +219,12 @@ try {
         await sidebar.getByRole("button", { name: "Search", exact: true }).click();
         await page.getByRole("combobox", { name: "Search and commands" }).fill("New project");
         await page.getByRole("option", { name: /^New project/ }).click();
-        await createProject("Zinnia");
+        await createProject("Z");
+        await heading.click();
+        await page.getByTestId("project-empty").waitFor();
+        assert.equal(await words(page.locator(".project-panel-name")), "Z");
+        await page.keyboard.press("Escape");
+        await page.getByTestId("project-panel").waitFor({ state: "hidden" });
         await shot("projects");
 
         // ---- The sidebar heading ----
@@ -302,7 +318,7 @@ try {
         assert.deepEqual(await menuItems(page), ["Open project", "Project settings"]);
         await page.keyboard.press("Escape");
         assert.equal(await page.getByTestId("project-new-chat").count(), 0);
-        assert.equal(await page.getByTestId("project-open").getAttribute("data-tour"), null);
+        assert.equal(await page.locator(".chat-project-heading").getAttribute("data-tour"), null);
 
         // ---- The project's page ----
         await page.goto(`${origin}/?preview=project&theme=${scheme}`);

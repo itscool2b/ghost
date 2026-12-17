@@ -40,26 +40,23 @@ export interface RowMenuHandle {
  */
 export function RowMenu({
   label,
-  triggerText,
+  variant = "more",
   items,
   disabled = false,
   size = 28,
   className,
-  menuClassName,
   testId,
   handle,
 }: {
   readonly label: string;
-  /** A visible name and down arrow for actions that should be discoverable at rest. */
-  readonly triggerText?: string;
+  /** Dropdowns sit beside the name and open across their parent row. */
+  readonly variant?: "more" | "dropdown";
   readonly items: readonly RowMenuItem[];
   readonly disabled?: boolean;
   /** The trigger's height: 28px in a dialog's or a pane's row, 24px in a sidebar heading. */
   readonly size?: 24 | 28;
   /** Positions the trigger in the row. */
   readonly className?: string;
-  /** Sizes the menu, which is rendered outside the row. */
-  readonly menuClassName?: string;
   readonly testId?: string;
   readonly handle?: Ref<RowMenuHandle>;
 }) {
@@ -88,11 +85,14 @@ export function RowMenu({
       const below = box.bottom + 4 + height <= window.innerHeight - 8;
       // Align right unless that would leave the dialog the trigger is in.
       const edge = trigger.current?.closest("dialog")?.getBoundingClientRect().left ?? 0;
-      const fromLeft = box.right - width < edge + 8;
+      const row =
+        variant === "dropdown" ? trigger.current?.parentElement?.getBoundingClientRect() : null;
+      const fromLeft = !!row || box.right - width < edge + 8;
       setPlace({
         top: below ? box.bottom + 4 : Math.max(8, box.top - 4 - height),
+        width: row?.width,
         ...(fromLeft
-          ? { left: Math.max(8, box.left) }
+          ? { left: Math.max(8, row?.left ?? box.left) }
           : { right: Math.max(8, window.innerWidth - box.right) }),
         transformOrigin: `${below ? "top" : "bottom"} ${fromLeft ? "left" : "right"}`,
       });
@@ -101,7 +101,7 @@ export function RowMenu({
     menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
     window.addEventListener("resize", position);
     return () => window.removeEventListener("resize", position);
-  }, [open]);
+  }, [open, variant]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -148,8 +148,9 @@ export function RowMenu({
       <button
         ref={trigger}
         type="button"
-        className={`g-button g-button-ghost${triggerText ? "" : " g-button-icon"} g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
+        className={`g-button g-button-ghost g-button-icon g-button-${size} row-menu-trigger${className ? ` ${className}` : ""}`}
         aria-label={label}
+        title={variant === "dropdown" ? label : undefined}
         data-testid={testId}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -162,11 +163,8 @@ export function RowMenu({
           }
         }}
       >
-        {triggerText ? (
-          <>
-            {triggerText}
-            <ChevronDown size={12} aria-hidden="true" />
-          </>
+        {variant === "dropdown" ? (
+          <ChevronDown size={14} aria-hidden="true" />
         ) : (
           <Ellipsis size={size === 24 ? 14 : 16} aria-hidden="true" />
         )}
@@ -177,7 +175,7 @@ export function RowMenu({
               ref={menu}
               role="menu"
               aria-label={label}
-              className={`g-root g-menu row-menu${menuClassName ? ` ${menuClassName}` : ""}`}
+              className={`g-root g-menu row-menu${variant === "dropdown" ? " row-menu-dropdown" : ""}`}
               style={place}
               onKeyDown={move}
             >
