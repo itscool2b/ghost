@@ -189,6 +189,9 @@ export function logoPng(size: number, fill = 0.82): Buffer {
 export function siteImagesPlugin(): Plugin {
   const images = new Map<string, () => Buffer>([
     ["/favicon.png", () => logoPng(32)],
+    ["/favicon-48.png", () => logoPng(48)],
+    ["/icon-192.png", () => logoPng(192, 0.72)],
+    ["/icon-512.png", () => logoPng(512, 0.72)],
     ["/apple-touch-icon.png", () => logoPng(180, 0.72)],
   ]);
   const svgs = new Map<string, () => string>([
