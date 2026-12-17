@@ -531,6 +531,10 @@
   .release-card:first-child {
     min-height: clamp(340px, 96vw, 520px);
   }
+  .release-card:first-child .release-art {
+    bottom: var(--sp-32);
+    mask-image: linear-gradient(var(--s-bg) 65%, transparent);
+  }
   .shipped .title {
     margin-bottom: var(--sp-12);
   }
