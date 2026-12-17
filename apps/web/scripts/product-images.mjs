@@ -8,6 +8,7 @@
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
  * - appearance: Ghost’s six colorways. gruvbox: its own theme preview. remote: the web client’s pending permission.
  * - window and terminal: a full desktop reference and the chat with its terminal for the gallery.
+ * - sidebar: the Projects list, with one open chat.
  * - changes: the full diff card, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
  * - project: a project's page, its overview.
@@ -186,6 +187,20 @@ const SHOTS = [
     },
   },
   ...teamPictures,
+  {
+    name: "sidebar",
+    viewport: { width: 1120, height: 800 },
+    scale: 4,
+    async stage(page) {
+      await open(page, "preview=tour&sidebar&open", { palette: "gruvbox" });
+      await page.getByTestId("project-menu").first().waitFor();
+    },
+    async clip(page) {
+      const { y } = await page.locator(".chat-project-section").boundingBox();
+      const { x, width } = await page.locator(".chat-sidebar").boundingBox();
+      return { x, y: Math.floor(y) - 8, width, height: 256 };
+    },
+  },
   {
     name: "plan",
     viewport: desktopSize,

@@ -2,8 +2,8 @@
  * A project in the sidebar, on its page, in a chat's header and in its message box, on synthetic
  * fixtures (nothing is stored and no agent runs):
  *
- * - The sidebar heading (`?preview=factory`): the square folds and unfolds, the name opens the
- *   project's page and folds with Left and Right, "+" starts a chat in it, and its menu (also on a
+ * - The sidebar heading (`?preview=factory`): the folder folds and unfolds, the name opens the
+ *   project's page and folds with Left and Right, "+" starts a chat in it, and the arrow (also on a
  *   right-click) opens each part of the page, Software Factory while the experiment is on, and
  *   removal; the archived view offers only the page and its settings.
  * - The page (`?preview=project`): its colour, its tabs, a variable added, its value replaced and
@@ -157,6 +157,76 @@ try {
         const shot = (name) =>
           page.screenshot({ path: resolve(out, `${engine}-${scheme}-${name}.png`) });
 
+        // Create from a folded section and from Search at the bottom of a long list.
+        await page.goto(`${origin}/?preview=tour&sidebar&long&theme=${scheme}`);
+        const sidebar = page.getByTestId("chat-list");
+        const heading = sidebar.getByTestId("project-open").first();
+        await heading.waitFor();
+        const manage = sidebar.getByRole("button", { name: "Manage storefront" });
+        assert.equal(await words(manage), "");
+        assert.equal(await manage.getAttribute("title"), "Manage storefront");
+        assert.ok(await manage.locator("svg").isVisible());
+        const titleBox = await heading.boundingBox();
+        const arrowBox = await manage.boundingBox();
+        assert.ok(titleBox && arrowBox && Math.abs(titleBox.x + titleBox.width - arrowBox.x) < 1);
+        assert.equal(await manage.evaluate((node) => getComputedStyle(node).opacity), "1");
+        await manage.focus();
+        await page.keyboard.press("ArrowDown");
+        await page.getByTestId("project-menu-open").waitFor();
+        assert.equal(await focused(page), "project-menu-open");
+        // Ghost's browser can resize as its controls appear. Keep the selection in place.
+        await page.keyboard.press("ArrowDown");
+        await page.setViewportSize({ width: 1132, height: 1 });
+        await page.setViewportSize({ width: 1132, height: 762 });
+        await settled(page);
+        await page.locator("main").dispatchEvent("scroll");
+        assert.equal(await focused(page), "project-menu-variables");
+        const menuBox = await page.getByRole("menu", { name: "Manage storefront" }).boundingBox();
+        const group = await sidebar.locator(".chat-project-heading").first().boundingBox();
+        assert.ok(
+          menuBox &&
+            group &&
+            Math.abs(menuBox.x - group.x) < 1 &&
+            Math.abs(menuBox.width - group.width) < 1,
+        );
+        await page.keyboard.press("Escape");
+        assert.equal(await focused(page), "project-menu");
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await heading.press("Alt+ArrowDown");
+        await page.getByTestId("project-menu-open").waitFor();
+        await page.keyboard.press("Escape");
+        const createProject = async (title) => {
+          const dialog = page.getByRole("dialog", { name: "New project" });
+          await dialog.getByLabel("Project name").fill(title);
+          await dialog.getByRole("button", { name: "Choose folder" }).click();
+          await dialog.getByRole("button", { name: "Create project" }).click();
+          await dialog.waitFor({ state: "hidden" });
+          await heading.waitFor();
+          assert.equal(await words(heading), title);
+          assert.equal(
+            await sidebar.locator(".chat-project-scroll").evaluate((el) => el.scrollTop),
+            0,
+          );
+        };
+        await sidebar.getByRole("button", { name: "Projects", exact: true }).click();
+        await sidebar.getByRole("button", { name: "New project", exact: true }).click();
+        await createProject("Zebra");
+        const offset = await sidebar.locator(".chat-project-scroll").evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+          return el.scrollTop;
+        });
+        assert.ok(offset > 0);
+        await sidebar.getByRole("button", { name: "Search", exact: true }).click();
+        await page.getByRole("combobox", { name: "Search and commands" }).fill("New project");
+        await page.getByRole("option", { name: /^New project/ }).click();
+        await createProject("Z");
+        await heading.click();
+        await page.getByTestId("project-empty").waitFor();
+        assert.equal(await words(page.locator(".project-panel-name")), "Z");
+        await page.keyboard.press("Escape");
+        await page.getByTestId("project-panel").waitFor({ state: "hidden" });
+        await shot("projects");
+
         // ---- The sidebar heading ----
         await page.goto(`${origin}/?preview=factory&closed&theme=${scheme}`);
         await page.getByTestId("chat-list").waitFor();
@@ -174,7 +244,7 @@ try {
           "",
           "worker activity reaches its coordinator",
         );
-        // The square folds; a folded project says a chat of it is working.
+        // The folder folds. A folded project says a chat of it is working.
         await fold.click();
         assert.equal(await fold.getAttribute("aria-expanded"), "false");
         await counts(rows, 0, "folded");
@@ -196,7 +266,7 @@ try {
         assert.equal(await dataset(page, "projectNewChat"), "project-1");
         // The menu names each part of the page.
         const menu = page.getByTestId("project-menu");
-        assert.equal(await menu.getAttribute("aria-label"), "billing: more");
+        assert.equal(await menu.getAttribute("aria-label"), "Manage billing");
         await menu.click();
         assert.deepEqual(await menuItems(page), [
           "Open project",
@@ -248,7 +318,7 @@ try {
         assert.deepEqual(await menuItems(page), ["Open project", "Project settings"]);
         await page.keyboard.press("Escape");
         assert.equal(await page.getByTestId("project-new-chat").count(), 0);
-        assert.equal(await page.getByTestId("project-open").getAttribute("data-tour"), null);
+        assert.equal(await page.locator(".chat-project-heading").getAttribute("data-tour"), null);
 
         // ---- The project's page ----
         await page.goto(`${origin}/?preview=project&theme=${scheme}`);
@@ -394,6 +464,35 @@ try {
         // Nothing unsaved now: Escape closes the page.
         await page.keyboard.press("Escape");
         await counts(panel, 0, "the page closes");
+
+        // On a short screen the folder actions start below the fold.
+        await page.setViewportSize({ width: 960, height: 640 });
+        await page.goto(`${origin}/?preview=project&tab=settings&theme=${scheme}`);
+        const folders = page.getByTestId("project-settings-folders");
+        const missing = folders.getByRole("button", { name: "ghost-docs: more" });
+        await missing.waitFor();
+        await settled(page);
+        // A scroll event delivered after the click must not close a newly opened menu.
+        await missing.evaluate((button) => {
+          button.scrollIntoView({ block: "center", behavior: "instant" });
+          button.click();
+        });
+        await page.getByRole("menu").waitFor();
+        await settled(page);
+        assert.equal(await focused(page), "project-folder-remove");
+        await counts(page.getByTestId("project-folder-instructions"), 0, "missing folder");
+        await page.keyboard.press("Escape");
+        assert.ok(await missing.evaluate((button) => document.activeElement === button));
+        // Moving the button after opening still dismisses the menu.
+        await missing.click();
+        await page.getByRole("menu").waitFor();
+        await page.getByTestId("project-settings-name").scrollIntoViewIfNeeded();
+        await counts(page.getByRole("menu"), 0, "scrolling the folder out of view");
+        await folders.getByRole("button", { name: "ghost: more" }).click();
+        await page.getByTestId("project-folder-instructions").click();
+        await page.waitForFunction(() => document.body.dataset.instructionsFor !== undefined);
+        assert.equal(await dataset(page, "instructionsFor"), "folder-ghost");
+        await page.setViewportSize({ width: 1280, height: 800 });
 
         // Software Factory on the Overview, while the experiment is on.
         await page.goto(`${origin}/?preview=project&factory&theme=${scheme}`);

@@ -70,6 +70,7 @@ export function launchWorkspace(text: string | null): WorkspaceSnapshot | null {
       isRecord(project) &&
       typeof project.id === "string" &&
       typeof project.name === "string" &&
+      typeof project.created_at === "number" &&
       (project.color === null || typeof project.color === "string") &&
       Array.isArray(project.folders),
   );

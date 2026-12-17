@@ -102,7 +102,7 @@ export function ProjectDialog({
           setSaving(true);
           setLocalError(null);
           void store
-            .perform(() => store.api.createProject({ project: input, folder }))
+            .perform(() => store.createProject({ project: input, folder }))
             .then((outcome) => {
               submitted.current = false;
               setSaving(false);

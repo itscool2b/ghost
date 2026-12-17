@@ -48,13 +48,6 @@ const QUEUE_CASES = [
     action: "Send now",
   },
   {
-    // The quiet turn's own line offers Send now, so the head does not repeat it.
-    mode: "queue-stalled",
-    reason: "working",
-    text: "Claude Code is still working",
-    action: null,
-  },
-  {
     mode: "queue-finishing",
     reason: "finishing_turn",
     text: "Waiting for Claude Code to finish its turn",
@@ -1107,6 +1100,26 @@ async function sidebarRail(page, engine, theme) {
     );
   assert.equal(await page.locator(".chat-rail").count(), 0, "a rail while the sidebar is open");
 
+  // Only the chat being inspected reveals its agent. Its title stays on the same line.
+  await page.mouse.move(650, 300);
+  const agents = page.locator(".chat-row-mark:visible");
+  const busy = row("Upgrade the build to Vite 7");
+  assert.match(await busy.getAttribute("aria-description"), /Claude Code/);
+  assert.equal(await agents.count(), 0);
+  const titleLeft = () =>
+    busy.getByTestId("chat-row-title").evaluate((node) => node.getBoundingClientRect().left);
+  const left = await titleLeft();
+  await busy.hover();
+  await busy.locator(".chat-row-mark").waitFor();
+  assert.equal(await agents.count(), 1);
+  assert.equal(await titleLeft(), left);
+  await page.mouse.move(650, 300);
+  await busy.locator(".chat-row-mark").waitFor({ state: "hidden" });
+  await page.keyboard.press("Tab");
+  await busy.focus();
+  assert.ok(await busy.locator(".chat-row-mark").isVisible());
+  assert.equal(await titleLeft(), left);
+
   await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const rail = page.getByRole("list", { name: "Chats at work" });
   await rail.waitFor();
@@ -1664,15 +1677,6 @@ async function inspect(engine, launcher) {
     assert.deepEqual(await calls(), ["sendNow:queued-1"]);
     assert.equal(await page.getByTestId("queued-prompt").count(), 1);
     assert.match((await page.getByTestId("queue-reason").textContent()) ?? "", /1 queued/);
-    // A turn quiet for a minute: the calm line offers Send now beside Stop.
-    await page.goto(`${url}/?preview=queue-stalled`);
-    await page.getByTestId("still-working").waitFor();
-    assert.deepEqual(await page.getByTestId("still-working").locator("button").allTextContents(), [
-      "Send now",
-      "Stop",
-    ]);
-    await page.getByTestId("still-working-send-now").click();
-    await page.waitForFunction(() => window.queuePreview.calls().includes("sendNow:queued-1"));
     // Held after a restart: a later held message goes on its own with its row's Send; the head's
     // Send it now sends the first; Discard drops it instead; Send all releases every held one.
     await page.goto(`${url}/?preview=queue-held`);

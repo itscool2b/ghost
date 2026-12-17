@@ -76,6 +76,40 @@ describe("the sidebar while the app opens", () => {
   });
 });
 
+describe("sidebar project order", () => {
+  it("puts new and empty projects first without reordering pickers or promoting edits", () => {
+    const [base] = workspace.projects;
+    const [entry] = workspace.chats;
+    if (!base || !entry) throw new Error("Expected a project and a chat");
+    const projects = [
+      { ...base, name: "Alpha", updated_at: 50 },
+      { ...base, id: "p2", name: "Beta", created_at: 20 },
+      { ...base, id: "p3", name: "Zulu", created_at: 20 },
+    ];
+    const chats = [chatSummary("a"), chatSummary("b")];
+    const html = renderToStaticMarkup(
+      <ChatList
+        chats={chats}
+        organization={{
+          projects,
+          chats: chats.map((chat, index) => ({
+            ...entry,
+            project_id: index === 0 ? "p1" : "p2",
+            chat,
+          })),
+        }}
+        error={null}
+        selected={null}
+        onSelect={noop}
+        onNewChat={noop}
+      />,
+    );
+    expect(html).toMatch(/>Zulu<.*>Beta<.*>Alpha</s);
+    expect(html).toMatch(/data-test-chat-id="b".*?aria-keyshortcuts="Control\+1 Meta\+1"/s);
+    expect(projects.map((p) => p.name)).toEqual(["Alpha", "Beta", "Zulu"]);
+  });
+});
+
 describe("the collapsed rail", () => {
   const chats = [
     chatSummary("idle", { title: "Idle" }),

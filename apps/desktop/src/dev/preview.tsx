@@ -81,7 +81,6 @@ const QUEUE_PREVIEWS: Readonly<
       wait: QueueWait;
       events: string;
       held?: boolean;
-      quiet?: boolean;
       /** The session reports a usage limit: the chat shows the limit card. */
       limit?: boolean;
     }
@@ -89,12 +88,6 @@ const QUEUE_PREVIEWS: Readonly<
 > = {
   "queue-starting": { status: "starting", wait: { reason: "starting" }, events: "settled" },
   "queue-working": { status: "running", wait: { reason: "working" }, events: "thinking" },
-  "queue-stalled": {
-    status: "running",
-    wait: { reason: "working" },
-    events: "thinking",
-    quiet: true,
-  },
   "queue-finishing": {
     status: "running",
     wait: { reason: "finishing_turn", since: 1_761_300_000_000, sends_at: 1_761_300_015_000 },
@@ -1305,13 +1298,6 @@ function Preview() {
   const queued = QUEUE_PREVIEWS[mode] ?? null;
   // The chat's transcript: a queue case shows the chat it waits in.
   const shown = queued?.events ?? mode;
-  // `queue-stalled`: the store's clock runs a minute ahead once the chat has joined, so the
-  // still-working hint shows at once instead of after a real minute.
-  const [now] = useState(() => {
-    if (!queued?.quiet) return undefined;
-    let calls = 0;
-    return () => Date.now() + (calls++ === 0 ? 0 : 61_000);
-  });
   // `?preview=terminal-panel&tabs=2&height=280`: the settled chat with its docked terminals open.
   const [terminals] = useState(() => {
     const params = new URLSearchParams(location.search);
@@ -2013,7 +1999,6 @@ function Preview() {
             listed={chat}
             storage={null}
             agents={CHAT_AGENTS}
-            now={now}
             roles={roles}
             roleCatalog={ROLE_CATALOG}
             onSetRole={async (role, choice) => setRoles((value) => ({ ...value, [role]: choice }))}

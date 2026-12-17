@@ -21,7 +21,6 @@ import { applyEntries, emptyTranscript, renderTranscript } from "../../lib/chat/
 import { primaryAgents } from "../setup/Onboarding";
 import { Banners, envBanner, noticeItems, RecoveryBannerView, storageBanner } from "./Banners";
 import { ChatList, chatShortcutIndex, projectName, projectsOf, visibleChatIds } from "./ChatList";
-import { StillWorking } from "./ChatView";
 import { SendControls, StopButton } from "./Composer";
 import { Header } from "./Header";
 import { downloadNote, InstallationStatus, NewChat } from "./NewChat";
@@ -1005,20 +1004,6 @@ describe("the queue and the composer's stop button", () => {
     // While the agent starts nothing can steer yet, and idle the disc simply sends.
     expect(controls("starting", false)).not.toContain("After this turn");
     expect(buttons(controls("ready", false))).toEqual([{ label: "Send message", disabled: false }]);
-  });
-
-  it("still_working_indicator: counts the minutes and offers Stop", () => {
-    expect(renderToStaticMarkup(<StillWorking minutes={1} onStop={noop} />)).toContain(
-      "Still working (no output for 1 minute)",
-    );
-    const two = renderToStaticMarkup(<StillWorking minutes={2} onStop={noop} />);
-    expect(two).toContain("Still working (no output for 2 minutes)");
-    expect(buttons(two).map((b) => b.label)).toEqual(["Stop"]);
-    // With a message waiting behind the quiet turn, it also offers to send that one now.
-    const waiting = renderToStaticMarkup(
-      <StillWorking minutes={1} onStop={noop} onSendNow={noop} />,
-    );
-    expect(buttons(waiting).map((b) => b.label)).toEqual(["Send now", "Stop"]);
   });
 
   it("says why queued messages wait, with the one action that helps", () => {

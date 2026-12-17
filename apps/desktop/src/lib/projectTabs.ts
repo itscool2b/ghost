@@ -1,3 +1,4 @@
+import { Factory, FolderOpen, KeyRound, Settings, Trash2 } from "lucide-react";
 import type { ProjectSummary } from "../bindings";
 import type { RowMenuItem } from "../components/RowMenu";
 
@@ -32,10 +33,16 @@ export function projectMenuItems({
 }): RowMenuItem[] {
   const items: RowMenuItem[] = [];
   if (open) {
-    items.push({ label: "Open project", testId: "project-menu-open", onSelect: () => open() });
+    items.push({
+      label: "Open project",
+      icon: FolderOpen,
+      testId: "project-menu-open",
+      onSelect: () => open(),
+    });
     if (!archived)
       items.push({
         label: "Variables and secrets",
+        icon: KeyRound,
         testId: "project-menu-variables",
         onSelect: () => open("Variables"),
       });
@@ -43,12 +50,14 @@ export function projectMenuItems({
   if (!archived && factory && project)
     items.push({
       label: "Software Factory",
+      icon: Factory,
       testId: "project-menu-factory",
       onSelect: () => factory(project),
     });
   if (open)
     items.push({
       label: "Project settings",
+      icon: Settings,
       testId: "project-menu-settings",
       onSelect: () => open("Settings"),
     });
@@ -57,6 +66,7 @@ export function projectMenuItems({
       { label: "remove", separator: true },
       {
         label: "Remove project…",
+        icon: Trash2,
         testId: "project-menu-remove",
         danger: true,
         onSelect: () => remove(project),

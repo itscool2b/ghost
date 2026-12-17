@@ -178,7 +178,7 @@ function overviewOf(kind: string | null, chats: readonly ChatSummary[]): Project
   };
 }
 
-function envOf(kind: string | null): ProjectEnvApi {
+export function envOf(kind: string | null, projectId = "project-ghost"): ProjectEnvApi {
   const max_entries = 48;
   const max_bytes = 48 * 1024;
   const unavailable =
@@ -194,8 +194,9 @@ function envOf(kind: string | null): ProjectEnvApi {
     ["GITHUB_TOKEN", { value: "hidden", secret: true, at: Date.now() - 3 * 60 * MINUTE }],
     ["NODE_ENV", { value: "development", secret: false, at: Date.now() - 9 * DAY }],
   ]);
+  if (kind === "empty") values.clear();
   const read = (): ProjectEnvironment => ({
-    project_id: "project-ghost",
+    project_id: projectId,
     entries: [...values]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(

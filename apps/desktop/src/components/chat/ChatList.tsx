@@ -1,16 +1,21 @@
 import { AgentMark, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
+  Archive,
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   Ellipsis,
   Factory,
+  Folder,
+  FolderOpen,
+  FolderPlus,
   LayoutDashboard,
   Pin,
   Plus,
   Search,
   SlidersHorizontal,
   SquarePen,
-  Webhook,
+  Workflow,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
@@ -211,8 +216,8 @@ function useMinute(): number {
 }
 
 /**
- * The sidebar's navigation (Grok's order): Search and New chat, the chats waiting on you, then the
- * projects with their chats, and a quiet "Archived chats" row at the end, like Grok's "See all".
+ * New chat and Search share the first row. The workspace tools stay above the scrolling list
+ * of chats waiting on you, projects with their chats, and the way to the archive.
  */
 export function ChatList({
   active = true,
@@ -222,6 +227,7 @@ export function ChatList({
   onSelect,
   onNewChat,
   organization,
+  createdProjectId,
   onNewProject,
   onProjectNewChat,
   onProjectOpen,
@@ -260,6 +266,7 @@ export function ChatList({
   readonly onSelect: (chatId: string) => void;
   readonly onNewChat: () => void;
   readonly organization?: WorkspaceSnapshot | null;
+  readonly createdProjectId?: string | null;
   readonly onNewProject?: () => void;
   readonly onProjectNewChat?: (project: ProjectSummary) => void;
   /**
@@ -297,6 +304,18 @@ export function ChatList({
   const [searching, setSearching] = useState(false);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [sectionFolded, setSectionFolded] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const revealed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!createdProjectId || createdProjectId === revealed.current || archived || rail) return;
+    if (sectionFolded || query) {
+      setSectionFolded(false);
+      setQuery("");
+      return;
+    }
+    revealed.current = createdProjectId;
+    sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [createdProjectId, archived, rail, sectionFolded, query]);
   const fold = (folder: string, folded: boolean) =>
     setFolded((current) => {
       if (current.has(folder) === folded) return current;
@@ -354,7 +373,9 @@ export function ChatList({
   );
   const membership = new Map(organization?.chats.map((entry) => [entry.chat.id, entry]));
   const projects = organization
-    ? organization.projects
+    ? [...organization.projects]
+        // Leave other pickers alone. UUIDv7 breaks ties within a millisecond.
+        .sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
         .map((project) => ({
           folder: project.id,
           name: project.name,
@@ -452,22 +473,7 @@ export function ChatList({
       <div className="chat-nav-actions">
         <button
           type="button"
-          className="chat-nav-action"
-          data-field=""
-          data-tour="search"
-          aria-label="Search"
-          aria-keyshortcuts="Control+K Meta+K"
-          data-tip={`Search (${commandKey()} K)`}
-          onClick={() => (onSearch ? onSearch() : setSearching((value) => !value))}
-          aria-expanded={onSearch ? undefined : searching}
-        >
-          <Search size={16} />
-          <span>Search</span>
-          <Keys keys={[commandKey(), "K"]} />
-        </button>
-        <button
-          type="button"
-          className="chat-nav-action"
+          className="g-button chat-nav-shortcut chat-nav-create"
           data-testid="new-chat-button"
           data-tour="new-chat"
           aria-label="New chat"
@@ -477,22 +483,21 @@ export function ChatList({
         >
           <SquarePen size={16} />
           <span>New chat</span>
-          <Keys keys={[commandKey(), "N"]} />
         </button>
-        {onCustomize ? (
-          <button
-            type="button"
-            className="chat-nav-action"
-            onClick={onCustomize}
-            data-testid="customize-button"
-            data-tour="customize"
-            aria-label="Customize"
-            data-tip="Customize"
-          >
-            <SlidersHorizontal size={16} />
-            <span>Customize</span>
-          </button>
-        ) : null}
+        {/* This hint is separate from the button's spoken and voice-control name. */}
+        <Keys keys={[commandKey(), "N"]} />
+        <button
+          type="button"
+          className="g-button g-button-outline g-button-icon chat-nav-shortcut chat-nav-search"
+          data-tour="search"
+          aria-label="Search"
+          aria-keyshortcuts="Control+K Meta+K"
+          data-tip={`Search (${commandKey()} K)`}
+          onClick={() => (onSearch ? onSearch() : setSearching((value) => !value))}
+          aria-expanded={onSearch ? undefined : searching}
+        >
+          <Search size={16} />
+        </button>
         {onDashboard ? (
           <button
             ref={dashboardButton}
@@ -551,8 +556,22 @@ export function ChatList({
             aria-label="Automations"
             data-tip="Automations"
           >
-            <Webhook size={16} />
+            <Workflow size={16} />
             <span>Automations</span>
+          </button>
+        ) : null}
+        {onCustomize ? (
+          <button
+            type="button"
+            className="chat-nav-action"
+            onClick={onCustomize}
+            data-testid="customize-button"
+            data-tour="customize"
+            aria-label="Customize"
+            data-tip="Customize"
+          >
+            <SlidersHorizontal size={16} />
+            <span>Customize</span>
           </button>
         ) : null}
         {searching ? (
@@ -628,6 +647,7 @@ export function ChatList({
           </section>
         ) : null}
         <section
+          ref={sectionRef}
           className="chat-project-section"
           aria-label={section}
           aria-busy={unanswered && chats === null ? true : undefined}
@@ -650,7 +670,7 @@ export function ChatList({
                 aria-label="New project"
                 onClick={onNewProject}
               >
-                <Plus size={14} />
+                <FolderPlus size={16} aria-hidden="true" />
               </button>
             ) : null}
           </h2>
@@ -757,6 +777,7 @@ export function ChatList({
           )}
           {onShowArchived ? (
             <button type="button" className="chat-see-all" onClick={onShowArchived}>
+              {archived ? <ArrowLeft size={16} /> : <Archive size={16} />}
               {archived ? "Back to projects" : "Archived chats"}
             </button>
           ) : null}
@@ -811,10 +832,8 @@ function RailChat({
 }
 
 /**
- * A project's heading in the sidebar: the chevron folds its chats, its name opens its page, and on
- * the hand or focus New chat and its menu (Open project, Variables and secrets, Software Factory,
- * Project settings, Remove project) show at its end. Left and Right on the name fold and unfold;
- * a right-click opens the menu.
+ * The folder folds the chats. The name opens the project and the arrow beside it opens its menu.
+ * Left and Right on the name fold and unfold. A right-click opens the same menu as the arrow.
  */
 function ProjectHeading({
   name,
@@ -856,6 +875,7 @@ function ProjectHeading({
     <div
       className="chat-project-heading"
       data-open={open ? "" : undefined}
+      data-tour={archived ? undefined : "project-page"}
       onContextMenu={
         items.length > 0
           ? (event) => {
@@ -865,7 +885,7 @@ function ProjectHeading({
           : undefined
       }
     >
-      {/* The fold square first, where it is seen: a neutral dot that turns into the chevron. */}
+      {/* The folder doubles as the fold control. Its name opens the project. */}
       <button
         type="button"
         className="chat-project-fold"
@@ -875,17 +895,16 @@ function ProjectHeading({
         data-testid="project-fold"
         onClick={() => onFold(open)}
       >
-        <span className="chat-project-swatch" aria-hidden="true">
-          <ChevronRight size={12} />
-        </span>
+        {open ? <FolderOpen size={16} /> : <Folder size={16} />}
+        <ChevronRight className="chat-project-chevron" size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
         className="chat-project-name"
         title={page ? `Open ${name}` : folder}
+        aria-keyshortcuts={items.length > 0 ? "Alt+ArrowDown" : undefined}
         aria-expanded={page ? undefined : open}
         data-testid="project-open"
-        data-tour={archived ? undefined : "project-page"}
         onClick={(event) => {
           // WebKit does not focus a clicked button; the page hands focus back to it on close.
           event.currentTarget.focus();
@@ -899,12 +918,26 @@ function ProjectHeading({
           } else if (event.key === "ArrowRight" && !open) {
             event.preventDefault();
             onFold(false);
+          } else if (event.altKey && event.key === "ArrowDown" && menu.current) {
+            event.preventDefault();
+            menu.current.open();
           }
         }}
       >
         <span className="chat-project-label">{name}</span>
         {open ? null : <FoldedState chats={chats} />}
       </button>
+      {items.length > 0 ? (
+        <RowMenu
+          label={`Manage ${name}`}
+          variant="dropdown"
+          items={items}
+          size={24}
+          className="chat-project-menu"
+          testId="project-menu"
+          handle={menu}
+        />
+      ) : null}
       {onNewChat && project && !archived ? (
         <button
           type="button"
@@ -916,16 +949,6 @@ function ProjectHeading({
         >
           <Plus size={14} />
         </button>
-      ) : null}
-      {items.length > 0 ? (
-        <RowMenu
-          label={`${name}: more`}
-          items={items}
-          size={24}
-          className="chat-project-menu"
-          testId="project-menu"
-          handle={menu}
-        />
       ) : null}
     </div>
   );
@@ -958,9 +981,8 @@ function FoldedState({ chats }: { readonly chats: readonly ChatSummary[] }) {
 }
 
 /**
- * One chat: its agent's mark in the gutter, its title, and at the end either what it asks of you
- * (a volt dot, a red dot, the loader while it works) or, when it asks nothing, how long ago it
- * last moved. A pinned chat shows its pin before that.
+ * One chat under its folder. The agent appears over the branch on hover or keyboard focus.
+ * A pin, status or age stays at the end of the title.
  */
 function ChatRow({
   chat,
@@ -993,12 +1015,14 @@ function ChatRow({
   const activity = workerCount
     ? `${workerCount} ${workerCount === 1 ? "worker" : "workers"} active`
     : null;
+  const details = `${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`;
   return (
     <button
       type="button"
       className="chat-row"
       aria-current={selected}
-      title={`${member ? `${memberWords(member)} · ` : ""}${chat.agent_name} · ${activity ?? label}\n${chat.folder}`}
+      title={`${chat.title ?? "New chat"}\n${details}`}
+      aria-description={details}
       data-test-role={member?.role}
       data-testid="chat-row"
       data-test-chat-id={chat.id}
@@ -1011,7 +1035,7 @@ function ChatRow({
       }
       onClick={() => onSelect(chat.id)}
     >
-      {/* The tooltip and the title name the agent; the mark is for the eye. */}
+      {/* The agent is named even when the branch is showing. */}
       <span className="chat-row-mark" aria-hidden="true">
         <AgentMark agent={chat.agent_id} size={16} />
       </span>

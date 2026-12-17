@@ -895,10 +895,8 @@ details.setup-install-review[open] > summary::before {
 /* ---------- Sidebar (6.2) ---------- */
 
 /*
- * The sidebar on the window's colour: the collapse toggle in the top band, Search and New chat,
- * then the projects with their chats, and the logo, the bell and Settings at the foot. Every row
- * is 30px (--g-row) with its icon, dot or agent mark at x 20 and its words at x 44, so the column
- * has one left edge, and rows sit 2px apart: a dense list that still reads as separate rows.
+ * The collapse toggle sits in the window band. New chat and Search share a row above the tools.
+ * Tool, project and chat titles share a left edge. A branch connects each chat to its folder.
  */
 .chat-sidebar {
   position: relative;
@@ -926,9 +924,51 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-nav-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--g-space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--g-control-lg);
+  gap: var(--g-space-2) var(--g-space-8);
+  padding-bottom: var(--g-space-12);
+  border-bottom: 1px solid var(--g-glass-rim);
+}
+
+.chat-nav-shortcut {
+  position: relative;
+  margin-bottom: var(--g-space-8);
+}
+
+.chat-nav-create {
+  grid-area: 1 / 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: var(--g-space-8);
+  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
+}
+
+.chat-keys {
+  display: inline-flex;
+  flex: none;
+  gap: var(--g-space-4);
+}
+
+.chat-nav-actions > .chat-keys {
+  grid-area: 1 / 1;
+  place-self: center end;
+  margin: 0 var(--g-space-12) var(--g-space-8) 0;
+  pointer-events: none;
+}
+
+.chat-nav-actions .g-keycap {
+  background-color: transparent;
+  box-shadow: none;
+  min-width: 0;
+  padding: 0;
+  color: var(--g-fg-2);
+  font-family: var(--g-sans);
+}
+
+.chat-nav-action,
+.chat-sidebar-search {
+  grid-column: 1 / -1;
 }
 
 /*
@@ -974,15 +1014,9 @@ details.setup-install-review[open] > summary::before {
     box-shadow var(--g-dur-fast) var(--g-ease);
 }
 
-/*
- * Search is the Grok Bot app's field: a faint fill and a hairline rim at rest, its word in the
- * placeholder's tone. It is still a button that opens search, so the rail keeps its icon.
- */
-.chat-nav-action[data-field] {
-  margin-bottom: var(--g-space-6);
-  background-color: var(--g-glass-card);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim);
-  color: var(--g-fg-3);
+.chat-nav-action {
+  gap: var(--g-space-12);
+  color: var(--g-fg-1);
 }
 
 .chat-nav-action > svg {
@@ -991,7 +1025,7 @@ details.setup-install-review[open] > summary::before {
   transition: color var(--g-dur-micro) var(--g-ease);
 }
 
-.chat-nav-action > span:not(.chat-keys, .chat-nav-count) {
+.chat-nav-action > span:not(.chat-nav-count) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1049,12 +1083,6 @@ details.setup-install-review[open] > summary::before {
   outline-offset: -2px;
 }
 
-.chat-keys {
-  display: inline-flex;
-  flex: none;
-  gap: var(--g-space-4);
-}
-
 /*
  * The Dashboard counts the agents at work in the shortcut's place: plain figures, no badge, after a
  * volt dot while a chat needs you.
@@ -1069,22 +1097,6 @@ details.setup-install-review[open] > summary::before {
   font-size: var(--g-text-meta);
   line-height: var(--g-leading-meta);
   font-variant-numeric: tabular-nums;
-}
-
-/* The shortcut shows when its row is under the hand or the keyboard (Grok shows none at rest). */
-.chat-nav-action .chat-keys {
-  opacity: 0;
-  transition: opacity var(--g-dur-fast) var(--g-ease);
-}
-
-.chat-nav-action:is(:hover, :focus-visible) .chat-keys {
-  opacity: 1;
-}
-
-.chat-nav-action .g-keycap {
-  background-color: var(--g-glass-control);
-  box-shadow: inset 0 0 0 1px var(--g-glass-rim-strong);
-  color: var(--g-fg-2);
 }
 
 .chat-sidebar-search {
@@ -1105,17 +1117,16 @@ details.setup-install-review[open] > summary::before {
   scrollbar-color: var(--g-line-strong) transparent;
 }
 
-/* A section's name (Grok's "Projects"): sentence case 14/20 500 in fg-3, never caps, never mono. */
 .chat-section-label {
   display: flex;
   align-items: center;
   gap: var(--g-space-6);
   height: var(--g-control);
-  margin: 0;
+  margin: 0 0 var(--g-space-4);
   padding: 0 var(--g-space-4) 0 var(--g-space-8);
   color: var(--g-fg-3);
-  font-size: var(--g-text-ui);
-  line-height: var(--g-leading-ui);
+  font-size: var(--g-text-meta);
+  line-height: var(--g-leading-meta);
   font-weight: var(--g-weight-medium);
 }
 
@@ -1155,18 +1166,9 @@ details.setup-install-review[open] > summary::before {
   font-variant-numeric: tabular-nums;
 }
 
-/* New project waits at the end of its label and shows with the section under the hand. */
+/* Keep New project discoverable even before the pointer reaches the list. */
 .chat-section-action {
   margin-left: auto;
-  opacity: 0;
-  transition:
-    opacity var(--g-dur-fast) var(--g-ease),
-    background-color var(--g-dur-micro) var(--g-ease),
-    color var(--g-dur-micro) var(--g-ease);
-}
-
-.chat-project-section:is(:hover, :focus-within) .chat-section-action {
-  opacity: 1;
 }
 
 .chat-attention {
@@ -1185,10 +1187,11 @@ details.setup-install-review[open] > summary::before {
 }
 
 .chat-attention-row {
+  gap: var(--g-space-12);
   color: var(--g-fg-1);
 }
 
-/* The waiting dot centres on the project dot's axis (x 28), in the same 16px box. */
+/* Waiting dots share the column of folder icons. */
 .chat-attention-mark {
   display: grid;
   flex: none;
@@ -1286,7 +1289,7 @@ details.setup-install-review[open] > summary::before {
   align-items: center;
   height: var(--g-row);
   margin-top: var(--g-space-2);
-  padding: 0 var(--g-space-8) 0 var(--g-space-32);
+  padding: 0 var(--g-space-8) 0 calc(var(--g-space-24) + var(--g-space-12));
 }
 
 .chat-skeleton > li[data-project] {
@@ -1348,29 +1351,22 @@ details.setup-install-review[open] > summary::before {
   list-style: none;
 }
 
-.chat-project-heading,
 .chat-row-container {
   position: relative;
 }
 
-/*
- * A project's heading (ChatList.tsx, ProjectHeading): its fold square at the left, on the chats'
- * gutter axis; its name as the row, which opens the project's page; and New chat with the menu at
- * its end, shown under the hand or the keyboard. The name stands in ink, a step above its chats.
- */
+/* The menu arrow follows the name, leaving the end of the row for New chat. */
+.chat-project-heading {
+  display: flex;
+  align-items: center;
+}
+
 .chat-project-name {
-  padding-left: var(--g-space-32);
+  width: auto;
+  min-width: 0;
+  padding-right: var(--g-space-4);
   color: var(--g-fg-1);
   font-weight: var(--g-weight-medium);
-}
-
-/* While New chat and the menu show, the name ends before them instead of running under them. */
-.chat-project-heading:is(:hover, :focus-within):has(> .chat-project-menu) > .chat-project-name {
-  padding-right: var(--g-space-32);
-}
-
-.chat-project-heading:is(:hover, :focus-within):has(> .chat-project-new) > .chat-project-name {
-  padding-right: calc(var(--g-space-32) + var(--g-space-24));
 }
 
 .chat-project-label {
@@ -1381,12 +1377,10 @@ details.setup-install-review[open] > summary::before {
   white-space: nowrap;
 }
 
-/* The fold square, over the start of the name's row: its own button, with its own fill. */
+/* The folder and the name have separate hit areas, even for a one-letter project. */
 .chat-project-fold {
-  position: absolute;
-  top: calc((var(--g-row) - var(--g-control-sm)) / 2);
-  left: var(--g-space-4);
-  z-index: 1;
+  flex: none;
+  margin-left: var(--g-space-4);
   display: grid;
   place-items: center;
   width: var(--g-control-sm);
@@ -1406,12 +1400,22 @@ details.setup-install-review[open] > summary::before {
   outline-offset: -2px;
 }
 
-/* New chat and the menu, right to left, quiet until the heading is under the hand or focused. */
-.chat-project-new,
 .chat-project-menu {
-  position: absolute;
-  top: calc((var(--g-row) - var(--g-control-sm)) / 2);
   color: var(--g-fg-3);
+}
+
+.chat-project-menu > svg {
+  transition: transform var(--g-dur-base) var(--g-ease);
+}
+
+.chat-project-menu:where([aria-expanded="true"]) > svg {
+  transform: rotate(180deg);
+}
+
+.chat-project-new {
+  color: var(--g-fg-3);
+  margin-left: auto;
+  pointer-events: none;
   opacity: 0;
   transition:
     opacity var(--g-dur-micro) var(--g-ease),
@@ -1419,35 +1423,22 @@ details.setup-install-review[open] > summary::before {
     color var(--g-dur-micro) var(--g-ease);
 }
 
-.chat-project-menu {
-  right: var(--g-space-4);
-}
-
-.chat-project-new {
-  right: calc(var(--g-space-4) + var(--g-control-sm) + var(--g-space-4));
-}
-
-/* An archived project's heading has no New chat; with no menu either, New chat takes its place. */
-.chat-project-heading:not(:has(> .chat-project-menu)) > .chat-project-new {
-  right: var(--g-space-4);
-}
-
-.chat-project-heading:is(:hover, :focus-within) > :is(.chat-project-new, .chat-project-menu),
-.chat-project-menu[aria-expanded="true"] {
-  opacity: 1;
-}
-
-/*
- * The tour shows what its card names: the plus and the dots by a project's name on the project's
- * page stop, and on the Projects stop the plus and the fold square's chevron.
- */
-.chat-project-heading:has(> [data-tour-on]) > :is(.chat-project-new, .chat-project-menu),
+.chat-project-heading:is(:hover, :focus-within, [data-tour-on], :has(+ .chat-chats:empty))
+  > .chat-project-new,
 .chat-project-section:has(> [data-tour-on]) .chat-project-heading > .chat-project-new {
+  pointer-events: auto;
   opacity: 1;
+}
+
+@media (hover: none) {
+  .chat-project-new {
+    pointer-events: auto;
+    opacity: 1;
+  }
 }
 
 @media (hover: hover) {
-  :is(.chat-project-fold, .chat-project-new, .chat-project-menu):hover:not(:disabled) {
+  :is(.chat-project-fold, .chat-project-new):hover:not(:disabled) {
     background-color: var(--g-glass-control-active);
     color: var(--g-fg-1);
   }
@@ -1462,69 +1453,33 @@ details.setup-install-review[open] > summary::before {
   height: 12px;
 }
 
-/*
- * A neutral 6px dot marks a project. It turns into the chevron while the project is folded, and
- * while its heading is under the hand or the keyboard, where folding is one press away.
- */
-.chat-project-swatch {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-}
-
-.chat-project-swatch::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background-color: var(--g-fg-3);
-  transition: opacity var(--g-dur-micro) var(--g-ease);
-  border-radius: var(--g-radius-pill);
-}
-
-.chat-project-swatch > svg {
-  position: absolute;
-  inset: 2px;
-  color: var(--g-fg-2);
-  opacity: 0;
+/* Only the folder's own hover or focus reveals its disclosure arrow. */
+.chat-project-fold > svg {
+  grid-area: 1 / 1;
   transition:
     opacity var(--g-dur-micro) var(--g-ease),
     transform var(--g-dur-base) var(--g-ease);
 }
 
-.chat-project-fold[aria-expanded="true"] .chat-project-swatch > svg {
-  transform: rotate(90deg);
-}
-
-.chat-project-fold[aria-expanded="false"] .chat-project-swatch::before,
-.chat-project-heading:focus-within .chat-project-swatch::before,
-.chat-project-section:has(> [data-tour-on]) .chat-project-swatch::before {
+.chat-project-chevron {
   opacity: 0;
 }
 
-.chat-project-fold[aria-expanded="false"] .chat-project-swatch > svg,
-.chat-project-heading:focus-within .chat-project-swatch > svg,
-.chat-project-section:has(> [data-tour-on]) .chat-project-swatch > svg {
+.chat-project-fold[aria-expanded="true"] .chat-project-chevron {
+  transform: rotate(90deg);
+}
+
+.chat-project-fold:is(:hover, :focus-visible) > svg:first-child {
+  opacity: 0;
+}
+
+.chat-project-fold:is(:hover, :focus-visible) .chat-project-chevron {
   opacity: 1;
 }
 
-@media (hover: hover) {
-  .chat-project-heading:hover .chat-project-swatch::before {
-    opacity: 0;
-  }
-
-  .chat-project-heading:hover .chat-project-swatch > svg {
-    opacity: 1;
-  }
-
-  .chat-project-fold:hover .chat-project-swatch > svg {
-    color: var(--g-fg-1);
-  }
-}
-
+/* The stem under the folder ends where the last branch starts to turn. */
 .chat-chats {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--g-space-2);
@@ -1533,18 +1488,65 @@ details.setup-install-review[open] > summary::before {
   list-style: none;
 }
 
-/*
- * A chat's agent mark sits in the gutter, on the project dot's axis (x 20), and its words start
- * under its project's name (x 44).
- */
+.chat-chats:empty {
+  display: none;
+}
+
+.chat-chats::before {
+  content: "";
+  position: absolute;
+  left: var(--g-space-16);
+  top: 0;
+  bottom: calc(var(--g-row) / 2 + var(--g-space-8));
+  border-left: 1px solid var(--g-glass-rim-strong);
+  pointer-events: none;
+}
+
+/* Keep the branch in the hit area, outside the row's fill. */
+.chat-row {
+  padding-left: calc(var(--g-space-24) + var(--g-space-12));
+}
+
+.chat-row::before {
+  left: var(--g-control);
+}
+
+.chat-row::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: var(--g-space-16);
+  bottom: 50%;
+  width: var(--g-space-8);
+  height: var(--g-space-8);
+  border: solid var(--g-glass-rim-strong);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: var(--g-radius-8);
+  transition: border-color var(--g-dur-fast) var(--g-ease);
+}
+
+.chat-row[aria-current="true"]::after {
+  border-color: var(--g-fg-2);
+}
+
+/* A quick sweep over the list leaves it quiet. Pause to see one agent without shifting titles. */
 .chat-row-mark {
-  display: grid;
-  opacity: 0.82;
-  transition: opacity var(--g-dur-micro) var(--g-ease);
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 16px;
+  position: absolute;
+  left: var(--g-space-8);
+  display: flex;
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .chat-row-container:hover .chat-row-mark {
+    visibility: visible;
+    transition: visibility 0s var(--g-dur-base);
+  }
+}
+
+.chat-row-container:has(> :focus-visible) .chat-row-mark {
+  visibility: visible;
+  transition: none;
 }
 
 /*
@@ -1572,10 +1574,6 @@ details.setup-install-review[open] > summary::before {
     transform: none;
     transition-property: opacity, background-color;
   }
-}
-
-.chat-row:is(:hover, :focus-visible, [aria-current="true"], [data-running]) .chat-row-mark {
-  opacity: 1;
 }
 
 :where(.chat-row[aria-current="true"]) .chat-row-title {
@@ -1664,9 +1662,11 @@ details.setup-install-review[open] > summary::before {
   display: none;
 }
 
-/* Grok's "See all": a quiet line that opens the archived chats. */
 .chat-see-all {
+  margin-top: var(--g-space-8);
+  gap: var(--g-space-12);
   color: var(--g-fg-3);
+  font-size: var(--g-text-meta);
 }
 
 /* ---------- Footer (6.2) ---------- */
@@ -1834,7 +1834,9 @@ details.setup-install-review[open] > summary::before {
 .chat-popover > summary[data-tip]::after,
 .chat-sidebar-settings[data-tip]::after,
 .chat-remote-light[data-tip]::after,
-.chat-app[data-sidebar-collapsed="true"] :is(.chat-nav-action, .chat-rail-chat)[data-tip]::after {
+.chat-nav-search[data-tip]::after,
+.chat-app[data-sidebar-collapsed="true"]
+  :is(.chat-nav-shortcut, .chat-nav-action, .chat-rail-chat)[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 6px);
@@ -1866,18 +1868,24 @@ details.setup-install-review[open] > summary::before {
   .chat-popover:not([open]) > summary[data-tip]:hover::after,
   .chat-sidebar-settings[data-tip]:hover::after,
   .chat-remote-light[data-tip]:hover::after,
+  .chat-nav-search[data-tip]:hover::after,
   .chat-app[data-sidebar-collapsed="true"]
-    :is(.chat-nav-action, .chat-rail-chat)[data-tip]:hover::after {
+    :is(.chat-nav-shortcut, .chat-nav-action, .chat-rail-chat)[data-tip]:hover::after {
     opacity: 1;
     transition-delay: var(--g-dur-dim);
   }
 }
 
-/* The Settings tip and the light's open up from the button's right edge, inside the sidebar. */
+/* Keep tips at the right edge inside the sidebar. */
+.chat-nav-search[data-tip]::after,
 .chat-sidebar-settings[data-tip]::after,
 .chat-remote-light[data-tip]::after {
   right: 0;
   left: auto;
+}
+
+.chat-nav-search:focus-visible::after {
+  opacity: 1;
 }
 
 /* ---------- Quit question (6.19) ---------- */
@@ -1911,15 +1919,28 @@ details.setup-install-review[open] > summary::before {
   justify-content: center;
 }
 
-/* In the rail Search is an icon among icons, not a field. */
-.chat-app[data-sidebar-collapsed="true"] .chat-nav-action[data-field] {
-  margin-bottom: 0;
+.chat-app[data-sidebar-collapsed="true"] .chat-nav-actions {
+  grid-template-columns: 1fr;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.chat-app[data-sidebar-collapsed="true"] .chat-nav-shortcut {
+  justify-content: center;
+  margin: 0;
+  padding: 0;
   background-color: transparent;
   box-shadow: none;
 }
 
+.chat-app[data-sidebar-collapsed="true"] .chat-nav-shortcut:is(:hover, :focus-visible) {
+  background-color: var(--g-glass-control);
+}
+
 .chat-app[data-sidebar-collapsed="true"]
   :is(
+    .chat-nav-actions > .chat-keys,
+    .chat-nav-shortcut > span,
     .chat-nav-action > span,
     .chat-project-scroll,
     .chat-sidebar-search,
@@ -1950,6 +1971,7 @@ details.setup-install-review[open] > summary::before {
 
 .chat-app[data-sidebar-collapsed="true"]
   :is(
+    .chat-nav-shortcut,
     .chat-nav-action,
     .chat-rail-chat,
     .chat-sidebar-settings,
@@ -1965,6 +1987,7 @@ details.setup-install-review[open] > summary::before {
 
 .chat-app[data-sidebar-collapsed="true"]
   :is(
+    .chat-nav-shortcut,
     .chat-nav-action,
     .chat-rail-chat,
     .chat-sidebar-settings,

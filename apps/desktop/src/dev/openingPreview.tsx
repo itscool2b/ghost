@@ -37,7 +37,11 @@ const entry = (item: ChatSummary, projectId: string): WorkspaceChat => ({
   pinned: false,
   archived: false,
 });
-const projects = [project("project-app", "Ghost"), project("project-site", "onghost.dev")];
+// The new chat arrives in the older project, below the rows that must stay still.
+const projects = [
+  { ...project("project-app", "Ghost"), created_at: 2, updated_at: 2 },
+  project("project-site", "onghost.dev"),
+];
 
 // What the last launch kept: one chat was working then, and one has been deleted since.
 const kept = [

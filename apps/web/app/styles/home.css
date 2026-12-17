@@ -485,6 +485,9 @@
   inset: 10% 0 0 7%;
   mask-image: linear-gradient(var(--s-bg) 61%, transparent 84%);
 }
+[data-preview="sidebar"] .shot {
+  width: 93%;
+}
 [data-preview="browser"] .shot {
   width: 103%;
 }
@@ -527,6 +530,10 @@
   }
   .release-card:first-child {
     min-height: clamp(340px, 96vw, 520px);
+  }
+  .release-card:first-child .release-art {
+    bottom: var(--sp-32);
+    mask-image: linear-gradient(var(--s-bg) 65%, transparent);
   }
   .shipped .title {
     margin-bottom: var(--sp-12);

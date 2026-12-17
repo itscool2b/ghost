@@ -60,6 +60,7 @@ describe("the sidebar kept from the last launch", () => {
       { projects: [project] },
       { ...whole, projects: [{ ...project, folders: null }] },
       { ...whole, projects: [{ ...project, name: 1 }] },
+      { ...whole, projects: [{ ...project, created_at: "later" }] },
       { ...whole, chats: [{ ...entry("a"), project_id: null }] },
       { ...whole, chats: [{ ...entry("a"), chat: { id: "a" } }] },
       { ...whole, chats: [{ ...entry("a"), pinned: "yes" }] },

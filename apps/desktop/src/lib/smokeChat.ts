@@ -17,6 +17,7 @@ import {
   all,
   attr,
   click,
+  clickInView,
   clickWhenEnabled,
   describeSegment,
   firstDifference,
@@ -918,8 +919,8 @@ async function customizeScopes(chatId: string): Promise<string> {
       throw new StepError("the smoke chat has no project folder for scope verification");
     // The project heading's menu opens the project page on Settings, where each folder's own menu
     // holds its Instructions.
-    click(
-      namedButton(`${project.name}: more`, one("chat-list") ?? document),
+    await clickInView(
+      namedButton(`Manage ${project.name}`, one("chat-list") ?? document),
       `the ${project.name} heading's menu`,
     );
     await clickWhenEnabled("the heading menu's Project settings", () =>
@@ -928,7 +929,10 @@ async function customizeScopes(chatId: string): Promise<string> {
     const folders = await waitFor("the project page's Settings tab with its folders", () =>
       one("project-settings-folders"),
     );
-    click(namedButton(`${folder.display_name}: more`, folders), `${folder.display_name}'s menu`);
+    await clickInView(
+      namedButton(`${folder.display_name}: more`, folders),
+      `${folder.display_name}'s menu`,
+    );
     await clickWhenEnabled("the project folder's Instructions", () =>
       one("project-folder-instructions"),
     );

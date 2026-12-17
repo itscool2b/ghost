@@ -392,7 +392,7 @@ export function NewChat({
     void workspace
       .perform(async () => {
         if (draft.context) return workspace.api.addFolder(draft.context.projectId, path);
-        const project = await workspace.api.createProject({
+        const project = await workspace.createProject({
           project: {
             name: projectName(path),
             color: null,
@@ -549,7 +549,7 @@ export function NewChat({
                 const folder = await workspace.api.addFolder(draft.context.projectId, state.folder);
                 destination = folder.id;
               } else {
-                const project = await workspace.api.createProject({
+                const project = await workspace.createProject({
                   project: {
                     name: projectName(state.folder),
                     color: null,

@@ -193,7 +193,7 @@ export function Tour({
   const stop = stops?.[index] ?? null;
 
   // The control the ring is on carries `data-tour-on`, so a control shown only under the hand
-  // (a project's plus and dots) shows while its stop names it.
+  // (a project's plus) shows while its stop names it.
   const marked = useRef<HTMLElement | null>(null);
   const mark = useCallback((node: HTMLElement | null) => {
     if (marked.current === node) return;

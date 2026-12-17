@@ -2,6 +2,12 @@ import { Shot } from "./Shot";
 
 const releases = [
   {
+    name: "sidebar",
+    title: "Project sidebar",
+    text: "New projects appear first. Use the arrow beside a project’s name for settings, variables and secrets.",
+    pull: 293,
+  },
+  {
     name: "browser",
     title: "Browser annotations",
     text: "Point to an element and send your note with a screenshot and HTML.",
@@ -12,12 +18,6 @@ const releases = [
     title: "Plan review",
     text: "Expand a plan, edit a step or send it back.",
     pull: 290,
-  },
-  {
-    name: "gruvbox",
-    title: "Gruvbox",
-    text: "Preview light and dark themes before you choose.",
-    pull: 287,
   },
 ] as const;
 

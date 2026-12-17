@@ -33,6 +33,8 @@ export const workspaceApi = {
 export type WorkspaceApi = typeof workspaceApi;
 export interface WorkspaceView {
   readonly data: WorkspaceSnapshot | null;
+  /** Last project created from this window, once the snapshot includes it. */
+  readonly createdProjectId: string | null;
   /**
    * `data` is the workspace this profile last showed (lib/launchCache.ts), there for the window's
    * first frame until the database answers. Nothing may take it as proof of what exists.
@@ -45,6 +47,7 @@ export interface WorkspaceView {
 }
 export const EMPTY_WORKSPACE: WorkspaceView = {
   data: null,
+  createdProjectId: null,
   cached: false,
   error: null,
   pending: 0,
@@ -63,6 +66,7 @@ export class WorkspaceStore {
   #state: WorkspaceView = EMPTY_WORKSPACE;
   #listeners = new Set<() => void>();
   #revision = 0;
+  #pendingProjectId: string | null = null;
   /** Failed reads in a row, and the read waiting to try again. */
   #failures = 0;
   #retry: ReturnType<typeof setTimeout> | null = null;
@@ -94,6 +98,13 @@ export class WorkspaceStore {
     this.#publish({ ...this.#state, data, cached: true });
   }
 
+  /** Called inside perform, including when New chat turns a picked folder into a project. */
+  async createProject(request: ProjectCreate) {
+    const project = await this.api.createProject(request);
+    this.#pendingProjectId = project.id;
+    return project;
+  }
+
   /** Reads the workspace. A read started later answers for this one, so it never lands stale. */
   refresh(): Promise<void> {
     const revision = ++this.#revision;
@@ -111,7 +122,12 @@ export class WorkspaceStore {
       const data = await this.api.snapshot();
       if (revision !== this.#revision) return this.#latest;
       this.#failures = 0;
-      this.#publish({ ...this.#state, data, cached: false, error: null });
+      let { createdProjectId } = this.#state;
+      if (this.#pendingProjectId && data.projects.some((p) => p.id === this.#pendingProjectId)) {
+        createdProjectId = this.#pendingProjectId;
+        this.#pendingProjectId = null;
+      }
+      this.#publish({ ...this.#state, data, createdProjectId, cached: false, error: null });
     } catch (error) {
       if (revision !== this.#revision) return this.#latest;
       this.#publish({ ...this.#state, error: errorMessage(error) });
