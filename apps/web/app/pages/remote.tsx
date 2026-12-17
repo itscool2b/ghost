@@ -1,3 +1,4 @@
+import "@fontsource-variable/source-serif-4/opsz.css";
 import { AgentMark, Logo, PixelLoader, StatusDot } from "@ghost/ui/graphite";
 import {
   type FormEvent,

@@ -47,7 +47,7 @@
 
 /* Wide pages take the page's column, so their titles start where the bar's wordmark does. */
 .page-column-wide {
-  max-width: none;
+  max-width: 1120px;
 }
 
 .page-head,
@@ -91,9 +91,9 @@
 .page-title,
 .error-page .title,
 .release-month > h2 {
-  font-family: var(--s-serif);
+  font-family: var(--g-sans);
   font-weight: 400;
-  letter-spacing: var(--s-serif-tight);
+  letter-spacing: var(--s-display-tracking);
   overflow-wrap: anywhere;
 }
 .page-column-wide .page-head-art .page-title {
@@ -547,7 +547,7 @@
   background: var(--s-quiet);
 }
 .installer-group .download-name {
-  font-family: var(--s-serif);
+  font-family: var(--g-sans);
   font-size: var(--t-6);
   line-height: var(--l-6);
   font-weight: 400;
@@ -643,7 +643,7 @@
 }
 .plans thead th,
 .plans tbody tr:first-child td {
-  font-family: var(--s-serif);
+  font-family: var(--g-sans);
   font-size: var(--t-6);
   line-height: var(--l-6);
 }
@@ -859,4 +859,9 @@ html:has(.archive) {
   .error-illustration {
     max-width: 320px;
   }
+}
+
+.change:target {
+  background: var(--s-panel);
+  outline: var(--sp-2) solid var(--s-panel);
 }

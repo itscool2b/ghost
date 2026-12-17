@@ -1,38 +1,32 @@
 /*
  * onghost.dev. See docs/design/visual-language.md, Website composition.
- * Real pictures sit directly on warm black with punched paper and the hand-drawn line.
+ * Marketing surfaces are black. Product pictures keep their desktop palette.
  * --s-* names colour and layout, --sp-* space, --t-* and --l-* type, --r* corners
  * and --d-* duration. Keep the product surfaces (--m-*) and small agent accents
  * (--st-accent) in step with packages/ui. No glow or blur at rest.
  */
 
 :root {
-  /* Ghost's warm black: the page, a card a step off it, a panel inside a card, a raised field. */
-  --s-bg: #131211;
-  --s-card: #181716;
-  --s-panel: #1f1e1c;
-  --s-raised: #232220;
-  --s-ink: #ffffff;
-  /* What explains: 7.0:1 on the page, 6.7:1 on a card, 6.2:1 on a panel. */
-  --s-soft: #9e9e9e;
-  /* Fine print only: 5.6:1 on the page. */
-  --s-faint: #8f8c89;
-  --s-line: #2b2927;
-  --s-line-strong: #3d3a37;
-  /* Line drawings: the wing and the name at the page's foot. */
+  /* The website's black: the page, a card a step off it, a panel inside a card, a raised field. */
+  --s-bg: #000000;
+  --s-card: #0a0a0a;
+  --s-panel: #141414;
+  --s-raised: #1f1f1f;
+  --s-ink: #ededed;
+  --s-soft: #a1a1a1;
+  --s-faint: #919191;
+  --s-line: #262626;
+  --s-line-strong: #383838;
   --s-art: rgb(255 255 255 / 0.2);
   --s-art-strong: rgb(255 255 255 / 0.78);
-  /* The tactile pill that acts: a sheet of light with an edge of highlight. */
-  --s-primary-top: #ffffff;
-  --s-primary: #ececec;
-  --s-primary-hover: #ffffff;
-  --s-on-primary: #131211;
-  /* The quiet pill: a dark sheet with the same edge. */
-  --s-quiet: rgb(255 255 255 / 0.06);
-  --s-quiet-hover: rgb(255 255 255 / 0.1);
+  --s-primary: #ededed;
+  --s-primary-hover: #cccccc;
+  --s-on-primary: #0a0a0a;
+  --s-quiet: #0a0a0a;
+  --s-quiet-hover: #1f1f1f;
   /* Ink and page as channels, for rings, fills and shades at an alpha. */
   --s-k: 255 255 255;
-  --s-dark-k: 19 18 17;
+  --s-dark-k: 0 0 0;
   --s-selection: rgb(255 255 255 / 0.22);
   --s-green: #5fd598;
   --s-red: #fd7772;
@@ -51,10 +45,8 @@
   --s-green-bg: #1f2a22;
   --s-red-bg: #2a2222;
 
-  /* The display face: Source Serif 4 at its display optical size, for the statements and examples. */
-  --s-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
-  --s-serif-display: "opsz" 60;
   --s-serif-tight: -0.032em;
+  --s-display-tracking: -0.06em;
   --s-tracking: -0.014em;
   --s-thread: rgb(246 245 243 / 0.55);
   --s-engraving: rgb(246 245 243 / 0.12);
@@ -110,8 +102,9 @@
   --sp-32: 128px;
   --sp-36: 144px;
   --sp-40: 160px;
+  --sp-52: 208px;
 
-  /* Type: nine sizes, each with its line. 8 and 9 are the serif's. */
+  /* Geist display sizes and the text scale. */
   --t-1: 13px;
   --l-1: 18px;
   --t-2: 14px;
@@ -120,22 +113,24 @@
   --l-3: 24px;
   --t-4: 17px;
   --l-4: 28px;
-  --t-5: 22px;
-  --l-5: 28px;
+  --t-0: 16px;
+  --l-0: 24px;
+  --t-5: 24px;
+  --l-5: 32px;
   --t-6: 34px;
   --l-6: 40px;
   --t-7: 48px;
   --l-7: 52px;
-  --t-8: clamp(50px, 4.6vw, 64px);
-  --l-8: calc(var(--t-8) * 1.06);
-  --t-9: 80px;
-  --l-9: 78px;
+  --t-8: 56px;
+  --l-8: 56px;
+  --t-9: 64px;
+  --l-9: 64px;
 
   /* Corners: a mark, a field, a vignette, a card, and the pill. */
   --r-xs: 6px;
-  --r: 12px;
-  --r-md: 20px;
-  --r-card: 28px;
+  --r: 8px;
+  --r-md: 12px;
+  --r-card: 12px;
   --r-pill: 999px;
 
   /* Time and easing. */
@@ -166,13 +161,13 @@
   --s-swift: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Layout: a reading column inside fluid gutters, a document column inside it, the bar. */
-  --s-max: 1120px;
+  --s-max: 1400px;
   --s-narrow: 920px;
   --s-text: 680px;
-  --s-gutter: clamp(var(--sp-8), 6.25vw, var(--sp-24));
+  --s-gutter: var(--sp-6);
   --s-section: clamp(var(--sp-36), 14vw, 208px);
   --s-break: clamp(var(--sp-20), 8vw, var(--sp-32));
-  --s-nav-h: 56px;
+  --s-nav-h: 64px;
   --s-target: 44px;
   /* The field radius in the miniature app. */
   --s-radius: var(--r);
@@ -181,33 +176,22 @@
 
 @media (max-width: 1023px) {
   :root {
-    --s-gutter: var(--sp-10);
-    --s-section: var(--sp-32);
-    --t-9: 64px;
-    --l-9: 64px;
+    --t-9: 48px;
+    --l-9: 54px;
     --t-8: 48px;
     --l-8: 52px;
-    --t-7: 44px;
-    --l-7: 48px;
   }
 }
-
 @media (max-width: 639px) {
   :root {
-    --s-gutter: var(--sp-5);
-    --s-section: 112px;
-    --s-break: var(--sp-16);
-    /* Leave room for the longer first line. Words can still wrap at text zoom. */
-    --t-9: clamp(34px, (100vw - 2 * var(--s-gutter)) / 8.25, 46px);
-    --l-9: calc(var(--t-9) + var(--sp-1));
-    --t-8: min(40px, var(--t-9));
-    --l-8: calc(var(--t-8) + var(--sp-1));
+    --t-9: min(48px, 12vw);
+    --l-9: 1.12;
+    --t-8: 32px;
+    --l-8: 40px;
     --t-7: 36px;
     --l-7: 40px;
     --t-6: 28px;
     --l-6: 34px;
-    --t-5: 20px;
-    --l-5: 26px;
     --t-4: 16px;
     --l-4: 26px;
   }
@@ -252,6 +236,19 @@
 
 [data-stage="generic"] {
   --st-accent: #f6f5f3;
+}
+
+/* The remote client and owner tools retain their original surfaces. */
+:root:has(.remote, .admin-root) {
+  --s-bg: #131211;
+  --s-card: #181716;
+  --s-panel: #1f1e1c;
+  --s-raised: #232220;
+  --s-ink: #ffffff;
+  --s-soft: #9e9e9e;
+  --s-line: #2b2927;
+  --s-line-strong: #3d3a37;
+  --s-dark-k: 19 18 17;
 }
 
 /* Cross-document view transitions: pages cross-fade and the bar stays put. */
@@ -430,14 +427,6 @@ svg {
   text-wrap: balance;
 }
 
-/* The opening and the close share one display treatment. */
-.serif {
-  font-family: var(--s-serif);
-  font-optical-sizing: auto;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
-
 /* The line under a heading: one grey paragraph. */
 .lead,
 .page-lead {
@@ -488,11 +477,7 @@ svg {
 
 /* -------------------------------------------------------------------------- calls to act */
 
-/*
- * Tactile pills, on the dark page: the one that acts is a sheet of light with a bright top
- * edge and a shaded foot, the quiet one a dark sheet with the same edge. Both give under the
- * finger and spring back. 36px; 32 small; 44 medium; 48 where a statement ends.
- */
+/* Shared compact actions and larger landing page pills. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -538,11 +523,10 @@ svg {
 }
 
 .btn-lg {
-  height: var(--sp-12);
-  gap: var(--sp-3);
-  padding: 0 var(--sp-7);
-  font-size: var(--t-3);
-  line-height: var(--l-3);
+  height: var(--sp-10);
+  padding: 0 var(--sp-5);
+  font-size: var(--t-0);
+  line-height: var(--l-0);
 }
 
 .btn-sm {
@@ -552,10 +536,6 @@ svg {
 
 .btn-primary {
   background-color: var(--s-primary);
-  background-image: linear-gradient(180deg, var(--s-primary-top) 0%, var(--s-primary) 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(var(--s-k) / 0.9),
-    inset 0 -1px 0 rgb(var(--s-dark-k) / 0.16);
   color: var(--s-on-primary);
 }
 
@@ -566,10 +546,7 @@ svg {
 
 .btn-quiet {
   background-color: var(--s-quiet);
-  background-image: linear-gradient(180deg, rgb(var(--s-k) / 0.05) 0%, rgb(var(--s-k) / 0) 100%);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--s-k) / 0.12),
-    inset 0 1px 0 rgb(var(--s-k) / 0.1);
+  box-shadow: inset 0 0 0 1px var(--s-line-strong);
   color: var(--s-ink);
 }
 

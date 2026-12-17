@@ -9,11 +9,7 @@ import {
   useLocation,
   useRouteError,
 } from "react-router";
-// Geist and Geist Mono come with Graphite; Source Serif 4 sets the statements (OFL-1.1, with its
-// optical sizes, from @fontsource-variable/source-serif-4).
 import "@ghost/ui/graphite.css";
-import "@fontsource-variable/source-serif-4/opsz.css";
-import displayFace from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url";
 import "./styles/index.css";
 import { BOOT_SCRIPT, Enhancements } from "./enhance";
 import { ErrorPage, FAILED_META, MISSING_META } from "./error-page";
@@ -41,16 +37,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content={tool ? "dark light" : "dark"} />
         {/* Remote starts here too. Its paired computer supplies the bar colour in useLook. */}
-        <meta name="theme-color" content="#131211" />
-        {path === "/" && (
-          <link
-            rel="preload"
-            href={displayFace}
-            as="font"
-            type="font/woff2"
-            crossOrigin="anonymous"
-          />
-        )}
+        <meta name="theme-color" content={tool ? "#131211" : "#000000"} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
