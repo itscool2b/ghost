@@ -485,6 +485,9 @@
   inset: 10% 0 0 7%;
   mask-image: linear-gradient(var(--s-bg) 61%, transparent 84%);
 }
+[data-preview="sidebar"] .shot {
+  width: 93%;
+}
 [data-preview="browser"] .shot {
   width: 103%;
 }

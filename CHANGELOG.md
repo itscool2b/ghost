@@ -10,6 +10,10 @@ that changes the app adds its own line in the same pull request; see "Changelog"
 [docs/developing-in-ghost.md](docs/developing-in-ghost.md). `node .github/scripts/check-changelog.mjs`
 checks the format, and with `--dates` checks each day against the time GitHub says it merged.
 
+## 2026-12-17
+
+- New projects appear at the top of the sidebar. Click a project’s name to open it or the arrow beside it for project actions. Hover over a chat or focus it with the keyboard to see its agent. Long pauses no longer bring up a “Still working” notice. ([#293](https://github.com/itscool2b/ghost/pull/293))
+
 ## 2026-12-16
 
 - Each browser annotation now has its own card. Add to chat keeps your note, screenshot and HTML together and leaves the message box free. Use the pencil to edit a note. The page stays still as you switch into Annotate. ([#291](https://github.com/itscool2b/ghost/pull/291))
