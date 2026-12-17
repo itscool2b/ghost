@@ -76,9 +76,6 @@
   text-decoration: none;
   font-weight: var(--s-medium);
 }
-.capabilities a:is(:hover, :focus-visible) {
-  color: var(--s-link-hover);
-}
 .capabilities span {
   color: var(--s-soft);
 }
@@ -246,7 +243,6 @@
   text-decoration: none;
 }
 .story-copy a:is(:hover, :focus-visible) {
-  color: var(--s-link-hover);
   text-decoration: underline;
   text-underline-offset: var(--sp-1);
 }
@@ -390,7 +386,7 @@
   grid-row: span 2;
 }
 .release-card:is(:hover, :focus-visible) {
-  border-color: var(--s-accent-line);
+  border-color: var(--s-soft);
 }
 .release-art {
   position: absolute;
@@ -509,7 +505,6 @@
   color: var(--s-soft);
 }
 .extras summary::after {
-  color: var(--s-accent);
   width: var(--sp-5);
   font-size: var(--t-5);
   font-weight: 400;
@@ -744,10 +739,10 @@
   right: calc(100% + var(--sp-3));
   width: 2px;
   height: var(--sp-4);
-  background: var(--s-accent);
+  background: currentColor;
 }
 .feature-label:has(:focus-visible) {
-  outline: 2px solid var(--s-accent);
+  outline: 2px solid currentColor;
   outline-offset: 2px;
   border-radius: var(--r-xs);
 }
