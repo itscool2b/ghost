@@ -39,9 +39,9 @@ shared Geist font package and semantic tokens from `@ghost/ui`.
 ## Design and pictures
 
 See [Website composition](../../docs/design/visual-language.md#website-composition) and the
-[review record](../../docs/design/checkpoint-2026-12-16-site.md). The wing and game in
-`app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The SVG
-alternatives remain available without scripts, WebGL or motion. Keep text, controls and product
+[review record](../../docs/design/checkpoint-2026-12-16-site.md). The opening uses the shared hand-drawn wing and the strokes in `app/home/flight.ts`.
+The jump replay and interior models share a lazy WebGL renderer in `app/home/studio.ts`.
+The SVG drawings remain available without scripts, WebGL or motion. Keep text, controls and product
 pictures in the document. The site takes its colour, type, layout and corner scales from
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
 and fails on blur, soft shadows and raw colours outside `base.css`.
@@ -50,8 +50,8 @@ Run `pnpm --filter @ghost/web dev` on port 1429 for the remote browser fixture. 
 repository root, run `node apps/web/scripts/product-images.mjs`. It starts the desktop preview
 on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture data only.
 Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
-annotation and 4× for the diff. Capture the full window for the laptop and the chat with
-its terminal for the gallery. Widen the Changes pane until its code fits before capturing it.
+annotation and 4× for the diff. Capture the agent picker in Gruvbox Dark and the Factory Agents tab in Obsidian.
+The narrow pictures show the pending handoff and the active task. Widen the Changes pane until its code fits before capturing it.
 The plan card comes from `?preview=plan` with the decision pending. The Gruvbox image comes from the dark theme preview in Settings. The mobile crops of handoff, factory, team and report have a `-detail` suffix.
 Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`
 and dimensions to `app/product-images.json` for `home/Shot.tsx`. Its `--only og` option
@@ -60,10 +60,10 @@ changes a pictured state. Keep the desktop, browser client and native iPhone app
 The favicons come from the logo paths in `scripts/site-images.ts`.
 
 To refresh the browser example, run `node scripts/product-images.mjs --only browser` from
-`apps/web`. The script opens Annotate in the desktop preview, loads a local Skyhop page from
-`scripts/skyhop.mjs` and uses the preview’s simulated element picker to select Play now.
-It types the note into Ghost and checks the mark and note fit inside the capture. The page
-exists only for this picture. The script sends nothing to an agent.
+`apps/web`. The script opens Annotate in the desktop preview, loads a local Rooftop page from
+`scripts/rooftop.mjs` and uses the preview’s simulated element picker to select Play now.
+It types the note into Ghost and checks the mark and note fit inside the capture. The title screen in the picture and the playable game in Game development share one
+pixel renderer in `app/home/rooftop-game.ts`. The script sends nothing to an agent.
 
 Without JavaScript the page is whole: every picture and every part's words are in the markup, the
 handoff is a real still and both selectors, the index, archive links and FAQ work natively. The notices page is the site's own too,

@@ -318,7 +318,10 @@ body {
 }
 
 body.site:not(:has(.admin-root)) {
-  font-feature-settings: "calt" 0, "rlig" 1, "ss11" 1;
+  font-feature-settings:
+    "calt" 0,
+    "rlig" 1,
+    "ss11" 1;
 }
 
 :where(h1, h2, h3, p, ul, ol, figure, dl, dd, blockquote) {

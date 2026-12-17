@@ -18,7 +18,7 @@ const FEATURES: readonly { id: string; title: string; text: string; art: Art }[]
     text: "Click Annotate, pick an element and send your note with a screenshot and HTML.",
     art: {
       picture: "browser",
-      alt: "Ghost’s Annotate tool on Skyhop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
+      alt: "Ghost’s Annotate tool on Rooftop, a pixel-art game page. The Play now button is selected with a note asking for a bounce on hover.",
     },
   },
   {

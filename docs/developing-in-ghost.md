@@ -283,7 +283,10 @@ have to change with every pull request; the question is asked with every one.
 
 What on the site follows the app:
 
-- **Pictures.** Check the pending handoff, Software Factory board, team and report, browser
+- **Recently shipped.** Always feature the latest shipped features in the homepage’s
+  [Recently shipped section](../apps/web/app/home/Shipped.tsx). Put the newest first, use a
+  current picture and link each card to its changelog entry. The top announcement links here.
+- **Pictures.** Check the agent picker, pending handoff, Factory agents, board, team and report, browser
   annotation, terminal, diff, project, Variables, Appearance, dashboard and remote browser request.
   Refresh with `apps/web/scripts/product-images.mjs` and include the narrow crops. See the
   [web instructions](../apps/web/README.md#design-and-pictures). The link preview pairs the

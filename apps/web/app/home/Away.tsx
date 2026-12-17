@@ -26,7 +26,7 @@ export function Away() {
         <div className="story-media review">
           <Shot
             name="browser"
-            alt="Ghost’s Annotate tool on Skyhop. The Play now button has a note for the agent."
+            alt="Ghost’s Annotate tool on Rooftop. The Play now button has a note for the agent."
           />
           <Shot
             name="changes"

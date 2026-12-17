@@ -1,13 +1,13 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * Ghost theme, dark, at 2x (3x for the wide annotation and 4x for the diff), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * dark themes at 2x (3x for the wide annotation and 4x for the diff), encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
  * - appearance: Ghost’s six colorways. gruvbox: its own theme preview. remote: the web client’s pending permission.
- * - window and terminal: the whole desktop for the laptop and the chat with its terminal for the gallery.
+ * - window and terminal: a full desktop reference and the chat with its terminal for the gallery.
  * - changes: the full diff card, with a comment on one line.
  * - browser: the browser beside a chat, a part of the page picked to send to the agent.
  * - project: a project's page, its overview.
@@ -16,7 +16,7 @@
  *
  * Each picture's size goes into app/product-images.json, which the site reads for width and height.
  * Then the link-preview card (public/og.jpg, 1200x630): the home page's opening in miniature, the
- * statement over the handoff, with the sculpted wing next to it.
+ * statement over the handoff, with the hand-drawn wing beside it.
  *
  * Usage: node apps/web/scripts/product-images.mjs [--server http://127.0.0.1:1427] [--only name]
  *   [--png folder]   (--only og makes the card alone, from the existing handoff picture)
@@ -38,7 +38,7 @@ import {
   LOGO_VIEWBOX,
 } from "../../../packages/ui/src/graphite/logoPaths.ts";
 import { flight, shading } from "../app/home/flight.ts";
-import { skyhop } from "./skyhop.mjs";
+import { rooftop } from "./rooftop.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -83,8 +83,7 @@ if (shooting && !values.server) {
 const desktopSize = { width: 1440, height: 1180 };
 
 async function chooseAgent(page) {
-  // Use the stream fixture so the next agent doesn't inherit the previous agent's
-  // simulated model list. The full window includes the picker under the handoff.
+  // Keep the picker open for the full window. The narrow view shows the next step.
   await open(page, "preview=settled&agents=lineup&connection=claude-stream", {
     palette: "gruvbox",
   });
@@ -274,11 +273,11 @@ const SHOTS = [
       await open(page, "preview=browser");
       const address = page.getByRole("combobox", { name: "Address and search" });
       await address.click();
-      await address.fill("localhost:3104/skyhop");
+      await address.fill("localhost:3104/rooftop");
       await address.press("Enter");
       await page.getByRole("button", { name: "Reload", exact: true }).waitFor();
-      if ((await address.inputValue()) !== "localhost:3104/skyhop")
-        throw new Error("The browser did not open the Skyhop example.");
+      if ((await address.inputValue()) !== "localhost:3104/rooftop")
+        throw new Error("The browser did not open the Rooftop example.");
       await page.getByTestId("browser-annotate").click();
       await page.getByTestId("browser-annotate-hint").waitFor();
       const frame = page.locator("iframe[data-fixture-page]");
@@ -290,7 +289,7 @@ const SHOTS = [
         (el, html) => {
           el.srcdoc = html;
         },
-        skyhop(box.width, box.height),
+        rooftop(box.width, box.height),
       );
       await page.waitForFunction(() => window.browserFixture?.page()?.querySelector("button.play"));
       await page.evaluate(() => window.browserFixture.pick("button.play"));

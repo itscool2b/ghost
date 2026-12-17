@@ -440,6 +440,12 @@ try {
       assert.equal(await page.locator(".hero-actions a:visible").count(), 2);
       assert.equal(await page.locator(".agent-strip a").count(), 6);
       assert.equal(await page.locator(".releases a").count(), 3);
+      assert.equal(await page.locator(".announcement").getAttribute("href"), "/#shipped");
+      assert.equal(await page.locator(".extras .explore-art").count(), 4);
+      const prose = await page
+        .locator("#factory .story-copy p")
+        .evaluate((el) => getComputedStyle(el).fontWeight);
+      assert.equal(prose, "450");
       assert.equal(
         await page.locator(".hero-actions .btn-primary").getAttribute("href"),
         "/download",
@@ -461,7 +467,7 @@ try {
       await openTour(page);
       assert.equal(await page.locator("main img").count(), 17);
       const annotation = page.locator('.chapter img[src="/product/browser.webp"]');
-      assert.match(await annotation.getAttribute("alt"), /Annotate.*Skyhop.*Play now.*hover/);
+      assert.match(await annotation.getAttribute("alt"), /Annotate.*Rooftop.*Play now.*hover/);
       assert.match(
         await page.locator('.chapter[data-id="browser"] .caption').textContent(),
         /Click Annotate/,
@@ -470,10 +476,23 @@ try {
       await annotation.evaluate((picture) => picture.decode());
       assert.ok(await annotation.evaluate((picture) => picture.naturalWidth >= picture.width * 2));
       assert.equal(await page.locator("canvas").count(), 0);
-      assert.equal(await page.getByRole("button", { name: /pause|play/i }).count(), 0);
+      assert.deepEqual(await page.getByRole("button", { name: /pause|play/i }).allTextContents(), [
+        "Play Rooftop",
+      ]);
       assert.equal(await page.locator('.handoff-window[aria-hidden="true"]').count(), 0);
       assert.match(await handoff.evaluate((img) => img.currentSrc), /\/handoff\.webp$/);
       await inspectFrame(page);
+      const demo = page.locator(".rooftop");
+      await demo.getByRole("button", { name: "Play Rooftop" }).click();
+      const run = demo.getByRole("button", { name: "Start run" });
+      await run.waitFor();
+      await audit(page, "Rooftop waiting for input", ".rooftop");
+      await run.press("Space");
+      await demo.getByRole("button", { name: "Pause" }).click();
+      await demo.getByRole("button", { name: "Resume" }).waitFor();
+      await demo.getByRole("button", { name: "Close game" }).click();
+      await demo.locator("button:focus").waitFor();
+      assert.equal(await demo.locator("canvas").count(), 0);
       const agent = (id) => page.locator(`.choice input[value="${id}"]`);
       await agent("claude-code").focus();
       await page.keyboard.press("ArrowRight");
@@ -1041,6 +1060,7 @@ try {
       const title = await staticPage.locator("#features-title").boundingBox();
       assert.ok(title.y >= 0 && title.y + title.height <= 844, "Features is in view");
       await inspectFrame(staticPage);
+      assert.equal(await staticPage.locator(".rooftop").isVisible(), false);
       const sheet = await staticPage.locator(".nav-sheet").boundingBox();
       assert.ok(sheet.y + sheet.height < 0, "the open menu has scrolled away");
       for (const path of ["admin", "remote"]) {
