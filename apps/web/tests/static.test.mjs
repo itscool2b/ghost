@@ -115,35 +115,26 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   // Only the handoff loads eagerly. Four narrow variants retain their intrinsic aspect ratios.
   assert.doesNotMatch(home, /<canvas|class="hw"/);
   const pictures = [...home.matchAll(/<img ([^>]*)>/g)].map((match) => match[1]);
-  assert.equal(pictures.length, 14);
+  assert.equal(pictures.length, 17);
   assert.equal((home.match(/<source media="\(max-width: 767px\)"/g) ?? []).length, 4);
   for (const [i, picture] of pictures.entries()) {
     assert.match(picture, /src="\/product\/[a-z]+\.webp" width="\d+" height="\d+"/);
     assert.match(picture, i === 0 ? /loading="eager".*fetchPriority="high"/i : /loading="lazy"/);
-    // The last two textures illustrate devices. The permission and terminal have accessible copies.
-    assert.match(picture, i < 12 ? /alt="[^"]{30,}"/ : /alt=""/);
+    // Only the three release cards repeat the content in the adjacent link text.
+    assert.match(picture, i >= 7 && i < 10 ? /alt=""/ : /alt="[^"]{30,}"/);
   }
-  assert.match(home, /class="handoff-window".*?handoff-detail.webp/);
+  assert.match(home, /class="handoff-window story-media".*?handoff-detail.webp/);
   assert.match(home, /Turn on Software Factory in Settings under Experiments/);
-  assert.match(home, /class="sheet press"/);
   assert.match(home, /Ghost for iPhone/);
   assert.match(home, /Ghost, Void, Bone, Obsidian, Moss and Orchid/);
-  // The opening is one statement whose words flip in, each in the markup.
-  const statement = home.match(
-    /<h1 id="hero-title" class="hero-title serif" data-reveal="words">([\s\S]*?)<\/h1>/,
-  );
-  assert.ok(statement, "the opening's statement");
-  assert.equal(
-    (statement[1].match(/<span class="word-in"[^>]*>([^<]+)<\/span>/g) ?? []).length,
-    "Many agents. One window.".split(" ").length,
-  );
-  // Nothing on the page stands on a field of colour (owner, 8 December 2026: "too corny"): no
-  // plate, and nothing that floods or blends one.
-  assert.doesNotMatch(home, /class="[^"]*\bplate\b/);
-  assert.doesNotMatch(home, /plate-flood|data-flood|data-blend/);
-  // The opening's window stands on the page itself, and the wing drawn by hand rests on its top
-  // edge, still until the chat changes hands.
-  assert.match(home, /<div class="hero-perch"><span class="boil boil-wing" data-boil="always"/);
+  assert.match(home, /<h1 id="hero-title" class="hero-title">Many agents.<br\/> One window.<\/h1>/);
+  assert.match(home, /id="wing-light"/);
+  assert.equal((home.match(/class="story-grid"/g) ?? []).length, 3);
+  assert.doesNotMatch(home, /hero-perch|plate-flood|data-flood|data-blend/);
+  const archive = await readFile(new URL("changelog/index.html", root), "utf8");
+  const links = [...home.matchAll(/href="\/changelog#(change-\d+)"/g)];
+  assert.equal(links.length, 3);
+  for (const [, id] of links) assert.ok(archive.includes(`id="${id}"`), id);
   assert.match(home, /role="radiogroup" aria-label="Agents Ghost runs"/);
   const bands = [...home.matchAll(/<div class="candidate" data-stage="([a-z-]+)"/g)].map(
     (match) => match[1],
@@ -167,11 +158,9 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.doesNotMatch(home, /spectrum|feat-progress|class="band"/);
   assert.deepEqual(
     [...home.matchAll(/data-model="([a-z]+)"/g)].map((m) => m[1]),
-    ["opening", "game", "devices", "closing"],
+    ["opening", "game"],
   );
-  const parts = [...home.matchAll(/<article (?:class="chapter" )?data-id="([a-z]+)"/g)].map(
-    (m) => m[1],
-  );
+  const parts = [...home.matchAll(/<article [^>]*data-id="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(parts, [
     "browser",
     "terminal",
@@ -194,20 +183,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     (home.match(/<div class="trust-art" data-zone="" aria-hidden="true">/g) ?? []).length,
     3,
   );
-  // The close is a statement on the page, and beside it the wing drawn by hand with the nine
-  // agents flying after it, each a spot of its own colour, in each of the drawing's three takes.
-  assert.match(home, /<div class="close" data-scroll=""><div class="close-text">/);
-  const flight =
-    /<div class="close-art" data-model="closing">([\s\S]*?)<\/div>/.exec(home)?.[1] ?? "";
-  assert.match(flight, /class="boil boil-wing"/);
-  const flock = [...flight.matchAll(/<path class="dot" data-stage="([a-z-]+)"/g)].map(
-    (match) => match[1],
-  );
-  assert.equal(flock.length, 27);
-  assert.deepEqual(
-    [...new Set(flock)],
-    bands.filter((agent) => agent !== "generic"),
-  );
+  assert.match(home, /Bring your agents together/);
   // Each system's glyph is drawn by hand too.
   assert.equal((home.match(/<span class="boil get-glyph" data-boil="hover"/g) ?? []).length, 3);
   assert.match(
@@ -215,18 +191,14 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     /<div class="wrap center-head"><span class="boil sketch faq-sketch" data-boil="always"/,
   );
   assert.equal((home.match(/<details class="faq-item"/g) ?? []).length, 9);
-  assert.equal(
-    (home.match(/<details/g) ?? []).length,
-    13,
-    "menu, three feature groups and nine questions",
-  );
+  assert.equal((home.match(/<details class="expand"/g) ?? []).length, 8);
   // No label stands over a heading (no eyebrows): from the start of each part to its heading there
   // is only markup, the hairline that opens a section included.
   const headings = [...home.matchAll(/<h2 /g)].map((match) => match.index);
   assert.equal(
     headings.length,
-    10,
-    "agents, factory, review, projects, appearance, games, remote, trust, FAQ and download",
+    11,
+    "three product stories, shipped, six detailed sections and download",
   );
   for (const at of headings) {
     const start = Math.max(home.lastIndexOf("<section", at), home.lastIndexOf("<article", at));
@@ -245,26 +217,14 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
     home,
     /<h2 id="games-title" class="title" data-reveal="words">.*?<span class="title-line">/,
   );
-  // Games and remote access: a part each, its drawing made by hand standing on the page and hidden
-  // from assistive technology.
-  assert.equal(
-    (home.match(/<div class="scene-art" data-model="(?:game|devices)">/g) ?? []).length,
-    2,
-  );
-  assert.equal(
-    (
-      home.match(
-        /<span class="boil scene-drawing" data-boil="always" data-reveal="" data-zone="" aria-hidden="true">/g,
-      ) ?? []
-    ).length,
-    2,
-  );
-  assert.equal((home.match(/<ul class="spec">/g) ?? []).length, 2);
+  assert.match(home, /class="scene-art" data-model="game"/);
+  assert.match(home, /class="boil scene-drawing"[^>]*aria-hidden="true"/);
+  assert.equal((home.match(/<ul class="spec"[^>]*>/g) ?? []).length, 2);
 });
 /**
  * The app drawn on the site wears the desktop's own palette, Ghost (base.css, --m-*): each value
  * is copied from packages/ui/src/graphite/tokens.css, so a default that changes there fails here
- * until the copy follows. The site stands on that palette's page colour too.
+ * until the copy follows. Marketing black is independent of the desktop surface.
  */
 test("the drawn app wears the desktop's Ghost palette", async () => {
   const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
@@ -297,8 +257,8 @@ test("the drawn app wears the desktop's Ghost palette", async () => {
     "--m-amber-bg": "--g-warning-tint",
     "--s-green": "--g-green",
     "--s-red": "--g-red",
-    "--s-bg": "--g-bg",
   };
+  assert.equal(first(site, "--s-bg"), "#000000");
   for (const [ours, theirs] of Object.entries(same)) {
     assert.ok(first(tokens, theirs), theirs);
     assert.equal(first(site, ours), first(tokens, theirs), `${ours} is the desktop's ${theirs}`);
@@ -374,8 +334,10 @@ test("every picture of the app is in the build at the size the page gives it", a
     "environment",
     "factory",
     "factory-detail",
+    "gruvbox",
     "handoff",
     "handoff-detail",
+    "plan",
     "project",
     "remote",
     "report",
@@ -417,6 +379,17 @@ test("the changelog page lists every pull request in CHANGELOG.md, newest first"
     days,
   );
 });
+test("each release and platform link lands on its entry", async () => {
+  const home = await readFile(new URL("index.html", root), "utf8");
+  for (const path of ["changelog", "download"]) {
+    const destination = await readFile(new URL(`${path}/index.html`, root), "utf8");
+    const anchors = [...home.matchAll(new RegExp(`href="/${path}#([^"]+)"`, "g"))].map(
+      (match) => match[1],
+    );
+    assert.equal(new Set(anchors).size, 3, path);
+    for (const anchor of anchors) assert.ok(destination.includes(`id="${anchor}"`), anchor);
+  }
+});
 test("every page links the public repository from its header, menu and footer", async () => {
   for (const path of [
     "",
@@ -434,7 +407,7 @@ test("every page links the public repository from its header, menu and footer", 
     assert.ok(links.length >= 3, `${path}: ${links.length} links to the repository`);
     assert.match(
       html,
-      /<a class="nav-github" href="https:\/\/github\.com\/itscool2b\/ghost">[\s\S]*?GitHub<\/a>/,
+      /<a class="btn btn-quiet nav-github" href="https:\/\/github\.com\/itscool2b\/ghost">[\s\S]*?GitHub<\/a>/,
       path,
     );
   }

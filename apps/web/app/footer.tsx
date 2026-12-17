@@ -24,9 +24,9 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
   {
     heading: "Download",
     links: [
-      { href: "/download", text: "Windows" },
-      { href: "/download", text: "macOS" },
-      { href: "/download", text: "Linux" },
+      { href: "/download#windows", text: "Windows" },
+      { href: "/download#macos", text: "macOS" },
+      { href: "/download#linux", text: "Linux" },
     ],
   },
   {

@@ -32,7 +32,7 @@
 .announcement:hover .btn {
   background-color: var(--s-quiet-hover);
 }
-.announcement .btn span {
+.announcement :where(.btn) span {
   font-size: 1.3em;
 }
 .hero-grid {
@@ -270,7 +270,7 @@
 .agents .expand {
   margin-top: var(--sp-6);
 }
-.factory .expand > summary {
+:where(.factory) .expand > summary {
   margin-left: calc((100% + var(--sp-5)) / 3);
 }
 .review {
@@ -320,7 +320,7 @@
     gap: var(--sp-8);
   }
   .factory .title,
-  .factory .expand > summary {
+  :where(.factory) .expand > summary {
     margin-left: 0;
   }
   .story-copy p {
@@ -392,12 +392,13 @@
 }
 .release-art .shot {
   width: 111%;
+  mask-image: linear-gradient(var(--s-bg) 80%, transparent);
 }
 .release-card:first-child .release-art {
   inset: 10% 0 0 7%;
   mask-image: linear-gradient(var(--s-bg) 61%, transparent 84%);
 }
-.release-card:first-child .shot {
+[data-preview="browser"] .shot {
   width: 109%;
 }
 .release-copy {
@@ -424,11 +425,10 @@
     transform: translate(-3%, -2%) scale(1.04);
   }
   [data-preview="plan"] .shot {
-    clip-path: inset(0 0 54%);
-    transition: clip-path var(--d-soft) var(--s-out);
+    transition: transform var(--d-soft) var(--s-out);
   }
-  [data-preview="plan"]:is(:hover, :focus-visible) .shot {
-    clip-path: inset(0);
+  [data-preview="plan"]:where(:hover, :focus-visible) .shot {
+    transform: translateY(-12%);
   }
 }
 @media (max-width: 767px) {
@@ -441,7 +441,7 @@
   .release-card:first-child {
     min-height: clamp(340px, 96vw, 520px);
   }
-  .release-card:first-child .shot {
+  [data-preview="browser"] .shot {
     width: 116%;
   }
   .shipped .title {

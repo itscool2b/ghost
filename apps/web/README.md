@@ -22,10 +22,10 @@ Browser checks use owned headless Chromium and WebKit and block external request
 (`pnpm --filter @ghost/web test:browser chromium` runs one engine; Playwright's WebKit does not
 start on Arch Linux, which lacks the Ubuntu libraries it is built against). Their server answers
 as the Worker does, the styled page with status 404 for a missing page. They cover the page
-staying dark under a light system, the bar (sticky, opaque, 56px, its links), desktop and phone
+staying dark under a light system, the bar (sticky, opaque, 64px, its links), desktop and phone
 overflow down to 320px, keyboard focus and the skip link, every product picture loaded with its
-alt text, the agent selector, four chapters and twelve index entries, the FAQ (one
-answer open at a time), the header’s Download waiting for the hero’s at every width, the phone menu
+alt text, the navigation groups, the agent selector, four chapters and twelve index entries, the FAQ (one
+answer open at a time), the single primary action, the phone menu
 (links, solid sheet, Escape), the changelog's pull request links, the 404 page, every reveal
 settled and the drawings drawn under motion, and the page whole without JavaScript. Axe checks
 every page. Chromium verifies native Tab order; Windows WebKit lacks the OS full-keyboard-access
@@ -39,8 +39,8 @@ shared Geist font package and semantic tokens from `@ghost/ui`.
 ## Design and pictures
 
 See [Website composition](../../docs/design/visual-language.md#website-composition) and the
-[review record](../../docs/design/checkpoint-2026-12-15-site.md). The wing, game and devices in
-`app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The hand-drawn
+[review record](../../docs/design/checkpoint-2026-12-16-site.md). The wing and game in
+`app/home/models.ts` share one lazy WebGL renderer in `app/home/studio.ts`. The SVG
 alternatives remain available without scripts, WebGL or motion. Keep text, controls and product
 pictures in the document. The site takes its colour, type, layout and corner scales from
 `app/styles/base.css`. `.github/scripts/check-styles.mjs` holds the site's sheets to those scales
@@ -52,7 +52,7 @@ on port 1427 or accepts `--server http://127.0.0.1:1427`. Use the public fixture
 Keep Ghost dark and the controls at rest. The captures use 2× density, 3× for the wide
 annotation and 4× for the diff. Capture the full window for the laptop and the chat with
 its terminal for the gallery. Widen the Changes pane until its code fits before capturing it.
-The mobile crops of handoff, factory, team and report have a `-detail` suffix.
+The plan card comes from `?preview=plan` with the decision pending. The Gruvbox image comes from the dark theme preview in Settings. The mobile crops of handoff, factory, team and report have a `-detail` suffix.
 Use repeated `--only` arguments for a subset. The script writes WebP to `public/product`
 and dimensions to `app/product-images.json` for `home/Shot.tsx`. Its `--only og` option
 renders the link card with the wing and `handoff.webp`. Regenerate whenever the app

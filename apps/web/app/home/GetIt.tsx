@@ -1,11 +1,9 @@
 import type { CSSProperties } from "react";
 import catalog from "#release-catalog";
 import { counted } from "../counted";
-import { usePlatform } from "../platform";
 import type { ArtifactKind } from "../release-types";
-import { GitHubMark, REPOSITORY } from "../repo";
 import { Arrow, Boil } from "../ui";
-import { SystemGlyph } from "./Hero";
+import { DownloadActions } from "./Hero";
 import { boxPath } from "./lines";
 
 /** In the order the heading names them. */
@@ -39,7 +37,6 @@ const SYSTEMS: readonly {
 
 export function GetIt() {
   const release = catalog.release;
-  const platform = usePlatform();
 
   return (
     <section className="section get" id="download" aria-labelledby="get-title" data-zone="">
@@ -51,14 +48,7 @@ export function GetIt() {
             </h2>
             <p className="lead">Free and MIT licensed for Windows, macOS and Linux.</p>
             <div className="close-actions" data-reveal="soft">
-              <a className="btn btn-primary btn-lg" href="/download">
-                {platform ? <SystemGlyph platform={platform} /> : null}
-                {platform ? `Download for ${platform}` : "Download Ghost"}
-              </a>
-              <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
-                <GitHubMark />
-                GitHub
-              </a>
+              <DownloadActions />
             </div>
           </div>
         </div>

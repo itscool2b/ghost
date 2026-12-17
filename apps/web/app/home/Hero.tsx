@@ -45,8 +45,23 @@ const capabilities = [
 ] as const;
 const featured = ["claude-code", "codex", "cursor", "grok", "opencode", "hermes"] as const;
 
-export function Hero() {
+export function DownloadActions() {
   const platform = usePlatform();
+  return (
+    <>
+      <a className="btn btn-primary btn-lg" href="/download">
+        {platform && <SystemGlyph platform={platform} />}
+        {platform ? `Download for ${platform}` : "Download Ghost"}
+      </a>
+      <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
+        <GitHubMark />
+        GitHub
+      </a>
+    </>
+  );
+}
+
+export function Hero() {
   return (
     <section className="hero wrap" id="top" aria-labelledby="hero-title">
       <a className="announcement" href="/changelog">
@@ -63,14 +78,7 @@ export function Hero() {
           </h1>
           <p className="mobile-lead mono">Switch coding agents mid-chat.</p>
           <div className="hero-actions">
-            <a className="btn btn-primary btn-lg" href="/download">
-              {platform && <SystemGlyph platform={platform} />}
-              {platform ? `Download for ${platform}` : "Download Ghost"}
-            </a>
-            <a className="btn btn-quiet btn-lg" href={REPOSITORY}>
-              <GitHubMark />
-              GitHub
-            </a>
+            <DownloadActions />
           </div>
         </div>
         <div className="sculpture" data-model="opening" aria-hidden="true">

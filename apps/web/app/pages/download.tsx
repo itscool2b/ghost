@@ -109,7 +109,7 @@ export default function Download() {
           const files =
             release?.downloads.filter((file) => file.kind.startsWith(os.name.toLowerCase())) ?? [];
           return (
-            <section key={os.name} className="installer-group">
+            <section key={os.name} id={os.name.toLowerCase()} className="installer-group">
               <div>
                 <h2 className="download-name">
                   <SystemGlyph platform={os.name} />

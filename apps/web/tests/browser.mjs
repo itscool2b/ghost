@@ -21,8 +21,8 @@ const settled = (page) =>
     document.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
   );
 
-/** The page is always dark: Ghost's warm near-black (base.css, --s-bg), whatever the system asks for. */
-const PAGE = "rgb(19, 18, 17)";
+/** Marketing pages stay black under both system appearances. */
+const PAGE = "rgb(0, 0, 0)";
 const pageColour = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
 const audit = async (page, where, include) => {
@@ -91,40 +91,31 @@ async function workspace(page) {
   }
 }
 
-// A moving picture used to overflow the left gutter, then a clip on its parent hid the
-// bottom border while reserving the space. Check the painted bounds as well as layout.
+async function openTour(page) {
+  const panels = page.locator("main details.expand:not([open]) > summary");
+  await panels.evaluateAll((items) => {
+    for (const summary of items) summary.click();
+  });
+}
 async function checkOpening(page) {
-  const metrics = await page.locator(".handoff-window").evaluate(async (frame) => {
-    const image = frame.querySelector("img");
-    await image.decode();
-    const stage = frame.closest(".hero-stage");
-    const box = frame.getBoundingClientRect();
-    const photo = image.getBoundingClientRect();
-    const next = document.querySelector("#agents .section-head").getBoundingClientRect();
+  const metrics = await page.evaluate(() => {
+    const bounds = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const mark = bounds(".hero .sculpture");
+    const heading = bounds(".hero-copy");
+    const facts = bounds(".capabilities");
+    const image = bounds(".handoff-window img");
+    const frame = bounds(".handoff-window");
     return {
+      center: (mark.left + mark.right) / 2 - innerWidth / 2,
+      gap: Math.min(mark.left - heading.right, facts.left - mark.right),
+      inset: [image.left - frame.left, frame.bottom - image.bottom],
+      margin: frame.left,
       width: innerWidth,
-      gutters: [box.left, innerWidth - box.right],
-      inset: [
-        photo.left - box.left,
-        photo.top - box.top,
-        box.right - photo.right,
-        box.bottom - photo.bottom,
-      ],
-      clip: [stage, frame].map((el) => getComputedStyle(el).clipPath),
-      gap: next.top - box.bottom,
     };
   });
   const label = JSON.stringify(metrics);
-  assert.ok(
-    metrics.gutters.every((gap) => gap >= 32),
-    label,
-  );
-  assert.ok(
-    metrics.inset.every((edge) => Math.abs(edge - 1) < 0.5),
-    label,
-  );
-  assert.deepEqual(metrics.clip, ["none", "none"], label);
-  assert.ok(metrics.gap >= 48 && metrics.gap <= 96, label);
+  assert.ok(metrics.margin >= 23 && metrics.inset.every((x) => Math.abs(x) < 1), label);
+  assert.ok(Math.abs(metrics.center) < 1 && metrics.gap >= -1, label);
 }
 
 const sideways = (page) =>
@@ -256,11 +247,7 @@ const arrived = (page) =>
 async function picturesLoaded(page) {
   const photos = page.locator("main img");
   for (const photo of await photos.all()) {
-    if (!(await photo.isVisible())) {
-      assert.equal(await photo.evaluate((img) => img.closest(".phone-request") !== null), true);
-      assert.equal(await photo.getAttribute("src"), "/product/remote.webp");
-      continue;
-    }
+    assert.ok(await photo.isVisible(), await photo.getAttribute("src"));
     await photo.scrollIntoViewIfNeeded();
     await photo.evaluate((el) => el.decode());
     assert.ok(
@@ -383,16 +370,24 @@ try {
       assert.equal(await page.getByLabel("Appearance").count(), 0);
       assert.equal(await pageColour(page), PAGE);
       await page.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
-      await roster(page, "claude-code");
+      await checkOpening(page);
       // The bar stays at the top as the page scrolls, opaque.
       const main = page.getByRole("navigation", { name: "Main" });
-      assert.deepEqual(await main.getByRole("link").allTextContents(), [
-        "Agents",
-        "Factory",
-        "Features",
-        "Changelog",
-        "GitHub",
-      ]);
+      assert.deepEqual(await main.locator(":scope > a").allTextContents(), ["Changelog", "FAQ"]);
+      const product = main.locator("summary").first();
+      await product.press("Enter");
+      assert.equal(await main.locator(".nav-group[open] a").count(), 6);
+      await page.keyboard.press("Escape");
+      assert.equal(await main.locator("details[open]").count(), 0);
+      await product.evaluate((el) => el.blur());
+      await main.locator("summary").last().hover();
+      await main.locator(".nav-panel:visible").waitFor();
+      await page.mouse.move(0, 0);
+      for (const link of await page.locator(".capabilities a").all()) {
+        await link.hover();
+        assert.ok(await link.locator("span").isVisible());
+      }
+      await page.mouse.move(0, 0);
       const bar = await page.locator(".site-nav").evaluate((nav) => {
         const box = nav.getBoundingClientRect();
         return {
@@ -404,7 +399,7 @@ try {
       });
       assert.equal(bar.position, "sticky", "the bar stays at the top");
       assert.equal(bar.top, 0);
-      assert.equal(bar.height, 56);
+      assert.equal(bar.height, 64);
       assert.equal(bar.colour, PAGE, "the bar is opaque");
       await page.evaluate(() => window.scrollTo(0, 2400));
       assert.equal(
@@ -413,14 +408,21 @@ try {
         "the bar is still at the top after a scroll",
       );
       await page.locator(".nav-cta.btn-primary").waitFor();
-      // The longest platform suffix used to overlap GitHub just above 820px.
-      for (const width of [768, 821, 880, 920, 1024]) {
+      // The desktop links must clear both actions from the first desktop width.
+      for (const width of [881, 920, 1024, 1132, 1280, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
-        const room = await page.locator(".nav-cta").evaluate((action) => {
+        const room = await page.locator(".nav-github").evaluate((action) => {
           const links = document.querySelector(".nav-links").getBoundingClientRect();
           return action.getBoundingClientRect().left - links.right;
         });
         assert.ok(room >= 8, `Download has ${room}px of clearance at ${width}px`);
+        if (width >= 1024) {
+          await checkOpening(page);
+          const buttons = await page
+            .locator(".hero-actions a")
+            .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
+          assert.equal(buttons[0], buttons[1], `The actions share a row at ${width}px`);
+        }
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
       await travel(page);
@@ -434,8 +436,10 @@ try {
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);
       await page.locator(".site-nav[data-body-action]").waitFor();
-      assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), false);
-      assert.equal(await page.locator(".hero-actions a:visible").count(), 1);
+      assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), true);
+      assert.equal(await page.locator(".hero-actions a:visible").count(), 2);
+      assert.equal(await page.locator(".agent-strip a").count(), 6);
+      assert.equal(await page.locator(".releases a").count(), 3);
       assert.equal(
         await page.locator(".hero-actions .btn-primary").getAttribute("href"),
         "/download",
@@ -454,7 +458,8 @@ try {
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
       // Every chapter uses real pictures, with a description or a decorative copy.
-      assert.equal(await page.locator("main img").count(), 14);
+      await openTour(page);
+      assert.equal(await page.locator("main img").count(), 17);
       const annotation = page.locator('.chapter img[src="/product/browser.webp"]');
       assert.match(await annotation.getAttribute("alt"), /Annotate.*Skyhop.*Play now.*hover/);
       assert.match(
@@ -514,20 +519,15 @@ try {
       assert.equal(await page.locator(".transfer article:visible").count(), 2);
       // The wing, diagrams and desktop rest on the page.
       assert.equal(await page.locator(".plate, .plate-flood").count(), 0);
-      assert.equal(await page.locator(".hero-perch .boil-wing").isVisible(), true);
-      assert.equal(
-        await page.locator(".hero").evaluate((hero) => hero.style.getPropertyValue("--opening")),
-        "",
-      );
+      assert.equal(await page.locator(".hero .sculpture svg").isVisible(), true);
+      assert.equal(await page.locator(".hero .sculpture path").getAttribute("d"), LOGO_PATH);
       assert.equal(await page.locator(".thread-sketch:visible").count(), 2);
       assert.equal(await page.locator(".replay").isVisible(), false);
       assert.equal(await page.locator(".chapter .notation path").count(), 4);
-      assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 2);
+      assert.equal(await page.locator(".scene-art .scene-drawing:visible").count(), 1);
       assert.equal(await page.locator(".trust-art:visible").count(), 3);
       assert.equal(await page.locator(".faq-sketch").isVisible(), true);
-      assert.equal(await page.locator(".close .boil-wing").isVisible(), true);
-      // Both the line drawings and the main wing use the original Ghost paths.
-      for (const selector of ["#wing-line", ".hero .sculpture .boil-take", ".close .boil-take"]) {
+      for (const selector of ["#wing-line"]) {
         const paths = page.locator(selector).first().locator(".wing-outline, .wing-eye");
         assert.equal(
           await paths.evaluateAll((parts) => parts.map((part) => part.getAttribute("d")).join("")),
@@ -537,11 +537,7 @@ try {
       const players = page.locator('use[href="#skyhop-player"]');
       assert.ok((await players.count()) > 0);
       assert.ok(await players.evaluateAll((uses) => uses.every((use) => use.closest("#games"))));
-      const flock = await page
-        .locator(".close .boil-take:first-of-type .dot")
-        .evaluateAll((all) => all.map((spot) => getComputedStyle(spot).fill));
-      assert.equal(flock.length, 9, "the nine agents fly after the wing");
-      assert.equal(new Set(flock).size, 9, "each in its own colour");
+
       await page.locator(".handoff-window").scrollIntoViewIfNeeded();
       await checkOpening(page);
       await page
@@ -560,7 +556,7 @@ try {
       assert.ok(await sideways(page));
       await settled(page);
       // A measure in ch used to change by a line when Geist arrived on a slow phone.
-      const stable = await page.locator(".hero-lead").evaluate((lead) => {
+      const stable = await page.locator(".mobile-lead").evaluate((lead) => {
         const frame = document.querySelector(".handoff-window");
         const top = () => frame.getBoundingClientRect().top + window.scrollY;
         const loaded = top();
@@ -580,21 +576,7 @@ try {
       }
       await chooseSecond(page, ".faq-item");
       await page.evaluate(() => document.activeElement?.blur());
-      // On a phone the bar's Download waits while the opening's own is in view, and comes back
-      // once that has scrolled away.
-      const barAction = () =>
-        page.evaluate(() => getComputedStyle(document.querySelector(".nav-cta")).visibility);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForFunction(
-        () => getComputedStyle(document.querySelector(".nav-cta")).visibility === "hidden",
-      );
-      await page.evaluate(() => window.scrollTo(0, 1600));
-      await page.waitForFunction(
-        () => getComputedStyle(document.querySelector(".nav-cta")).visibility === "visible",
-      );
-      assert.equal(await barAction(), "visible");
-      await bring(page, ".close-actions");
-      await page.locator(".nav-cta").waitFor({ state: "hidden" });
+      assert.equal(await page.locator(".nav-cta").isVisible(), false);
       // The phone menu is a solid sheet under the bar, over whatever the page shows behind it.
       await page.evaluate(() => {
         const features = document.querySelector("#features");
@@ -602,12 +584,15 @@ try {
       });
       await page.locator(".nav-menu-button").click();
       await page.getByRole("navigation", { name: "Menu" }).waitFor();
-      // The menu holds the site's places, the public repository and nothing else: there is no
-      // account to sign in to on the site.
-      assert.deepEqual(
-        await page.getByRole("navigation", { name: "Menu" }).getByRole("link").allTextContents(),
-        ["Agents", "Factory", "Features", "FAQ", "Changelog", "GitHub"],
-      );
+      const menu = page.getByRole("navigation", { name: "Menu" });
+      assert.deepEqual(await menu.locator(":scope > a").allTextContents(), [
+        "Changelog",
+        "FAQ",
+        "GitHub",
+      ]);
+      await menu.locator("summary").first().click();
+      assert.equal(await menu.getByRole("link", { name: "Features" }).count(), 1);
+      await menu.locator("summary").first().click();
       await page.waitForFunction(() =>
         document
           .querySelector(".nav-sheet")
@@ -620,7 +605,7 @@ try {
         await page
           .locator(".nav-sheet")
           .evaluate((sheet) => getComputedStyle(sheet).backgroundColor),
-        PAGE,
+        "rgb(10, 10, 10)",
         "the phone menu is solid",
       );
       // And it covers the page from under the bar to the screen's foot.
@@ -631,7 +616,7 @@ try {
       });
       assert.ok(cover.bottom >= cover.height - 1, "the phone menu reaches the screen's foot");
       assert.ok(cover.covers, "the phone menu covers the page");
-      assert.equal(await barAction(), "hidden");
+
       await page.keyboard.press("Escape");
       await page.getByRole("navigation", { name: "Menu" }).waitFor({ state: "hidden" });
       assert.equal(await page.locator(".nav-menu-button:focus").count(), 1);
@@ -654,19 +639,17 @@ try {
       // The narrowest phones still in use: nothing may scroll sideways at 320px either.
       await page.setViewportSize({ width: 320, height: 640 });
       assert.ok(await sideways(page), "the home page scrolls sideways at 320px");
-      for (const line of await page.locator(".hero-line, .close-line").all()) {
-        assert.ok(
-          await line.evaluate(
-            (line) => line.offsetHeight <= parseFloat(getComputedStyle(line).lineHeight) + 1,
+      assert.ok(
+        await page
+          .locator(".hero-title")
+          .evaluate(
+            (el) => el.offsetHeight <= 2 * Number.parseFloat(getComputedStyle(el).lineHeight) + 1,
           ),
-          `one line at 320px: ${await line.textContent()}`,
-        );
-      }
+      );
       await roster(page);
       await settled(page);
       await audit(page, "the home page at 320px");
-      // Word arrivals must still allow a long word to wrap at twice the text size.
-      for (const title of await page.locator(".hero-title, .close-title, #agents-title").all()) {
+      for (const title of await page.locator(".hero-title,.close .title,#agents-title").all()) {
         const fits = await title.evaluate((element) => {
           const style = getComputedStyle(element);
           const size = parseFloat(style.fontSize);
@@ -674,12 +657,7 @@ try {
           element.style.fontSize = `${size * 2}px`;
           element.style.lineHeight = `${line * 2}px`;
           const column = element.closest(".wrap");
-          return (
-            element.scrollWidth <= column.clientWidth &&
-            [...element.querySelectorAll(".hero-line .word-in")].every(
-              (word) => word.offsetHeight <= line * 2 + 1,
-            )
-          );
+          return element.scrollWidth <= column.clientWidth;
         });
         assert.ok(fits, `fits with enlarged text: ${await title.textContent()}`);
       }
@@ -812,24 +790,7 @@ try {
       await motion.route("**/*", (route) =>
         route.request().url().startsWith(base) ? route.continue() : route.abort(),
       );
-      // The opening's words rise as the page loads and have landed a second later, which a slow
-      // machine can be too late to see. So the page itself notes each one as it starts.
       await motion.addInitScript(() => {
-        window.boils = [];
-        window.wordsFlipped = [];
-        document.addEventListener(
-          "animationstart",
-          (event) => {
-            if (
-              event.animationName === "boil" &&
-              event.target.matches(".get .boil-wing .boil-take")
-            )
-              window.boils.push(event.animationName);
-            if (event.target instanceof Element && event.target.matches(".hero-title .word-in"))
-              window.wordsFlipped.push(event.animationName);
-          },
-          true,
-        );
         // Observe the studio's own context. Creating a second one can evict the
         // first, and WebKit can return an object with no usable drawing buffer.
         const getContext = HTMLCanvasElement.prototype.getContext;
@@ -856,7 +817,7 @@ try {
         kept = await motion.evaluate(() => document.documentElement.classList.contains("js"));
       }
       assert.ok(kept, "the page's scripts come alive in time for it to keep its motion");
-      await motion.waitForFunction(() => window.wordsFlipped.includes("word-in"));
+
       await motion.waitForFunction(() => window.studioContext);
       const contextState = await motion.evaluate(() => window.studioContext);
       const webgl = contextState === "ready";
@@ -865,7 +826,7 @@ try {
         assert.equal(await motion.locator('canvas.studio[aria-hidden="true"]').count(), 1);
       } else {
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
-        assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
+        assert.equal(await motion.locator(".hero .sculpture svg").isVisible(), true);
         assert.equal(await motion.locator(".replay").isVisible(), false);
         // WebKit reports the loss at creation as a console error. Allow only that one.
         const loss = motionFailures.indexOf("WebGL: context lost.");
@@ -874,35 +835,24 @@ try {
       }
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
-      // The paper unwinds locally. Reversing scroll returns to the first pose without
-      // changing the visible portion of the picture.
+      // No element collides with the central mark after a scroll or resize.
       for (const width of [1024, 1132, 1280, 1366, 1440]) {
         await motion.setViewportSize({ width, height: 900 });
         await checkOpening(motion);
         await motion.evaluate(() => window.scrollTo({ top: 260, behavior: "instant" }));
-        await motion.waitForFunction(
-          () => Number(document.querySelector(".hero").style.getPropertyValue("--opening")) > 0.1,
-        );
+
         await checkOpening(motion);
         await toTop(motion);
-        await motion.waitForFunction(
-          () => document.querySelector(".hero").style.getPropertyValue("--opening") === "0.0000",
-        );
+
         await checkOpening(motion);
       }
-      await bring(motion, ".factory-steps article:last-child");
-      await motion.waitForFunction(
-        () =>
-          Number(document.querySelector(".factory-story").style.getPropertyValue("--run")) > 0.55,
-      );
+      await openTour(motion);
       await roster(motion, "claude-code");
       await motion.locator('.choice input[value="pi"]').click();
       await roster(motion, "pi");
       assert.ok((await motion.locator("canvas").count()) <= 1);
       await bring(motion, ".chapter:first-child");
-      await motion.waitForFunction(
-        () => document.querySelector(".chapter").style.getPropertyValue("--p") !== "",
-      );
+
       await roster(motion, "pi");
       // A block that takes focus arrives at once, however far from the window it is: the keyboard
       // gets to a control before the scroll has brought its block in, and the browser shows what
@@ -941,24 +891,16 @@ try {
         await inspectFrame(motion);
         await replay.click();
         assert.equal(await motion.locator(".reel input:checked").count(), 0);
-        await bring(motion, '[data-model="devices"]');
-        await motion.locator('[data-model="devices"][data-painted]').waitFor({ state: "attached" });
+
         assert.equal(await motion.locator("canvas.studio").count(), 1);
+        await motion.locator("#games").evaluate((el) => (el.closest("details").open = false));
+        await bring(motion, ".close-actions");
+        await motion.locator("canvas.studio").waitFor({ state: "hidden" });
+        await motion.locator("#games").evaluate((el) => (el.closest("details").open = true));
       }
       await travel(motion);
       assert.ok(await sideways(motion), "the moving home page scrolls sideways at its foot");
-      // Every block has arrived by now, so the page can be audited whole; the wing has drawn
-      // itself.
       await arrived(motion);
-      await bring(motion, ".get .boil-wing");
-      await motion.waitForFunction(
-        () =>
-          [...document.querySelectorAll(".get .boil-wing .wing-outline")].every(
-            (line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) === 0,
-          ),
-        null,
-        { timeout: 8000 },
-      );
       await motion.waitForFunction(() =>
         [
           ...document.querySelectorAll(
@@ -966,14 +908,7 @@ try {
           ),
         ].every((line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset) === 0),
       );
-      // The nine agents have come in after it, each spot in place.
-      await motion.waitForFunction(() =>
-        [...document.querySelectorAll(".get .boil-wing .dot")].every(
-          (spot) => getComputedStyle(spot).opacity === "1",
-        ),
-      );
-      // Each of the three takes starts and settles. A reading page never loops indefinitely.
-      await motion.waitForFunction(() => window.boils.length >= 3);
+
       await motion.evaluate(() => {
         Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
         document.dispatchEvent(new Event("visibilitychange"));
@@ -1002,7 +937,7 @@ try {
       await motion.mouse.move(0, 0);
       await motion.waitForTimeout(1600);
       await audit(motion, "the home page with motion, under a light system");
-      await bring(motion, ".get .boil-wing");
+      await bring(motion, ".close-actions");
       await motion.screenshot({ path: join(artifacts, `${name}-motion-end.png`) });
       await motion.setViewportSize({ width: 390, height: 844 });
       await toTop(motion);
@@ -1015,7 +950,7 @@ try {
           .evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost")));
         assert.equal(await motion.locator("[data-painted],canvas.studio").count(), 0);
         assert.equal(await motion.locator(".replay").isVisible(), false);
-        assert.equal(await motion.locator(".sculpture .boil-wing").isVisible(), true);
+        assert.equal(await motion.locator(".hero .sculpture svg").isVisible(), true);
       }
       await motion.locator(".choice").first().hover();
       await motion.emulateMedia({ reducedMotion: "reduce" });
@@ -1038,16 +973,17 @@ try {
       await gliding.waitForFunction(() => document.documentElement.hasAttribute("data-ready"));
       await gliding.mouse.move(40, 450);
       await gliding.mouse.move(0, 0);
-      const rested = await glideTo(gliding, ".chapters");
+      const rested = await glideTo(gliding, ".releases");
       await toTop(gliding);
-      await bring(gliding, ".chapters");
+      await bring(gliding, ".releases");
       const chapterAt = await gliding.evaluate(() => Math.round(window.scrollY));
-      assert.ok(Math.abs(chapterAt - rested) <= 2, "the glide lands on the chapters");
+      assert.ok(Math.abs(chapterAt - rested) <= 2, "the glide lands on the release cards");
       await moving.close();
       const nojs = await browser.newContext({ javaScriptEnabled: false, colorScheme: "light" });
       const staticPage = await nojs.newPage();
       // Native agent selection and feature groups also work without scripts.
       await staticPage.goto(base);
+      await openTour(staticPage);
       for (const width of [1440, 390]) {
         await staticPage.setViewportSize({ width, height: 900 });
         await roster(staticPage, "claude-code");
@@ -1071,22 +1007,7 @@ try {
         "nothing waits for a script to arrive",
       );
       assert.equal(await staticPage.locator(".transfer .thread-sketch:visible").count(), 2);
-      assert.deepEqual(
-        await staticPage
-          .locator(".get .boil-wing .wing-outline")
-          .evaluateAll((paths) =>
-            paths.map((path) => [
-              getComputedStyle(path).strokeDasharray,
-              getComputedStyle(path.closest(".boil-take")).opacity,
-            ]),
-          ),
-        [
-          ["none", "1"],
-          ["none", "0"],
-          ["none", "0"],
-        ],
-        "the wing is drawn whole, in one tracing",
-      );
+      assert.equal(await staticPage.locator(".hero .sculpture path").getAttribute("d"), LOGO_PATH);
       assert.equal(await staticPage.locator("details.faq-item[open]").count(), 1);
       await staticPage.setViewportSize({ width: 390, height: 844 });
       // Check the destination without depending on animation frames in a script-free context.
@@ -1095,8 +1016,9 @@ try {
       await staticPage.locator(".nav-menu-button").click();
       assert.equal(
         await staticPage.locator(".nav-sheet").evaluate((sheet) => sheet.offsetWidth),
-        await staticPage.locator(".nav-bar").evaluate((bar) => bar.offsetWidth),
+        await staticPage.evaluate(() => window.innerWidth),
       );
+      await staticPage.locator(".nav-sheet summary").first().click();
       await staticPage.locator('.nav-sheet a[href="/#features"]').click();
       await staticPage.waitForURL("**/#features");
       const title = await staticPage.locator("#features-title").boundingBox();
@@ -1113,7 +1035,7 @@ try {
             await staticPage
               .locator(".remote")
               .evaluate((el) => getComputedStyle(el).backgroundColor),
-            PAGE,
+            "rgb(19, 18, 17)",
             "the unpaired recovery screen stays dark under a light system",
           );
         }
