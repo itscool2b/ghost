@@ -3,8 +3,7 @@
 Two workflows build installers. `Publish` is started once a piece of work is finished and puts a
 version in front of people: see [Published builds and in-app updates](#published-builds-and-in-app-updates).
 `Build` is the manual one below, for trying a branch: its installers are never published and do
-not update themselves. No publisher signs either kind for the operating systems (the owner chose
-to stay unsigned on 2026-11-06).
+not update themselves. Only `Publish` requests Windows publisher signatures.
 
 The manual `Build` workflow produces unsigned acceptance artifacts for four explicit targets:
 
@@ -58,7 +57,8 @@ The update includes everything merged since the last release.
    0.1.1787); the first chosen version, 0.2.0, is newer than all of those.
 3. **Four targets build with their updater signatures** (`pnpm bundle --signed-updater`): the
    universal macOS app and DMG, Windows x64 and ARM64 NSIS installers, and the Linux AppImage, deb
-   and rpm. macOS is signed ad hoc. No publisher signs the installers for the operating systems.
+   and rpm. macOS is signed ad hoc. On Windows, Tauri calls the Azure signing hook on the app
+   before packaging and on the installer before it generates the updater signature.
 4. **`ghost-release prepare` and `verify` check every byte.** They refuse a missing or doubled
    package, a package without its signature, a signature that does not verify against the trusted
    public key or is bound to another version, and a package built as another version. They write
@@ -86,16 +86,13 @@ was built in US Eastern time.
   installed copy accept other bytes, an older version, or another product's package.
 - **Whoever holds the private key can sign an update**, and whoever can also publish a release in
   this repository can deliver it. So the key lives only in GitHub's secret store and in the
-  owner's own backup; it is never in the repository, a log or a command line. The workflow runs
-  only for pushes to main and manual runs by people with write access. A pull request, from a
-  fork or not, never runs it.
+  owner's own backup. The workflow accepts only manual runs on main by people with write access.
 - **The build runs third-party code** (crates, npm packages, pinned actions) in the step that
   holds the key. A malicious dependency could read it there. Dependencies are locked, actions are
   pinned to commits, and the cache is written only by main.
-- **No publisher vouches for the installers to the operating system.** Windows and macOS warn
-  before a downloaded installer runs, and the download page says so and how to open it. An update
-  the app downloads itself is not stopped by those warnings; Smart App Control, where it is on,
-  can still block an unsigned installer.
+- **Windows verifies the publisher separately.** Both Windows jobs check the app and NSIS
+  installer for valid Authenticode signatures, timestamps and matching publishers before upload.
+  SmartScreen can still warn about a new download. The Mac build still needs notarization.
 - **Losing the private key ends updates** for every installed copy: a new key means a new public
   key, which old copies do not trust. They would have to be reinstalled by hand.
 
@@ -107,10 +104,27 @@ was built in US Eastern time.
 | Repository secret | `TAURI_SIGNING_PRIVATE_KEY` | The updater's private key |
 | Repository secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password |
 
-A publisher's signature can be added later in the same workflow (Developer ID and notarization on
-macOS, Authenticode on Windows) and the plan's `publisher_signed` set, which drops the download
-page's warnings. The workflow that did both for a manual release was removed with this change; it
-is in the history (`.github/workflows/release.yml` before #148).
+### Windows publisher signing
+
+Set the repository Actions secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
+`AZURE_SUBSCRIPTION_ID` to the identifiers of the existing signing app, tenant and subscription.
+Azure login uses OpenID Connect. No client secret or exported signing key is needed.
+
+The Entra federated credential must match the main branch's exact subject. Read the prefix
+with `gh api repos/itscool2b/ghostADE/actions/oidc/customization/sub --jq .sub_claim_prefix`
+and append `:ref:refs/heads/main`. Keep the immutable IDs in that prefix. The issuer is
+`https://token.actions.githubusercontent.com` and the audience is `api://AzureADTokenExchange`.
+The signing app needs the Artifact Signing Certificate Profile Signer role for the profile.
+Branch trust covers any workflow able to request an ID token on main. Review changes to
+workflow permissions and signing scripts carefully.
+
+The Windows jobs use the same ArtifactSigning PowerShell module as Microsoft's
+[signing action](https://github.com/Azure/artifact-signing-action). Tauri's
+[custom signing command](https://v2.tauri.app/distribute/sign/windows/) runs it during
+packaging so the installer contains the signed app. The hook requests an RFC 3161 timestamp
+from `http://timestamp.acs.microsoft.com` and uses SHA-256 for both digests.
+Signing an installer after Tauri writes its `.sig` would invalidate the update.
+If login, signing or verification fails, fix the cause before retrying Publish.
 
 ### What the app does
 
@@ -216,7 +230,8 @@ version. It streams the exact verified bytes into the new stage. Missing or inva
   (`linux-x86_64-appimage` and the plain `linux-x86_64`, which the updater reads for an AppImage),
   the deb (`linux-x86_64-deb`) and the rpm (`linux-x86_64-rpm`).
 - `downloads.json`, the website's catalog: the version, notes, each installer's link, size and
-  hash, `signed` (the packages carry updater signatures) and `publisher_signed`.
+  hash, `signed` (updater signatures), `windows_signed` (both Windows targets) and
+  `publisher_signed` (all platforms). Earlier catalogs without `windows_signed` keep their warnings.
 - `SHA256SUMS` and `releases/<version>/SHA256SUMS`, covering package and detached-signature bytes.
 - `releases/<version>/`, with copied packages and signatures: the files of the GitHub release.
 - `release-plan.json` and `COMPLETE`, local preparation records that are not public release objects.

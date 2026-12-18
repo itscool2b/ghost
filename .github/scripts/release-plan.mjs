@@ -7,7 +7,7 @@
 // Environment: RELEASE_CHANNEL (staging or stable), RELEASE_NOTES, GHOST_UPDATER_PUBLIC_KEY,
 // and optionally RELEASE_VERSION (the version the packages were built as, when the build was
 // given one; the workspace's by default), RELEASE_PUBLISHER_SIGNED (`true` only when a publisher
-// signed the packages for the operating systems) and RELEASE_DATE (RFC 3339; now by default).
+// signed all platforms), RELEASE_WINDOWS_SIGNED for Authenticode and RELEASE_DATE (RFC 3339).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,6 +71,7 @@ export function plan({
   date,
   version,
   publisherSigned = false,
+  windowsSigned = false,
 }) {
   if (channel !== "staging" && channel !== "stable") {
     throw new Error(`The channel must be staging or stable, not ${JSON.stringify(channel)}`);
@@ -96,6 +97,7 @@ export function plan({
     notes: notes.trim(),
     public_key: publicKey.trim(),
     publisher_signed: publisherSigned === true,
+    windows_signed: windowsSigned === true,
     artifacts: found,
   };
 }
@@ -115,6 +117,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     publicKey: process.env.GHOST_UPDATER_PUBLIC_KEY,
     version: process.env.RELEASE_VERSION,
     publisherSigned: process.env.RELEASE_PUBLISHER_SIGNED === "true",
+    windowsSigned: process.env.RELEASE_WINDOWS_SIGNED === "true",
     date: process.env.RELEASE_DATE || new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
   });
   writeFileSync(output, `${JSON.stringify(result, null, 2)}\n`);

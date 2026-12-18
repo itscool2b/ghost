@@ -16,6 +16,7 @@
 // offers an update only when the published version is higher than its own.
 
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -39,9 +40,23 @@ if (versioned >= 0) {
   args.splice(versioned, 2, "--config", JSON.stringify({ version }));
 }
 const signed = args.indexOf("--signed-updater");
+const windows = args.indexOf("--sign-windows");
+if (windows >= 0) {
+  if (process.platform !== "win32" || signed < 0) {
+    throw new Error("Windows publisher signing requires a Windows updater build.");
+  }
+  const script = fileURLToPath(
+    new URL("../../../.github/scripts/sign-windows.ps1", import.meta.url),
+  );
+  const signCommand = {
+    cmd: "pwsh.exe",
+    args: ["-NoProfile", "-NonInteractive", "-File", script, "-FilePath", "%1"],
+  };
+  args.splice(windows, 1, "--config", JSON.stringify({ bundle: { windows: { signCommand } } }));
+}
 if (signed >= 0) {
   requireUpdaterSigning(process.env);
-  args.splice(signed, 1);
+  args.splice(args.indexOf("--signed-updater"), 1);
   args.push(
     "--config",
     fileURLToPath(new URL("../src-tauri/tauri.updater.conf.json", import.meta.url)),
@@ -70,6 +85,13 @@ const env = releaseBuildEnv(process.env, [
   [sysroot.stdout.trim(), "/rust-toolchain"],
   [repoRoot, "/ghost/"],
 ]);
+if (windows >= 0) {
+  // NSIS hands !uninstfinalize a temporary binary. Isolate it from other runner files.
+  const temp = join(env.RUNNER_TEMP, "ghost-nsis");
+  mkdirSync(temp, { recursive: true });
+  env.TMP = temp;
+  env.TEMP = temp;
+}
 if (process.platform === "darwin" && !env.APPLE_SIGNING_IDENTITY) {
   const lookup = spawnSync("sh", [signingScript, "identity"], {
     encoding: "utf8",

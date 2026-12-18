@@ -42,18 +42,32 @@ const PLATFORMS = [
  * How to open a build nobody has signed, system by system. Shown only for such a build: a signed
  * release opens without any of this.
  */
-function UnsignedSteps({ downloads }: { downloads: readonly { kind: string; file: string }[] }) {
+function InstallSteps({
+  downloads,
+  windowsSigned,
+}: {
+  downloads: readonly { kind: string; file: string }[];
+  windowsSigned: boolean;
+}) {
   const file = (kind: string) => downloads.find((download) => download.kind === kind)?.file;
   const deb = file("linux_x64_deb");
   const rpm = file("linux_x64_rpm");
   const appimage = file("linux_x64_appimage");
   return (
     <ul>
-      <li>
-        <strong>Windows.</strong> SmartScreen says "Windows protected your PC". Choose More info,
-        then Run anyway. Where Smart App Control is on, it may block the installer outright; do not
-        turn it off for Ghost.
-      </li>
+      {windowsSigned ? (
+        <li>
+          <strong>Windows.</strong> Both installers are digitally signed. To check the signature,
+          right-click the installer and open Properties, then Digital Signatures. If Windows reports
+          an invalid signature, stop and download the installer again.
+        </li>
+      ) : (
+        <li>
+          <strong>Windows.</strong> SmartScreen says "Windows protected your PC". Choose More info,
+          then Run anyway. Where Smart App Control is on, it may block the installer outright; do
+          not turn it off for Ghost.
+        </li>
+      )}
       <li>
         <strong>macOS.</strong> The first time you open Ghost, macOS refuses. Open System Settings,
         then Privacy &amp; Security, and choose Open Anyway beside the message about Ghost.
@@ -71,10 +85,9 @@ export default function Download() {
   const release = catalog.release;
   // Only the universal installer covers every architecture on its system.
   const platform = usePlatform();
-  // Two different signatures. An updater signature lets an installed copy update itself, and
-  // every published build has one. A publisher's signature is what an operating system trusts;
-  // without it each system warns before the installer runs, and the page says how to open it.
+  // A missing Windows flag on an older catalog must never imply publisher signing.
   const updates = release?.signed === true;
+  const windowsSigned = release?.windows_signed === true;
   const warned = release !== null && release.publisher_signed !== true;
   return (
     <Page
@@ -99,9 +112,11 @@ export default function Download() {
       ) : null}
       {warned ? (
         <p className="note download-status" role="status">
-          {updates
-            ? "Your system warns about the missing publisher signature. Once installed, Ghost updates itself."
-            : "Preview build. These installers are unsigned and do not update themselves."}
+          {!updates
+            ? "Preview build. These installers are unsigned and do not update themselves."
+            : windowsSigned
+              ? "Windows installers are signed. Apple has not notarized the Mac app. Once installed, Ghost updates itself."
+              : "Your system warns about the missing publisher signature. Once installed, Ghost updates itself."}
         </p>
       ) : null}
       <div className="installers">
@@ -208,14 +223,14 @@ export default function Download() {
           {warned && release ? (
             <>
               <p>
-                No publisher has signed these builds and Apple has not notarized them, so your
-                system warns you before one runs. Each is built from{" "}
-                <a href={REPOSITORY}>the public source</a> by its own workflow.{" "}
+                {!windowsSigned && "These installers have no publisher signature. "}
+                Each installer is built from <a href={REPOSITORY}>the public source</a> by its own
+                workflow.{" "}
                 {updates
                   ? "Ghost shows Update when a new version is ready."
                   : "They do not update themselves: come back here for a newer one."}
               </p>
-              <UnsignedSteps downloads={release.downloads} />
+              <InstallSteps downloads={release.downloads} windowsSigned={windowsSigned} />
             </>
           ) : (
             <p>
