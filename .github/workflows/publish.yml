@@ -5,7 +5,7 @@
 #
 # Who can run it: a manual run (only people who can write to the repository), on main only.
 # A pull request never runs it, so a fork never sees the signing key. The key signs updater
-# packages only; no publisher signs the installers for the operating systems yet.
+# packages only. Azure signs the Windows binaries before Tauri signs the update packages.
 name: Publish
 
 on:
@@ -47,8 +47,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Require main and the updater key
+      - name: Require main and signing configuration
         env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           GHOST_UPDATER_PUBLIC_KEY: ${{ vars.GHOST_UPDATER_PUBLIC_KEY }}
         run: |
@@ -57,7 +60,7 @@ jobs:
             exit 1
           fi
           missing=()
-          for name in TAURI_SIGNING_PRIVATE_KEY GHOST_UPDATER_PUBLIC_KEY; do
+          for name in TAURI_SIGNING_PRIVATE_KEY GHOST_UPDATER_PUBLIC_KEY AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
@@ -108,6 +111,9 @@ jobs:
 
   bundle:
     name: bundle (${{ matrix.target }})
+    permissions:
+      contents: read
+      id-token: write
     needs: plan
     if: needs.plan.outputs.publish == 'true'
     strategy:
@@ -203,6 +209,18 @@ jobs:
           $toolchain = Join-Path $env:GITHUB_WORKSPACE '.github/cmake/windows-arm64-clang.cmake'
           "CMAKE_TOOLCHAIN_FILE=$($toolchain.Replace('\', '/'))" >> $env:GITHUB_ENV
 
+      - name: Install the Windows signing module
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Install-Module -Name ArtifactSigning -RequiredVersion 0.1.8 -Scope CurrentUser -Repository PSGallery -Force -ErrorAction Stop
+      - name: Sign in to Azure with the main branch identity
+        if: runner.os == 'Windows'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Build the bundles with their updater signatures
         env:
           # The one step that holds the updater's private key.
@@ -210,7 +228,14 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # The AppImage tools run from their own extraction instead of needing FUSE.
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: pnpm --filter @ghost/desktop bundle --signed-updater --app-version "$BUILD_VERSION" --target "$BUNDLE_TARGET" --bundles "$BUNDLE_FORMATS"
+        run: |
+          signing=()
+          if [[ "$RUNNER_OS" == Windows ]]; then signing+=(--sign-windows); fi
+          pnpm --filter @ghost/desktop bundle --signed-updater "${signing[@]}" --app-version "$BUILD_VERSION" --target "$BUNDLE_TARGET" --bundles "$BUNDLE_FORMATS"
+      - name: Verify Windows publisher signatures before upload
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/scripts/sign-windows.ps1 -VerifyBundle
 
       - name: Upload the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -273,6 +298,8 @@ jobs:
           RELEASE_CHANNEL: stable
           RELEASE_NOTES: ${{ needs.plan.outputs.notes }}
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          # Both Windows jobs must verify the app and installer before this job can run.
+          RELEASE_WINDOWS_SIGNED: "true"
         run: |
           mkdir "$RUNNER_TEMP/artifacts"
           find "$RUNNER_TEMP/downloaded" -type f -exec mv -n {} "$RUNNER_TEMP/artifacts/" \;
@@ -293,7 +320,7 @@ jobs:
             printf '%s\n\n' "$RELEASE_NOTES"
             echo "Installed copies show **Update** for this version by themselves. To install from scratch, use [onghost.dev/download](https://onghost.dev/download)."
             echo
-            echo "No publisher has signed these installers yet, so Windows and macOS warn before one runs; the download page says how to open it. Every package carries an updater signature, which Ghost checks before it installs an update."
+            echo "The Windows app and installers carry timestamped publisher signatures. Apple has not notarized the Mac app. Ghost checks a separate signature before installing an update."
             echo
             echo '```'
             cat "$payload/SHA256SUMS"

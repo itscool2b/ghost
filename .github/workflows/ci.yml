@@ -560,6 +560,10 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         shell: pwsh
         run: ./.github/scripts/test-prepare-webdriver.ps1
+      - name: Test Windows signing safeguards without Azure access
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/test-sign-windows.ps1
 
   rust:
     name: rust (${{ matrix.os }})

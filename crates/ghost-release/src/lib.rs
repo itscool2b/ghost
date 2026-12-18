@@ -38,9 +38,11 @@ pub struct ReleasePlan {
     pub public_key: String,
     /// Whether a publisher signed the packages for the operating systems (Authenticode,
     /// Developer ID and notarization), which is separate from the updater signatures checked here.
-    /// False unless the plan says so: the download page then says each system will warn.
     #[serde(default)]
     pub publisher_signed: bool,
+    /// Set only after both Windows jobs verified the app and NSIS installer.
+    #[serde(default)]
+    pub windows_signed: bool,
     pub artifacts: Vec<Artifact>,
 }
 
@@ -162,9 +164,10 @@ struct CatalogRelease<'a> {
     /// Whether the packages carry verified updater signatures, so an installed copy updates
     /// itself. Every release this crate prepares does.
     signed: bool,
-    /// Whether a publisher signed the packages for the operating systems. When not, the download
-    /// page says each system warns before one runs, and how to open it.
+    /// Whether all platforms have publisher signatures.
     publisher_signed: bool,
+    /// Whether both Windows architectures have verified Authenticode signatures.
+    windows_signed: bool,
     version: &'a str,
     pub_date: &'a str,
     notes: &'a str,
@@ -467,6 +470,7 @@ fn assemble(
                     channel: plan.channel,
                     signed: true,
                     publisher_signed: plan.publisher_signed,
+                    windows_signed: plan.windows_signed || plan.publisher_signed,
                     version: &plan.version,
                     pub_date: &plan.pub_date,
                     notes: &plan.notes,

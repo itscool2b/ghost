@@ -53,6 +53,7 @@ const plan = {
   pub_date: "2026-10-26T12:00:00Z",
   notes: "Synthetic browser fixture. Not an installer.\n<script>not executable</script>",
   public_key: fixture.public_key,
+  windows_signed: true,
   artifacts: [],
 };
 for (const [kind, file] of entries) {
@@ -79,13 +80,16 @@ try {
   const catalog = JSON.parse(await readFile(join(stage, "downloads.json"), "utf8"));
   assert.match(html, /Staging preview/);
   assert.doesNotMatch(html, /Installer coming soon|Not published/);
-  // A stage has updater signatures, so the page says an installed copy updates itself, and
-  // without a publisher's signature it says each system warns and how to open the installer.
+  // Simulate the Windows verification result without claiming macOS notarization.
   assert.equal(catalog.release.signed, true);
   assert.equal(catalog.release.publisher_signed, false);
+  assert.equal(catalog.release.windows_signed, true);
   assert.doesNotMatch(html, /These installers are unsigned/);
   assert.match(html, /Once installed, Ghost updates itself/);
-  assert.match(html, /Run anyway/);
+  assert.doesNotMatch(html, /Run anyway|no publisher signature/);
+  assert.match(html, /Digital Signatures/);
+  assert.match(html, /Apple has not notarized/);
+  assert.match(html, /Open Anyway/);
   for (const download of catalog.release.downloads)
     assert.match(
       download.url,

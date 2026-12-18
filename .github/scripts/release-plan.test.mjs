@@ -82,6 +82,10 @@ test("a numbered build's plan takes its version, and refuses a package built as 
   const result = plan({ ...base, names: numbered, version: "0.1.1570" });
   assert.equal(result.version, "0.1.1570");
   assert.equal(result.publisher_signed, false, "no publisher signed it unless the plan says so");
+  assert.equal(result.windows_signed, false);
+  const windows = plan({ ...base, names: NAMES, windowsSigned: true });
+  assert.equal(windows.windows_signed, true);
+  assert.equal(windows.publisher_signed, false);
   assert.equal(
     plan({ ...base, names: numbered, version: "0.1.1570", publisherSigned: true }).publisher_signed,
     true,

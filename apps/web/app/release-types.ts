@@ -14,11 +14,10 @@ export type CatalogRelease = {
 	 *  itself. Every release this crate prepares does.
 	 */
 	signed: boolean,
-	/**
-	 *  Whether a publisher signed the packages for the operating systems. When not, the download
-	 *  page says each system warns before one runs, and how to open it.
-	 */
+	/**  Whether all platforms have publisher signatures. */
 	publisher_signed: boolean,
+	/**  Whether both Windows architectures have verified Authenticode signatures. */
+	windows_signed: boolean,
 	version: string,
 	pub_date: string,
 	notes: string,
