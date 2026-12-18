@@ -3,64 +3,65 @@
     "channel": "stable",
     "signed": true,
     "publisher_signed": false,
-    "version": "0.28.2",
-    "pub_date": "2026-12-17T09:27:15-05:00",
-    "notes": "New projects appear at the top of the sidebar.",
-    "checksums_url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/SHA256SUMS",
+    "windows_signed": true,
+    "version": "0.28.3",
+    "pub_date": "2026-12-18T03:49:56-05:00",
+    "notes": "Ghost checks for updates at its new GitHub address.",
+    "checksums_url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/SHA256SUMS",
     "downloads": [
       {
         "kind": "macos_universal_dmg",
         "label": "macOS · Apple silicon and Intel",
         "requirements": "macOS 13.3 or newer",
-        "file": "Ghost_0.28.2_universal.dmg",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_universal.dmg",
-        "sha256": "ca81aff1d3791cf5ab533a0c05674d754ad0423a96544ac0af5211bce74e92f4",
-        "bytes": 239683347
+        "file": "Ghost_0.28.3_universal.dmg",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost_0.28.3_universal.dmg",
+        "sha256": "7aa8a09413fe5f71df39f2e3e4d0f9ba8d3d80d584a3b3e2825d4ebb1f6a3dc7",
+        "bytes": 239683477
       },
       {
         "kind": "windows_x64_nsis",
         "label": "Windows · x64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.28.2_x64-setup.exe",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_x64-setup.exe",
-        "sha256": "176ea8a98b5b434fcb10dd320673583e47436c0177ce9abf7f60cd5e7ec0ba20",
-        "bytes": 193814939
+        "file": "Ghost_0.28.3_x64-setup.exe",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost_0.28.3_x64-setup.exe",
+        "sha256": "d5966b9377226f979d254bc557b32283e69c7eb9a9ef35acfcb3e4f9cebb78bb",
+        "bytes": 193841536
       },
       {
         "kind": "windows_arm64_nsis",
         "label": "Windows · ARM64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
-        "file": "Ghost_0.28.2_arm64-setup.exe",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_arm64-setup.exe",
-        "sha256": "fc8a0b63ed4c7b6274093f316a7efd94b2b32602de273b14582352dc9fb99154",
-        "bytes": 190914395
+        "file": "Ghost_0.28.3_arm64-setup.exe",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost_0.28.3_arm64-setup.exe",
+        "sha256": "f77a0cdbd4d27775bf208730ed665a9ec75911b3239c23b733bbe9dac9a4bc97",
+        "bytes": 191012056
       },
       {
         "kind": "linux_x64_appimage",
         "label": "Linux · AppImage",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.28.2_amd64.AppImage",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_amd64.AppImage",
-        "sha256": "32060a8c691ca134e45187443765ffca577019d30bcb87ca110996b14d4cc04e",
-        "bytes": 290761208
+        "file": "Ghost_0.28.3_amd64.AppImage",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost_0.28.3_amd64.AppImage",
+        "sha256": "42f87eff6eb09aafc2f2af940244f01e8ad2353fefb6c7ad2e5f4ce1052ffef5",
+        "bytes": 290753016
       },
       {
         "kind": "linux_x64_deb",
         "label": "Linux · Debian and Ubuntu",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost_0.28.2_amd64.deb",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_amd64.deb",
-        "sha256": "a2bf4f18b670466ef1616a6c9c7065d568270eb7d0b6a63beaad01eb7cddd850",
-        "bytes": 209417352
+        "file": "Ghost_0.28.3_amd64.deb",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost_0.28.3_amd64.deb",
+        "sha256": "855470a444e52ff3b556add867110b9fd2453e903a910604931c64cacc0e345b",
+        "bytes": 209417206
       },
       {
         "kind": "linux_x64_rpm",
         "label": "Linux · Fedora and other RPM systems",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
-        "file": "Ghost-0.28.2-1.x86_64.rpm",
-        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost-0.28.2-1.x86_64.rpm",
-        "sha256": "cf7378ee57ef772a179c0e390d72b2f28887658b4b742e15c28b5d878c991f05",
-        "bytes": 209430810
+        "file": "Ghost-0.28.3-1.x86_64.rpm",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.3/Ghost-0.28.3-1.x86_64.rpm",
+        "sha256": "3772e746ebe2206c8bc5ad3aa0a1f2516f3aae0d8c898899bd86fd6f01e5c81e",
+        "bytes": 209430337
       }
     ]
   }
