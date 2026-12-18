@@ -377,21 +377,21 @@ test_ci_runs_only_when_dispatched() {
 # --- check-open-pr.sh ----------------------------------------------------------------------------
 
 open_pr_env() {
-  export GITHUB_REPOSITORY=itscool2b/ghost GITHUB_REPOSITORY_OWNER=itscool2b BRANCH=m0-scaffold \
+  export GITHUB_REPOSITORY=itscool2b/ghostADE GITHUB_REPOSITORY_OWNER=itscool2b BRANCH=m0-scaffold \
     GITHUB_SHA="$SHA"
   fake_gh
 }
 
 # The routes are the exact requests, so these tests also pin them: the open PRs whose head is
 # owner:branch, URL-encoded, and then the one pull request.
-PULLS='repos/itscool2b/ghost/pulls?state=open&head=itscool2b%3Am0-scaffold&per_page=1'
-PULL_7='repos/itscool2b/ghost/pulls/7'
-LISTED_7='[{"number":7,"html_url":"https://github.com/itscool2b/ghost/pull/7"}]'
-PR_7='#7 (https://github.com/itscool2b/ghost/pull/7)'
+PULLS='repos/itscool2b/ghostADE/pulls?state=open&head=itscool2b%3Am0-scaffold&per_page=1'
+PULL_7='repos/itscool2b/ghostADE/pulls/7'
+LISTED_7='[{"number":7,"html_url":"https://github.com/itscool2b/ghostADE/pull/7"}]'
+PR_7='#7 (https://github.com/itscool2b/ghostADE/pull/7)'
 EARLIER=fedcba9876543210fedcba9876543210fedcba98 # the branch's commit before the push ($SHA)
 
 a_pull() { # <state> <head commit> <mergeable as JSON>
-  printf '{"number":7,"state":"%s","head":{"ref":"m0-scaffold","sha":"%s"},"mergeable":%s,"html_url":"https://github.com/itscool2b/ghost/pull/7"}' \
+  printf '{"number":7,"state":"%s","head":{"ref":"m0-scaffold","sha":"%s"},"mergeable":%s,"html_url":"https://github.com/itscool2b/ghostADE/pull/7"}' \
     "$1" "$2" "$3"
 }
 
@@ -553,7 +553,7 @@ test_open_pr_fails_open_on_an_unexpected_answer() {
 
 test_open_pr_fails_open_on_a_listed_pull_request_without_a_number() {
   open_pr_env
-  route "$PULLS" '[{"html_url":"https://github.com/itscool2b/ghost/pull/7"}]'
+  route "$PULLS" '[{"html_url":"https://github.com/itscool2b/ghostADE/pull/7"}]'
   run check-open-pr.sh
   assert_status 0
   assert_step_output covered false
@@ -582,7 +582,7 @@ test_open_pr_fails_open_on_an_unexpected_pull_request() {
 test_open_pr_encodes_the_branch() {
   open_pr_env
   export BRANCH='m1a/core+acp'
-  route 'repos/itscool2b/ghost/pulls?state=open&head=itscool2b%3Am1a%2Fcore%2Bacp&per_page=1' '[]'
+  route 'repos/itscool2b/ghostADE/pulls?state=open&head=itscool2b%3Am1a%2Fcore%2Bacp&per_page=1' '[]'
   run check-open-pr.sh
   assert_status 0
   assert_step_output covered false
@@ -621,23 +621,23 @@ test_open_pr_writes_its_documented_output() {
 # --- plan-nightly-bundle.sh ----------------------------------------------------------------------
 
 nightly_env() {
-  export GITHUB_REPOSITORY=itscool2b/ghost GITHUB_SHA=abcdef0123456789abcdef0123456789abcdef01 \
+  export GITHUB_REPOSITORY=itscool2b/ghostADE GITHUB_SHA=abcdef0123456789abcdef0123456789abcdef01 \
     GITHUB_RUN_ID=900 BRANCH=main WORKFLOW_FILE=build.yml BUNDLE_JOB_PREFIX='bundle ('
   fake_gh
 }
 
 runs_route() { # <json run objects, comma-separated>
-  route "repos/itscool2b/ghost/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
+  route "repos/itscool2b/ghostADE/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
     "{\"total_count\":9,\"workflow_runs\":[$1]}"
 }
 
 a_run() { # <id> <event> <status> <conclusion as JSON>
-  printf '{"id":%s,"event":"%s","status":"%s","conclusion":%s,"html_url":"https://github.com/itscool2b/ghost/actions/runs/%s"}' \
+  printf '{"id":%s,"event":"%s","status":"%s","conclusion":%s,"html_url":"https://github.com/itscool2b/ghostADE/actions/runs/%s"}' \
     "$1" "$2" "$3" "$4" "$1"
 }
 
 jobs_route() { # <run id> <bundle conclusions as JSON: macOS, Windows, Linux>
-  route "repos/itscool2b/ghost/actions/runs/$1/jobs?filter=latest&per_page=100" \
+  route "repos/itscool2b/ghostADE/actions/runs/$1/jobs?filter=latest&per_page=100" \
     "{\"total_count\":4,\"jobs\":[{\"name\":\"plan\",\"conclusion\":\"success\"},{\"name\":\"bundle (macos-26)\",\"conclusion\":$2},{\"name\":\"bundle (windows-2025)\",\"conclusion\":$3},{\"name\":\"bundle (ubuntu-22.04)\",\"conclusion\":$4}]}"
 }
 
@@ -660,7 +660,7 @@ test_nightly_skips_a_commit_a_push_built() {
   run plan-nightly-bundle.sh
   assert_status 0
   assert_step_output build false
-  assert_out "Run https://github.com/itscool2b/ghost/actions/runs/801 (push) already built every bundle for abcdef0"
+  assert_out "Run https://github.com/itscool2b/ghostADE/actions/runs/801 (push) already built every bundle for abcdef0"
 }
 
 test_nightly_skips_a_commit_a_manual_run_built() {
@@ -678,7 +678,7 @@ test_nightly_skips_while_a_push_is_building() {
   run plan-nightly-bundle.sh
   assert_status 0
   assert_step_output build false
-  assert_out "Run https://github.com/itscool2b/ghost/actions/runs/803 (push) is building abcdef0 right now"
+  assert_out "Run https://github.com/itscool2b/ghostADE/actions/runs/803 (push) is building abcdef0 right now"
 }
 
 test_nightly_retries_after_a_nightly_that_only_skipped() {
@@ -697,7 +697,7 @@ test_nightly_does_not_retry_a_commit_it_already_tried() {
   run plan-nightly-bundle.sh
   assert_status 0
   assert_step_output build false
-  assert_out "The nightly already tried abcdef0 in run https://github.com/itscool2b/ghost/actions/runs/700 (failure)"
+  assert_out "The nightly already tried abcdef0 in run https://github.com/itscool2b/ghostADE/actions/runs/700 (failure)"
 }
 
 test_nightly_rebuilds_after_a_failed_push() {
@@ -730,10 +730,10 @@ test_nightly_fails_loudly_when_github_cannot_be_asked() {
 test_nightly_fails_when_a_runs_jobs_cannot_be_read() {
   nightly_env
   runs_route "$SELF,$(a_run 801 push completed '"success"')"
-  route 'repos/itscool2b/ghost/actions/runs/801/jobs*' '' 1
+  route 'repos/itscool2b/ghostADE/actions/runs/801/jobs*' '' 1
   run plan-nightly-bundle.sh
   assert_status 1
-  assert_out "Could not list the jobs of run https://github.com/itscool2b/ghost/actions/runs/801"
+  assert_out "Could not list the jobs of run https://github.com/itscool2b/ghostADE/actions/runs/801"
 }
 
 test_nightly_fails_on_an_unexpected_answer() {

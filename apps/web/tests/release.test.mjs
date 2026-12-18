@@ -8,13 +8,6 @@ import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
 
-/** A download button goes through the site's counter (app/counted.ts). */
-const counted = (url) =>
-  url.replace(
-    /^https:\/\/github\.com\/itscool2b\/(?:ghost|o7|auracode)\/releases\/download\//,
-    "/get/",
-  );
-
 const app = fileURLToPath(new URL("..", import.meta.url));
 const repo = resolve(app, "../..");
 const require = createRequire(import.meta.url);
@@ -96,11 +89,11 @@ try {
   for (const download of catalog.release.downloads)
     assert.match(
       download.url,
-      /^https:\/\/github\.com\/itscool2b\/auracode\/releases\/download\/staging-v/,
+      /^https:\/\/github\.com\/itscool2b\/ghostADE\/releases\/download\/staging-v/,
     );
   assert.match(html, /&lt;script&gt;not executable&lt;\/script&gt;/);
   for (const download of catalog.release.downloads) {
-    assert.ok(html.includes(`href="${counted(download.url)}"`));
+    assert.ok(html.includes(`href="/get/staging-v${catalog.release.version}/${download.file}"`));
     assert.ok(html.includes(download.sha256));
   }
   const build = join(app, "build/client");
@@ -148,7 +141,7 @@ try {
             await page
               .getByRole("link", { name: `Download ${download.label}`, exact: true })
               .getAttribute("href"),
-            counted(download.url),
+            `/get/staging-v${catalog.release.version}/${download.file}`,
           );
         }
         assert.equal(

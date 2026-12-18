@@ -118,15 +118,17 @@ is in the history (`.github/workflows/release.yml` before #148).
 build, an old preview build) report `disabled` and say to install from the download page.
 
 - **Checking is automatic.** 45 seconds after start and every four hours, the app reads
-  `https://github.com/itscool2b/ghost/releases/latest/download/latest.json`: at most 64 KiB,
+  `https://github.com/itscool2b/ghostADE/releases/latest/download/latest.json`: at most 64 KiB,
   HTTPS only. Settings, General, "Check for updates" turns this off; "Check for updates" in
   Settings, About still works then. A check the app made by itself that fails leaves no trace, and
   none runs over a download or an installation.
 - **Redirects are followed only to GitHub's own asset hosts** (`github.com`,
   `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), over HTTPS, five at
-  most. A package address in the manifest must be
-  `https://github.com/itscool2b/ghost/releases/download/v<version>/<file>` with plain names and
-  nothing else: no other repository, no query, no encoded path.
+  most. The website's download catalog uses
+  `https://github.com/itscool2b/ghostADE/releases/download/v<version>/<file>`.
+  The updater also accepts the [three earlier repository paths](name.md). Package addresses
+  in `latest.json` keep using the oldest path so every installed version can update.
+  The tag and filename must be plain names without a query or encoded path.
 - **Update shows at the foot of the sidebar** when a newer version is found. Its panel has the
   version, what is new, what the restart does to work under way, and one button, Update and
   restart: it downloads at most 512 MiB, verifies the signature and the signed version, and

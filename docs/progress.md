@@ -666,7 +666,7 @@ The later helper-failure regression initially expected plain text instead of ter
 caught the incorrect test expectation; the corrected test requires the exact native terminal error
 and exit code -1. All 34 Codex unit tests pass locally after that test-only correction.
 
-Checkpoint `e2416e7` passed [Linux and Windows CI](https://github.com/itscool2b/auracode/actions/runs/40278206764),
+Checkpoint `e2416e7` passed [Linux and Windows CI](https://github.com/itscool2b/ghostADE/actions/runs/40278206764),
 including the native approval regressions, all replay fixtures, generated schema checks, bindings,
 frontend checks and both app smoke runs. macOS was skipped by branch policy. The subsequently added
 helper-failure lifecycle regression compiles and passes Clippy; its execution is part of the next CI
@@ -990,7 +990,7 @@ Windows Application Control blocked the newly linked agent unit-test executable 
 pure cases require CI. No real auth, login, update or paid prompt was run for this checkpoint.
 The auth contracts are from [Claude's CLI reference](https://code.claude.com/docs/en/cli-reference),
 installed CLI help, and [Codex 0.162.1 login source](https://github.com/openai/codex/blob/rust-v0.162.1/codex-rs/cli/src/login.rs).
-Corrected M1c head `887ad12` passed full [Linux/Windows CI](https://github.com/itscool2b/auracode/actions/runs/40281970244).
+Corrected M1c head `887ad12` passed full [Linux/Windows CI](https://github.com/itscool2b/ghostADE/actions/runs/40281970244).
 
 M1e now checks reviewed public npm, GitHub and Homebrew release endpoints in the background on real
 desktop startup, refreshing successful checks after six hours. Bounded HTTPS responses, ETags and
@@ -4823,7 +4823,7 @@ account-sync test suite and final hosted CI remain pending at this checkpoint.
 
 ### 2026-10-30: Complete the final Windows and macOS functionality checks
 
-[Final CI](https://github.com/itscool2b/auracode/actions/runs/40987992919) passed on
+[Final CI](https://github.com/itscool2b/ghostADE/actions/runs/40987992919) passed on
 `b52beae2050579224bdb3c433780c4ce34c9e849`: all six executed jobs succeeded. The binding
 refresh/bootstrap and comparison jobs intentionally skipped because this run used check mode.
 Both platform jobs checked generated bindings against committed bytes; their downloaded exports

@@ -7,7 +7,7 @@ an agent must stop everything it started.
 
 **Status:** pending only the [manual checklist](#manual-checklist-the-users-windows-pc) on a real
 Windows desktop. Every test in [What the tests prove](#what-the-tests-prove) passed in CI on
-windows-2025 and the historical Ubuntu 24.04 runner ([run 40123051214](https://github.com/itscool2b/auracode/actions/runs/40123051214),
+windows-2025 and the historical Ubuntu 24.04 runner ([run 40123051214](https://github.com/itscool2b/ghostADE/actions/runs/40123051214),
 2026-10-24, commit 1d77a29), including the hidden-console tests and the job object killing the
 tree when its owner dies, so the decision below stands. Current product verification targets Windows
 and macOS only. Linux support and verification are deferred; the Linux results below are historical.
@@ -200,7 +200,7 @@ the unit tests, stages the integration tests beside their helpers
 (`.github/scripts/stage-spawn-spike.sh`) and runs them from that folder, which also proves the
 folder works on its own, and on Windows uploads the folder as the `windows-spawn-spike-<sha>`
 artifact for the [manual checklist](#manual-checklist-the-users-windows-pc). The first CI run
-that got through, [run 40123051214](https://github.com/itscool2b/auracode/actions/runs/40123051214) on commit 1d77a29, passed every test on both
+that got through, [run 40123051214](https://github.com/itscool2b/ghostADE/actions/runs/40123051214) on commit 1d77a29, passed every test on both
 runners: 18 on windows-2025 and 14 on Ubuntu 24.04 (the Windows-only and Unix-only tests are
 marked n/a). The macOS column is from local runs (25 consecutive runs with no leftover processes
 when the suite was written).
@@ -244,7 +244,7 @@ its PATH, since the tests and `gui-host.exe` run real git.
 
 - **Without Rust, from CI's artifact.** Every Windows run of ci.yml's rust job uploads the artifact
   `windows-spawn-spike-<sha>` (`<sha>` is the full commit hash; uploaded even when the tests fail,
-  kept for 7 days). The first came from [run 40123051214](https://github.com/itscool2b/auracode/actions/runs/40123051214). Download one from
+  kept for 7 days). The first came from [run 40123051214](https://github.com/itscool2b/ghostADE/actions/runs/40123051214). Download one from
   the run's page or with
   `gh run download <run id> --name windows-spawn-spike-<sha>`, and keep its three executables
   (`windows-spawn-tests.exe`, `spawn-probe.exe`, `gui-host.exe`) together in any folder; they need

@@ -101,12 +101,19 @@ fn complete_stage_has_exact_target_urls_and_no_private_paths() {
     assert!(!catalog.contains(&temp.path().to_string_lossy().to_string()));
     let catalog: Value = serde_json::from_str(&catalog).unwrap();
     assert_eq!(catalog["release"]["downloads"].as_array().unwrap().len(), 6);
+    for download in catalog["release"]["downloads"].as_array().unwrap() {
+        let file = download["file"].as_str().unwrap();
+        assert_eq!(
+            download["url"],
+            format!("https://github.com/itscool2b/ghostADE/releases/download/v0.1.0/{file}")
+        );
+    }
     // Updater-signed, so a copy updates itself; no publisher signed it, so each system warns.
     assert_eq!(catalog["release"]["signed"], true);
     assert_eq!(catalog["release"]["publisher_signed"], false);
     assert_eq!(
         catalog["release"]["checksums_url"],
-        "https://github.com/itscool2b/auracode/releases/download/v0.1.0/SHA256SUMS"
+        "https://github.com/itscool2b/ghostADE/releases/download/v0.1.0/SHA256SUMS"
     );
     assert_eq!(
         catalog["release"]["downloads"][0]["sha256"]

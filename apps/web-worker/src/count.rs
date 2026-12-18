@@ -13,7 +13,7 @@
 
 /// Where installers live. The release feed may still name the repository's old path; GitHub
 /// redirects that, so a download goes to the current one directly.
-const RELEASES: &str = "https://github.com/itscool2b/ghost/releases/download";
+const RELEASES: &str = "https://github.com/itscool2b/ghostADE/releases/download";
 
 /// The one statement that changes a count.
 pub const ADD_ONE: &str = "INSERT INTO daily (day, event, platform, version, n) VALUES (?1, ?2, ?3, ?4, 1) \
@@ -260,7 +260,7 @@ mod tests {
             assert_eq!(count.version, "0.1.1748");
             assert_eq!(
                 to,
-                format!("https://github.com/itscool2b/ghost/releases/download/v0.1.1748/{file}")
+                format!("https://github.com/itscool2b/ghostADE/releases/download/v0.1.1748/{file}")
             );
         }
         // A release made while the app was o7 is still counted and sent to its file.
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(count.version, "0.7.0");
         assert_eq!(
             to,
-            "https://github.com/itscool2b/ghost/releases/download/v0.7.0/o7_0.7.0_x64-setup.exe"
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.7.0/o7_0.7.0_x64-setup.exe"
         );
         let (_, to) = location(plan(
             "HEAD",
@@ -280,7 +280,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             to,
-            "https://github.com/itscool2b/ghost/releases/download/staging-v0.2.0/Ghost_0.2.0_amd64.deb"
+            "https://github.com/itscool2b/ghostADE/releases/download/staging-v0.2.0/Ghost_0.2.0_amd64.deb"
         );
     }
 

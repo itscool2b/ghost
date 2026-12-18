@@ -6,14 +6,14 @@
     "version": "0.28.2",
     "pub_date": "2026-12-17T09:27:15-05:00",
     "notes": "New projects appear at the top of the sidebar.",
-    "checksums_url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/SHA256SUMS",
+    "checksums_url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/SHA256SUMS",
     "downloads": [
       {
         "kind": "macos_universal_dmg",
         "label": "macOS · Apple silicon and Intel",
         "requirements": "macOS 13.3 or newer",
         "file": "Ghost_0.28.2_universal.dmg",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost_0.28.2_universal.dmg",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_universal.dmg",
         "sha256": "ca81aff1d3791cf5ab533a0c05674d754ad0423a96544ac0af5211bce74e92f4",
         "bytes": 239683347
       },
@@ -22,7 +22,7 @@
         "label": "Windows · x64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
         "file": "Ghost_0.28.2_x64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost_0.28.2_x64-setup.exe",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_x64-setup.exe",
         "sha256": "176ea8a98b5b434fcb10dd320673583e47436c0177ce9abf7f60cd5e7ec0ba20",
         "bytes": 193814939
       },
@@ -31,7 +31,7 @@
         "label": "Windows · ARM64",
         "requirements": "Windows 10 or newer, with Microsoft Edge WebView2",
         "file": "Ghost_0.28.2_arm64-setup.exe",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost_0.28.2_arm64-setup.exe",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_arm64-setup.exe",
         "sha256": "fc8a0b63ed4c7b6274093f316a7efd94b2b32602de273b14582352dc9fb99154",
         "bytes": 190914395
       },
@@ -40,7 +40,7 @@
         "label": "Linux · AppImage",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
         "file": "Ghost_0.28.2_amd64.AppImage",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost_0.28.2_amd64.AppImage",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_amd64.AppImage",
         "sha256": "32060a8c691ca134e45187443765ffca577019d30bcb87ca110996b14d4cc04e",
         "bytes": 290761208
       },
@@ -49,7 +49,7 @@
         "label": "Linux · Debian and Ubuntu",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
         "file": "Ghost_0.28.2_amd64.deb",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost_0.28.2_amd64.deb",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost_0.28.2_amd64.deb",
         "sha256": "a2bf4f18b670466ef1616a6c9c7065d568270eb7d0b6a63beaad01eb7cddd850",
         "bytes": 209417352
       },
@@ -58,7 +58,7 @@
         "label": "Linux · Fedora and other RPM systems",
         "requirements": "x64 Linux with glibc 2.35 or newer and WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 36 or newer",
         "file": "Ghost-0.28.2-1.x86_64.rpm",
-        "url": "https://github.com/itscool2b/auracode/releases/download/v0.28.2/Ghost-0.28.2-1.x86_64.rpm",
+        "url": "https://github.com/itscool2b/ghostADE/releases/download/v0.28.2/Ghost-0.28.2-1.x86_64.rpm",
         "sha256": "cf7378ee57ef772a179c0e390d72b2f28887658b4b742e15c28b5d878c991f05",
         "bytes": 209430810
       }

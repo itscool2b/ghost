@@ -22,12 +22,10 @@ use sha2::{Digest, Sha256};
 const MAX_PLAN: u64 = 64 * 1024;
 const MAX_SIGNATURE: u64 = 4096;
 const MAX_ARTIFACT: u64 = 512 * 1024 * 1024;
-/// Where a GitHub release serves its files: `<this>/<tag>/<file>`. The repository is
-/// `itscool2b/ghost`, but until 19 November 2026 it was `itscool2b/auracode`, and a copy from then
-/// accepts update packages under that path alone (`apps/desktop/src-tauri/src/updater.rs`). So the
-/// feed names the earlier path, which GitHub redirects to the repository, and copies from after
-/// accept both. Switch to `itscool2b/ghost` once no copy from before the rename is in use.
-const RELEASES: &str = "https://github.com/itscool2b/auracode/releases/download";
+/// The website links directly to the current repository.
+const RELEASES: &str = "https://github.com/itscool2b/ghostADE/releases/download";
+/// The first installed copies accept only this path in latest.json. GitHub redirects it.
+const UPDATER_RELEASES: &str = "https://github.com/itscool2b/auracode/releases/download";
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -345,6 +343,7 @@ fn assemble(
     copy_to: Option<&Path>,
 ) -> Result<BTreeMap<String, Vec<u8>>> {
     let key = validate(plan)?;
+    let tag = plan.channel.tag(&plan.version);
     let mut platforms = BTreeMap::new();
     let mut downloads = Vec::new();
     let mut checksums = BTreeMap::new();
@@ -406,11 +405,6 @@ fn assemble(
         if let Some(output) = output {
             output.sync_all()?;
         }
-        let url = format!(
-            "{RELEASES}/{}/{}",
-            plan.channel.tag(&plan.version),
-            artifact.file
-        );
         let digest = format!("{:x}", hash.finalize());
         checksums.insert(artifact.file.clone(), digest.clone());
         if let Some((name, encoded, signature, bytes)) = encoded {
@@ -429,6 +423,7 @@ fn assemble(
                 write_new(&root.join(name), &bytes)?;
             }
             checksums.insert(name.clone(), format!("{:x}", Sha256::digest(&bytes)));
+            let url = format!("{UPDATER_RELEASES}/{tag}/{}", artifact.file);
             for target in artifact.kind.targets() {
                 platforms.insert(
                     (*target).to_owned(),
@@ -445,7 +440,7 @@ fn assemble(
                 label: artifact.kind.label(),
                 requirements: artifact.kind.requirements(),
                 file: artifact.file.clone(),
-                url,
+                url: format!("{RELEASES}/{tag}/{}", artifact.file),
                 sha256: digest,
                 bytes: u32::try_from(total)?,
             });
@@ -475,10 +470,7 @@ fn assemble(
                     version: &plan.version,
                     pub_date: &plan.pub_date,
                     notes: &plan.notes,
-                    checksums_url: format!(
-                        "{RELEASES}/{}/SHA256SUMS",
-                        plan.channel.tag(&plan.version)
-                    ),
+                    checksums_url: format!("{RELEASES}/{tag}/SHA256SUMS"),
                     downloads,
                 }),
             })?,
