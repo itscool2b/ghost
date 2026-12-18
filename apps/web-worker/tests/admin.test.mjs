@@ -42,14 +42,14 @@ before(async () => {
       async outboundService(request) {
         const url = new URL(request.url);
         outbound.push(`${request.method} ${url.host}${url.pathname}`);
-        if (url.host === "api.github.com" && url.pathname === "/repos/itscool2b/ghost")
+        if (url.host === "api.github.com" && url.pathname === "/repos/itscool2b/ghostADE")
           return Response.json({
             stargazers_count: 41,
             forks_count: 5,
             subscribers_count: 3,
             open_issues_count: 2,
           });
-        if (url.host === "api.github.com" && url.pathname === "/repos/itscool2b/ghost/releases")
+        if (url.host === "api.github.com" && url.pathname === "/repos/itscool2b/ghostADE/releases")
           return Response.json([
             {
               tag_name: "v0.16.1",
@@ -432,7 +432,7 @@ test("the numbers: the site's counts, Cloudflare's traffic with the owner's toke
   assert.ok(!JSON.stringify(stats).includes(TOKEN), "the token is never sent back");
   // GitHub was asked once: the answer is kept a while.
   assert.equal(
-    outbound.filter((line) => line === "GET api.github.com/repos/itscool2b/ghost").length,
+    outbound.filter((line) => line === "GET api.github.com/repos/itscool2b/ghostADE").length,
     1,
   );
 

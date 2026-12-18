@@ -95,7 +95,7 @@ another agent with the plan carried over.
 | Linux (x64) | `.AppImage`, `.deb`, `.rpm` |
 
 Get the latest from **[onghost.dev/download](https://onghost.dev/download)** or the
-[Releases](https://github.com/itscool2b/ghost/releases/latest) page, each with its SHA-256 checksum.
+[Releases](https://github.com/itscool2b/ghostADE/releases/latest) page, each with its SHA-256 checksum.
 The installers are not signed by a publisher yet, so Windows and macOS ask before the first run;
 the download page says what to do. After that, Ghost updates itself.
 

@@ -14,7 +14,7 @@ import {
 } from "./check-changelog.mjs";
 
 const script = fileURLToPath(new URL("./check-changelog.mjs", import.meta.url));
-const pr = (n) => `([#${n}](https://github.com/itscool2b/ghost/pull/${n}))`;
+const pr = (n) => `([#${n}](https://github.com/itscool2b/ghostADE/pull/${n}))`;
 const valid = [
   "# Changelog",
   "",
@@ -49,6 +49,11 @@ for (const [name, text, problem] of [
   [
     "an entry without its pull request",
     valid.replace(` ${pr(61)}`, ""),
+    /ends with its pull request/,
+  ],
+  [
+    "a link to the former repository name",
+    valid.replace("ghostADE/pull", "ghost/pull"),
     /ends with its pull request/,
   ],
   [

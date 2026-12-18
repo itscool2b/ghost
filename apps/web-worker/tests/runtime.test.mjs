@@ -329,7 +329,7 @@ test("a download is counted once a browser asks, and always sent on to its file"
   assert.equal(response.status, 302);
   assert.equal(
     response.headers.get("location"),
-    "https://github.com/itscool2b/ghost/releases/download/v0.1.1748/Ghost_0.1.1748_x64-setup.exe",
+    "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1748/Ghost_0.1.1748_x64-setup.exe",
   );
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("set-cookie"), null);

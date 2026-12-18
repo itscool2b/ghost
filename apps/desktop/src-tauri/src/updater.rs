@@ -46,12 +46,11 @@ const CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 const MAX_REDIRECTS: usize = 5;
 /// The repository's release assets, and the only hosts GitHub redirects an asset request to.
 ///
-/// The repository was `itscool2b/auracode` until 19 November 2026 and `itscool2b/o7` until
-/// 26 November, and copies from the first of those accept packages under that path alone. So the
-/// release feed still names it (GitHub redirects it to `itscool2b/ghost`, a redirect within
-/// github.com), and this build accepts all three. Only the owner can make a repository under
-/// `itscool2b`, and every package's signature is checked anyway.
-const RELEASES: [&str; 3] = [
+/// The feed still uses the oldest path because the first installed copies accept only that
+/// path. GitHub redirects all three former names to ghostADE. Keep the paths exact and
+/// verify each package's signature and version independently of the redirect.
+const RELEASES: [&str; 4] = [
+    "/itscool2b/ghostADE/releases/download/",
     "/itscool2b/ghost/releases/download/",
     "/itscool2b/o7/releases/download/",
     "/itscool2b/auracode/releases/download/",
@@ -71,9 +70,9 @@ fn channel() -> &'static str {
 /// The newest stable release's manifest, or the one the rolling `staging` release carries.
 fn manifest(staging: bool) -> &'static str {
     if staging {
-        "https://github.com/itscool2b/ghost/releases/download/staging/latest.json"
+        "https://github.com/itscool2b/ghostADE/releases/download/staging/latest.json"
     } else {
-        "https://github.com/itscool2b/ghost/releases/latest/download/latest.json"
+        "https://github.com/itscool2b/ghostADE/releases/latest/download/latest.json"
     }
 }
 
@@ -631,7 +630,7 @@ fn validate_download_url(url: &reqwest::Url, source: &Source) -> Result<(), Upda
 }
 
 /// A package the manifest names must be a file of one of this repository's releases on its
-/// channel: `/itscool2b/ghost/releases/download/<tag>/<file>` (or the repository's earlier path,
+/// channel: `/itscool2b/ghostADE/releases/download/<tag>/<file>` (or one of the earlier paths in
 /// [`RELEASES`]), the tag starting `v` (stable) or
 /// `staging-v`, both parts plain names. Nothing else on GitHub, and nothing anywhere else.
 fn validate_channel_url(url: &reqwest::Url, staging: bool) -> Result<(), UpdateError> {
@@ -1124,7 +1123,7 @@ mod tests {
         }
     }
 
-    const RELEASE: &str = "https://github.com/itscool2b/ghost/releases/download";
+    const RELEASE: &str = "https://github.com/itscool2b/ghostADE/releases/download";
 
     #[test]
     fn update_artifacts_are_files_of_this_repositorys_releases_and_nothing_else() {
@@ -1132,6 +1131,7 @@ mod tests {
         assert!(validate_channel_url(&ok.parse().unwrap(), false).is_ok());
         // The repository's earlier paths: the release feed names the oldest for copies from then.
         for earlier in [
+            "https://github.com/itscool2b/ghost/releases/download/v0.8.0/Ghost_0.8.0_x64-setup.exe",
             "https://github.com/itscool2b/auracode/releases/download/v0.8.0/Ghost_0.8.0_x64-setup.exe",
             "https://github.com/itscool2b/o7/releases/download/v0.8.0/Ghost_0.8.0_x64-setup.exe",
         ] {
@@ -1142,28 +1142,29 @@ mod tests {
         }
         for url in [
             // Another scheme, host, port or a credential.
-            "http://github.com/itscool2b/ghost/releases/download/v0.1.1/app.exe",
-            "https://github.com.evil.example/itscool2b/ghost/releases/download/v0.1.1/app.exe",
-            "https://evil.example/itscool2b/ghost/releases/download/v0.1.1/app.exe",
-            "https://github.com:8443/itscool2b/ghost/releases/download/v0.1.1/app.exe",
-            "https://user@github.com/itscool2b/ghost/releases/download/v0.1.1/app.exe",
+            "http://github.com/itscool2b/ghostADE/releases/download/v0.1.1/app.exe",
+            "https://github.com.evil.example/itscool2b/ghostADE/releases/download/v0.1.1/app.exe",
+            "https://evil.example/itscool2b/ghostADE/releases/download/v0.1.1/app.exe",
+            "https://github.com:8443/itscool2b/ghostADE/releases/download/v0.1.1/app.exe",
+            "https://user@github.com/itscool2b/ghostADE/releases/download/v0.1.1/app.exe",
             // Another repository, or another part of this one.
-            "https://github.com/someone/auracode/releases/download/v0.1.1/app.exe",
+            "https://github.com/someone/ghostADE/releases/download/v0.1.1/app.exe",
+            "https://github.com/itscool2b/ghostADE-fork/releases/download/v0.1.1/app.exe",
             "https://github.com/itscool2b/other/releases/download/v0.1.1/app.exe",
-            "https://github.com/itscool2b/ghost/raw/main/app.exe",
-            "https://github.com/itscool2b/ghost/releases/latest/download/app.exe",
+            "https://github.com/itscool2b/ghostADE/raw/main/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/latest/download/app.exe",
             // A query, a fragment, an encoded or a nested path, a hidden file, no file.
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/app.exe?token=anything",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/app.exe#ignored",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/%2e%2e/app.exe",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/a/app.exe",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/.hidden",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/",
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/app.exe?token=anything",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/app.exe#ignored",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/%2e%2e/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/a/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/.hidden",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1",
             // A tag that is not a version: a hand-made release cannot stand in for one.
-            "https://github.com/itscool2b/ghost/releases/download/build-2026-11-19/app.exe",
-            "https://github.com/itscool2b/ghost/releases/download/vendor/app.exe",
-            "https://github.com/itscool2b/ghost/releases/download/latest/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/build-2026-11-19/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/vendor/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/latest/app.exe",
         ] {
             assert!(
                 validate_channel_url(&url.parse().unwrap(), false).is_err(),
@@ -1189,13 +1190,13 @@ mod tests {
             let url: reqwest::Url = address.parse().unwrap();
             assert_eq!(url.scheme(), "https");
             assert_eq!(url.host_str(), Some("github.com"));
-            assert!(url.path().starts_with("/itscool2b/ghost/releases/"));
+            assert!(url.path().starts_with("/itscool2b/ghostADE/releases/"));
         }
     }
     #[test]
     fn a_redirect_is_followed_only_to_githubs_asset_hosts_over_https() {
         for url in [
-            "https://github.com/itscool2b/ghost/releases/download/v0.1.1/latest.json",
+            "https://github.com/itscool2b/ghostADE/releases/download/v0.1.1/latest.json",
             "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=x",
             "https://objects.githubusercontent.com/github-production-release-asset/1/2?X-Amz-Signature=x",
         ] {
@@ -1205,7 +1206,7 @@ mod tests {
             "http://release-assets.githubusercontent.com/a",
             "https://release-assets.githubusercontent.com.evil.example/a",
             "https://evil.githubusercontent.com/a",
-            "https://raw.githubusercontent.com/itscool2b/ghost/main/latest.json",
+            "https://raw.githubusercontent.com/itscool2b/ghostADE/main/latest.json",
             "https://release-assets.githubusercontent.com:8443/a",
             "https://user:pass@release-assets.githubusercontent.com/a",
             "https://evil.example/a",
@@ -1246,7 +1247,7 @@ mod tests {
         );
         for url in [
             "http://127.0.0.1:9000/app.exe",
-            "https://github.com/itscool2b/ghost/releases/download/v9.9.9/app.exe",
+            "https://github.com/itscool2b/ghostADE/releases/download/v9.9.9/app.exe",
             "http://127.0.0.1:8123/app.exe?x=1",
             "http://evil.example:8123/app.exe",
         ] {

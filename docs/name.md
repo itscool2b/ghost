@@ -1,17 +1,17 @@
 # The name
 
 The product is **Ghost ADE**, "Ghost" for short, at [onghost.dev](https://onghost.dev), built
-from the [itscool2b/ghost](https://github.com/itscool2b/ghost) repository. It has had two names
-before:
+from the [itscool2b/ghostADE](https://github.com/itscool2b/ghostADE) repository. The most recent
+rename changed only the GitHub repository.
 
 | When | Name | Address | Repository |
 |---|---|---|---|
 | until 19 November 2026 | auracode ("Aura" for short) | auracode.si | itscool2b/auracode |
 | 19 to 26 November 2026 | o7 | o7.codes | itscool2b/o7 |
-| since 26 November 2026 | Ghost ADE | onghost.dev | itscool2b/ghost |
+| 26 November to 17 December 2026 | Ghost ADE | onghost.dev | itscool2b/ghost |
+| since 17 December 2026 | Ghost ADE | onghost.dev | itscool2b/ghostADE |
 
-Both times the owner asked for the old name to go everywhere. This page says what the name is
-now, how a copy from before finds its way, and the old names that stay on purpose.
+This page explains how to write the name and which earlier names installed copies still need.
 
 ## How to write it
 
@@ -71,13 +71,11 @@ An update from o7, or straight from auracode, moves to Ghost without losing anyt
   of it names o7 and starts o7's program. The first time Ghost starts it takes that record over
   under its own name, unless the person had switched it off in the system's own list
   (`login_start.rs`, `carry_earlier`).
-- **Updates still reach it.** A copy from the auracode days accepts update packages only under
-  `itscool2b/auracode`'s release path, and a copy from the o7 days under that path or
-  `itscool2b/o7`'s. So the release feed keeps naming `itscool2b/auracode`, which GitHub
-  redirects to `itscool2b/ghost`, and Ghost accepts all three (`ghost-release`'s `RELEASES`, the
-  updater's `RELEASES`). Switch the feed to `itscool2b/ghost` once no copy from before is in
-  use, and never let anyone else take the names `itscool2b/auracode` or `itscool2b/o7`
-  meanwhile (only the owner can).
+- **Updates still reach it.** The website and new copies fetch releases from `itscool2b/ghostADE`.
+  The package URLs in `latest.json` keep using `itscool2b/auracode` because the earliest copies
+  accept only that path. GitHub redirects it to the current repository. The updater accepts all
+  four paths in the table. Keep the three former repository names unused so GitHub can redirect
+  requests from installed copies.
 - **Old settings still work.** `O7_DATA_DIR` and `AURACODE_DATA_DIR` are still read when
   `GHOST_DATA_DIR` is not set, worktree commands still get `O7_PORT` and `AURACODE_PORT` beside
   `GHOST_PORT` (saved Setup and Run commands name them), the app still answers the old

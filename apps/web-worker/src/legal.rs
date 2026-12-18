@@ -540,8 +540,8 @@ mod tests {
             "<p>Use <code>ghost --help</code> and <strong>read <a href=\"https://onghost.dev/terms\">the terms</a></strong>.</p>"
         );
         assert_eq!(
-            html("[GitHub](https://github.com/itscool2b/ghost) and [mail](mailto:a@b.c)"),
-            "<p><a href=\"https://github.com/itscool2b/ghost\" rel=\"noreferrer\">GitHub</a> and <a href=\"mailto:a@b.c\">mail</a></p>"
+            html("[GitHub](https://github.com/itscool2b/ghostADE) and [mail](mailto:a@b.c)"),
+            "<p><a href=\"https://github.com/itscool2b/ghostADE\" rel=\"noreferrer\">GitHub</a> and <a href=\"mailto:a@b.c\">mail</a></p>"
         );
         // Unfinished marks stay as they were typed.
         assert_eq!(html("**open"), "<p>**open</p>");

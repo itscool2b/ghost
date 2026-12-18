@@ -4,19 +4,25 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-
-/** A download button goes through the site's counter (app/counted.ts). */
-const counted = (url) =>
-  url.replace(
-    /^https:\/\/github\.com\/itscool2b\/(?:ghost|o7|auracode)\/releases\/download\//,
-    "/get/",
-  );
+import { counted } from "../app/counted.ts";
 
 const root = new URL("../build/client/", import.meta.url);
 /** The committed catalog: `{ release: null }` until installers are published, then one release. */
 const { release } = JSON.parse(
   await readFile(new URL("../app/release-catalog.json", import.meta.url), "utf8"),
 );
+
+test("only this repository's current and earlier release URLs go through the counter", () => {
+  const asset = "v0.28.2/Ghost_0.28.2_x64-setup.exe";
+  for (const repo of ["ghostADE", "ghost", "o7", "auracode"]) {
+    const url = `https://github.com/itscool2b/${repo}/releases/download/${asset}`;
+    assert.equal(counted(url), `/get/${asset}`);
+  }
+  for (const repo of ["someone/ghostADE", "itscool2b/ghostADE-fork"]) {
+    const url = `https://github.com/${repo}/releases/download/${asset}`;
+    assert.equal(counted(url), url);
+  }
+});
 
 /**
  * The Worker that serves the site embeds this folder and refuses a build it cannot plan
@@ -85,7 +91,7 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
       assert.ok(downloads.includes(download.sha256), download.file);
       assert.match(
         download.url,
-        /^https:\/\/(github\.com\/itscool2b\/(?:ghost|o7|auracode)\/releases\/download|download\.onghost\.dev)\//,
+        /^https:\/\/(github\.com\/itscool2b\/ghostADE\/releases\/download|download\.onghost\.dev)\//,
       );
     }
     assert.ok(downloads.includes(`href="${release.checksums_url}"`));
@@ -367,7 +373,7 @@ test("the changelog page lists every pull request in CHANGELOG.md, newest first"
   // two text nodes.
   const shown = [
     ...html.matchAll(
-      /<a class="change-pull" href="https:\/\/github\.com\/itscool2b\/ghost\/pull\/(\d+)"><span class="sr-only">Pull request <\/span>#(?:<!-- -->)?(\d+)<\/a>/g,
+      /<a class="change-pull" href="https:\/\/github\.com\/itscool2b\/ghostADE\/pull\/(\d+)"><span class="sr-only">Pull request <\/span>#(?:<!-- -->)?(\d+)<\/a>/g,
     ),
   ].map((match) => {
     assert.equal(match[1], match[2]);
@@ -404,11 +410,11 @@ test("every page links the public repository from its header, menu and footer", 
     "404/",
   ]) {
     const html = await readFile(new URL(`${path}index.html`, root), "utf8");
-    const links = html.match(/href="https:\/\/github\.com\/itscool2b\/ghost"/g) ?? [];
+    const links = html.match(/href="https:\/\/github\.com\/itscool2b\/ghostADE"/g) ?? [];
     assert.ok(links.length >= 3, `${path}: ${links.length} links to the repository`);
     assert.match(
       html,
-      /<a class="btn btn-quiet nav-github" href="https:\/\/github\.com\/itscool2b\/ghost">[\s\S]*?GitHub<\/a>/,
+      /<a class="btn btn-quiet nav-github" href="https:\/\/github\.com\/itscool2b\/ghostADE">[\s\S]*?GitHub<\/a>/,
       path,
     );
   }

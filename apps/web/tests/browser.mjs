@@ -8,13 +8,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, webkit } from "playwright";
 import { LOGO_OUTLINE_PATH, LOGO_PATH } from "../../../packages/ui/src/graphite/logoPaths.ts";
 
-/** A download button goes through the site's counter (app/counted.ts). */
-const counted = (url) =>
-  url.replace(
-    /^https:\/\/github\.com\/itscool2b\/(?:ghost|o7|auracode)\/releases\/download\//,
-    "/get/",
-  );
-
 // Graphite settles a control's colours over 300ms when its state changes; audit the settled page.
 const settled = (page) =>
   page.waitForFunction(() =>
@@ -840,7 +833,7 @@ try {
             await page
               .getByRole("link", { name: `Download ${download.label}`, exact: true })
               .getAttribute("href"),
-            counted(download.url),
+            `/get/v${release.version}/${download.file}`,
           );
         assert.equal(await waiting.count(), 0);
         assert.ok(await sideways(page), "the download page scrolls sideways at 320px");
@@ -1175,7 +1168,7 @@ try {
             await staticPage
               .getByRole("link", { name: `Download ${download.label}`, exact: true })
               .getAttribute("href"),
-            counted(download.url),
+            `/get/v${release.version}/${download.file}`,
           );
       // The appearance needs no script: dark, under a system that asks for light.
       assert.equal(await pageColour(staticPage), PAGE);

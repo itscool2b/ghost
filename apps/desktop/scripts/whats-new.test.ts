@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { split, whatsNewData } from "./whats-new.mjs";
 
 const line = (pull: number, words: string) =>
-  `- ${words} ([#${pull}](https://github.com/itscool2b/ghost/pull/${pull}))`;
+  `- ${words} ([#${pull}](https://github.com/itscool2b/ghostADE/pull/${pull}))`;
 
 describe("what's new, from the changelog", () => {
   it("leads with the words up to the first full stop or colon, as the release notes do", () => {

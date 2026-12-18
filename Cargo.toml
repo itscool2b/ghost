@@ -14,7 +14,7 @@ edition = "2024"
 rust-version = "1.95"
 authors = ["BASH.AI LLC"]
 license = "MIT"
-repository = "https://github.com/itscool2b/ghost"
+repository = "https://github.com/itscool2b/ghostADE"
 publish = false
 
 [workspace.dependencies]

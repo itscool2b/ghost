@@ -340,7 +340,7 @@ release tooling or the repository's own setup adds no line. A change to both des
 app's part. The line goes under `## YYYY-MM-DD` for the day it merges in US Eastern time (the owner's
 clock; 18 November 2026, after evening merges showed under the next day because the days were
 UTC), newest first, and ending with its link,
-`([#N](https://github.com/itscool2b/ghost/pull/N))`. Open the pull request first to learn its
+`([#N](https://github.com/itscool2b/ghostADE/pull/N))`. Open the pull request first to learn its
 number, then commit the line. If it merges on a later day than planned, move the line. Check the
 day with `node .github/scripts/check-changelog.mjs --dates` right before and right after the
 merge: it compares every line's day with the time GitHub recorded, and wants a line whose pull

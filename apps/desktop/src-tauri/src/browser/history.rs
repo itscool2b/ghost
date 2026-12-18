@@ -293,7 +293,7 @@ mod tests {
     fn the_list_searches_every_word_newest_first_and_pages() {
         let mut history = History::default();
         history.visit(
-            "https://github.com/itscool2b/ghost",
+            "https://github.com/itscool2b/ghostADE",
             "Ghost repo",
             NOW - 3.0,
         );
@@ -309,7 +309,7 @@ mod tests {
             [
                 "https://docs.rs/wry",
                 "http://localhost:5173/",
-                "https://github.com/itscool2b/ghost"
+                "https://github.com/itscool2b/ghostADE"
             ]
         );
         assert_eq!(history.list("rust WRY", 10, None).len(), 1);

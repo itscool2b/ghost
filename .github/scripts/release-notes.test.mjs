@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { entries, FALLBACK, headline, MAX_LINES, notes } from "./release-notes.mjs";
 
-const pr = (n) => `([#${n}](https://github.com/itscool2b/ghost/pull/${n}))`;
+const pr = (n) => `([#${n}](https://github.com/itscool2b/ghostADE/pull/${n}))`;
 const changelog = (...days) =>
   [
     "# Changelog",
@@ -13,7 +13,7 @@ const changelog = (...days) =>
   ].join("\n");
 const OLD = changelog([
   "2026-11-18",
-  `- The download page lists installers. They are unsigned. ${pr(146)}`,
+  `- The download page lists installers. They are unsigned. ${pr(146).replace("ghostADE", "ghost")}`,
 ]);
 const NEW = changelog(
   [

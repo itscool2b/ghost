@@ -22,7 +22,7 @@ pub const DAYS: usize = 90;
 /// The days the breakdowns by system and version cover.
 pub const RECENT: usize = 30;
 /// The repository whose public numbers are shown.
-pub const REPOSITORY: &str = "itscool2b/ghost";
+pub const REPOSITORY: &str = "itscool2b/ghostADE";
 /// The site's zone at Cloudflare.
 pub const ZONE: &str = "99e9603f5a9e6ffd580a383a065b29a3";
 

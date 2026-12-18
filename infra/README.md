@@ -412,9 +412,9 @@ rules or build settings):
   because a copy from before the move counts itself at the address it knew, and would otherwise
   go uncounted until it updated. `preview.o7.codes` has no route any more (its route was deleted
   by hand: a deploy whose config lists only a custom domain leaves old routes in place).
-- **The repository** is `itscool2b/ghost` (`gh repo rename`). GitHub redirects both earlier
-  addresses, so the update feed that copies from before read still resolves, and the release
-  feed keeps naming `itscool2b/auracode`, the one path every copy accepts (docs/name.md).
+- **The repository** became `itscool2b/ghost` and then `itscool2b/ghostADE` on 17 December 2026.
+  GitHub redirects all three earlier addresses. The updater manifest keeps naming
+  `itscool2b/auracode`, the one path every copy accepts ([repository history](../docs/name.md)).
 - **The updater's key** did not change. The repository variable that holds its public half was
   copied to `GHOST_UPDATER_PUBLIC_KEY`, which the workflows now read; the two earlier variables
   stay until no workflow run from before could need them.
