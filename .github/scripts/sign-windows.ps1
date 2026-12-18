@@ -26,8 +26,18 @@ $release = (Get-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "target\$env:
 if ($VerifyBundle) {
     $installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle\nsis') -File -Filter '*-setup.exe')
     if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer.' }
-    $appPublisher = Confirm-GhostSignature (Join-Path $release 'ghost.exe')
     $installerPublisher = Confirm-GhostSignature $installers[0].FullName
+    # Tauri restores the unsigned build output after bundling. Inspect the packaged bytes
+    # without running the installer. A fresh folder and -aou expose duplicate executables.
+    $extracted = Join-Path $env:RUNNER_TEMP "ghost-inspect-$([Guid]::NewGuid())"
+    $null = New-Item -ItemType Directory -Path $extracted
+    & 7z.exe e -tNSIS -aou "-o$extracted" $installers[0].FullName 'ghost.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to extract the Windows app from NSIS.' }
+    $apps = @(Get-ChildItem -LiteralPath $extracted -File -Force)
+    if ($apps.Count -ne 1 -or $apps[0].Name -ne 'ghost.exe') {
+        throw 'Expected exactly one packaged ghost.exe.'
+    }
+    $appPublisher = Confirm-GhostSignature $apps[0].FullName
     if (!$appPublisher -or $appPublisher -cne $installerPublisher) {
         throw 'App and installer must have the same publisher.'
     }

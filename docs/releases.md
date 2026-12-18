@@ -123,6 +123,9 @@ The Windows jobs use the same ArtifactSigning PowerShell module as Microsoft's
 [custom signing command](https://v2.tauri.app/distribute/sign/windows/) runs it during
 packaging so the installer contains the signed app. The hook requests an RFC 3161 timestamp
 from `http://timestamp.acs.microsoft.com` and uses SHA-256 for both digests.
+The Windows jobs request an access token for signing immediately after login, while the
+GitHub assertion is fresh. After packaging, Tauri restores the unsigned build output.
+The workflow uses 7-Zip to extract and verify the actual app from the signed installer.
 Signing an installer after Tauri writes its `.sig` would invalidate the update.
 If login, signing or verification fails, fix the cause before retrying Publish.
 
