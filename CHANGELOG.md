@@ -12,6 +12,8 @@ checks the format, and with `--dates` checks each day against the time GitHub sa
 
 ## 2026-12-17
 
+- Ghost checks for updates at its new GitHub address. Older copies can still download updates without a reinstall. ([#294](https://github.com/itscool2b/ghostADE/pull/294))
+
 - New projects appear at the top of the sidebar. Click a project’s name to open it or the arrow beside it for project actions. Hover over a chat or focus it with the keyboard to see its agent. Long pauses no longer bring up a “Still working” notice. ([#293](https://github.com/itscool2b/ghostADE/pull/293))
 
 ## 2026-12-16
