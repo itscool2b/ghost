@@ -20,8 +20,19 @@ $fake.publisher = 'test'
 function Import-Module { param($Name, $RequiredVersion)
     if ($Name -ne 'ArtifactSigning' -or $RequiredVersion -ne '0.1.8') { throw 'Unexpected module' }
 }
-function Get-ChildItem { param($LiteralPath, [switch]$File, $Filter)
-    return [IO.FileInfo]::new($setup)
+$fake.inspections = @()
+$fake.package = 'signed'
+function 7z.exe {
+    if ($args.Count -ne 6 -or $args[0] -ne 'e' -or $args[1] -ne '-tNSIS' -or
+        $args[2] -ne '-aou' -or $args[3] -notlike '-o*' -or
+        $args[4] -ne (Get-Item -LiteralPath $setup).FullName -or $args[5] -ne 'ghost.exe') {
+        throw 'Wrong NSIS extraction command'
+    }
+    $folder = $args[3].Substring(2)
+    $fake.inspections += $folder
+    $global:LASTEXITCODE = 0
+    if ($fake.package -eq 'missing') { return }
+    [IO.File]::WriteAllText((Join-Path $folder 'ghost.exe'), $fake.package)
 }
 function Invoke-ArtifactSigning {
     param($Files, $TimestampRfc3161, $FileDigest, $TimestampDigest, $CodeSigningAccountName, $CertificateProfileName)
@@ -34,9 +45,10 @@ function Invoke-ArtifactSigning {
     $fake.signed++
 }
 function Get-AuthenticodeSignature { param($LiteralPath)
-    $subject = if ($LiteralPath -eq $fake.expectedPaths[0]) { 'test' } else { $fake.publisher }
+    $subject = if ($LiteralPath -like '*-setup.exe') { $fake.publisher } else { 'test' }
+    $status = if ([IO.File]::ReadAllText($LiteralPath) -eq 'signed') { $fake.status } else { 'NotSigned' }
     return [pscustomobject]@{
-        Status = $fake.status
+        Status = $status
         SignerCertificate = @{ Subject = $subject }
         TimeStamperCertificate = $fake.stamp
     }
@@ -51,7 +63,7 @@ function Assert-GhostRejected([scriptblock]$Action, [string]$Reason) {
 try {
     $outside = Join-Path $env:RUNNER_TEMP 'other.exe'
     $otherTemp = Join-Path $env:RUNNER_TEMP 'ghost-nsis\other.tmp'
-    foreach ($path in @($app, "$setup.sig", $testUninstaller, $outside, $otherTemp)) {
+    foreach ($path in @($app, $setup, "$setup.sig", $testUninstaller, $outside, $otherTemp)) {
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
         [IO.File]::WriteAllText($path, 'unsigned')
     }
@@ -65,7 +77,15 @@ try {
     & $hook -FilePath "\\?\$app"
     & $hook -FilePath $testUninstaller
     if ([IO.File]::ReadAllText($testUninstaller) -ne 'signed') { throw 'Unsigned NSIS uninstaller' }
+    # The build output has been restored. Only the installed copy should be checked.
+    [IO.File]::WriteAllText($app, 'unsigned')
+    [IO.File]::WriteAllText($setup, 'signed')
     & $hook -VerifyBundle
+    $fake.package = 'missing'
+    Assert-GhostRejected { & $hook -VerifyBundle } 'exactly one packaged'
+    $fake.package = 'unsigned'
+    Assert-GhostRejected { & $hook -VerifyBundle } 'NotSigned'
+    $fake.package = 'signed'
     if ($fake.signed -ne 2) { throw 'Unexpected signing call count' }
     $fake.stamp = $false
     Assert-GhostRejected { & $hook -VerifyBundle } 'timestamped'
@@ -77,7 +97,11 @@ try {
     Assert-GhostRejected { & $hook -VerifyBundle } 'same publisher'
     Write-Output 'Windows signing safeguards passed.'
 } finally {
-    foreach ($path in @($app, "$setup.sig", $testUninstaller, "$testUninstaller.exe", $outside, $otherTemp)) {
+    foreach ($folder in $fake.inspections) {
+        [IO.File]::Delete((Join-Path $folder 'ghost.exe'))
+        [IO.Directory]::Delete($folder)
+    }
+    foreach ($path in @($app, $setup, "$setup.sig", $testUninstaller, "$testUninstaller.exe", $outside, $otherTemp)) {
         if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
     }
     foreach ($directory in @('target\x86_64-pc-windows-msvc\release\bundle\nsis', 'target\x86_64-pc-windows-msvc\release\bundle', 'target\x86_64-pc-windows-msvc\release', 'target\x86_64-pc-windows-msvc', 'target', 'ghost-nsis')) {
