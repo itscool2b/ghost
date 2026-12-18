@@ -21,7 +21,8 @@ function Confirm-GhostSignature([string]$Path) {
     return $signature.SignerCertificate.Subject
 }
 
-$release = Join-Path $env:GITHUB_WORKSPACE "target\$env:BUNDLE_TARGET\release"
+# Resolve both sides of the check alike. Windows can expose the same folder through an 8.3 alias.
+$release = (Get-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "target\$env:BUNDLE_TARGET\release")).FullName
 if ($VerifyBundle) {
     $installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle\nsis') -File -Filter '*-setup.exe')
     if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer.' }
@@ -36,7 +37,7 @@ if ($VerifyBundle) {
 # No updater key is needed in the signing provider. Use only the azure/login CLI session.
 Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
 $file = Get-Item -LiteralPath ($FilePath -replace '^\\\\\?\\(?=[a-zA-Z]:\\)', '')
-$nsisTemp = Join-Path $env:RUNNER_TEMP 'ghost-nsis'
+$nsisTemp = (Get-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'ghost-nsis')).FullName
 $uninstaller = $file.DirectoryName -eq $nsisTemp -and $file.Name -match '^nst[0-9a-f]{1,4}\.tmp$'
 $binary = $file.Extension -in @('.exe', '.dll') -and
     $file.FullName.StartsWith("$release\", [StringComparison]::OrdinalIgnoreCase)
