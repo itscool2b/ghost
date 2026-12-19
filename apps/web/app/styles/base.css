@@ -56,29 +56,29 @@
   --s-engraving: rgb(246 245 243 / 0.12);
 
   /*
-   * Product frames and details, in the desktop's Ghost palette (packages/ui, tokens.css). static.test.mjs holds
+   * Product frames and details, in the desktop's Void dark palette (packages/ui, themes.css). static.test.mjs holds
    * each of these equal to the desktop's token; the paper is the desktop's own mix, a tenth of
    * the ink over the pane.
    */
-  --m-k: 246 245 243;
-  --m-ink: #f6f5f3;
-  --m-on-ink: #131211;
-  --m-window: #0e0d0c;
-  --m-surface: #131211;
-  --m-raised: #1c1b19;
-  --m-code: #181716;
-  --m-line: #2b2927;
-  --m-rim: rgb(246 245 243 / 0.08);
-  --m-rim-strong: rgb(246 245 243 / 0.14);
+  --m-k: 255 255 255;
+  --m-ink: #ffffff;
+  --m-on-ink: #000000;
+  --m-window: #000000;
+  --m-surface: #080808;
+  --m-raised: #121212;
+  --m-code: #0d0d0d;
+  --m-line: #232323;
+  --m-rim: rgb(255 255 255 / 0.08);
+  --m-rim-strong: rgb(255 255 255 / 0.14);
   --m-ring: rgb(255 255 255 / 0.07);
-  --m-fg-3: #979491;
+  --m-fg-3: #999999;
   --m-frame: rgb(255 255 255 / 0.09);
-  --m-fill: rgb(246 245 243 / 0.06);
-  --m-fill-hover: rgb(246 245 243 / 0.1);
-  --m-card: rgb(246 245 243 / 0.04);
-  --m-selected: rgb(246 245 243 / 0.08);
-  --m-paper: #2a2928;
-  --m-paper-ink: #f6f5f3;
+  --m-fill: rgb(255 255 255 / 0.06);
+  --m-fill-hover: rgb(255 255 255 / 0.1);
+  --m-card: rgb(255 255 255 / 0.04);
+  --m-selected: rgb(255 255 255 / 0.08);
+  --m-paper: #212121;
+  --m-paper-ink: #ffffff;
   --m-float: 0 1px 2px rgb(0 0 0 / 0.3);
   --m-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -12px rgb(0 0 0 / 0.55);
   --m-green: #5fd598;
