@@ -20,17 +20,11 @@ export function keepSummary(summary: HTMLElement) {
     const top = Math.max(floor, Math.min(before, window.innerHeight - height));
     window.scrollBy({ top: box.top - top, behavior: "instant" });
   };
-  requestAnimationFrame(() => {
-    const transitions = summary
-      .closest(".faq-list")
-      ?.getAnimations({ subtree: true })
-      .filter(
-        (animation) =>
-          animation instanceof CSSTransition &&
-          animation.transitionProperty === "grid-template-rows",
-      );
-    if (transitions?.length) {
-      void Promise.allSettled(transitions.map((animation) => animation.finished)).then(afterLayout);
-    } else afterLayout();
-  });
+  // Native ::details-content transitions aren't exposed by getAnimations in every engine.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The production minifier may express a millisecond token in seconds.
+  const token = getComputedStyle(summary).getPropertyValue("--d-base").trim();
+  const duration = Number.parseFloat(token) * (token.endsWith("ms") ? 1 : 1000);
+  if (still) requestAnimationFrame(afterLayout);
+  else window.setTimeout(() => requestAnimationFrame(afterLayout), duration);
 }

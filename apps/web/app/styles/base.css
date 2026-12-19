@@ -564,7 +564,7 @@ svg {
   display: flow-root;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(details:has(> .disclosure), .nav-sheet .nav-group)::details-content {
+  html.js :is(details:has(> .disclosure), .nav-sheet .nav-group)::details-content {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 0fr;
@@ -576,12 +576,16 @@ svg {
       opacity var(--d-press) var(--s-swift),
       content-visibility var(--d-base) allow-discrete;
   }
-  :is(details:has(> .disclosure), .nav-sheet .nav-group)[open]::details-content {
+  html.js :is(details:has(> .disclosure), .nav-sheet .nav-group)[open]::details-content {
     grid-template-rows: 1fr;
     opacity: 1;
   }
   .expand::details-content {
     --d-base: var(--d-swap);
+  }
+  /* Fragment navigation needs a laid-out destination before the browser scrolls. */
+  html.js details.expand[data-jump]::details-content {
+    transition: none;
   }
 }
 

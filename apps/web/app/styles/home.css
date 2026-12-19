@@ -141,15 +141,11 @@
   }
 }
 .agent-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
   padding-block: var(--sp-6) var(--sp-10);
 }
 .agent-window {
   overflow-x: auto;
   scrollbar-width: none;
-  flex: 1;
   padding-block: var(--sp-2);
 }
 .agent-track {
@@ -168,9 +164,6 @@
   position: absolute;
   top: 0;
   left: 100%;
-}
-.agent-lap[aria-hidden],
-.agent-strip .agent-playback {
   display: none;
 }
 .agent-strip a {
@@ -193,14 +186,6 @@
   box-shadow: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-ready] .agent-playback {
-    display: inline-flex;
-    flex: none;
-    width: var(--s-target);
-    height: var(--s-target);
-    padding: 0;
-    color: var(--s-soft);
-  }
   html[data-ready] .agent-window:not(:has(:focus-visible)) {
     mask-image: linear-gradient(90deg, transparent, var(--s-bg) 5% 95%, transparent);
   }
@@ -212,7 +197,7 @@
   }
   [data-hidden] .agent-strip,
   .agent-strip[data-off],
-  .agent-window:is([data-paused], :active) {
+  .agent-window:active {
     --agent-state: paused;
   }
   @media (hover: hover) {

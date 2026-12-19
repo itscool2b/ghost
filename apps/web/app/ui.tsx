@@ -28,6 +28,14 @@ export function Disclosure({
   );
 }
 
+export function openDestination(panel: HTMLDetailsElement) {
+  panel.dataset.jump = "";
+  panel.open = true;
+  // Commit the open layout before restoring transitions for the next click.
+  void panel.offsetHeight;
+  delete panel.dataset.jump;
+}
+
 /**
  * Same-document jumps get their own router history entries. Otherwise every native fragment
  * shares the "default" scroll position, even with a fragment visited on a different page.
@@ -59,7 +67,7 @@ export function SectionLink({
         if (!target) return;
         // A second visit to the same hash must reopen a previously collapsed section too.
         const panel = target.closest<HTMLDetailsElement>("details.expand");
-        if (panel) panel.open = true;
+        if (panel) openDestination(panel);
         if (event.detail) return;
         target.tabIndex = -1;
         target.focus({ preventScroll: true });

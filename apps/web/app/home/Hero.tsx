@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
 import { Boil, SectionLink, WingLines } from "../ui";
@@ -45,10 +44,9 @@ const capabilities = [
 ] as const;
 
 function AgentStrip() {
-  const [paused, setPaused] = useState(false);
   return (
     <nav className="agent-strip" aria-label="Supported coding agents" data-zone="">
-      <div className="agent-window" data-paused={paused || undefined}>
+      <div className="agent-window">
         <div className="agent-track">
           {/* A second lap covers the seam. Only the first is in the reading and tab order. */}
           {[false, true].map((repeat) => (
@@ -72,16 +70,6 @@ function AgentStrip() {
           ))}
         </div>
       </div>
-      <button
-        className="btn btn-quiet agent-playback"
-        type="button"
-        aria-label={paused ? "Play agent animation" : "Pause agent animation"}
-        onClick={() => setPaused(!paused)}
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d={paused ? "M5 2.5 13 8 5 13.5Z" : "M4 3h2.5v10H4zm5.5 0H12v10H9.5z"} />
-        </svg>
-      </button>
     </nav>
   );
 }
