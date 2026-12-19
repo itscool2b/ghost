@@ -49,7 +49,7 @@
   gap: var(--sp-8);
 }
 .nav-home,
-.footer-base a {
+.footer-signature {
   text-decoration: none;
 }
 .nav-links {
@@ -107,6 +107,26 @@
   max-height: calc(100dvh - var(--s-nav-h));
   overflow: auto;
   box-sizing: border-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.nav-bar > .nav-links .nav-group, .nav-menu)::details-content {
+    transition: content-visibility var(--d-press) allow-discrete;
+  }
+  .nav-bar > .nav-links .nav-group > .nav-panel,
+  .nav-menu > .nav-sheet {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--sp-2));
+    pointer-events: none;
+    transition:
+      opacity var(--d-press) var(--s-swift),
+      translate var(--d-base) var(--s-out);
+  }
+  .nav-bar > .nav-links .nav-group[open] > .nav-panel,
+  .nav-menu[open] > .nav-sheet {
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+  }
 }
 .nav-panel .wrap {
   display: grid;
@@ -170,7 +190,25 @@
   font-size: var(--t-2);
   line-height: var(--l-2);
 }
+.footer-links {
+  display: flex;
+  gap: var(--sp-6);
+  border-top: 1px solid var(--s-line);
+  padding-top: var(--sp-12);
+}
+.footer-links .footer-top {
+  flex: none;
+  width: var(--s-target);
+  height: var(--s-target);
+  padding: 0;
+  rotate: -90deg;
+}
+.footer-top .arrow {
+  width: var(--sp-5);
+  height: var(--sp-5);
+}
 .footer-cols {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sp-10) var(--sp-6);
@@ -187,17 +225,85 @@
 .footer-cols a {
   display: inline-flex;
   align-items: center;
-  min-height: var(--sp-7);
+  min-height: var(--sp-8);
+  gap: var(--sp-1);
+  background: linear-gradient(currentColor, currentColor) 0 90% / 0 1px no-repeat;
+  transition:
+    color var(--d-fast) var(--s-swift),
+    background-size var(--d-swap) var(--s-out);
 }
-.footer-base {
-  display: flex;
-  justify-content: space-between;
+.footer-cols a:is(:hover, :focus-visible) {
+  background-size: 100% 1px;
+}
+.footer-signature {
+  display: grid;
+  grid-template-columns: auto 1fr;
   gap: var(--sp-6);
   align-items: center;
-  margin-top: var(--sp-16);
+  margin-block: var(--sp-16);
+}
+.footer-signature .g-wordmark-text {
+  color: var(--s-ink);
+  --t-9: var(--g-web-wordmark);
+  --l-9: 0.85;
+  font-size: var(--t-9);
+  font-weight: 500;
+  letter-spacing: var(--g-web-wordmark-tracking);
+  line-height: var(--l-9);
+  translate: -0.04em 0;
+}
+.footer-signature svg {
+  width: 100%;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.footer-orbits {
+  stroke: var(--s-art);
+  stroke-width: 1.5;
+}
+.footer-route {
+  stroke: var(--s-thread);
+  stroke-width: 2;
+}
+.footer-wing {
+  stroke-width: 5;
+}
+.footer-wing .wing-outline {
+  fill: var(--s-bg);
+  stroke-width: 9;
+}
+.footer-wing .wing-eye {
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .footer-signature[data-revealed] .footer-route {
+    stroke-dasharray: 1;
+    animation: footer-trace var(--d-draw) var(--s-out);
+  }
+  .footer-wing,
+  .footer-orbits {
+    transition: transform var(--d-slow) var(--s-out);
+  }
+  .footer-signature:is(:hover, :focus-visible) .footer-wing {
+    transform: translate(5%, -4%) rotate(var(--s-bank));
+  }
+  .footer-signature:is(:hover, :focus-visible) .footer-orbits {
+    transform: rotate(calc(-1 * var(--s-bank)));
+  }
+}
+@keyframes footer-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 .footer-legal {
-  text-align: right;
+  border-top: 1px solid var(--s-line);
+  padding-top: var(--sp-6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-6);
   font-size: var(--t-1);
   line-height: var(--l-1);
   color: var(--s-faint);
@@ -229,13 +335,15 @@
     height: auto;
   }
   .nav-panel {
+    min-height: 0;
     position: static;
     background: none;
     border: none;
-    padding-block: var(--sp-3);
+    padding: 0;
     max-height: none;
   }
   .nav-panel .wrap {
+    padding-block: var(--sp-3);
     width: 100%;
     grid-template-columns: 1fr;
     gap: 0;
@@ -261,12 +369,21 @@
   .footer-cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .footer-base {
-    align-items: start;
-    flex-direction: column;
+  .footer-links {
+    position: relative;
+    display: block;
   }
-  .footer-legal {
-    text-align: left;
+  .footer-links .footer-top {
+    position: absolute;
+    top: var(--sp-10);
+    right: 0;
+  }
+  .footer-signature {
+    margin-block: var(--sp-10);
+    gap: var(--sp-3);
+  }
+  .footer-signature .g-wordmark-text {
+    --t-9: 18vw;
   }
 }
 @media (pointer: coarse) {

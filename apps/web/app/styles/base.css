@@ -157,6 +157,7 @@
   --d-arrive: 1100ms;
   --d-draw: 2000ms;
   --d-flight: 4800ms;
+  --d-agents: 48000ms;
   /* An arrival: quick to leave, long to land. */
   --s-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Arrive fast, land softly. */
@@ -556,6 +557,34 @@ svg {
   }
 }
 
+/* A single grid row follows the content at any width. Native details owns
+   focus, find-in-page, fragment navigation and exclusive FAQ groups. */
+.disclosure-content {
+  min-height: 0;
+  display: flow-root;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(details:has(> .disclosure), .nav-sheet .nav-group)::details-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr;
+    overflow: clip;
+    overflow-clip-margin: var(--sp-2);
+    opacity: 0;
+    transition:
+      grid-template-rows var(--d-base) var(--s-out),
+      opacity var(--d-press) var(--s-swift),
+      content-visibility var(--d-base) allow-discrete;
+  }
+  :is(details:has(> .disclosure), .nav-sheet .nav-group)[open]::details-content {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .expand::details-content {
+    --d-base: var(--d-swap);
+  }
+}
+
 .disclosure {
   display: flex;
   align-items: center;
@@ -589,10 +618,7 @@ svg {
 .disclosure-icon > span:last-child {
   transform: rotate(90deg);
 }
-details:is([data-state="open"], [open]:not([data-state]))
-  > .disclosure
-  .disclosure-icon
-  > span:last-child {
+details[open] > .disclosure .disclosure-icon > span:last-child {
   transform: rotate(0);
 }
 .disclosure:is(:hover, :focus-visible) .disclosure-icon {

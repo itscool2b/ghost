@@ -224,7 +224,9 @@ const SHOTS = [
     name: "remote",
     viewport: { width: 390, height: 844 },
     async stage(page) {
-      await page.goto(`http://localhost:1429/remote?fixture&view=chat&theme=${PALETTE}&appearance=dark`);
+      await page.goto(
+        `http://localhost:1429/remote?fixture&view=chat&theme=${PALETTE}&appearance=dark`,
+      );
       await page.getByRole("button", { name: "Allow once", exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
     },
@@ -401,7 +403,9 @@ try {
     await shot.stage(page);
     await rename(page);
     await rest(page);
-    await page.locator(`html[data-palette="${PALETTE}"][data-theme="dark"]`).waitFor({ state: "attached" });
+    await page
+      .locator(`html[data-palette="${PALETTE}"][data-theme="dark"]`)
+      .waitFor({ state: "attached" });
     const target = shot.target ? page.locator(shot.target).first() : null;
     const clip = shot.clip ? await shot.clip(page) : null;
     const capture = target

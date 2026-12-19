@@ -1,8 +1,8 @@
-import { AGENT_BRANDS, type AgentBrandId } from "@ghost/ui";
-import { DisclosureSummary, SectionLink } from "../ui";
+import type { AgentBrandId } from "@ghost/ui";
+import { Disclosure, SectionLink } from "../ui";
 import { Shot, ShotDetail } from "./Shot";
 import { LimitSketch, PlanSketch } from "./Sketch";
-import { AGENTS, SpriteMark } from "./Sprite";
+import { AGENT_OPTIONS, AgentGlyph } from "./Sprite";
 
 /** Illustrative prompts, separate from the photograph and authored in the visitor's voice. */
 const prompts: Record<AgentBrandId, string> = {
@@ -17,22 +17,6 @@ const prompts: Record<AgentBrandId, string> = {
   hermes: "Open a pull request with the fix.",
   generic: "Test the project list with the keyboard.",
 };
-const ENTRIES = [...AGENTS, "generic" as const].map((id) => ({
-  id,
-  label: id === "generic" ? "Any agent that speaks ACP" : AGENT_BRANDS[id].name,
-}));
-
-/** The agent's mark, or a plus for any agent that speaks ACP. */
-function Mark({ agent }: { agent: AgentBrandId }) {
-  if (agent !== "generic") return <SpriteMark agent={agent} size={28} />;
-  return (
-    <span aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-        <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      </svg>
-    </span>
-  );
-}
 
 /** Radios work before hydration and keep the selection stable while the visitor reads. */
 export function Agents() {
@@ -73,15 +57,14 @@ export function Agents() {
             </ul>
           </div>
         </div>
-        <details className="expand">
-          <DisclosureSummary>Explore all agents</DisclosureSummary>
+        <Disclosure className="expand" summary="Explore all agents">
           <div id="all-agents" className="roster" role="radiogroup" aria-label="Agents Ghost runs">
-            {ENTRIES.map((entry, i) => (
+            {AGENT_OPTIONS.map((entry, i) => (
               <div key={entry.id} className="candidate" data-stage={entry.id}>
                 <label className="choice">
                   <input type="radio" name="agent" value={entry.id} defaultChecked={i === 0} />
                   <span className="die">
-                    <Mark agent={entry.id} />
+                    <AgentGlyph agent={entry.id} />
                   </span>
                   <span>{entry.label}</span>
                   <svg
@@ -120,7 +103,7 @@ export function Agents() {
               </div>
             </article>
           </div>
-        </details>
+        </Disclosure>
       </div>
     </section>
   );

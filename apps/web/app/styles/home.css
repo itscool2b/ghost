@@ -111,26 +111,71 @@
   text-decoration: none;
   font-weight: var(--s-medium);
 }
-.capabilities span {
+.capability-detail {
+  display: grid;
+  grid-template-rows: 1fr;
   color: var(--s-soft);
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.capability-detail span {
+  overflow: hidden;
 }
 .capabilities:has(a:is(:hover, :focus-visible)) a:not(:hover, :focus-visible) {
   color: var(--s-soft);
 }
 @media (hover: hover) {
-  .capabilities a:not(:hover, :focus-visible) span {
-    display: none;
+  .capabilities a:not(:hover, :focus-visible) .capability-detail {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capabilities a {
+    transition: color var(--d-press) var(--s-swift);
+  }
+  .capability-detail {
+    transition:
+      grid-template-rows var(--d-swap) var(--s-out),
+      opacity var(--d-press) var(--s-swift);
   }
 }
 .agent-strip {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--sp-8);
-  padding-bottom: var(--sp-10);
-  padding-top: var(--sp-6);
+  gap: var(--sp-4);
+  padding-block: var(--sp-6) var(--sp-10);
+}
+.agent-window {
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  padding-block: var(--sp-2);
+}
+.agent-track {
+  --agent-gap: clamp(var(--sp-10), 6vw, var(--sp-24));
+  width: max-content;
+  position: relative;
+  overflow: clip;
+  overflow-clip-margin: var(--sp-1);
+}
+.agent-lap {
+  display: flex;
+  align-items: center;
+  gap: var(--agent-gap);
+}
+.agent-lap[aria-hidden] {
+  position: absolute;
+  top: 0;
+  left: 100%;
+}
+.agent-lap[aria-hidden],
+.agent-strip .agent-playback {
+  display: none;
 }
 .agent-strip a {
+  outline-offset: -1px;
+  white-space: nowrap;
   flex: none;
   display: flex;
   gap: var(--sp-2);
@@ -147,6 +192,46 @@
   color: var(--s-ink);
   box-shadow: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ready] .agent-playback {
+    display: inline-flex;
+    flex: none;
+    width: var(--s-target);
+    height: var(--s-target);
+    padding: 0;
+    color: var(--s-soft);
+  }
+  html[data-ready] .agent-window:not(:has(:focus-visible)) {
+    mask-image: linear-gradient(90deg, transparent, var(--s-bg) 5% 95%, transparent);
+  }
+  html[data-ready] .agent-window:not(:has(:focus-visible)) .agent-lap {
+    display: flex;
+    width: max-content;
+    padding-right: var(--agent-gap);
+    animation: agent-pass var(--d-agents) linear infinite var(--agent-state, running);
+  }
+  [data-hidden] .agent-strip,
+  .agent-strip[data-off],
+  .agent-window:is([data-paused], :active) {
+    --agent-state: paused;
+  }
+  @media (hover: hover) {
+    .agent-window:hover {
+      --agent-state: paused;
+    }
+  }
+  .agent-strip .g-agent-mark {
+    transition: transform var(--d-swap) var(--s-out);
+  }
+  .agent-strip a:is(:hover, :focus-visible) .g-agent-mark {
+    transform: translateY(calc(-1 * var(--sp-1))) rotate(calc(-1 * var(--s-bank))) scale(1.12);
+  }
+}
+@keyframes agent-pass {
+  to {
+    transform: translateX(-100%);
+  }
+}
 @media (min-width: 1024px) and (max-width: 1099px) {
   .home {
     --t-9: 56px;
@@ -159,9 +244,6 @@
   }
   .hero-actions .btn {
     padding-inline: var(--sp-3);
-  }
-  .agent-strip {
-    gap: var(--sp-3);
   }
   .agent-strip a {
     font-size: var(--t-4);
@@ -196,16 +278,8 @@
   .hero-actions {
     justify-content: center;
   }
-  .agent-strip {
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: calc(-1 * var(--s-gutter));
-    padding-inline: var(--s-gutter);
-    gap: var(--sp-10);
-  }
   .agent-strip a {
     font-size: var(--t-4);
-    outline-offset: -1px;
   }
 }
 @media (max-width: 639px) {
@@ -394,7 +468,7 @@
   margin-top: var(--sp-5);
 }
 .worker-examples p,
-.expand > p {
+:where(.expand) > .disclosure-content > p {
   color: var(--s-soft);
   max-width: 65ch;
 }
@@ -887,8 +961,9 @@
   .feature-label::before {
     transition: transform var(--d-press) var(--s-press);
   }
-  html.js .feature-screen .shot {
-    animation: turn-in var(--d-press) var(--s-out);
+  html.js .feature-screen .shot,
+  html.js .feature-caption {
+    animation: turn-in var(--d-swap) var(--s-out);
   }
 }
 @media (pointer: coarse) {
@@ -1134,21 +1209,6 @@
   font-weight: var(--s-medium);
   letter-spacing: var(--s-tracking);
 }
-.faq-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--d-base) var(--s-expo);
-}
-
-.faq-item:is([data-state="open"], [open]:not([data-state])) .faq-body {
-  grid-template-rows: 1fr;
-}
-
-.faq-answer {
-  min-height: 0;
-  overflow: hidden;
-}
-
 .faq-answer > p {
   max-width: 640px;
   padding-bottom: var(--sp-6);
@@ -1243,9 +1303,6 @@
 @media (prefers-reduced-motion: reduce) {
   .word-in {
     animation: none;
-  }
-  .faq-body {
-    transition: none;
   }
 }
 @media (max-width: 1023px) {
