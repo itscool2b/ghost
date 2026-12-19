@@ -4,16 +4,36 @@ import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 /** The native disclosure works before hydration and in the static site. */
-export function DisclosureSummary({ children }: { children: ReactNode }) {
+export function Disclosure({
+  summary,
+  children,
+  onActivate,
+  ...props
+}: ComponentPropsWithoutRef<"details"> & {
+  summary: ReactNode;
+  onActivate?: (head: HTMLElement) => void;
+}) {
   return (
-    <summary className="disclosure">
-      {children}
-      <span className="disclosure-icon" aria-hidden="true">
-        <span />
-        <span />
-      </span>
-    </summary>
+    <details {...props}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Native summary activates by keyboard and pointer. */}
+      <summary className="disclosure" onClick={(event) => onActivate?.(event.currentTarget)}>
+        {summary}
+        <span className="disclosure-icon" aria-hidden="true">
+          <span />
+          <span />
+        </span>
+      </summary>
+      <div className="disclosure-content">{children}</div>
+    </details>
   );
+}
+
+export function openDestination(panel: HTMLDetailsElement) {
+  panel.dataset.jump = "";
+  panel.open = true;
+  // Commit the open layout before restoring transitions for the next click.
+  void panel.offsetHeight;
+  delete panel.dataset.jump;
 }
 
 /**
@@ -23,13 +43,17 @@ export function DisclosureSummary({ children }: { children: ReactNode }) {
  */
 export function SectionLink({
   href,
+  onClick,
   ...props
-}: Pick<ComponentPropsWithoutRef<"a">, "aria-current" | "className" | "children"> & {
+}: Pick<
+  ComponentPropsWithoutRef<"a">,
+  "aria-current" | "className" | "children" | "tabIndex" | "onClick"
+> & {
   href: string;
 }) {
   const { pathname } = useLocation();
   if (!href.startsWith("#") && !(pathname === "/" && href.startsWith("/#"))) {
-    return <a href={href} {...props} />;
+    return <a href={href} onClick={onClick} {...props} />;
   }
   return (
     <Link
@@ -38,11 +62,12 @@ export function SectionLink({
       {...props}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        onClick?.(event);
         const target = document.getElementById(event.currentTarget.hash.slice(1));
         if (!target) return;
         // A second visit to the same hash must reopen a previously collapsed section too.
         const panel = target.closest<HTMLDetailsElement>("details.expand");
-        if (panel) panel.open = true;
+        if (panel) openDestination(panel);
         if (event.detail) return;
         target.tabIndex = -1;
         target.focus({ preventScroll: true });

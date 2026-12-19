@@ -46,9 +46,9 @@ const views = [
   {
     name: "appearance",
     label: "Themes",
-    title: "Start in Gruvbox Dark.",
-    copy: "Switch to a Ghost colorway or your agent’s theme.",
-    alt: "Settings previews the Ghost theme and the six available colorways.",
+    title: "Choose your theme.",
+    copy: "Try Void in dark mode or match your agent’s colors.",
+    alt: "Settings previews Void in dark mode and the six available colorways.",
   },
 ] as const satisfies readonly {
   name: PictureName;

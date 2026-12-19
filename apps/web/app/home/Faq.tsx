@@ -1,8 +1,6 @@
-import { useEffect, useRef } from "react";
 import { AGENT_NAMES } from "../agents";
-import { useReducedMotion } from "../motion";
 import { FREE_FOR_NOW } from "../remote-access";
-import { Arrow, DisclosureSummary } from "../ui";
+import { Arrow, Disclosure } from "../ui";
 import { keepSummary } from "./disclosures";
 import { AGENTS, SpriteMark } from "./Sprite";
 
@@ -74,72 +72,7 @@ const groups: readonly { title: string; questions: Question[] }[] = [
   },
 ];
 
-/** How long an answer takes to close; it opens over the same 300ms. */
-const CLOSE = 300;
-
 export function Faq() {
-  const list = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    const root = list.current;
-    if (!root) return;
-    const items = Array.from(root.querySelectorAll<HTMLDetailsElement>("details.faq-item"));
-    const timers = new Set<number>();
-
-    const open = (item: HTMLDetailsElement) => {
-      item.dataset.state = "opening";
-      item.open = true;
-      void item.offsetHeight;
-      requestAnimationFrame(() => {
-        if (item.dataset.state === "opening") item.dataset.state = "open";
-      });
-    };
-    const close = (item: HTMLDetailsElement) => {
-      item.dataset.state = "closing";
-      const finish = () => {
-        if (item.dataset.state !== "closing") return;
-        item.open = false;
-        delete item.dataset.state;
-      };
-      if (reduced) return finish();
-      const id = window.setTimeout(() => {
-        timers.delete(id);
-        finish();
-      }, CLOSE);
-      timers.add(id);
-    };
-
-    const handlers = items.map((item) => {
-      const summary = item.querySelector("summary");
-      const onClick = (event: Event) => {
-        event.preventDefault();
-        if (summary) keepSummary(summary, reduced ? 0 : CLOSE);
-        const showing = item.open && item.dataset.state !== "closing";
-        for (const other of items) if (other !== item && other.open) close(other);
-        if (showing) close(item);
-        else open(item);
-      };
-      // Find in page can open a row natively; keep one open.
-      const onToggle = () => {
-        if (!item.open || item.dataset.state) return;
-        for (const other of items) if (other !== item && other.open) close(other);
-        item.dataset.state = "open";
-      };
-      summary?.addEventListener("click", onClick);
-      item.addEventListener("toggle", onToggle);
-      return () => {
-        summary?.removeEventListener("click", onClick);
-        item.removeEventListener("toggle", onToggle);
-      };
-    });
-
-    return () => {
-      for (const off of handlers) off();
-      for (const id of timers) window.clearTimeout(id);
-    };
-  }, [reduced]);
-
   return (
     <section className="wrap faq" id="faq" aria-labelledby="faq-title">
       <div className="faq-heading">
@@ -150,33 +83,31 @@ export function Faq() {
           Read the privacy notice <Arrow />
         </a>
       </div>
-      <div className="faq-list" ref={list}>
+      <div className="faq-list">
         {groups.map(({ title, questions }, groupIndex) => (
           <div className="faq-group" key={title}>
             <h3>{title}</h3>
             {questions.map((item, index) => (
-              <details
+              <Disclosure
                 className="faq-item"
+                name="faq"
                 key={item.question}
                 open={groupIndex === 0 && index === 0}
+                summary={<span className="faq-question">{item.question}</span>}
+                onActivate={keepSummary}
               >
-                <DisclosureSummary>
-                  <span className="faq-question">{item.question}</span>
-                </DisclosureSummary>
-                <div className="faq-body">
-                  <div className="faq-answer">
-                    <p>{item.answer}</p>
-                    {/* The answer names every agent; the marks beside it are decorative. */}
-                    {item.agents ? (
-                      <span className="faq-agents" aria-hidden="true">
-                        {AGENTS.map((agent) => (
-                          <SpriteMark key={agent} agent={agent} size={22} />
-                        ))}
-                      </span>
-                    ) : null}
-                  </div>
+                <div className="faq-answer">
+                  <p>{item.answer}</p>
+                  {/* The answer names every agent; the marks beside it are decorative. */}
+                  {item.agents ? (
+                    <span className="faq-agents" aria-hidden="true">
+                      {AGENTS.map((agent) => (
+                        <SpriteMark key={agent} agent={agent} size={22} />
+                      ))}
+                    </span>
+                  ) : null}
                 </div>
-              </details>
+              </Disclosure>
             ))}
           </div>
         ))}

@@ -8,7 +8,7 @@ import type { ChangelogDay } from "../changelog-types";
 import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { REPOSITORY } from "../repo";
-import { Arrow, DisclosureSummary, Page, SectionLink } from "../ui";
+import { Arrow, Disclosure, Page, SectionLink } from "../ui";
 import { ChangelogSketch } from "./sketches";
 
 export const meta = () =>
@@ -137,10 +137,9 @@ export default function Changelog() {
           </svg>
           <MonthLinks />
         </div>
-        <details className="month-menu">
-          <DisclosureSummary>Jump to a month</DisclosureSummary>
+        <Disclosure className="month-menu" summary="Jump to a month">
           <MonthLinks />
-        </details>
+        </Disclosure>
         <div className="changes">
           {months.map((month) => (
             <section

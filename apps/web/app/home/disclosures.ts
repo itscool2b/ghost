@@ -5,13 +5,13 @@ const WIDE = "(min-width: 1024px)";
  * Leave the page alone if the heading will still be visible. Otherwise put it back under
  * the finger, moving up only as far as needed to make room for the newly opened content.
  */
-export function keepSummary(summary: HTMLElement, fold = 0) {
+export function keepSummary(summary: HTMLElement) {
   if (window.matchMedia(WIDE).matches) return;
   const before = summary.getBoundingClientRect().top;
   const scroll = window.scrollY;
   summary.focus({ preventScroll: true });
   const afterLayout = () => {
-    if (document.activeElement !== summary || (fold && window.scrollY !== scroll)) return;
+    if (document.activeElement !== summary || window.scrollY !== scroll) return;
     const box = summary.getBoundingClientRect();
     const bar = document.querySelector(".site-nav")?.getBoundingClientRect().bottom ?? 0;
     if (box.top >= bar && box.bottom <= window.innerHeight) return;
@@ -20,6 +20,11 @@ export function keepSummary(summary: HTMLElement, fold = 0) {
     const top = Math.max(floor, Math.min(before, window.innerHeight - height));
     window.scrollBy({ top: box.top - top, behavior: "instant" });
   };
-  if (fold) window.setTimeout(() => requestAnimationFrame(afterLayout), fold);
-  else requestAnimationFrame(afterLayout);
+  // Native ::details-content transitions aren't exposed by getAnimations in every engine.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The production minifier may express a millisecond token in seconds.
+  const token = getComputedStyle(summary).getPropertyValue("--d-base").trim();
+  const duration = Number.parseFloat(token) * (token.endsWith("ms") ? 1 : 1000);
+  if (still) requestAnimationFrame(afterLayout);
+  else window.setTimeout(() => requestAnimationFrame(afterLayout), duration);
 }

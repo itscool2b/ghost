@@ -233,17 +233,12 @@ test("public pages are prerendered dark, whole without JavaScript", async () => 
   assert.match(home, /class="boil scene-drawing"[^>]*aria-hidden="true"/);
   assert.equal((home.match(/<ul class="spec"[^>]*>/g) ?? []).length, 2);
 });
-/**
- * The app drawn on the site wears the desktop's own palette, Ghost (base.css, --m-*): each value
- * is copied from packages/ui/src/graphite/tokens.css, so a default that changes there fails here
- * until the copy follows. Marketing black is independent of the desktop surface.
- */
-test("the drawn app wears the desktop's Ghost palette", async () => {
+test("the drawn app wears the desktop's Void dark palette", async () => {
   const site = await readFile(new URL("../app/styles/base.css", import.meta.url), "utf8");
-  const tokens = await readFile(
-    new URL("../../../packages/ui/src/graphite/tokens.css", import.meta.url),
-    "utf8",
-  );
+  const graphite = new URL("../../../packages/ui/src/graphite/", import.meta.url);
+  const themes = await readFile(new URL("themes.css", graphite), "utf8");
+  const palette = themes.split(':root[data-palette="void"][data-theme="dark"] {')[1].split("}")[0];
+  const tokens = palette + (await readFile(new URL("tokens.css", graphite), "utf8"));
   const first = (css, name) => new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m").exec(css)?.[1];
   const same = {
     "--m-ink": "--g-fg-1",
@@ -346,7 +341,6 @@ test("every picture of the app is in the build at the size the page gives it", a
     "environment",
     "factory",
     "factory-detail",
-    "gruvbox",
     "handoff",
     "handoff-detail",
     "picker",

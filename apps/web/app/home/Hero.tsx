@@ -1,9 +1,8 @@
-import { AGENT_BRANDS } from "@ghost/ui";
 import { type Platform, usePlatform } from "../platform";
 import { GitHubMark, REPOSITORY } from "../repo";
 import { Boil, SectionLink, WingLines } from "../ui";
 import { contours, flight, shading, tracks } from "./flight";
-import { SpriteMark } from "./Sprite";
+import { AGENT_OPTIONS, AgentGlyph } from "./Sprite";
 
 /** A plain glyph for the visitor's system, drawn on the pill beside its name. Decorative. */
 export function SystemGlyph({ platform }: { platform: Platform }) {
@@ -43,7 +42,37 @@ const capabilities = [
   ["Run agents in parallel", " with a separate Git worktree for each chat.", "#factory"],
   ["Review every change", " from the desktop or a paired phone.", "#remote"],
 ] as const;
-const featured = ["claude-code", "codex", "cursor", "grok", "opencode", "hermes"] as const;
+
+function AgentStrip() {
+  return (
+    <nav className="agent-strip" aria-label="Supported coding agents" data-zone="">
+      <div className="agent-window">
+        <div className="agent-track">
+          {/* A second lap covers the seam. Only the first is in the reading and tab order. */}
+          {[false, true].map((repeat) => (
+            <div className="agent-lap" key={String(repeat)} aria-hidden={repeat || undefined}>
+              {AGENT_OPTIONS.map(({ id, label }) => (
+                <SectionLink
+                  href="#all-agents"
+                  key={id}
+                  tabIndex={repeat ? -1 : undefined}
+                  onClick={() =>
+                    document
+                      .querySelector<HTMLInputElement>(`input[name="agent"][value="${id}"]`)
+                      ?.click()
+                  }
+                >
+                  <AgentGlyph agent={id} size={32} />
+                  {id === "generic" ? "Any ACP agent" : label}
+                </SectionLink>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+}
 
 export function DownloadActions() {
   const platform = usePlatform();
@@ -118,19 +147,14 @@ export function Hero() {
           {capabilities.map(([title, copy, url]) => (
             <SectionLink href={url} key={url}>
               {title}
-              <span>{copy}</span>
+              <span className="capability-detail">
+                <span>{copy}</span>
+              </span>
             </SectionLink>
           ))}
         </nav>
       </div>
-      <nav className="agent-strip" aria-label="Supported coding agents">
-        {featured.map((agent) => (
-          <SectionLink href="#all-agents" key={agent}>
-            <SpriteMark agent={agent} size={32} />
-            {AGENT_BRANDS[agent].name}
-          </SectionLink>
-        ))}
-      </nav>
+      <AgentStrip />
     </section>
   );
 }

@@ -1,12 +1,12 @@
 /**
  * Regenerates the website's pictures of the app (apps/web/public/product) from the desktop app
  * itself: its development previews (fixtures only, no agent, no prompt, nothing fetched), in the
- * dark themes at 3x or higher for published views, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
+ * Void dark palette at 3x or higher for published views, encoded through Chromium's canvas into WebP. Nothing is drawn by hand:
  * every picture is the app as it renders. The previews' fixture project is called "auracode", the
  * app's first name; the pictures show it as "ghost", the repository's name.
  *
  * - handoff, factory, team and report: a change of agent and three stages of one experiment.
- * - appearance: Ghost’s six colorways. gruvbox: its own theme preview. remote: the web client’s pending permission.
+ * - appearance: Ghost’s six colorways. remote: the web client’s pending permission.
  * - window and terminal: a full desktop reference and the chat with its terminal for the gallery.
  * - sidebar: the Projects list, with one open chat.
  * - changes: the full diff card, with a comment on one line.
@@ -54,8 +54,7 @@ const desktop = resolve(root, "apps/desktop");
 const out = resolve(web, "public/product");
 const sizesFile = resolve(web, "app/product-images.json");
 const url = values.server ?? "http://127.0.0.1:1427";
-/** The Ghost theme (saved as "aura", its palette's first name) in dark. */
-const DEFAULT_PALETTE = "aura";
+const PALETTE = "void";
 
 const wanted = (name) => !values.only || values.only.includes(name);
 /** Whether any picture of the app is wanted, rather than only the card made from one. */
@@ -84,9 +83,7 @@ if (shooting && !values.server) {
 const desktopSize = { width: 1440, height: 1180 };
 
 async function handoff(page) {
-  await open(page, "preview=settled&agents=lineup&connection=claude-stream", {
-    palette: "gruvbox",
-  });
+  await open(page, "preview=settled&agents=lineup&connection=claude-stream");
 }
 
 async function chooseAgent(page) {
@@ -103,7 +100,7 @@ async function switchAgent(page) {
 }
 
 async function board(page) {
-  await open(page, "preview=factory", { composer: false, palette: "obsidian" });
+  await open(page, "preview=factory", { composer: false });
   await page.getByTestId("project-board").waitFor();
 }
 
@@ -192,7 +189,7 @@ const SHOTS = [
     viewport: { width: 1120, height: 800 },
     scale: 4,
     async stage(page) {
-      await open(page, "preview=tour&sidebar&open", { palette: "gruvbox" });
+      await open(page, "preview=tour&sidebar&open");
       await page.getByTestId("project-menu").first().waitFor();
     },
     async clip(page) {
@@ -211,18 +208,6 @@ const SHOTS = [
     target: '[data-kind="plan-approval"][data-resolved="false"]',
   },
   {
-    name: "gruvbox",
-    viewport: { width: 1440, height: 1200 },
-    async stage(page) {
-      await open(page, "preview=settings&page=appearance", { composer: false, palette: "gruvbox" });
-      await page
-        .locator(".theme-stage-name")
-        .filter({ hasText: "Gruvbox" })
-        .waitFor({ timeout: 5000 });
-    },
-    target: ".theme-stage",
-  },
-  {
     name: "appearance",
     scale: 4,
     viewport: { width: 1440, height: 1200 },
@@ -239,7 +224,9 @@ const SHOTS = [
     name: "remote",
     viewport: { width: 390, height: 844 },
     async stage(page) {
-      await page.goto("http://localhost:1429/remote?fixture&view=chat&theme=aura&appearance=dark");
+      await page.goto(
+        `http://localhost:1429/remote?fixture&view=chat&theme=${PALETTE}&appearance=dark`,
+      );
       await page.getByRole("button", { name: "Allow once", exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
     },
@@ -416,6 +403,9 @@ try {
     await shot.stage(page);
     await rename(page);
     await rest(page);
+    await page
+      .locator(`html[data-palette="${PALETTE}"][data-theme="dark"]`)
+      .waitFor({ state: "attached" });
     const target = shot.target ? page.locator(shot.target).first() : null;
     const clip = shot.clip ? await shot.clip(page) : null;
     const capture = target
@@ -449,8 +439,8 @@ try {
 }
 
 /** Opens a preview in dark mode and waits until it has joined and its fonts are in. */
-async function open(page, query, { composer = true, palette = DEFAULT_PALETTE } = {}) {
-  await page.goto(`${url}/?${query}&theme=dark&palette=${palette}`);
+async function open(page, query, { composer = true } = {}) {
+  await page.goto(`${url}/?${query}&theme=dark&palette=${PALETTE}`);
   if (composer) await page.getByTestId("composer-input").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(2, 2);

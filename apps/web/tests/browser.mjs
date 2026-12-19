@@ -146,6 +146,8 @@ async function openTour(page) {
   await panels.evaluateAll((items) => {
     for (const summary of items) summary.click();
   });
+  // Chromium can still report the native details content as hidden until the next paint.
+  await page.locator("#all-agents").waitFor({ state: "visible" });
 }
 async function checkOpening(page) {
   const metrics = await page.evaluate(() => {
@@ -172,17 +174,20 @@ const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** Start near the top of the phone, with a tall disclosure open above the one being pressed. */
-const chooseSecond = async (page, selector) => {
+const chooseSecond = async (page, selector, position = 170) => {
   const rows = page.locator(selector);
   if (!(await rows.first().evaluate((row) => row.open))) {
     await rows.first().locator("summary").click();
     await settled(page);
   }
   const second = rows.nth(1).locator("summary");
-  await second.evaluate((head) =>
-    window.scrollBy({ top: head.getBoundingClientRect().top - 170, behavior: "instant" }),
+  await second.evaluate(
+    (head, y) =>
+      window.scrollBy({ top: head.getBoundingClientRect().top - y, behavior: "instant" }),
+    position,
   );
   await second.click();
+  await rows.first().locator(".faq-answer").waitFor({ state: "hidden" });
   await page.waitForFunction(
     (selector) => {
       const [first, second] = document.querySelectorAll(selector);
@@ -435,7 +440,7 @@ try {
       await page.mouse.move(0, 0);
       for (const link of await page.locator(".capabilities a").all()) {
         await link.hover();
-        assert.ok(await link.locator("span").isVisible());
+        assert.ok(await link.locator(".capability-detail").isVisible());
       }
       await page.mouse.move(0, 0);
       const bar = await page.locator(".site-nav").evaluate((nav) => {
@@ -491,7 +496,18 @@ try {
       assert.equal(await page.locator(".nav-cta.btn-quiet").isVisible(), true);
       await checkHeaderActions(page);
       assert.equal(await page.locator(".hero-actions a:visible").count(), 2);
-      assert.equal(await page.locator(".agent-strip a").count(), 6);
+      const strip = page.getByRole("navigation", { name: "Supported coding agents" });
+      const agents = await page
+        .locator(".choice input")
+        .evaluateAll((els) => els.map((el) => el.value));
+      assert.equal(await strip.getByRole("link").count(), agents.length);
+      assert.deepEqual(
+        await strip
+          .locator(".agent-lap:first-child [data-agent]")
+          .evaluateAll((els) => els.map((el) => el.dataset.agent)),
+        agents.filter((id) => id !== "generic"),
+      );
+      assert.equal(await strip.getByRole("button").count(), 0);
       assert.equal(await page.locator(".releases a").count(), 3);
       assert.equal(await page.locator(".announcement").getAttribute("href"), "/#shipped");
       assert.equal(await page.locator(".extras .explore-art").count(), 3);
@@ -522,6 +538,10 @@ try {
       await page.keyboard.press("Enter");
       assert.equal(new URL(page.url()).hash, "#main");
       await page.evaluate(() => document.activeElement?.blur());
+      await strip.getByRole("link", { name: "Antigravity" }).press("Enter");
+      await page.locator("#all-agents:visible").waitFor();
+      await roster(page, "antigravity");
+      await page.locator('.choice input[value="claude-code"]').check();
       // Every section uses real pictures, with a description or a decorative copy.
       await openTour(page);
       assert.equal(await page.locator("main img").count(), 19);
@@ -945,6 +965,24 @@ try {
       assert.equal(await pageColour(motion), PAGE);
       assert.equal(await motion.locator("html").getAttribute("data-theme"), "dark");
       await checkButtonMotion(motion, false);
+      assert.equal(await motion.locator(".agent-strip button").count(), 0);
+      const lap = motion.locator(".agent-lap").first();
+      await motion.locator(".agent-window").hover();
+      assert.equal(await lap.evaluate((row) => getComputedStyle(row).animationPlayState), "paused");
+      await motion.mouse.move(0, 0);
+      await motion.waitForFunction(() =>
+        document
+          .querySelector(".agent-lap")
+          .getAnimations()
+          .some((animation) => animation.playState === "running"),
+      );
+      const summary = motion.locator(".agents .expand > summary");
+      await summary.click();
+      await motion.locator("#all-agents").waitFor({ state: "visible" });
+      await roster(motion, "claude-code");
+      await summary.click();
+      await motion.locator("#all-agents").waitFor({ state: "hidden" });
+      await toTop(motion);
       // No element collides with the central mark after a scroll or resize.
       for (const width of [1024, 1132, 1280, 1366, 1440]) {
         await motion.setViewportSize({ width, height: 900 });
@@ -1063,6 +1101,8 @@ try {
           true,
         );
       }
+      await toTop(motion);
+      await chooseSecond(motion, ".faq-item", 105);
       await motion.locator(".choice").first().hover();
       await motion.emulateMedia({ reducedMotion: "reduce" });
       await motion.waitForFunction(
@@ -1094,6 +1134,9 @@ try {
       const staticPage = await nojs.newPage();
       // Native agent selection and feature groups also work without scripts.
       await staticPage.goto(base);
+      assert.equal(await staticPage.locator(".agent-lap:visible").count(), 1);
+      assert.equal(await staticPage.locator(".agent-strip button").count(), 0);
+      assert.equal(await staticPage.locator(".footer-top").getAttribute("href"), "#main");
       assert.equal(await staticPage.locator("#faq summary:visible").count(), 9);
       await openTour(staticPage);
       for (const width of [1440, 390]) {

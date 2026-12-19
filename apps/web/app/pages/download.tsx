@@ -5,7 +5,7 @@ import { WingSprite } from "../home/Sprite";
 import { pageMeta } from "../meta";
 import { usePlatform } from "../platform";
 import { REPOSITORY } from "../repo";
-import { Arrow, DisclosureSummary, Page, SectionLink } from "../ui";
+import { Arrow, Disclosure, Page, SectionLink } from "../ui";
 import { DownloadSketch } from "./sketches";
 
 export const meta = () =>
@@ -157,8 +157,7 @@ export default function Download() {
                       >
                         Download <Arrow />
                       </a>
-                      <details>
-                        <DisclosureSummary>Requirements and SHA-256</DisclosureSummary>
+                      <Disclosure summary="Requirements and SHA-256">
                         <p>{download.requirements}</p>
                         <dl className="data-rows">
                           <div className="data-row">
@@ -179,7 +178,7 @@ export default function Download() {
                         <SectionLink className="text-link" href="#before-you-install">
                           Before you install <Arrow />
                         </SectionLink>
-                      </details>
+                      </Disclosure>
                     </article>
                   ))
                 ) : (

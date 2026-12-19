@@ -1,4 +1,4 @@
-import { DisclosureSummary } from "../ui";
+import { Disclosure } from "../ui";
 import { Features } from "./Features";
 import { Games } from "./Games";
 import { Trust } from "./Trust";
@@ -28,27 +28,32 @@ export function Explore() {
   return (
     <div className="wrap extras">
       {topics.map(({ title, copy, icon, Content }) => (
-        <details key={title} className="expand">
-          <DisclosureSummary>
-            <svg
-              className="explore-art"
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            >
-              <path d={icon} />
-            </svg>
-            <span className="explore-label">{title}</span>
-            <span className="explore-copy">{copy}</span>
-          </DisclosureSummary>
+        <Disclosure
+          key={title}
+          className="expand"
+          summary={
+            <>
+              <svg
+                className="explore-art"
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                <path d={icon} />
+              </svg>
+              <span className="explore-label">{title}</span>
+              <span className="explore-copy">{copy}</span>
+            </>
+          }
+        >
           <Content />
-        </details>
+        </Disclosure>
       ))}
     </div>
   );

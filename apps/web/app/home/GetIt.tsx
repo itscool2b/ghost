@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import catalog from "#release-catalog";
 import { counted } from "../counted";
 import type { ArtifactKind } from "../release-types";
-import { Arrow, Boil, DisclosureSummary } from "../ui";
+import { Arrow, Boil, Disclosure } from "../ui";
 import { DownloadActions } from "./Hero";
 import { boxPath } from "./lines";
 
@@ -52,8 +52,7 @@ export function GetIt() {
             </div>
           </div>
         </div>
-        <details className="expand">
-          <DisclosureSummary>All installers</DisclosureSummary>
+        <Disclosure className="expand" summary="All installers">
           <ul className="get-cards">
             {SYSTEMS.map((system) => {
               const downloads = (release?.downloads ?? []).filter((download) =>
@@ -106,7 +105,7 @@ export function GetIt() {
               Checksums and release notes <Arrow />
             </a>
           </p>
-        </details>
+        </Disclosure>
       </div>
     </section>
   );

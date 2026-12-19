@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router";
 
 import { useReducedMotion } from "./motion";
+import { openDestination } from "./ui";
 
 /**
  * Inline boot script, the first thing in <head>. It marks the page as scripted so a picture that
@@ -30,7 +31,7 @@ export function Enhancements() {
     if (!target) return;
     const panel = target.closest<HTMLDetailsElement>("details.expand");
     if (panel && !panel.open) {
-      panel.open = true;
+      openDestination(panel);
       target.scrollIntoView();
     }
   }, [hash]);

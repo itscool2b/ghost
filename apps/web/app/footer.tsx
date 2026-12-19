@@ -1,6 +1,7 @@
 import { Wordmark } from "@ghost/ui/graphite";
+import { contours, flight, shading, tracks } from "./home/flight";
 import { REPOSITORY } from "./repo";
-import { SectionLink } from "./ui";
+import { Arrow, SectionLink, WingLines } from "./ui";
 
 const COLUMNS: readonly { heading: string; links: readonly { href: string; text: string }[] }[] = [
   {
@@ -40,6 +41,36 @@ const COLUMNS: readonly { heading: string; links: readonly { href: string; text:
   },
 ];
 
+function Signature() {
+  return (
+    <a className="footer-signature" href="/" aria-label="Ghost home" data-reveal="soft">
+      <Wordmark mark={false} />
+      <svg viewBox="-600 -205 1200 410" fill="none" stroke="currentColor" aria-hidden="true">
+        <g className="footer-orbits">
+          {tracks.map(({ rx, ry, angle, opacity }) => (
+            <ellipse key={rx} rx={rx} ry={ry} transform={`rotate(${angle})`} opacity={opacity} />
+          ))}
+        </g>
+        <ellipse
+          className="footer-route"
+          rx="546"
+          ry="130"
+          transform="rotate(-12)"
+          pathLength="1"
+        />
+        <g className="footer-wing">
+          <g transform="rotate(-10) scale(.42) translate(-522 -215)">
+            <WingLines />
+            <path d={flight.crease} />
+            <path d={contours} />
+            <path d={shading} />
+          </g>
+        </g>
+      </svg>
+    </a>
+  );
+}
+
 export function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -52,22 +83,30 @@ export function SiteFooter() {
                 <ul>
                   {column.links.map((link) => (
                     <li key={link.text}>
-                      <SectionLink href={link.href}>{link.text}</SectionLink>
+                      <SectionLink href={link.href}>
+                        {link.text}
+                        {(link.href === REPOSITORY || link.href.startsWith("mailto:")) && (
+                          <Arrow direction="up-right" />
+                        )}
+                      </SectionLink>
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
           </div>
-        </nav>
-        <div className="footer-base">
-          <a href="/" aria-label="Ghost home">
-            <Wordmark size={18} />
+          <a href="#main" className="btn btn-quiet footer-top" aria-label="Back to top">
+            <Arrow />
           </a>
+        </nav>
+        <Signature />
+        <div className="footer-base">
           <p className="footer-legal" data-testid="footer-copyright">
-            © 2026 BASH.AI LLC. All rights reserved.
-            <br />
-            Ghost ADE is a product of BASH.AI LLC. Source code is available under the MIT License.
+            <span>© 2026 BASH.AI LLC. All rights reserved.</span>
+            <span>
+              Ghost ADE is a product of BASH.AI LLC. Source code is available under the{" "}
+              <a href={`${REPOSITORY}/blob/main/LICENSE`}>MIT License</a>.
+            </span>
           </p>
         </div>
       </div>
